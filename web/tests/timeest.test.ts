@@ -1,4 +1,4 @@
-// Time estimates, real time spent and the overload warning (core/timeest.ts, PS 1.65): the setting, the estimate words, time spent
+// Time estimates, real time spent and the overload warning (core/timeest.ts, Master 1.65): the setting, the estimate words, time spent
 // with AFK breaks and Pomodoro, two devices merging, similar names, free time with overlapping meetings and working hours past
 // midnight, and the warning once per day.
 import assert from "node:assert/strict";

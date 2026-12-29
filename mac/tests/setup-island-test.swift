@@ -12,11 +12,11 @@ func at(_ s: Double) -> Date { t0.addingTimeInterval(s) }
 
 // MARK: starting
 
-check(SetupIslandCore.shouldStart(psAlreadyInstalled: false, neverChoseStore: true, test: false, islandOff: false), "fresh Mac starts")
-check(!SetupIslandCore.shouldStart(psAlreadyInstalled: true, neverChoseStore: true, test: false, islandOff: false), "PS already there: no guide")
-check(!SetupIslandCore.shouldStart(psAlreadyInstalled: false, neverChoseStore: false, test: false, islandOff: false), "used before: no guide")
-check(!SetupIslandCore.shouldStart(psAlreadyInstalled: false, neverChoseStore: true, test: true, islandOff: false), "test copy: no guide")
-check(!SetupIslandCore.shouldStart(psAlreadyInstalled: false, neverChoseStore: true, test: false, islandOff: true), "island off: no guide")
+check(SetupIslandCore.shouldStart(masterAlreadyInstalled: false, neverChoseStore: true, test: false, islandOff: false), "fresh Mac starts")
+check(!SetupIslandCore.shouldStart(masterAlreadyInstalled: true, neverChoseStore: true, test: false, islandOff: false), "Master already there: no guide")
+check(!SetupIslandCore.shouldStart(masterAlreadyInstalled: false, neverChoseStore: false, test: false, islandOff: false), "used before: no guide")
+check(!SetupIslandCore.shouldStart(masterAlreadyInstalled: false, neverChoseStore: true, test: true, islandOff: false), "test copy: no guide")
+check(!SetupIslandCore.shouldStart(masterAlreadyInstalled: false, neverChoseStore: true, test: false, islandOff: true), "island off: no guide")
 
 var idle = SetupIslandGuide(saved: SetupIslandSaved())
 check(idle.update(SetupIslandFacts(installer: true, page: "welcome"), now: t0).isEmpty, "not active: nothing at all")
@@ -180,17 +180,17 @@ check(SetupIslandSaved.decode(nil) == SetupIslandSaved(), "nothing saved: a clea
 // MARK: words: plain, no dashes, the app's name filled in
 
 for st in SetupIslandStep.allCases {
-  let h = SetupIslandCore.hint(st, app: "PS app", axPane: "Accessibility", audioPane: "Screen & System Audio Recording")
+  let h = SetupIslandCore.hint(st, app: "Master app", axPane: "Accessibility", audioPane: "Screen & System Audio Recording")
   for w in [h.title, h.sub, SetupIslandCore.praise(st)] {
     check(!w.contains("\u{2014}") && !w.contains("\u{2013}") && !w.contains(" - "), "no dashes: \(w)")
     check(!w.contains("{app}"), "name filled in: \(w)")
     check(w.count <= 60, "short: \(w)")
   }
-  check(h.title.count <= 34, "title fits the island: \(h.title)")
+  check(h.title.count <= 35, "title fits the island: \(h.title)")
 }
-check(SetupIslandCore.hint(.signIn, app: "PS app", axPane: "", audioPane: "").title == "Sign in or create an account", "The developer's words for sign in")
+check(SetupIslandCore.hint(.signIn, app: "Master app", axPane: "", audioPane: "").title == "Sign in or create an account", "The developer's words for sign in")
 check(SetupIslandCore.hint(.install, app: "My List", axPane: "", audioPane: "").sub.contains("My List"), "the chosen name")
-check(SetupIslandCore.loadLabel(.database, app: "PS app") == "Loading database", "Loading database")
+check(SetupIslandCore.loadLabel(.database, app: "Master app") == "Loading database", "Loading database")
 
 // MARK: loading: no flash, readable, never stuck
 
@@ -213,7 +213,7 @@ st = l.state(now: at(1.9))
 check(st.label == "Loading database" && (st.recheck ?? 0) > 0, "stays a moment to be read")
 st = l.state(now: at(1.5 + SetupIslandLoading.minShow + 0.1))
 check(st.label == nil && st.recheck == nil, "then morphs back")
-l.begin("x", "Starting PS app", now: at(10))
+l.begin("x", "Starting Master app", now: at(10))
 check(l.state(now: at(11)).label != nil, "showing")
 check(l.state(now: at(10 + SetupIslandLoading.maxShow + 1)).label == nil || l.state(now: at(10 + SetupIslandLoading.maxShow + 2)).label == nil, "a load nobody ended stops showing")
 

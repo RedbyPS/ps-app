@@ -1,7 +1,7 @@
 // The Add task button, the round + beside the headline (V1.34, the developer 5 Nov 2026): a new default colour that stands out,
 // any colour from Settings (presets or your own), and a small animation when it is clicked ("like a little three
 // sixty when you click on it to add a task"), chosen in Settings too. settings.tmAddColor (a #rrggbb, unset = the
-// default) and settings.tmAddAnim, synced like every setting, cleaned here on read and in ps.ts cleanLooks on save.
+// default) and settings.tmAddAnim, synced like every setting, cleaned here on read and in master.ts cleanLooks on save.
 import type { Settings } from "./model";
 import { contrast, p1Color } from "./prio.ts";
 

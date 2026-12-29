@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** PS 1.80: the Stay signed in keys read while the page loads are handed over once, only while fresh and still allowed. */
+/** Master 1.80: the Stay signed in keys read while the page loads are handed over once, only while fresh and still allowed. */
 class StartAheadTest {
     private var t = 1_000L
     private fun box() = Handoff<String>(30_000L) { t }

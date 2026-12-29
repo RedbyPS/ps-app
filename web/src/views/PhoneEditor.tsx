@@ -7,7 +7,7 @@
 // has, all the different appearance options."
 //
 // - The phone button sits top left in the overview (never under the Dynamic Island, core/phonedevices.ts). It opens
-//   the phone that opened PS (one), a small picker (several), or asks GrapheneOS or iPhone (none known yet).
+//   the phone that opened Master (one), a small picker (several), or asks GrapheneOS or iPhone (none known yet).
 // - The overview turns into that phone: its real shape, its pages side by side with the one being edited in the
 //   middle, a + past each end for a new page of panels. Each page shows what the phone shows, with your real data
 //   (the panels are the very elements the list draws, gos/PhonePages.tsx PanelTileBody).
@@ -31,6 +31,7 @@ import {
   phoneName, removeTile, renamePage, resizeTile, rowsUsed, samePhoneLayout, setLook, setNavAlign, setNavEdge, setNavItems, tileLabel,
   tileToPage, toggleNav, type NavAlign, type PhoneKind, type PhoneLayout, type PhonePage, type Tile,
 } from "../core/phonelayout";
+import { wordOf } from "../core/designs";
 import { PHONE_BTN, clearTop, phoneButtonSpot, phoneChoice, phoneLabel, phoneScreen, type PhoneDev } from "../core/phonedevices";
 import { islandBox, onIsland } from "../ui/islandspot";
 import { BG_DESIGNS } from "../core/prio";
@@ -47,6 +48,10 @@ import { rowPos, type Row } from "../core/phonepan";
 import { usePhonePan, type PanApi } from "./usePhonePan";
 import { dragDelta, dragSig, endKind, frameQueue, ghostFor, samePointer } from "../core/tiledrag";
 import { carriedEl, carry, carryNav, release, releaseNav, settle } from "./tiledrive";
+import { useNewEdit } from "../editway";
+import { BackPic, EW } from "./EditNew";
+import { cleanLinkDev } from "../core/linkhealth";
+import { dayDone } from "../master/mac/daydone";
 import "./phoneeditor.css";
 
 // ---------- Esc: the innermost open thing closes first (registered before the overview's own Esc, so it goes first) ----------
@@ -124,6 +129,7 @@ export function PhoneMount({ live, leaving, red, onDone }: { live: boolean; leav
     if (key !== devsKeep.current.key) devsKeep.current = { key, list };
     return devsKeep.current.list;
   }, [s]);
+  const neo0 = useNewEdit();
   const [open, setOpen] = useState<Open | null>(null);
   const [stage, setStage] = useState<Stage>("mac");
   const [asking, setAsking] = useState(false);
@@ -142,11 +148,20 @@ export function PhoneMount({ live, leaving, red, onDone }: { live: boolean; leav
   useEffect(() => { if (leaving) setLinking(null); }, [leaving]);
   // V1.57: once the phone is fully up, the Mac's pages behind it (shrunk into the icon) are not drawn at all; they are
   // back before the switch to the Mac starts.
-  useEffect(() => { document.documentElement.classList.toggle("pe-mac-gone", stage === "phone" && !leaving); }, [stage, leaving]);
-  // A kind no phone of which has opened PS yet: how to link one first (the developer), with a way to design it anyway.
+  useEffect(() => { document.documentElement.classList.toggle("pe-mac-gone", stage === "phone" && !leaving && !neo0); }, [stage, leaving, neo0]);
+  // A kind no phone of which has opened Master yet: how to link one first (the developer), with a way to design it anyway.
   const choose = (k: PhoneKind, d: PhoneDev | null) => { if (d) { toPhone({ phone: k, dev: d }); return; } phoneSfx.click(); setAsking(false); setLinking(k); };
+  // The new Edit screen: the page turns round once, and its back is the phone (editnew.css html.en-turned).
+  const turn = (on: boolean) => { const h = document.documentElement; h.classList.toggle("en-turn", on); h.classList.toggle("en-turnback", !on); h.classList.toggle("en-turned", on); if (!on) window.setTimeout(() => h.classList.remove("en-turnback"), 400); };
+  useEffect(() => () => { document.documentElement.classList.remove("en-turn", "en-turned", "en-turnback"); }, []);
+  useEffect(() => { if (leaving) document.documentElement.classList.remove("en-turn", "en-turned", "en-turnback"); }, [leaving]);
   const toPhone = (o: Open) => {
     if (stage !== "mac") return;
+    if (newEditNow.current) {
+      timers.current.forEach((t) => window.clearTimeout(t)); timers.current = [];
+      setAsking(false); setLinking(null); phoneSfx.zoomIn(); turn(true); setOpen(o); setStage("toPhone"); later(() => setStage("phone"), 225);
+      return;
+    }
     timers.current.forEach((t) => window.clearTimeout(t)); timers.current = [];
     setAsking(false); setLinking(null);
     phoneSfx.zoomIn();
@@ -157,38 +172,49 @@ export function PhoneMount({ live, leaving, red, onDone }: { live: boolean; leav
   const toMac = () => {
     if (stage !== "phone" && stage !== "toPhone") return;
     timers.current.forEach((t) => window.clearTimeout(t)); timers.current = [];
+    if (newEditNow.current) { phoneSfx.zoomOut(); setStage("toMac"); later(() => turn(false), 225); later(() => { setOpen(null); setStage("mac"); }, 520); return; }
     phoneSfx.zoomOut();
     setStage("toMac");
     later(() => macAway(false), T_BACK);
     later(() => { setOpen(null); setStage("mac"); }, T_DONE);
   };
+  const newEditNow = useRef(false); newEditNow.current = neo0;
   const tap = () => {
     if (stage !== "mac") { toMac(); return; }
     phoneSfx.click();
     const c = phoneChoice(devs);
+    if (newEditNow.current && devs.length) { toPhone({ phone: devs[0].phone, dev: devs[0] }); return; }   // the one used last; the others are in the sheet
     if ("open" in c) { toPhone({ phone: c.open.phone, dev: c.open }); return; }
     setLinking(null);
     setAsking((a) => !a);
   };
-  const phoneUp = stage !== "mac";
+  const phoneUp = stage !== "mac", neo = neo0;
   const shade = (phoneUp || !!linking) && !leaving;
   return (
     <>
       {/* The dark behind both, under the overview (89), so nothing of the screen shows while the Mac pages fly away. */}
-      {createPortal(<div className={`pe-shade${shade ? " on" : ""}${linking && !phoneUp ? " top" : ""}`} aria-hidden="true" onClick={() => setLinking(null)} />, document.body)}
+      {!(neo && !linking) && createPortal(<div className={`pe-shade${shade ? " on" : ""}${linking && !phoneUp ? " top" : ""}`} aria-hidden="true" onClick={() => setLinking(null)} />, document.body)}
       {linking && !phoneUp && live && createPortal(
         <PhoneLinkCard key={linking} phone={linking} devs={devs} onClose={() => { phoneSfx.click(); setLinking(null); }}
           onLinked={(d) => toPhone({ phone: linking, dev: d })} onAnyway={() => toPhone({ phone: linking, dev: null })} />,
         document.body)}
+      {neo && createPortal(
+        <div className={`en-switch${live ? " on" : ""}`} data-now={phoneUp && stage !== "toMac" ? "phone" : "mac"} style={{ top: 14 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-top")) || 0) }} onMouseDown={(e) => e.stopPropagation()}>
+          <div role="group" aria-label={EW.which}>
+            <button type="button" data-to="mac" aria-pressed={!phoneUp || stage === "toMac"} onClick={() => { if (phoneUp) toMac(); else setAsking(false); }}><MacGlyph size={19} />{EW.mac}</button>
+            <button type="button" data-to="phone" aria-pressed={phoneUp && stage !== "toMac"} onClick={() => { if (!phoneUp) tap(); }}><PhoneGlyph size={19} />{EW.phone}</button>
+          </div>
+          <p>{EW.onMac}<b>{phoneUp && stage !== "toMac" && open ? (open.dev ? phoneLabel(open.dev, devs) : phoneName(open.phone)) : EW.thisMac}</b></p>
+        </div>, document.body)}
       {/* The one button: the phone while the Mac shows, the Mac while the phone shows. */}
-      <button type="button" className={`pe-phone-btn${live ? " on" : ""}${asking ? " lit" : ""}${phoneUp ? " mac" : ""}`} style={{ left: spot.left, top: spot.top }} onClick={tap}
+      {!neo && <button type="button" className={`pe-phone-btn${live ? " on" : ""}${asking ? " lit" : ""}${phoneUp ? " mac" : ""}`} style={{ left: spot.left, top: spot.top }} onClick={tap}
         onMouseDown={(e) => e.stopPropagation()} aria-expanded={phoneUp ? undefined : asking}
         title={phoneUp ? "Back to the Mac layout" : "Design your phone's layout"} aria-label={phoneUp ? "Back to the Mac layout" : "Design your phone's layout"}>
         <span className="pe-face pe-face-phone"><PhoneGlyph size={30} /></span>
         <span className="pe-face pe-face-mac"><MacGlyph size={28} /></span>
-      </button>
+      </button>}
       {!phoneUp && asking && live && (
-        <div className="pe-pick" style={{ left: spot.left, top: spot.top + PHONE_BTN + 10 }} role="menu" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="pe-pick" style={{ left: spot.left, top: spot.top + PHONE_BTN + (neo ? 48 : 10) }} role="menu" onMouseDown={(e) => e.stopPropagation()}>
           {devs.length > 1 && <>
             <p className="pe-pick-q">Which phone?</p>
             {devs.map((d) => (
@@ -205,7 +231,7 @@ export function PhoneMount({ live, leaving, red, onDone }: { live: boolean; leav
               </button>
             ))}
           </div>
-          {!devs.length && <p className="pe-pick-n">No phone has opened Vogel on this account yet. Pick one and Vogel shows you how to link it.</p>}
+          {!devs.length && <p className="pe-pick-n">No phone has opened Master on this account yet. Pick one and Master shows you how to link it.</p>}
         </div>
       )}
       {open && createPortal(
@@ -305,13 +331,16 @@ function PhoneEditor({ phone, dev, devs, red, leaving, stage, onBack, onDone, on
 
   // ---------- geometry: the phone at its real shape, scaled to fit, the pages beside it ----------
   const vp = useViewport();
+  // What is about the phone follows the phone: its picture, its pages' names and what can be changed there are those of the design IT shows
+  // (core/designs.ts). What is about this screen follows the Mac. A phone that has not said: as this Mac.
+  const neo = useNewEdit(), word = s.status === "unlocked" ? wordOf(settingsData(s).designs, phone) : null, pn = word ? word.v === "new" : neo, safeTop = neo ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-top")) || 0 : 0;
   const island = useIsland();
   const scr = phoneScreen(dev, phone);
   const W = scr.w, H = scr.h;
-  const sheetW = Math.round(Math.max(SHEET_MIN, Math.min(SHEET_MAX, vp.w * 0.22)));
+  const sheetW = pn ? 348 : Math.round(Math.max(SHEET_MIN, Math.min(SHEET_MAX, vp.w * 0.22)));
   const pageW = Math.min(vp.w, document.documentElement.clientWidth || vp.w);   // without a scrollbar, like the sheet's own place
   const area = Math.max(300, pageW - 16 - sheetW - 20);   // the pages' part of the screen: left of the side sheet, 20 px clear of it
-  const top = 104, bottom = vp.h - (gal ? 262 : 100);     // the name pills above, Delete page and the hint below
+  const top = neo ? safeTop + 118 : 104, bottom = vp.h - (gal ? 262 : neo ? 74 : 100);     // the name pills above, Delete page and the hint below
   const k = Math.max(0.22, Math.min(1, (bottom - top) / H, (area * 0.46) / W));
   const ks = k * 0.62;
   const cx = area / 2, cy = (top + bottom) / 2;
@@ -535,7 +564,7 @@ function PhoneEditor({ phone, dev, devs, red, leaving, stage, onBack, onDone, on
   const closeGal = useStable(() => setGal(false));
   const cardTop = (isCur: boolean) => cy - (H * (isCur ? k : ks)) / 2;
   return (
-    <div ref={roomRef} className={`pe-room${live ? " on" : ""}${leaving ? " leaving" : ""}${stage === "toMac" ? " closing" : ""}`} style={{ ["--pe-sheet" as string]: `${sheetW}px`, ["--pe-area" as string]: `${area}px` }}
+    <div ref={roomRef} className={`pe-room${neo ? " neo" : ""}${live ? " on" : ""}${leaving ? " leaving" : ""}${stage === "toMac" ? " closing" : ""}`} style={{ ["--pe-sheet" as string]: `${sheetW}px`, ["--pe-area" as string]: `${area}px` }}
       onMouseDown={(e) => e.stopPropagation()}>
       <div className="pe-dim" aria-hidden="true" onClick={() => { if (gal) { sfx.click(); setGal(false); } else if (sure) setSure(null); }} />
       {/* The stage: grows out of the top left icon, and back into it (the switch between the Mac and the phone). */}
@@ -554,7 +583,7 @@ function PhoneEditor({ phone, dev, devs, red, leaving, stage, onBack, onDone, on
           <div key={id} className={`pe-card${isCur ? " cur" : ""}${tile?.over === id ? " lit" : ""}`} data-pe-page={id}
             style={{ width: W, height: H, transform: `translate(${x - W / 2}px, ${cy - H / 2}px) scale(${sc})`, ["--d" as string]: Math.abs(d), ["--inv" as string]: 1 / sc }}
             onClick={isCur ? undefined : () => { pan.settle(); goTo(id, "click"); }}>
-            <PhoneScreen layout={layout} page={p} phone={phone} W={W} H={H} red={red} edit={isCur ? editProps : null} />
+            {pn ? <NewPhoneScreen layout={layout} page={p} W={W} red={red} edit={isCur ? editProps : null} /> : <PhoneScreen layout={layout} page={p} phone={phone} W={W} H={H} red={red} edit={isCur ? editProps : null} />}
             {!isCur && <span className="pe-card-hit" aria-hidden="true" />}
           </div>
         );
@@ -576,7 +605,7 @@ function PhoneEditor({ phone, dev, devs, red, leaving, stage, onBack, onDone, on
         const isCur = id === page.id;
         const d = i - shown.indexOf(page.id);
         const x = cx + posOf(isCur ? 0 : d) + (pill?.id === id ? pill.dx : 0);
-        const name = pageName(p);
+        const name = pn ? newName(p) : pageName(p);
         return (
           <div key={id} className={`pe-pill${isCur ? " cur" : ""}${pill?.id === id ? " lifting" : ""}`} style={{ transform: `translate(calc(${x}px - 50%), ${cardTop(isCur) - 34}px)` }}
             onPointerDown={(e) => { if (e.button !== 0 || (e.target as Element).closest("button, input")) return; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); setPill({ id, sx: e.clientX, dx: 0 }); }}
@@ -596,7 +625,7 @@ function PhoneEditor({ phone, dev, devs, red, leaving, stage, onBack, onDone, on
         );
       })}
       {/* V1.57 Delete page, under the page being edited (the developer: "add a delete page button on the bottom"). */}
-      {!gal && (
+      {!gal && (!neo || page.kind === "panels") && (
         <div className="pe-del-at" style={{ transform: `translate(${cx}px, ${cy + (H * k) / 2 + 14}px)` }}>
           <DeletePage layout={layout} page={page} name={pageName(page)} asking={sure === page.id}
             onAsk={(o) => { sfx.click(); setSure(o ? page.id : null); }} onDelete={() => delPage(page.id)} onWhy={() => sfx.click()} />
@@ -607,13 +636,14 @@ function PhoneEditor({ phone, dev, devs, red, leaving, stage, onBack, onDone, on
       </div>
       </div>
       {/* Top left is the Mac icon (PhoneMount's button). Top right: Add panel and Done. */}
-      <div className="pe-top" style={{ top: rightTop }}>
+      <div className="pe-top" style={{ top: neo ? 14 + safeTop : rightTop }}>
         <PhoneLooks layout={layout} red={red} variant="mac" sound={macLookSound} apply={(l) => change(l, true)} />{/* V1.56 Saved looks and Reset (views/PhoneLooks.tsx) */}
         <button type="button" className={`ed-btn pe-add${gal ? " on" : ""}`} aria-expanded={gal} onClick={() => { sfx.click(); setGal(!gal); }}><span className="ed-plus" aria-hidden="true">+</span>Add panel</button>
         <button type="button" className="ed-btn ed-done" onClick={() => { sfx.click(); onDone(); }}>Done</button>
       </div>
 
-      <Sheet layout={layout} page={page} phone={phone} dev={dev} devs={devs} red={red} change={change} onSwitch={switchPhone} />
+      {pn ? <NewSheet layout={layout} page={page} phone={phone} dev={dev} devs={devs} red={red} change={change} onSwitch={switchPhone} top={neo ? safeTop + 82 : 72} />
+        : <Sheet layout={layout} page={page} phone={phone} dev={dev} devs={devs} red={red} change={change} onSwitch={switchPhone} />}
       <p className="pe-hint" aria-live="polite">{page.kind === "panels"
         ? "Drag a panel to move it, or onto a page beside. The corner sizes it. Drag the background, scroll, or rest at an edge to slide between pages."
         : "This page is the phone's own. Add panel makes a page of panels beside it. Drag the background, scroll, or rest at an edge to slide between pages."}</p>
@@ -797,7 +827,7 @@ export const Sheet = memo(function Sheet({ layout, page, phone, dev, devs, red, 
         <LookPick label="Background" value={layout.bg ?? null} same="As set in Settings" options={bgOptions()} onPick={(v) => change(setLook(layout, null, "bg", v, at()), true)} />
         <LookPick label="Look" value={layout.look ?? null} same="As set in Settings" options={offeredLooks().map((l) => [l.id, l.label] as [string, string])} onPick={(v) => change(setLook(layout, null, "look", v, at()), true)} />
       </div>
-      <p className="pe-note">Changes reach the phone when it next syncs, at once while Vogel is open on it.</p>
+      <p className="pe-note">Changes reach the phone when it next syncs, at once while Master is open on it.</p>
     </aside>
   );
 });
@@ -863,6 +893,67 @@ export const PhoneGallery = memo(function PhoneGallery({ layout, page, red, onAd
     </div>
   );
 });
+
+// ---------- the new phone design in the new Edit screen (24 Dec 2026) ----------
+// Its bar has five fixed buttons, so nothing here moves it or changes them (a layout saved before keeps what it says, for an older app). What can
+// be changed on that phone: the background and the look, of a page or of all; which shortcuts come first under More; and pages of panels.
+const newName = (p: PhonePage) => (p.kind === "panels" ? p.name || "Page" : p.kind === "list" ? EW.today : p.kind === "plan" ? EW.meetings : EW.inbox);
+const NewPhoneScreen = memo(function NewPhoneScreen({ layout, page, W, red, edit }: { layout: PhoneLayout; page: PhonePage; W: number; red: boolean; edit: EditProps | null }) {
+  const lk = lookOf(layout, page.id), ownBg = useVaultPick(phoneOwnBgOf), s = useVault(); void red;
+  const list = page.kind === "list" && s.status === "unlocked" ? todos(s).filter((d) => !d.data.done).sort((a, b) => Number(!!b.data.p1) - Number(!!a.data.p1)).slice(0, 10) : [], n = page.kind === "list" ? dayDone(s) : { done: 0, all: 0 };
+  const st = s.status === "unlocked" ? settingsData(s) : null, head = st?.tmHeadline && st.tmHeadline !== "Mission agenda" ? st.tmHeadline : EW.today, at = page.kind === "plan" ? 1 : page.kind === "inbox" ? 3 : page.kind === "list" ? 0 : 4;
+  const bar: [string, string | null][] = [[EW.today, "M10 6.5h9.5M10 12h9.5M10 17.5h9.5M4 6.6l1.2 1.2 2.1-2.4M4 12.1l1.2 1.2 2.1-2.4M4 17.6l1.2 1.2 2.1-2.4"], [EW.meetings, "M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8.5 3v3.4M15.5 3v3.4"], ["", null], [EW.inbox, "M4 13.5l2.2-7.2a1.5 1.5 0 0 1 1.4-1h8.8a1.5 1.5 0 0 1 1.4 1L20 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18zM4 13.5h4.5l1.2 2h4.6l1.2-2H20"], [EW.more, "M6 12a1 1 0 1 0-2 0 1 1 0 0 0 2 0zM13 12a1 1 0 1 0-2 0 1 1 0 0 0 2 0zM20 12a1 1 0 1 0-2 0 1 1 0 0 0 2 0z"]];
+  return (
+    <div className="pe-screen neo" style={{ background: "#140405" }}>
+      <BackPic v={lk.bg ?? ownBg} />
+      <div className="en-ph">
+        {page.kind === "list" && <><h3>{head}</h3><p>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <div className="en-ph-day"><span /><span>{n.done} of {n.all} done</span></div><div className="en-ph-line"><i style={{ width: `${n.all ? Math.round(100 * n.done / n.all) : 0}%` }} /></div>
+          <div className="en-ph-rows">{list.map((d) => <div key={d.id}><i />{d.data.title}</div>)}</div></>}
+        {(page.kind === "plan" || page.kind === "inbox") && <><h3>{newName(page)}</h3><div className="en-ph-in">{(page.kind === "plan" ? ["meetings"] : [...(mailAllowed() ? ["mail"] : []), "meetnotes", "leftovers", "overdue"]).map((x) => <div key={x} className="pe-panel"><StillPanel id={x} width /></div>)}</div></>}
+        {page.kind === "panels" && <div className="en-ph-in"><Grid tiles={page.tiles ?? []} W={W} edit={edit} /></div>}
+        <div className="en-ph-bar">{bar.map(([t, d], i) => (d ? <span key={i} className={i === at ? "on" : ""}><svg {...sv} width={25} height={25}><path d={d} /></svg>{t}</span> : <span key={i}><b><svg {...sv} width={28} height={28} strokeWidth={2.6}><path d="M12 5v14M5 12h14" /></svg></b></span>))}</div>
+      </div>
+      {lk.look && <span className="pe-look-chip">{EW.pageLook}: {lookName(lk.look)}</span>}
+    </div>
+  );
+});
+/** When this phone last spoke to the account: its own beat, or the finer one of the link between the devices. */
+function lastWord(s: Snapshot, dev: PhoneDev | null): number {
+  let t = dev ? Date.parse(dev.seen) : 0;
+  if (s.status === "unlocked" && dev) for (const d of s.docs.values()) if ((d.kind as string) === "linkdev") { const l = cleanLinkDev(d.data); if (l?.kind === "phone" && l.name === dev.name) t = Math.max(t, Date.parse(l.seen) || 0); }
+  return t;
+}
+function NewSheet({ layout, page, phone, dev, devs, red, change, onSwitch, top }: {
+  layout: PhoneLayout; page: PhonePage; phone: PhoneKind; dev: PhoneDev | null; devs: PhoneDev[]; red: boolean; change: (l: PhoneLayout, now?: boolean) => void; onSwitch: (o: Open) => void; top: number;
+}) {
+  const s = useVault(), [all, setAll] = useState(true), name = dev ? dev.name || phoneName(phone) : phoneName(phone), seen = lastWord(s, dev), saved = Date.parse(layout.at) || 0;
+  const target = all ? null : page.id, bg = (all ? layout.bg : page.bg) ?? null, look = (all ? layout.look : page.look) ?? null;
+  const say = !dev ? EW.noPhone : !saved ? EW.noChange(name) : seen >= saved ? EW.hasIt(name) : Date.now() - seen < 6 * 60_000 ? EW.inMoment(name) : EW.getsIt(name);
+  const FIXED = new Set(["plan", "list", "inbox", "settings"]), short = layout.nav.items.filter((i) => !FIXED.has(i) && !i.startsWith("page:")), rest = navChoices(layout, red).filter((c) => !c.on && !FIXED.has(c.id) && !c.id.startsWith("page:"));
+  const up = (id: string) => { const l = [...layout.nav.items], i = l.indexOf(id), before = l.slice(0, i).filter((x) => !FIXED.has(x) && !x.startsWith("page:")), j = l.indexOf(before[before.length - 1] ?? ""); if (j < 0) return; [l[i], l[j]] = [l[j], l[i]]; sfx.click(); change(setNavItems(layout, l, red, at()), true); };
+  const others = devs.filter((d) => d.dev !== dev?.dev);
+  return (
+    <aside className="en-sheet" style={{ top }} onMouseDown={(e) => e.stopPropagation()}>
+      <h4>{dev ? phoneLabel(dev, devs) : phoneName(phone)}</h4><p role="status">{say}</p>
+      {(others.length > 0 || !dev) && <div className="en-phones" role="group" aria-label={EW.other}>{others.map((d) => <button key={d.dev} type="button" onClick={() => onSwitch({ phone: d.phone, dev: d })}>{phoneLabel(d, devs)}</button>)}{(["gos", "ios"] as const).filter((x) => x !== phone && !devs.some((d) => d.phone === x)).map((x) => <button key={x} type="button" onClick={() => onSwitch({ phone: x, dev: null })}>{phoneName(x)}</button>)}</div>}
+      <h4>{EW.back}</h4>
+      <div className="en-seg" role="group" aria-label={EW.back}>{([[true, EW.allPages], [false, newName(page)]] as const).map(([v, t]) => <button key={t} type="button" aria-pressed={all === v} onClick={() => { sfx.click(); setAll(v); }}>{t}</button>)}</div>
+      <div className="en-pb">
+        <button type="button" className={bg ? "" : "on"} onClick={() => { sfx.click(); change(setLook(layout, target, "bg", null, at()), true); }}><span><BackPic v={all ? null : layout.bg ?? null} /></span>{all ? EW.asPhone : EW.allPages}</button>
+        {bgOptions().map(([v, t]) => <button key={v} type="button" className={bg === v ? "on" : ""} onClick={() => { sfx.click(); change(setLook(layout, target, "bg", v, at()), true); }}><span><BackPic v={v} /></span>{t}</button>)}
+      </div>
+      <h4>{EW.pageLook}</h4>
+      <select value={look ?? ""} aria-label={EW.pageLook} onChange={(e) => { sfx.click(); change(setLook(layout, target, "look", e.target.value || null, at()), true); }}><option value="">{all ? EW.asPhone : EW.allPages}</option>{offeredLooks().map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
+      <h4>{EW.shortcuts}</h4><p>{EW.shortLine}</p>
+      <div className="en-sc">
+        {short.map((id, i) => <span key={id}><label><input type="checkbox" checked onChange={() => { sfx.click(); change(toggleNav(layout, id, red, at()), true); }} />{newNav(layout, id)}</label><button type="button" disabled={!i} aria-label={`${EW.up}: ${newNav(layout, id)}`} title={EW.up} onClick={() => up(id)}><svg {...sv} width={17} height={17}><path d="M12 19V6M6 11.5L12 5.5l6 6" /></svg></button></span>)}
+        {rest.map((c) => <span key={c.id}><label><input type="checkbox" checked={false} onChange={() => { sfx.click(); change(toggleNav(layout, c.id, red, at()), true); }} />{newNav(layout, c.id)}</label></span>)}
+      </div>
+    </aside>
+  );
+}
+const newNav = (l: PhoneLayout, id: string) => (id === "clients" ? "Clients" : navLabel(l, id));
 
 // ---------- icons ----------
 const sv = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };

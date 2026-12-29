@@ -98,7 +98,7 @@ ok("two copies of one app are two rows", twoCopies.isEmpty)
 
 // End task rules
 func facts(_ pid: Int32, uid: UInt32 = me, path: String?, bundle: String? = nil, name: String = "x", top: Int32? = nil) -> ActivityCore.EndFacts {
-  ActivityCore.EndFacts(pid: pid, uid: uid, myUid: me, myPid: 900, path: path, bundle: bundle, name: name, groupTop: top, psBundlePath: "/Applications/PS.app", psBundleId: "com.cincee.ps")
+  ActivityCore.EndFacts(pid: pid, uid: uid, myUid: me, myPid: 900, path: path, bundle: bundle, name: name, groupTop: top, masterBundlePath: "/Applications/PS.app", masterBundleId: "com.cincee.ps")
 }
 ok("the same start time after a trip through JSON is the same process", ActivityCore.sameStart(1_763_350_000_123.456, 1_763_350_000_123.4561))
 ok("a different start time is another process", !ActivityCore.sameStart(1_763_350_000_123.0, 1_763_350_000_124.0))
@@ -106,10 +106,10 @@ ok("a missing start time never matches", !ActivityCore.sameStart(5, 0) && !Activ
 ok("an ordinary app can be ended", ActivityCore.canEnd(facts(10, path: "/Applications/Sample Browser.app/Contents/MacOS/Sample Browser", bundle: "com.example.browser")))
 ok("an app's helper can be ended", ActivityCore.canEnd(facts(11, path: "/Applications/Sample Browser.app/Contents/Frameworks/H.app/Contents/MacOS/H", top: 10)))
 ok("a background program of the person's own can be ended", ActivityCore.canEnd(facts(40, path: "/opt/sample/bin/syncagent")))
-ok("never PS itself", !ActivityCore.canEnd(facts(900, path: "/Applications/PS.app/Contents/MacOS/PS", bundle: "com.cincee.ps")))
-ok("never a helper inside PS's bundle", !ActivityCore.canEnd(facts(901, path: "/Applications/PS.app/Contents/Library/Helpers/ps-helper")))
-ok("never a test copy of PS (its bundle id)", !ActivityCore.canEnd(facts(902, path: "/tmp/other/PS.app/Contents/MacOS/PS", bundle: "com.cincee.ps.selftest")))
-ok("never anything that folds under PS (its web pages)", !ActivityCore.canEnd(facts(903, path: "/opt/x/web", top: 900)))
+ok("never Master itself", !ActivityCore.canEnd(facts(900, path: "/Applications/PS.app/Contents/MacOS/PS", bundle: "com.cincee.ps")))
+ok("never a helper inside Master's bundle", !ActivityCore.canEnd(facts(901, path: "/Applications/PS.app/Contents/Library/Helpers/master-helper")))
+ok("never a test copy of Master (its bundle id)", !ActivityCore.canEnd(facts(902, path: "/tmp/other/PS.app/Contents/MacOS/PS", bundle: "com.cincee.ps.selftest")))
+ok("never anything that folds under Master (its web pages)", !ActivityCore.canEnd(facts(903, path: "/opt/x/web", top: 900)))
 ok("never another user's process", !ActivityCore.canEnd(facts(30, uid: 0, path: "/opt/rootd")))
 ok("never pid 0 or 1", !ActivityCore.canEnd(facts(1, path: "/sbin/launchd")) && !ActivityCore.canEnd(facts(0, path: "/x")))
 ok("never macOS's own (Finder, Dock)", !ActivityCore.canEnd(facts(60, path: "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder", bundle: "com.apple.finder")))
@@ -117,7 +117,7 @@ ok("never a system program", !ActivityCore.canEnd(facts(61, path: "/usr/libexec/
 ok("an Apple app in /Applications can be ended", ActivityCore.canEnd(facts(63, path: "/Applications/Pages.app/Contents/MacOS/Pages", bundle: "com.apple.iWork.Pages")))
 ok("a process whose path macOS hides is not ended", !ActivityCore.canEnd(facts(64, path: nil)))
 ok("never 1Password or Signal", !ActivityCore.canEnd(facts(20, path: "/Applications/1Password.app/Contents/MacOS/1Password")) && !ActivityCore.canEnd(facts(24, path: "/opt/s", name: "Signal")))
-ok("a PS lookalike name elsewhere is fine", ActivityCore.canEnd(facts(65, path: "/Applications/PS Remote.app/Contents/MacOS/PS Remote", bundle: "com.example.psremote")))
+ok("a Master lookalike name elsewhere is fine", ActivityCore.canEnd(facts(65, path: "/Applications/Master Remote.app/Contents/MacOS/PS Remote", bundle: "com.example.masterremote")))
 ok("the two steps", ActivityCore.endStep("quit") == .quit && ActivityCore.endStep("force") == .force && ActivityCore.endStep("kill") == nil && ActivityCore.endStep(nil) == nil)
 
 // speeds

@@ -12,9 +12,9 @@ import javax.crypto.spec.SecretKeySpec
  * piece took seconds, the player starved and the background never played. The 2 Nov 2026 freeze log shows
  * five WebView threads waiting in keystore2 on video pieces. Now:
  *  - one random 256 bit video key per phone, sealed by the Keystore device key in bg.key (ONE Keystore
- *    call per PS start), pieces sealed with it in software (AES-256-GCM, a fresh 12 byte IV each, the
+ *    call per Master start), pieces sealed with it in software (AES-256-GCM, a fresh 12 byte IV each, the
  *    video id and piece number as AAD so a piece cannot be moved to another place). The files on disk are
- *    still ciphertext; the key is in PS's memory only while PS runs, like the vault key in the page.
+ *    still ciphertext; the key is in Master's memory only while Master runs, like the vault key in the page.
  *  - the player gets byte ranges (206), so an mp4 whose index is at the end (a phone camera file) still
  *    plays, and a loop or a seek never reads the whole video again.
  * Plain JVM code (no Android classes), so the unit tests run it as is.

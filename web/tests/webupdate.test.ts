@@ -46,10 +46,10 @@ ok("the page never reloads itself: location.reload only behind a click", () => {
   assert.ok(/onClick=\{\(\) => void reloadNow\(\)\}/.test(note) && /const go = \(\) => \{ if \(busy\) return; setBusy\(true\); void reloadNow\(\)\.then\(\(left\) => \{ if \(!left\) setBusy\(false\); \}\); \}/.test(note));
   // Capture closeout: an edit that did not reach this device's disk stops the reload, with the existing words.
   assert.ok(/if \(!\(await saveBeforeLeaving\(window\)\)\) \{ toast\("Could not save\. Try again\."\); return false; \}/.test(note));
-  // App.tsx: the only reload is PS's own (a build already installed on the Mac), never the website.
+  // App.tsx: the only reload is Master's own (a build already installed on the Mac), never the website.
   const reloads = app.split("\n").filter((l) => /location\.reload\(/.test(l));
   assert.equal(reloads.length, 1);
-  assert.ok(/PS && psUpdateReady\(\)/.test(reloads[0]));
+  assert.ok(/MASTER_MAC && masterUpdateReady\(\)/.test(reloads[0]));
 });
 ok("the page looks every 5 minutes and backs off 5, 10, 20, 30 after failed looks (V1.54)", () => {
   const min = 60_000;

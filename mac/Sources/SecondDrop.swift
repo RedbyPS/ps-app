@@ -11,8 +11,8 @@ import WebKit
 //   only says what is under the pointer (window.__psSecondDrag), so it can highlight that place.
 // - The outbox: every dropped item is staged here first (an APFS clone of a file, a folder packed by ditto with
 //   its names, dates, permissions and resource forks), with its SHA-256, so a transfer survives sleep, a lost
-//   connection or a restart of PS. The main page reads it 4 MB at a time (second:read) and streams it up.
-// - Drag out: a file in the other Mac's list drags to Finder as a file promise; PS asks the other Mac for it and
+//   connection or a restart of Master. The main page reads it 4 MB at a time (second:read) and streams it up.
+// - Drag out: a file in the other Mac's list drags to Finder as a file promise; Master asks the other Mac for it and
 //   writes it where the developer dropped it, with Finder's own progress on it.
 // - Landing a packed folder: SecondZip checks every name in it first (no "..", no absolute paths, nothing written
 //   through a link it carries), then ditto unpacks it. The outbox and SecondZip live in SecondFiles.swift.
@@ -20,7 +20,7 @@ import WebKit
 
 // MARK: what a drag carries
 
-/// The parts of a drag PS can send, read from the pasteboard while the drop happens (the pasteboard is not
+/// The parts of a drag Master can send, read from the pasteboard while the drop happens (the pasteboard is not
 /// kept): file URLs, file promises (Mail, Photos, the screenshot thumbnail, some browsers), a picture's bytes,
 /// a web link with its title, plain text.
 struct SecondDragLoad {
@@ -35,7 +35,7 @@ struct SecondDragLoad {
   static let types: [NSPasteboard.PasteboardType] = [.fileURL, .URL, .png, .tiff, .string, NSPasteboard.PasteboardType(UTType.image.identifier)]
     + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
 
-  /// Whether a drag has anything PS can send (cheap: types only).
+  /// Whether a drag has anything Master can send (cheap: types only).
   static func can(_ pb: NSPasteboard) -> Bool { pb.availableType(from: types) != nil }
 
   static func read(_ pb: NSPasteboard) -> SecondDragLoad {
@@ -71,7 +71,7 @@ struct SecondDragLoad {
 
 /// The window's and the Tab list's web views call these from their NSDraggingDestination methods. The page says
 /// what is under the pointer (`window.__psSecondDrag.over(x, y)`, null outside a Second Computer drop place);
-/// only then does PS take the drop itself, and anything else goes to the page as before.
+/// only then does Master take the drop itself, and anything else goes to the page as before.
 final class SecondDropZone {
   private weak var view: WKWebView?
   private var ok = false
@@ -79,7 +79,7 @@ final class SecondDropZone {
   private var lastPoint = CGPoint(x: -1, y: -1)
   /// The drop: what it carried and the page's target there.
   var onDrop: (SecondDragLoad, [String: Any]) -> Void = { l, t in Second.shared.dropped(l, target: t) }
-  /// V1.47: whether the Second Computer places take drops here (the developer's PS); the alarm playlist always does.
+  /// V1.47: whether the Second Computer places take drops here (the developer's Master); the alarm playlist always does.
   var allowSecond: () -> Bool = { true }
   /// A target this web view takes: the alarm playlist, or a Second place when those are allowed.
   private func takes(_ t: Any?) -> Bool {
@@ -116,7 +116,7 @@ final class SecondDropZone {
 
   var taking: Bool { ok }
 
-  /// True: PS took the drop (the page never sees it). The pasteboard is read now; the target is asked once more.
+  /// True: Master took the drop (the page never sees it). The pasteboard is read now; the target is asked once more.
   func perform(_ info: NSDraggingInfo) -> Bool {
     guard ok, let v = view, let p = point(info) else { return false }
     ok = false
@@ -155,7 +155,7 @@ final class SecondDropZone {
 
 // MARK: drag out, to Finder
 
-/// A file of the other Mac's shared folder dragged out of the window: a file promise Finder fulfils by asking PS.
+/// A file of the other Mac's shared folder dragged out of the window: a file promise Finder fulfils by asking Master.
 /// A file of THIS Mac's shared folder drags as the file itself.
 final class SecondDragOut: NSObject, NSDraggingSource, NSFilePromiseProviderDelegate {
   static let shared = SecondDragOut()
@@ -187,7 +187,7 @@ final class SecondDragOut: NSObject, NSDraggingSource, NSFilePromiseProviderDele
     let at = v.convert(event.locationInWindow, from: nil)
     di.setDraggingFrame(NSRect(x: at.x - 24, y: at.y - 24, width: 48, height: 48), contents: icon)
     v.beginDraggingSession(with: [di], event: event, source: self)
-    psLog("PS second: a file is being dragged out of the Second Computer window")
+    masterLog("Master second: a file is being dragged out of the Second Computer window")
   }
 
   func draggingSession(_ s: NSDraggingSession, sourceOperationMaskFor c: NSDraggingContext) -> NSDragOperation { c == .outsideApplication ? .copy : [] }
@@ -202,14 +202,14 @@ final class SecondDragOut: NSObject, NSDraggingSource, NSFilePromiseProviderDele
     DispatchQueue.main.async { Second.shared.fetchTo(item, dest: url, done: completionHandler) }
   }
 
-  static func err(_ s: String) -> NSError { NSError(domain: "PS.Second", code: 1, userInfo: [NSLocalizedDescriptionKey: s]) }
+  static func err(_ s: String) -> NSError { NSError(domain: "Master.Second", code: 1, userInfo: [NSLocalizedDescriptionKey: s]) }
 }
 
 // MARK: the web views
 
 /// A web view that may show a Second Computer drop place (the window, the Tab list). Until `takeSecondDrops()` it
 /// behaves exactly as a plain WKWebView.
-/// V1.47 Soundboard (Soundboard.swift): after `takeSoundboardDrops()` (the Tab list, everyone's PS), files and folders
+/// V1.47 Soundboard (Soundboard.swift): after `takeSoundboardDrops()` (the Tab list, everyone's Master), files and folders
 /// dragged over it while its page says the Soundboard is open (`sb:open`) are the Soundboard's: the page never sees that
 /// drag (only `drag` on and off) and Second Computer does not get it. With the Soundboard closed, nothing changes.
 class SecondDropWebView: WKWebView {
@@ -231,13 +231,13 @@ class SecondDropWebView: WKWebView {
   private var downAt: NSPoint?
 
   func takeSecondDrops() { secondOk = true; takeDrops() }
-  /// V1.47: audio files dropped on the alarm playlist in Settings (everyone's PS; the Second places only while Second Computer is on).
+  /// V1.47: audio files dropped on the alarm playlist in Settings (everyone's Master; the Second places only while Second Computer is on).
   func takeAlarmDrops() { takeDrops() }
   private var secondOk = false
   private func takeDrops() {
     guard zone == nil else { return }
     let z = SecondDropZone(self)
-    z.allowSecond = { [weak self] in self?.secondOk == true && Second.shared.isOn }   // PS 1.65: only while its switch is on
+    z.allowSecond = { [weak self] in self?.secondOk == true && Second.shared.isOn }   // Master 1.65: only while its switch is on
     zone = z
     registerForDraggedTypes(Array(Set(registeredDraggedTypes + SecondDragLoad.types)))
   }

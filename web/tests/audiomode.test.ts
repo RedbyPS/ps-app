@@ -61,8 +61,8 @@ ok("the Mac's state is checked before the page uses it", () => {
   assert.deepEqual(s!.ins, []);
   assert.equal(s!.mic, "");
 });
-ok("PS 1.65: the old synced lists are still cleaned on the looks path, but no longer sent to the Mac (Audio priority replaced them)", () => {
-  const ps = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+ok("Master 1.65: the old synced lists are still cleaned on the looks path, but no longer sent to the Mac (Audio priority replaced them)", () => {
+  const ps = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   assert.match(ps, /o\.tmAudio = cleanAudio\(p\.tmAudio\)/);
   assert.doesNotMatch(ps, /startAudioMode/);
 });

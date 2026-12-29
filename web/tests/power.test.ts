@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types tests/power.test.ts
 // Minecraft mode's power out stopwatch (src/views/minecraft/power-format.ts): the clock face, lengths in
 // words, what the panel says while out, just back and on, the outage rows, and that only clean values from
-// PS get through. FICTIONAL times, Dubai time zone.
+// Master get through. FICTIONAL times, Dubai time zone.
 process.env.TZ = "Asia/Dubai";
 import assert from "node:assert/strict";
 const P = await import("../src/views/minecraft/power-format.ts");
@@ -68,7 +68,7 @@ ok("just back: Power came back after ..., for 10 minutes", () => {
   assert.equal(P.needsTick(s, NOW + 60_001), false);
 });
 
-ok("an outage that ended while PS was closed says about", () => {
+ok("an outage that ended while Master was closed says about", () => {
   const lo = { start: NOW - 3 * 3600_000, end: NOW - 60_000, approx: true };
   const s = P.cleanPower({ hasBattery: true, onBattery: false, lastOutage: lo, history: [lo] });
   assert.equal(P.powerView(s, NOW).title, "Power came back after about 2 h 59 min");
@@ -96,14 +96,14 @@ ok("outage rows", () => {
   assert.equal(past.span, "23:50 to 00:20");
 });
 
-ok("waiting, outside PS, and no battery", () => {
-  assert.equal(P.powerView(P.EMPTY_POWER, NOW).title, "Waiting for Vogel...");
-  assert.equal(P.powerView(P.EMPTY_POWER, NOW, false).title, "Only in Vogel on the Mac");
+ok("waiting, outside Master, and no battery", () => {
+  assert.equal(P.powerView(P.EMPTY_POWER, NOW).title, "Waiting for Master...");
+  assert.equal(P.powerView(P.EMPTY_POWER, NOW, false).title, "Only in Master on the Mac");
   const d = P.cleanPower({ type: "power:state", known: true, hasBattery: false, onBattery: false });
   assert.equal(P.powerView(d, NOW).mode, "nobattery");
 });
 
-ok("only clean values from PS get through", () => {
+ok("only clean values from Master get through", () => {
   assert.deepEqual(P.cleanPower(null), P.EMPTY_POWER);
   assert.deepEqual(P.cleanPower("power"), P.EMPTY_POWER);
   assert.deepEqual(P.cleanPower({ type: "mixer", onBattery: true }), P.EMPTY_POWER);

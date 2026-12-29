@@ -1,6 +1,6 @@
-// "Update now" for PS GOS (nothing downloads or installs before the developer taps it). The shell checks version.json beside the APK at an unlisted
+// "Update now" for Master GOS (nothing downloads or installs before the developer taps it). The shell checks version.json beside the APK at an unlisted
 // path (cincee.com/client/gos/), downloads it, verifies the SHA-256 from the manifest AND that the
-// APK is signed with PS's own release certificate (pinned in the app), then hands it to the
+// APK is signed with Master's own release certificate (pinned in the app), then hands it to the
 // system installer (one confirm tap). The card only shows what the shell reports.
 import { useEffect, useRef, useState } from "react";
 import { gos, haptic, useGos, type GosUpdate } from "./bridge";
@@ -39,7 +39,7 @@ export function GosUpdateCard() {
   const tickBusy = tickOn && (tk.phase === "spin" || tk.phase === "fail");
   // Repeat taps while it looks do nothing.
   const tickGo = () => { if (tk.phase !== "tick") return; haptic("press"); gosTick.start(u); gos.checkUpdate(); };
-  // "V1.07 · Wisdom": the shared PS version and its keyword, the keyword a little softer.
+  // "V1.07 · Wisdom": the shared Master version and its keyword, the keyword a little softer.
   // V1.58: "V1.59 by Jan · Harmony" for a release that says who made it.
   const named = (v?: string, k?: string, by?: string) => <>{v}{byLine(by) ? ` ${byLine(by)}` : null}{k ? <span className="gos-kw"> · {k}</span> : null}</>;
   // Smooth progress: the bar eases towards the reported value instead of jumping.
@@ -78,13 +78,13 @@ export function GosUpdateCard() {
   const blocks = u.state === "available"
     ? catchUp([...(u.version && u.notes ? [{ version: u.version, keyword: u.keyword ?? "", notes: u.notes.split("\n").map((n) => n.trim()).filter(Boolean), by: u.by }] : []), ...(Array.isArray(u.history) ? u.history : [])], u.current, u.version)
     : [];
-  // PS 1.60: the notes are a full width list under the title (below), the size is the only thing on this line.
+  // Master 1.60: the notes are a full width list under the title (below), the size is the only thing on this line.
   const shape = cardShape(u.state, u.notes, u.size, blocks.length);
   const sub = u.state === "available" ? (shape.size ? `Download size ${shape.size}` : "A new version is ready")
     : u.state === "downloading" ? `${Math.round(shown * 100)}% of ${mb(u.size)}`
-    : u.state === "verifying" ? "SHA-256 and Vogel's own signing certificate"
+    : u.state === "verifying" ? "SHA-256 and Master's own signing certificate"
     : u.state === "ready" ? "GrapheneOS shows one confirm tap"
-    : u.state === "installing" ? "Vogel closes for a moment and comes back updated"
+    : u.state === "installing" ? "Master closes for a moment and comes back updated"
     : u.state === "error" ? (u.error || "Something went wrong. Nothing was installed.")
     : tickOn && tk.phase === "spin" ? "Looking for updates"
     : tickOn && tk.phase === "fail" ? "Could not check"

@@ -1,16 +1,16 @@
 // Add Telegram Bot (V1.47): the part that runs. Rules in core/tgbot.ts, the reading loop in core/tgpoll.ts, the
 // Settings tab in views/TelegramBot.tsx.
 //
-// Where it runs: only inside PS, on the page that holds the vault keys (the Mac's main page, the phone's page), while
-// PS runs, the vault is open and this device has a bot key. The website and the iPhone web app only show the tab.
-// The token: only the native shell has it (Mac: Keychain, pasted into a small PS window, ps-mac TelegramBot.swift;
+// Where it runs: only inside Master, on the page that holds the vault keys (the Mac's main page, the phone's page), while
+// Master runs, the vault is open and this device has a bot key. The website and the iPhone web app only show the tab.
+// The token: only the native shell has it (Mac: Keychain, pasted into a small Master window, ps-mac TelegramBot.swift;
 // phone: sealed with the Android Keystore, ps-gos TgBot.kt). This page asks the shell to call Telegram for it
 // ({type:"tg:call"}), the shell adds the token and makes the request off the main thread through the system's network,
 // and answers {type:"tg:res"} with Telegram's reply. The token never enters this page or a log.
 // What is kept where: the start word and the linked chat in the synced settings (settings.tgBot, never the token);
 // how far it has read and the Undo list on this device (localStorage).
 import { useSyncExternalStore } from "react";
-import { PS, psPost } from "./ps";
+import { MASTER_MAC, masterPost } from "./master";
 import { GOS, gosPost, onShell } from "./gos/bridge";
 import { vaultStore } from "./core/vault";
 import { settingsData } from "./core/select";
@@ -20,7 +20,7 @@ import { TgPoller, type TgApi, type TgReply, type TgState } from "./core/tgpoll"
 import { lowPower } from "./core/lowpower.ts";
 
 export type TgBotInfo = { id: number; username: string; name: string };
-/** What Settings shows. On the Mac the main page sends it to PS, which hands it to the Tab list (psSettings.tgBot). */
+/** What Settings shows. On the Mac the main page sends it to Master, which hands it to the Tab list (psSettings.tgBot). */
 export interface TgView {
   saved: boolean | null;          // a bot key on this device (null: not known yet)
   bot: TgBotInfo | null;
@@ -40,13 +40,13 @@ const subs = new Set<() => void>();
 let lastSent = "";
 function set(p: Partial<TgView>) {
   const next = { ...view, ...p };
-  // Every good long poll says "running" again: only a real change redraws or goes to PS.
+  // Every good long poll says "running" again: only a real change redraws or goes to Master.
   if (JSON.stringify(next) === JSON.stringify(view)) return;
   view = next;
   subs.forEach((f) => f());
   if (where === "mac") {
     const s = JSON.stringify(macStatus());
-    if (s !== lastSent) { lastSent = s; psPost({ type: "tg:status", status: macStatus() }); }
+    if (s !== lastSent) { lastSent = s; masterPost({ type: "tg:status", status: macStatus() }); }
   }
 }
 const macStatus = () => ({ bot: view.bot, state: view.state, problem: view.problem, linkCode: view.linkCode, test: view.test, testText: view.testText });
@@ -58,7 +58,7 @@ export function useTgView(): TgView {
 // ---------- the shell relay ----------
 const pending = new Map<string, { ok: (r: TgReply) => void; no: (e: Error) => void; t: ReturnType<typeof setTimeout> }>();
 let seq = 0;
-const post = (m: object) => (where === "mac" ? psPost(m) : gosPost(m));
+const post = (m: object) => (where === "mac" ? masterPost(m) : gosPost(m));
 const api: TgApi = {
   call(method, params) {
     return new Promise<TgReply>((ok, no) => {
@@ -129,7 +129,7 @@ const wakeTg = () => void reconsider();
 lowPower.subscribe(() => { if (lowPower.asleep("telegram") && poller) stopPoll(); });
 async function reconsider() {
   if (!where || checking) return;
-  // PS 1.65 Low power mode: no polling Telegram while asleep; one look on wake (texted tasks wait at Telegram meanwhile).
+  // Master 1.65 Low power mode: no polling Telegram while asleep; one look on wake (texted tasks wait at Telegram meanwhile).
   if (lowPower.asleep("telegram")) { if (poller) stopPoll(); lowPower.onWake("telegram", wakeTg); return; }
   const want = view.saved === true && vaultOpen() && (prefs().chatId !== null || view.linkCode !== null)
     && view.state !== "badToken" && view.state !== "webhook";
@@ -140,10 +140,10 @@ async function reconsider() {
     if (!view.bot) {
       const me = await api.call("getMe", {}).catch((e: Error) => (/no key/i.test(e.message) ? "nokey" : null));
       if (me === "nokey") { set({ saved: false, state: "noKey" }); return; }
-      if (!me) { set({ state: "offline", problem: "Telegram did not answer. Vogel tries again soon." }); setTimeout(() => void reconsider(), 30_000); return; }
+      if (!me) { set({ state: "offline", problem: "Telegram did not answer. Master tries again soon." }); setTimeout(() => void reconsider(), 30_000); return; }
       if (!me.ok) {
         const bad = me.error_code === 401 || me.error_code === 404;
-        set({ state: bad ? "badToken" : "offline", problem: bad ? "Telegram did not accept this bot key. Paste it again from BotFather." : "Telegram did not answer. Vogel tries again soon." });
+        set({ state: bad ? "badToken" : "offline", problem: bad ? "Telegram did not accept this bot key. Paste it again from BotFather." : "Telegram did not answer. Master tries again soon." });
         if (!bad) setTimeout(() => void reconsider(), 30_000);
         return;
       }
@@ -184,7 +184,7 @@ function endLink() {
   void reconsider();
 }
 
-/** Settings' buttons (on the Mac they come from the Tab list through PS as {type:"tg:op"}). */
+/** Settings' buttons (on the Mac they come from the Tab list through Master as {type:"tg:op"}). */
 export async function tgOp(op: string, m: Record<string, unknown> = {}) {
   if (!where) return;
   if (op === "link") {
@@ -216,7 +216,7 @@ let started = false;
 /** Main page (Mac) or the phone's page, once. */
 export function startTgBot() {
   if (started) return;
-  if (PS) where = "mac"; else if (GOS) where = "phone"; else return;
+  if (MASTER_MAC) where = "mac"; else if (GOS) where = "phone"; else return;
   started = true;
   if (where === "phone") onShell((m) => { tgShellMessage(m as { type?: string }); });
   let last = "";

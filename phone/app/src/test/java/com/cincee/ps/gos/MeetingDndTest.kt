@@ -6,7 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * PS 1.88 Lullaby, Gate 2 round 3 (Astra 3, worker r3dnd): a closed GrapheneOS page must not suppress an allowed meeting
+ * Master 1.88 Lullaby, Gate 2 round 3 (Astra 3, worker r3dnd): a closed GrapheneOS page must not suppress an allowed meeting
  * after the wake time because of the kept Do Not Disturb message. The person's Do Not Disturb stays on (no end) with
  * meetings, phone notifications and sounds let through, and a Night light sleep is open. This phone keeps two things from
  * the page before it closes: the meeting plan (sealed) and the Do Not Disturb message (prefs). Both are exactly what the page
@@ -77,7 +77,7 @@ class MeetingDndTest {
         assertTrue(allowed(p, dnd, s, wake))
     }
 
-    @Test fun `the other PS alerts keep the Night light hold in their own gate, the Do Not Disturb message stays the person's`() {
+    @Test fun `the other Master alerts keep the Night light hold in their own gate, the Do Not Disturb message stays the person's`() {
         val dnd = kept(phoneDnd)
         val s = lull(wake - 3 * hour)
         val later = wake + hour

@@ -16,7 +16,7 @@
 //     their own and try a million keys until the codes match. They have to pick their key before N is known, and N
 //     cannot be changed afterwards (the phone checks it), so their chance is one in a million per fresh QR, and each
 //     try still needs Allow on the Mac.
-//  4. The person compares the codes and presses Allow on the Mac (a PS panel, never a blocking pop-up).
+//  4. The person compares the codes and presses Allow on the Mac (a Master panel, never a blocking pop-up).
 //  5. Mac: seals the sign in (the same derived keys "Remember me" keeps: the account's username or project handle, its
 //     login password and its key encryption key; never the passphrase) with AES-256-GCM under a key from ECDH(Mac,
 //     phone) and HKDF over the whole transcript. Only that phone's private key opens it; a relay that swapped keys
@@ -146,7 +146,7 @@ export function cleanPayload(x: unknown): LinkPayload | null {
 
 /** Mac, after Allow: the sign in, sealed to the phone that claimed the offer. */
 export async function sealForPhone(m: MacSide, phonePub: string, p: LinkPayload): Promise<string> {
-  if (!PUB_RE.test(phonePub) || !cleanPayload(p)) throw new Error("Vogel could not seal the sign in for that phone.");
+  if (!PUB_RE.test(phonePub) || !cleanPayload(p)) throw new Error("Master could not seal the sign in for that phone.");
   const t = transcript(m.offer, phonePub, m.nonce);
   const key = await boxKey(m.priv, phonePub, t, "encrypt");
   const iv = rnd(12);
@@ -157,11 +157,11 @@ export async function sealForPhone(m: MacSide, phonePub: string, p: LinkPayload)
 export async function openOnPhone(ph: PhoneSide, o: Offer, nonce: string, sealed: string): Promise<LinkPayload> {
   if (!(await revealOk(o, nonce))) throw new Error("The Mac's answer does not match its code.");
   const m = /^1\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{40,2000})$/.exec(sealed);
-  if (!m) throw new Error("That is not a Vogel sign in.");
+  if (!m) throw new Error("That is not a Master sign in.");
   const t = transcript(o, ph.pub, nonce);
   const key = await boxKey(ph.priv, o.mac, t, "decrypt");
   const pt = await subtle.decrypt({ name: "AES-GCM", iv: unb64url(m[1]), additionalData: te.encode(t) }, key, unb64url(m[2]));
   const p = cleanPayload(JSON.parse(td.decode(pt)));
-  if (!p) throw new Error("That is not a Vogel sign in.");
+  if (!p) throw new Error("That is not a Master sign in.");
   return p;
 }

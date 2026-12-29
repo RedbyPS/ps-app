@@ -2,7 +2,7 @@
 //   swift release/dmg/make-background.swift release/dmg
 // then: tiffutil -cathidpicheck background.png background-2x.png -out background.tiff (a name with "@" in it
 // would look like an email address to release/audit.py, since the TIFF keeps the file names)
-// PS sits at (170, 190) and Applications at (470, 190) in the window (layout.py): the arrow runs between.
+// Master sits at (170, 190) and Applications at (470, 190) in the window (layout.py): the arrow runs between.
 import AppKit
 
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
@@ -20,7 +20,7 @@ func draw(scale: CGFloat, to path: String) {
   // Soft blush, a little warmer at the top.
   NSGradient(colors: [NSColor(red: 1, green: 0.957, blue: 0.973, alpha: 1), NSColor(red: 0.992, green: 0.933, blue: 0.957, alpha: 1)])!
     .draw(in: NSRect(x: 0, y: 0, width: W, height: H), angle: -90)
-  // The arrow from PS to Applications (y is flipped: Finder's 190 from the top is 210 from the bottom).
+  // The arrow from Master to Applications (y is flipped: Finder's 190 from the top is 210 from the bottom).
   let y: CGFloat = H - 190
   let shaft = NSBezierPath()
   shaft.move(to: NSPoint(x: 252, y: y)); shaft.line(to: NSPoint(x: 378, y: y))
@@ -35,8 +35,8 @@ func draw(scale: CGFloat, to path: String) {
     let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color, .paragraphStyle: p]
     (s as NSString).draw(in: NSRect(x: 0, y: H - top - size * 1.4, width: W, height: size * 1.5), withAttributes: a)
   }
-  text("Drag PS app to Applications", 22, .bold, ink, 52)
-  text("or double-click PS app and click Install PS app", 14, .regular, deep, 300)
+  text("Drag Master app to Applications", 22, .bold, ink, 52)
+  text("or double-click Master app and click Install Master app", 14, .regular, deep, 300)
   NSGraphicsContext.restoreGraphicsState()
   try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
 }

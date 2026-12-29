@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * PS 1.89 (gospush): the background check keeps the vault probe the page synced against, not one taken after the page was
+ * Master 1.89 (gospush): the background check keeps the vault probe the page synced against, not one taken after the page was
  * done (ProbeMark.kt has the fault). The cases here run Pulse.runOnce's own three decisions (PulseCore.wake, the page,
  * PulseCore.keep) against a small vault, with a page that names its probe (1.89) and one that does not (1.88).
  * LiveLatencyTest.aChangeInThePagesWaitIsNotLost runs the same through the model phone and the fake servers.

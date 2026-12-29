@@ -1,4 +1,4 @@
-// G Squad pieces (PS 1.65): one "chat open" for every screen that shows the chat. The window and each chat piece call hold() while
+// G Squad pieces (Master 1.65): one "chat open" for every screen that shows the chat. The window and each chat piece call hold() while
 // on screen; the main page hears open once when the first screen appears and close only when the last one is gone
 // (core/squadpieces.ts openCounter), so closing one piece never stops the chat under the window or another piece.
 import { openCounter } from "../core/squadpieces";

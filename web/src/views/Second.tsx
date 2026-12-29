@@ -3,9 +3,9 @@
 // Messages (notes to yourself between the Macs), Files (drag and drop, lands in ~/Downloads/From PS on the
 // other Mac) and Jobs (self test, build, tests, a Claude task, with live status and the log).
 // The data moves in src/second/store.ts; the rules are in core/second.ts. In the floating Tab list (no vault
-// there) every action goes to the main window as a `secondOp` (PsApp.tsx), and a dropped file is handed over
+// there) every action goes to the main window as a `secondOp` (MasterApp.tsx), and a dropped file is handed over
 // through IndexedDB (same origin and store as the main window), never through the bridge as text. Since v1.2
-// (2 Nov 2026) PS takes the drop itself (second/dragzone.ts): any file, folder, Mail attachment or picture, up to 1 GB.
+// (2 Nov 2026) Master takes the drop itself (second/dragzone.ts): any file, folder, Mail attachment or picture, up to 1 GB.
 // The panel lives on document.body like the moon's pop-up, opens on a click, closes on Esc or a click outside.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -31,14 +31,14 @@ export type SecondOp =
   | { op: "pair" } | { op: "unpair"; device: string }
   | { op: "role"; role: Role } | { op: "wait" } | { op: "projects" } | { op: "reveal" } | { op: "allow" };
 
-/** Where the panel's buttons go: the main window runs them, the Tab list forwards them (PsApp.tsx). `native`
- *  goes straight to this page's PS (v1.2: second:pick, PS's Open panel; second:dragArm, a file about to be dragged out). */
+/** Where the panel's buttons go: the main window runs them, the Tab list forwards them (MasterApp.tsx). `native`
+ *  goes straight to this page's Master (v1.2: second:pick, Master's Open panel; second:dragArm, a file about to be dragged out). */
 export const secondActions: { run: (o: SecondOp) => void; drop: (f: File) => Promise<string | null>; native: (m: object) => void } = {
   run: () => {},
   drop: async () => null,
   native: () => {},
 };
-/** Send files: PS's own Open panel when it stages files itself (files and folders, up to 1 GB), else the page's. */
+/** Send files: Master's own Open panel when it stages files itself (files and folders, up to 1 GB), else the page's. */
 export function pickFiles(caps: string[] | undefined, target: DropTarget, fallback: () => void) {
   if (canNative(caps)) secondActions.native({ type: "second:pick", target }); else fallback();
 }
@@ -76,7 +76,7 @@ export function SecondButton({ s, size = 18 }: { s: Snapshot; size?: number }) {
   const local = useSyncExternalStore(secondStore.subscribe, secondStore.get);
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
-  if (!local.native) return null;   // PS on a Mac only (not the website, not the phone)
+  if (!local.native) return null;   // Master on a Mac only (not the website, not the phone)
   const busy = v.jobs.some(jobRunning);
   const dot = v.role === "none" ? "" : !v.peer ? "none" : busy ? "busy" : v.online ? "on" : "off";
   const label = v.peer ? `${v.peer.name}: ${busy ? "working" : v.online ? "online" : "offline"}` : "Second Computer";
@@ -184,13 +184,13 @@ function Meter({ label, pct, warn }: { label: string; pct: number; warn?: boolea
 }
 
 /** Second Computer is off on this Mac (V1.31): the reason and the one button that fixes it, never role buttons that
- *  PS cannot act on (4 Nov 2026: on the M4 "This is my main Mac" did nothing because the key needed an OK). */
+ *  Master cannot act on (4 Nov 2026: on the M4 "This is my main Mac" did nothing because the key needed an OK). */
 function OffHere({ off, note }: { off: NonNullable<SecondLocal["off"]>; note: string | null }) {
   const key = /needs your OK/.test(off.why);
   return (
     <div className="sc-panel sc-setup">
       <div className="sc-top"><span className="sc-orb" aria-hidden="true"><Icon size={22} /></span>
-        <span className="sc-t">Second Computer is off<em>{key ? "Vogel needs your Mac password once" : "It could not start on this Mac"}</em></span></div>
+        <span className="sc-t">Second Computer is off<em>{key ? "Master needs your Mac password once" : "It could not start on this Mac"}</em></span></div>
       <p className="sc-p" role="status">{off.here || `Second Computer is off on this Mac: ${off.why}.`}</p>
       <button type="button" className="sc-wide" disabled={!!off.allowing} onClick={() => { sfx.click(); secondActions.run({ op: "allow" }); }}>
         {off.allowing ? "Waiting for macOS..." : key ? (off.retried ? "Allow again" : "Allow") : "Try again"}</button>
@@ -222,9 +222,9 @@ function Setup({ note }: { note: string | null }) {
 function Pairing({ v, pairing }: { v: SecondView; pairing: string | null }) {
   const why = blocker(v.link.other, Date.now());
   const late = v.link.step === "looking" && Date.now() - (v.link.since ?? Date.now()) >= SEEK_WAIT;
-  const line = late ? `${v.link.other?.name ?? "Your other Mac"} has not answered. ${why ?? "Is Vogel open and signed in on it? It pairs by itself once it is."}`
+  const line = late ? `${v.link.other?.name ?? "Your other Mac"} has not answered. ${why ?? "Is Master open and signed in on it? It pairs by itself once it is."}`
     : v.link.step === "looking" ? "Looking for your other Mac..." : v.link.step === "waiting" ? "Waiting for your main Mac. Click Pair there: this Mac connects by itself."
-    : why && v.link.other ? why : "One click: Vogel finds your other Mac and connects it.";
+    : why && v.link.other ? why : "One click: Master finds your other Mac and connects it.";
   return (
     <div className="sc-pair">
       <p className="sc-p">{line}</p>
@@ -325,8 +325,8 @@ function Files({ v }: { v: SecondView }) {
 
 // ---------- Jobs ----------
 const KINDS: { type: Exclude<JobType, "cancel">; title: string; hint: string }[] = [
-  { type: "selftest", title: "Self test", hint: "The full Vogel self test on your current code" },
-  { type: "build", title: "Build Vogel", hint: "Builds Vogel from your current code" },
+  { type: "selftest", title: "Self test", hint: "The full Master self test on your current code" },
+  { type: "build", title: "Build Master", hint: "Builds Master from your current code" },
   { type: "tests", title: "Run tests", hint: "Any project's tests" },
   { type: "claude", title: "Claude task", hint: "A headless Claude Code run, changes come back" },
 ];
@@ -433,7 +433,7 @@ const fmtDur = (s: number) => s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60
 function localGet(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
 function localSet(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private window */ } }
 
-/** PS > Settings: which Mac this is, who it is paired with (Unpair asks in a PS alert), the download link. */
+/** Master > Settings: which Mac this is, who it is paired with (Unpair asks in a Master alert), the download link. */
 export function SecondSettings() {
   const local = useSyncExternalStore(secondStore.subscribe, secondStore.get);
   if (!local.native) return null;
@@ -466,7 +466,7 @@ export function SecondSettings() {
           ))}
         </ul>
       )}
-      <p className="xs muted" style={{ margin: 0 }}>Get Vogel on your other Mac: <code>{DOWNLOAD_LINK}</code></p>
+      <p className="xs muted" style={{ margin: 0 }}>Get Master on your other Mac: <code>{DOWNLOAD_LINK}</code></p>
     </section>
   );
 }

@@ -10,7 +10,7 @@
 // ends it (Esc before anything behind it hears the key).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PS, psSettingsNow, useOverlayShown } from "../ps";
+import { MASTER_MAC, masterSettingsNow, useOverlayShown } from "../master";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { appName } from "../core/appname";
@@ -62,7 +62,7 @@ function save(ids: readonly WalkStepId[]) {
 /** Is this Settings group in this build? ("Show me" only shows where it really opens something.) */
 const hasGroup = (g: string | undefined): g is GroupId => !!g && GROUPS.some((x) => x.id === g);
 
-/** A Pomodoro button on the screen (PS 1.70: added in Edit mode; a removed or opt in one is mounted but not drawn). */
+/** A Pomodoro button on the screen (Master 1.70: added in Edit mode; a removed or opt in one is mounted but not drawn). */
 const pomoShowing = () => typeof document !== "undefined" && [...document.querySelectorAll(".pm-tab-btn")].some((b) => b.getClientRects().length > 0);
 
 /** The facts that do not change from tick to tick within a step: who, where, what is switched off, what was seen. */
@@ -72,14 +72,14 @@ function personFacts(): Pick<WalkFacts, "mac" | "red" | "overProtected" | "off" 
   const st = settingsData(snap);
   let seen = cleanWalkSeen(st.walkSeen);
   seen = markWalkSeen(seen, [...shownHere], Date.now());
-  const ps = psSettingsNow() as { shortcuts?: { overProtected?: unknown } } | null;
+  const ps = masterSettingsNow() as { shortcuts?: { overProtected?: unknown } } | null;
   const over = ps?.shortcuts?.overProtected;
   return {
     seen,
-    mac: PS,
+    mac: MASTER_MAC,
     red: isRedAccount(snap),
     overProtected: typeof over === "boolean" ? over : null,
-    // The Pomodoro button switched off in Settings: they found it, and there is nothing to point at. PS 1.70: it is only on
+    // The Pomodoro button switched off in Settings: they found it, and there is nothing to point at. Master 1.70: it is only on
     // the screen once added in Edit mode, so with none showing there is nothing to point at either.
     off: { "158-pomodoro": (st as { pomodoro?: { on?: unknown } }).pomodoro?.on === false || !pomoShowing() },
   };

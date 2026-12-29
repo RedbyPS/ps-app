@@ -1,4 +1,4 @@
-// PS 1.77 Clients screen asks (the developer, 23 Nov 2026): the client tag on tasks, the tab x, the tab right click menu (Rename,
+// Master 1.77 Clients screen asks (the developer, 23 Nov 2026): the client tag on tasks, the tab x, the tab right click menu (Rename,
 // Delete, Archive, Settings), new projects and clients start empty, and Tasks vs Project steps made plain.
 // Pure parts: core/clienttag.ts, core/clientsop.ts. Source checks for the screen wiring.
 import assert from "node:assert/strict";

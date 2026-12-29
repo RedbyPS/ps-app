@@ -31,14 +31,14 @@ ok("off: an empty copy replaces the old meetings", () => {
   assert.deepEqual(s.events, []); assert.equal(s.account, "mac");
 });
 ok("holding Tab never asks macOS any more; the reader passes the switch's answer", () => {
-  assert.match(src("ps.ts"), /m\.type === "sync"\) \{ void sync\(\); void refreshGmail\(\); calRefreshIfStale\(\); \}/);
+  assert.match(src("master.ts"), /m\.type === "sync"\) \{ void sync\(\); void refreshGmail\(\); calRefreshIfStale\(\); \}/);
   assert.match(src("calrefresh.ts"), /localReader!\(calMayAsk\(localMode\(\), ask\)\)/);
   assert.match(src("calrefresh.ts"), /localMode\(\) !== "off"/);
 });
 ok("switching off stops the Mac watching, keeps nothing read, and saves an empty copy", () => {
-  const ps = src("ps.ts");
+  const ps = src("master.ts");
   assert.match(ps, /patch\.calendarOn === true\) void saveSettings\(\{ macCalendar: true \}\)\.then\(\(\) => calRefreshNow\(true, true\)\)/);
-  assert.match(ps, /psPost\(\{ type: "localCal", op: "off" \}\)/);
+  assert.match(ps, /masterPost\(\{ type: "localCal", op: "off" \}\)/);
   assert.match(ps, /!st\.red && settingsData\(st\)\.macCalendar !== false\)/);
 });
 ok("the switch is in Settings, Notifications and is never the developer only (V1.43: its own row, everyone but the developer on a Mac)", () => {

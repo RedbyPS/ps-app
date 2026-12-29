@@ -1,4 +1,4 @@
-// End day, one day close for every way in (PS 1.80, the developer 1 Dec 2026: "When I click the end my day button, I expect it to
+// End day, one day close for every way in (Master 1.80, the developer 1 Dec 2026: "When I click the end my day button, I expect it to
 // literally go to the next day, and add the everyday tasks back to my priority one task list or whatever priority they are. I
 // have to manually untick tasks and put them back on priority one. Fix that.").
 //
@@ -15,11 +15,13 @@
 // Snooze, Esc, a reminder's Acknowledged and the clock passing zero never come here.
 //
 // Only the page that holds the vault runs it (the website, the phone's page, the Mac's main page). The Mac's Tab list sends
-// {type:"reset", id} and reads the result back from the mirror state (src/ps.ts, eodStore).
+// {type:"reset", id} and reads the result back from the mirror state (src/master.ts, eodStore).
 // Nothing here reads or sends anything about 1Password or Signal.
 import { vaultStore } from "./core/vault";
 import { resetTodos } from "./core/actions";
 import { endKeyFor } from "./core/daycount";
+import { DAY_ENDS_DEFAULT, workDayOf } from "./core/daylog";
+import { settingsData } from "./core/select";
 import { needsCheck } from "./core/rules";
 import { endDayGate, myRules, type RuleOwner } from "./rulegate";
 import { dayOn, dayView } from "./daycount";
@@ -32,8 +34,9 @@ export interface EodResult { id: string; ok: boolean; msg: string | null; at: nu
 export const EOD_WORDS = {
   locked: "Your list is locked. Unlock it, then end your day again.",
   failed: "Your day did not end. Try again.",
-  noAnswer: "Vogel did not answer. Your day may not have ended. Try again.",
+  noAnswer: "Master did not answer. Your day may not have ended. Try again.",
   retry: "Try again",
+  ending: "Ending your day…",
 };
 
 // ---------- small stores (no React here) ----------
@@ -48,11 +51,54 @@ function store<T>(first: T) {
 }
 /** The newest day close: its id (the Undo entry's), whether it worked, and the words when it did not. */
 export const eodStore = store<EodResult | null>(null);
-/** PS 1.80: a Yes from the Mac's island or the phone's notification while the rule book needs its check: the end of day (ISO) that
+/** Master 1.80: a Yes from the Mac's island or the phone's notification while the rule book needs its check: the end of day (ISO) that
  *  waits for the check. The Tab list opens the rule check for it (views/TaskMap.tsx), and passing it ends the day. */
 export const eodGate = store<string | null>(null);
 
-/** Mirror state from the Mac's main page (src/ps.ts): only well formed results. */
+/** Master: the end of day whose waiting rule check was put away by hand. The note itself stays (the card still says to finish it), but
+ *  a list that is made again does not open the rules for it by itself. Asked for again, or the note gone: forgotten. */
+let cancelledGate: string | null = null;
+export const cancelGate = (key: string | null) => { cancelledGate = key; };
+export const gateCancelled = (key: string | null) => !!key && cancelledGate === key;
+/** Which day a press is about, to tell later that it is over: its end of day, or with no countdown the work day and the last close. */
+export function dayMark(): string {
+  const st = settingsData(vaultStore.get());
+  return endKeyNow() ?? JSON.stringify([workDayOf(Date.now(), st.dayEndsHour ?? DAY_ENDS_DEFAULT), st.lastResetAt ?? ""]);
+}
+
+/** Master: the end of day being closed right now ("" when there is no countdown), null when none is. Only for what the screen says. */
+export const eodBusy = store<string | null>(null);
+
+// ---------- Master: a day close as the page that asked for it follows it ----------
+/** What a press of End day hands back to the screen that asked. Nothing here saves anything. */
+export interface EndRun {
+  /** The real result, once the save has settled. Never rejects. */
+  done: Promise<{ ok: boolean; msg: string | null }>;
+  /** This screen shows the progress and the result itself (otherwise the list's own card does). */
+  hold: () => void;
+  /** This screen went away before the result: the list's own card says the rest. */
+  letGo: () => void;
+}
+/** For the ways in whose result is only a promise (the docked page, the countdown's Yes). */
+export function endRun(run: Promise<unknown>, unheld?: (r: { ok: boolean; msg: string | null }) => void): EndRun {
+  let held = false;
+  const done = run.then((r) => {
+    const x = r as Partial<EodResult> | null | undefined;
+    return { ok: x?.ok === true, msg: x?.ok === true ? null : typeof x?.msg === "string" ? x.msg : EOD_WORDS.failed };
+  }, () => ({ ok: false, msg: EOD_WORDS.failed as string }));
+  void done.then((r) => { if (!held) unheld?.(r); });
+  return { done, hold: () => { held = true; }, letGo: () => { held = false; } };
+}
+
+// ---------- Master: how long each step took, in the Mac's log. Times only: never a task, a rule or an answer. ----------
+let sayTime: ((text: string) => void) | null = null;
+export function setEodLog(f: ((text: string) => void) | null) { sayTime = f; }
+const clockNow = () => (typeof performance === "object" ? performance.now() : Date.now());
+export function eodTime(text: string) { try { sayTime?.(`end day: ${text}`); } catch { /* a log line never stops a day close */ } }
+export const eodSince = (from: number) => `${Math.max(0, Math.round(clockNow() - from))} ms`;
+export const eodClock = clockNow;
+
+/** Mirror state from the Mac's main page (src/master.ts): only well formed results. */
 export function cleanEod(v: unknown): EodResult | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
@@ -89,7 +135,7 @@ export function endKeyNow(now = Date.now()): string | null {
 const publish = (r: EodResult) => { eodStore.set(r); return r; };
 /** A close that ran no Reset: a button's is published (the Tab list waits for its id), a countdown Yes's is only handed back.
  *  Nobody waits for a Yes by id, and published it would take the place of a button's result that had not reached the Tab
- *  list yet (the mirror sends the newest one only), which then looked like "PS did not answer" and spent its Undo. */
+ *  list yet (the mirror sends the newest one only), which then looked like "Master did not answer" and spent its Undo. */
 const told = (r: EodResult) => (r.via === "button" ? publish(r) : r);
 function words(e: unknown): string {
   const m = e instanceof Error ? e.message.trim() : "";
@@ -121,7 +167,9 @@ export function closeDay(o: { id?: string; key?: string | null; via: EodVia }): 
     }) : same.run;
   }
   const mine: Close = { who, key, at, ids: new Set([id]), buttonJoined: false, open: true, run: inLane(() => closeNow(mine, id, o.via)) };
-  mine.run = mine.run.finally(() => { mine.open = false; });
+  const busy = key ?? "";
+  eodBusy.set(busy);
+  mine.run = mine.run.finally(() => { mine.open = false; if (eodBusy.get() === busy && !(last && last !== mine && last.open)) eodBusy.set(null); });
   last = mine;
   return mine.run;
 }
@@ -130,6 +178,9 @@ let last: Close | null = null;
 async function closeNow(close: Close, id: string, via: EodVia): Promise<EodResult> {
   const result = (ok: boolean, msg: string | null, skipped?: true): EodResult => ({ id, ok, msg, at: Date.now(), via, ...(skipped ? { skipped } : {}) });
   const s = vaultStore.get();
+  const began = clockNow();
+  let checked = began;
+  eodTime(`started ${Math.max(0, Date.now() - close.at)} ms after it was asked for`);
   // Asked for on another account (someone else signed in on this page while it waited its turn): never run on this vault.
   if (s.userId !== close.who) return result(false, EOD_WORDS.locked);
   if (s.status !== "unlocked") return publish(result(false, EOD_WORDS.locked));
@@ -139,7 +190,8 @@ async function closeNow(close: Close, id: string, via: EodVia): Promise<EodResul
   let key = close.key;
   if (key && cur && Date.parse(key) > Date.parse(cur)) key = cur;
   try {
-    const undo = await resetTodos({ endKey: dayOn(s) ? key : null, closeAt: close.at, retryFresh: via === "countdown" });
+    const undo = await resetTodos({ endKey: dayOn(s) ? key : null, closeAt: close.at, retryFresh: via === "countdown", onChecked: () => { checked = clockNow(); } });
+    eodTime(`server check ${Math.round(checked - began)} ms, saves ${eodSince(checked)}`);
     if (vaultStore.get().userId !== close.who) return result(false, EOD_WORDS.locked);
     if (key && eodGate.get() === key) eodGate.set(null);
     if (!undo) return told(result(true, null, true));
@@ -196,4 +248,4 @@ export function countdownYes(key: string, checked = false): Promise<EodResult> |
 export function dropGate(key?: string | null) { if (!key || eodGate.get() === key) eodGate.set(null); }
 
 /** Tests only. */
-export function _resetEndDayForTests() { lane = Promise.resolve(); last = null; undos.clear(); eodStore.set(null); eodGate.set(null); }
+export function _resetEndDayForTests() { eodBusy.set(null); cancelledGate = null; lane = Promise.resolve(); last = null; undos.clear(); eodStore.set(null); eodGate.set(null); }

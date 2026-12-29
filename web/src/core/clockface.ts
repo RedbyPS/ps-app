@@ -3,7 +3,7 @@
 // Where each hand points, in degrees clockwise from 12, for a moment in a zone. The faces draw every hand from
 // the centre of a group moved to the middle of the face, and turn it around that group's own 0,0. Before V1.47
 // they turned around "transform-origin: 20px 20px", and WebKit multiplies a px pivot on an SVG element by the
-// page zoom: on a Mac with a "Larger text" display PS zooms the page to 0.8 to 0.9, the pivot moved up and left
+// page zoom: on a Mac with a "Larger text" display Master zooms the page to 0.8 to 0.9, the pivot moved up and left
 // and the hands swung around the wrong point (a friend's Mac, Nov 2026). A 0,0 pivot is the same at any zoom.
 
 export interface Hands { h: number; m: number; s: number }

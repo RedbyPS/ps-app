@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/orbit-switch.test.ts
-// PS 1.88 the Dynamic Orb's switch in Settings, Mac (src/core/orbit.ts, src/orbit.ts, views/SettingsGroups.tsx; the Mac's
+// Master 1.88 the Dynamic Orb's switch in Settings, Mac (src/core/orbit.ts, src/orbit.ts, views/SettingsGroups.tsx; the Mac's
 // side is ps-mac Sources/OrbitFeed.swift). The switch is local to the Mac: it must never be saved in the vault's settings
 // (so keepunknown has nothing to carry), and the page only ever learns on or off and a count of chats.
 import assert from "node:assert/strict";
@@ -87,14 +87,14 @@ ok("the row: asks the Mac when it comes on screen, waits for its answer, a click
   assert.match(g, /const st = useOrbit\(\);\s*useEffect\(\(\) => \{ askOrbit\(\); \}, \[\]\);/);
   assert.match(g, /<OnOff label=\{e\.name\} on=\{orbitShown\(st\)\} ready=\{!!st\} set=\{\(v\) => setOrbit\(v\)\} \/>/);
   const s = rd("../src/orbit.ts");
-  assert.match(s, /export function setOrbit\(enabled: boolean\) \{ psPost\(orbitSetMessage\(enabled\)\); \}/);
-  assert.match(s, /export function askOrbit\(\) \{ psPost\(orbitGetMessage\(\)\); \}/);
+  assert.match(s, /export function setOrbit\(enabled: boolean\) \{ masterPost\(orbitSetMessage\(enabled\)\); \}/);
+  assert.match(s, /export function askOrbit\(\) \{ masterPost\(orbitGetMessage\(\)\); \}/);
 });
 
-ok("ps.ts lets the Mac's message through on both pages and hands the store its post", () => {
-  const ps = rd("../src/ps.ts");
+ok("master.ts lets the Mac's message through on both pages and hands the store its post", () => {
+  const ps = rd("../src/master.ts");
   assert.match(ps, /import \{ bindOrbitShell, orbitShellMessage \} from "\.\/orbit";/);
-  assert.match(ps, /bindOrbitShell\(\(m\) => psPost\(m\)\);/);
+  assert.match(ps, /bindOrbitShell\(\(m\) => masterPost\(m\)\);/);
   assert.equal(ps.split("if (orbitShellMessage(m as { type?: string })) return;").length - 1, 2, "the main page and the Tab list both take orbit:state");
   // the store never keeps anything but the checked state
   const s = rd("../src/orbit.ts");

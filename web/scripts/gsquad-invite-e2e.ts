@@ -1,6 +1,6 @@
 // G Squad invite only, end to end on THIS Mac: the real `squad` edge function (v9, supabase/hub/functions/squad) in the
 // local Supabase edge runtime, the real database rules (every hub migration plus invite_001) in a local Postgres, and
-// PS's own join code (V1.49 to V1.56, unchanged) talking to it. Never the live hub.
+// Master's own join code (V1.49 to V1.56, unchanged) talking to it. Never the live hub.
 //
 // Setup (all local containers; see the hand over note gsquad-invite-only.md for the exact commands):
 //   KEEP=1 scripts/gsquad-invite-check.sh        Postgres "gsq-invite-check" with every migration
@@ -49,7 +49,7 @@ const red = await before("Owner");
 sql(`update squads set created_by = '${red.memberId}'`);
 const amy = await before("Amy", red);
 assert.equal(amy.keys[0].k, red.keys[0].k);
-step("members in before: the developer made the key, Amy got it from the developer's PS, both in through the real function");
+step("members in before: the developer made the key, Amy got it from the developer's Master, both in through the real function");
 
 const mal = await stranger("Mallory");
 assert.equal(sql(`select admitted from squad_members where id = '${mal.memberId}'`), "f");
@@ -61,7 +61,7 @@ for (let i = 0; i < 2; i++) {
 assert.equal(sql(`select count(*) from squad_keydrops where member_id = '${mal.memberId}'`), "0");
 assert.equal((await api(amy).beat()).k, 0);
 assert.equal((await api(red).beat() as { w?: number }).w, 1);
-step("a stranger's PS joins by itself and waits; members' PS hand it nothing; no key drop exists for it");
+step("a stranger's Master joins by itself and waits; members' Master hand it nothing; no key drop exists for it");
 
 const m = { memberId: mal.memberId!, sign: mal.sign };
 await assert.rejects(api(m).pull(null, 0), refused(403, /not let in/));
@@ -90,20 +90,20 @@ assert.equal(await handOut(amy, api(amy)), 1);
 const inNow = await autoCheck(mal, fetcher);
 assert.equal(inNow.state, "in");
 assert.equal((inNow as { rec: SquadRec }).rec.keys[0].k, red.keys[0].k);
-step("only the admin lets someone in; then Amy's PS (today's code) hands them the key and they are in");
+step("only the admin lets someone in; then Amy's Master (today's code) hands them the key and they are in");
 
 const eveUid = S.newUuid();
 const eve = await stranger("Eve", eveUid);
 await hubCall({ member: red.memberId, priv: red.sign.priv }, "turn_away", { id: eve.memberId }, fetcher);
 assert.equal(sql(`select count(*) from squad_members where id = '${eve.memberId}'`), "0");
 await assert.rejects(stranger("Eve", eveUid), refused(403, /removed/));
-step("turned away: the row goes and that PS cannot ask again by itself");
+step("turned away: the row goes and that Master cannot ask again by itself");
 
 const sam = await stranger("Sam");
 await api({ memberId: sam.memberId!, sign: sam.sign }).leave();
 assert.equal(sql(`select count(*) from squad_members where id = '${sam.memberId}'`), "0");
 assert.equal(sql("select rekey from squads"), "f");
-step("a waiting PS gives up: its row goes, no re-key");
+step("a waiting Master gives up: its row goes, no re-key");
 
 const code = await makeFriendCode(amy, { admin: true, listed: true, fetcher });
 const link = parseFriendLink(new URL((code as { url: string }).url).hash);

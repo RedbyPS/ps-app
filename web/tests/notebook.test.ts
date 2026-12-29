@@ -49,8 +49,8 @@ ok("fonts are bundled with their licences, nothing is loaded from the internet",
   for (const f of ["GochiHand", "PatrickHand", "ArchitectsDaughter", "Caveat"]) assert.ok(readFileSync(`src/assets/fonts/notebook/OFL-${f}.txt`, "utf8").includes("SIL Open Font License"), f);
   assert.doesNotMatch(css, /https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
 });
-ok("the Tab list window's looks patch keeps the setting (ps.ts cleanLooks)", () => {
-  assert.match(readFileSync("src/ps.ts", "utf8"), /o\.tmNotebook = nbDesign\(p\.tmNotebook\)/);
+ok("the Tab list window's looks patch keeps the setting (master.ts cleanLooks)", () => {
+  assert.match(readFileSync("src/master.ts", "utf8"), /o\.tmNotebook = nbDesign\(p\.tmNotebook\)/);
 });
 ok("no em or en dashes", () => {
   for (const f of ["src/views/notebook.css", "src/core/notebook.ts", "src/assets/fonts/notebook/README.txt"]) assert.doesNotMatch(readFileSync(f, "utf8"), /[–—]/, f);

@@ -3,10 +3,10 @@
 // with it and sync with it. The order is the array order.
 //
 // Changes go as small ops (add, tick, rename, remove, restore, order) applied to the newest copy
-// of the task, one after another, so quick changes from PS's floating list never overwrite each
+// of the task, one after another, so quick changes from Master's floating list never overwrite each
 // other. Pure functions only.
 //
-// Streaks (PS 1.68, feature "task-streaks", Jan 18 Nov 2026: "I have 16 tasks in my morning routine in this one task"):
+// Streaks (Master 1.68, feature "task-streaks", Jan 18 Nov 2026: "I have 16 tasks in my morning routine in this one task"):
 // under a repeating task every mini task keeps its own streak, the same way the task does (core/repeat.ts): a tick adds
 // one, an untick takes it back, and the Reset that ends the task's round (it was done, or it was due and missed) keeps
 // the streak of every mini task that was done and ends the streak of every one that was not. A Reset that finds the task
@@ -21,7 +21,7 @@ export interface Subtask {
   byParent?: boolean;            // ticked by ticking the parent (unticking the parent unticks it again)
   claudeDoneAt?: string | null;  // Claude finished it in a chat: a purple tick until the developer ticks it
   claudeNote?: string | null;
-  streak?: number;               // PS 1.68, under a repeating task: rounds in a row this mini task was done
+  streak?: number;               // Master 1.68, under a repeating task: rounds in a row this mini task was done
   streakTicked?: boolean;        // this round's tick is already in the streak (untick, tick again stays fair)
   bestStreak?: number;
 }
@@ -48,7 +48,7 @@ export function newSubId(): string {
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const iso = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null);
 
-/** One mini task from outside (PS's list, a sealed package): only known fields, sane sizes. */
+/** One mini task from outside (Master's list, a sealed package): only known fields, sane sizes. */
 export function cleanSub(v: unknown): Subtask | null {
   const o = v as Record<string, unknown> | null;
   if (!o || typeof o !== "object" || typeof o.id !== "string" || !ID_RE.test(o.id)) return null;
@@ -100,7 +100,7 @@ const withStreak = (s: Subtask, done: boolean, repeating: boolean): Subtask => {
 };
 
 /** The list after one op. Unknown ids leave it as it is; never more than SUB_MAX. `repeating`: the task repeats, so a
- *  tick counts in the mini task's streak (PS 1.68). */
+ *  tick counts in the mini task's streak (Master 1.68). */
 export function applySubOp(list: Subtask[] | undefined, op: SubOp, at: string, repeating = false): Subtask[] {
   const l = list ? [...list] : [];
   const i = "id" in op ? l.findIndex((s) => s.id === op.id) : -1;
@@ -149,7 +149,7 @@ export function tickParentSubs(list: Subtask[] | undefined, done: boolean, at: s
 }
 
 /** Reset: a repeating task's mini tasks all untick with it; an unfinished one-off drops its done ones.
- *  `round` (PS 1.68 streaks) for a repeating task: "over" when this Reset ends the task's round (it was done, or due and
+ *  `round` (Master 1.68 streaks) for a repeating task: "over" when this Reset ends the task's round (it was done, or due and
  *  missed): a done mini task keeps its streak, one not done loses it. "wait": the task is still waiting for its next date,
  *  so its mini tasks stay exactly as they are. */
 export function resetSubs(list: Subtask[] | undefined, repeating: boolean, round: "over" | "wait" = "over"): Subtask[] | undefined {
@@ -175,7 +175,7 @@ export function titleMatches(title: string, match: string) {
   return words.length > 0 && words.every((w) => t.includes(w));
 }
 
-/** A task after one mini task change (PS 1.73): only `subtasks` changes. Everything else the task has (its priority, level,
+/** A task after one mini task change (Master 1.73): only `subtasks` changes. Everything else the task has (its priority, level,
  *  Priority 1 clock, timers, order, done) is kept as it is, so deleting a mini task never touches its task. */
 export function withSubOp<T extends { subtasks?: Subtask[]; type?: string }>(task: T, op: SubOp, at: string): T {
   return { ...task, subtasks: applySubOp(task.subtasks, op, at, task.type === "daily") };

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// Your own copy of every new version (PS 1.71). A plain watcher on a developer's own Mac (a LaunchAgent, no AI) for a
+// Your own copy of every new version (Master 1.71). A plain watcher on a developer's own Mac (a LaunchAgent, no AI) for a
 // person with their own build (a layer, layers/README.md) whose profile names a folder channel:
 //   {"name": "jan", "channel": {"kind": "folder", "path": "~/Library/Application Support/PS Own Channel/",
 //                               "key": "<your update public key>", "certRoot": "<your certificate's root, 40 hex>"}}
 // When a newer shared version is claimed on core main (anyone's: the owner's, the G Squad's, yours), it makes YOUR build
-// of that version and puts it in your folder. Your PS shows Update available and waits for your click.
+// of that version and puts it in your folder. Your Master shows Update available and waits for your click.
 //   1. look     fetch core's main and version tags (fetch only, never a push), read your folder's note
 //   2. copy     core at that version's tag in a worktree of its own (your working branch is never touched)
 //   3. build    tools/build.mjs <your layer> web, then mac under /tmp/ps-build.lock (signed as your layer signs)
 //   4. sign     the app is com.cincee.ps, signed with your certificate (certRoot), and follows your folder alone
 //   5. stage    mac/release/publish.sh: the signed note for your channel, with that version's approved What's new lines
-//   6. folder   the files first, the note last: PS sees the version only when everything is there
-// Any step that fails STOPS: nothing goes in your folder, your PS stays as it is, one line in the log, and it is not
+//   6. folder   the files first, the note last: Master sees the version only when everything is there
+// Any step that fails STOPS: nothing goes in your folder, your Master stays as it is, one line in the log, and it is not
 // tried again by itself (run it by hand once the cause is fixed). It never touches the G Squad channel, never claims a
 // version, never pushes, never publishes anywhere, never installs anything.
 //
@@ -217,7 +217,7 @@ async function makeCopy(version) {
     const n = noteInfo(readFileSync(join(stage, "ps-update.json"), "utf8"));
     if (n.version !== v || n.channel !== L.ch.name) throw new Stop("stage", `the note says V${n.version} for ${n.channel || "?"}`);
   }
-  step("folder", `the files, then the note, into ${L.ch.dir}: your PS shows Update available and waits for your click`);
+  step("folder", `the files, then the note, into ${L.ch.dir}: your Master shows Update available and waits for your click`);
   if (!DRY) {
     const n = noteInfo(readFileSync(join(stage, "ps-update.json"), "utf8"));
     mkdirSync(join(L.ch.dir, "updates"), { recursive: true });
@@ -228,7 +228,7 @@ async function makeCopy(version) {
     spawnSync("git", ["-C", CORE, "worktree", "remove", "--force", wt], { stdio: "ignore" });
     rmSync(stage, { recursive: true, force: true });
   }
-  say(DRY ? "Dry run finished. Nothing was built, signed, staged or put in your folder." : `Done: your own V${v} is in your folder. Your PS offers it and waits for your click.`);
+  say(DRY ? "Dry run finished. Nothing was built, signed, staged or put in your folder." : `Done: your own V${v} is in your folder. Your Master offers it and waits for your click.`);
 }
 
 async function runOne(version) {
@@ -237,7 +237,7 @@ async function runOne(version) {
   try { await makeCopy(v); mark(v, { state: "done" }); return true; }
   catch (e) {
     const st = e instanceof Stop ? e.step : "error";
-    say(`STOPPED at ${st}: ${e.message}. Nothing was put in your folder; your PS stays as it is.`);
+    say(`STOPPED at ${st}: ${e.message}. Nothing was put in your folder; your Master stays as it is.`);
     mark(v, { state: "failed", step: st, why: String(e.message).slice(0, 400) });
     process.exitCode = 1;
     return false;

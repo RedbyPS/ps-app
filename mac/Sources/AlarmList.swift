@@ -5,7 +5,7 @@
 //    the Mac they were added on: copied as they are (never converted, so a long talk costs its own size and no more)
 //    into Application Support/PS/alarm-list/<id>.<ext>, the id being the start of the file's SHA-256 (the phone works
 //    it out the same way, so one talk added on both is one entry). Never uploaded, never in the vault.
-//  - Added with PS's own Open panel (several at once) or by dropping files on the playlist in Settings (the Tab list
+//  - Added with Master's own Open panel (several at once) or by dropping files on the playlist in Settings (the Tab list
 //    web view takes the drop natively, SecondDrop.swift, kind "alarm"); the page never holds the bytes.
 //  - The plan says which file each day plays (SleepPlanN.list); SleepScreen.swift plays it at the alarm loudness, with
 //    the style's rise and the fade in, looping or once ("Play the whole file": the ring lasts until it ends, 10 min to
@@ -51,7 +51,7 @@ enum ListMath {
     if !exts.contains(ext) { return "\(shown): pick an mp3, m4a, wav, aac, flac or ogg file." }
     if size <= 0 { return "\(shown) is empty." }
     if size > maxBytes { return "\(shown) is over 100 MB." }
-    if !sniff(head) { return "\(shown) does not look like a sound file Vogel can play." }
+    if !sniff(head) { return "\(shown) does not look like a sound file Master can play." }
     return nil
   }
   /// What the first bytes say (the page's rules): the own sound's kinds, plus flac, ogg and opus, caf.
@@ -117,7 +117,7 @@ final class AlarmListStore {
   private var adding = false
 
   var dir: URL {
-    test ? FileManager.default.temporaryDirectory.appendingPathComponent("ps-test-alarm-list", isDirectory: true)
+    test ? FileManager.default.temporaryDirectory.appendingPathComponent("master-test-alarm-list", isDirectory: true)
       : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("PS/alarm-list", isDirectory: true)
   }
   /// The file kept for `id`, if this Mac has it.
@@ -139,7 +139,7 @@ final class AlarmListStore {
     case "sleep:list:pick": pick()
     case "sleep:list:remove":
       if let id = msg["id"] as? String, ListMath.okId(id) {
-        q.async { [self] in if let f = listFile(id) { try? FileManager.default.removeItem(at: f); psLog("PS alarm list: a file removed") }; send() }
+        q.async { [self] in if let f = listFile(id) { try? FileManager.default.removeItem(at: f); masterLog("Master alarm list: a file removed") }; send() }
       }
     case "sleep:list:put":   // a file the page holds (the Soundboard, a starter pack, the squad), in pieces
       let id = msg["id"] as? String ?? "", ext = (msg["ext"] as? String ?? "").lowercased()
@@ -177,26 +177,26 @@ final class AlarmListStore {
     func fail(_ why: String) {
       try? FileManager.default.removeItem(at: part)
       cur = ""; expect = 0; got = 0; dead = key
-      psLog("PS alarm list: a file refused")
+      masterLog("Master alarm list: a file refused")
       send(error: why, extra: ["failed": id])
     }
     guard let data = Data(base64Encoded: b64), key == cur, ListMath.pieceOk(id: id, ext: ext, i: i, n: n, expect: expect, size: got, got: data.count) else {
-      fail("Vogel could not keep that file on this Mac."); return
+      fail("Master could not keep that file on this Mac."); return
     }
     do {
       try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
       if i == 0 { try data.write(to: part) } else {
         let h = try FileHandle(forWritingTo: part); try h.seekToEnd(); try h.write(contentsOf: data); try h.close()
       }
-    } catch { fail("Vogel could not keep that file on this Mac (is the disk full?)."); return }
+    } catch { fail("Master could not keep that file on this Mac (is the disk full?)."); return }
     expect += 1; got += data.count
     if i < n - 1 { return }
     guard ListMath.id(of: part) == id else { fail("That file did not arrive whole. Try adding it again."); return }
     let dest = dir.appendingPathComponent(key)
     try? FileManager.default.removeItem(at: dest)
-    guard (try? FileManager.default.moveItem(at: part, to: dest)) != nil else { fail("Vogel could not keep that file on this Mac."); return }
+    guard (try? FileManager.default.moveItem(at: part, to: dest)) != nil else { fail("Master could not keep that file on this Mac."); return }
     cur = ""
-    psLog("PS alarm list: a file kept (\(got / 1024) KB)")
+    masterLog("Master alarm list: a file kept (\(got / 1024) KB)")
     send(extra: ["saved": id])
   }
   func read(id: String, off: Int, len: Int) {
@@ -214,13 +214,13 @@ final class AlarmListStore {
       let id = String(name.prefix(16)), url = dir.appendingPathComponent(name)
       if keep.contains(id) && !name.hasSuffix(".part") { continue }
       let made = ((try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date) ?? Date()
-      if Date().timeIntervalSince(made) > ListMath.keepYoung { try? fm.removeItem(at: url); psLog("PS alarm list: a file no longer on the list removed") }
+      if Date().timeIntervalSince(made) > ListMath.keepYoung { try? fm.removeItem(at: url); masterLog("Master alarm list: a file no longer on the list removed") }
     }
   }
 
   // MARK: adding
 
-  /// PS's Open panel, several sound files at once. Main thread; the panel never blocks it.
+  /// Master's Open panel, several sound files at once. Main thread; the panel never blocks it.
   func pick() {
     guard !test else { q.async { self.send() }; return }
     SleepSound.shared.beforePanel()
@@ -250,7 +250,7 @@ final class AlarmListStore {
         }
       }
       adding = false
-      psLog("PS alarm list: \(added.count) added, \(bad.count) refused")
+      masterLog("Master alarm list: \(added.count) added, \(bad.count) refused")
       send(added: added, error: bad.isEmpty ? nil : bad.prefix(4).joined(separator: " "))
       done?(added, bad)
     }
@@ -268,7 +268,7 @@ final class AlarmListStore {
     // The Mac's own player must open it (and says how long it is), so a file that would not ring is refused now.
     guard let player = try? AVAudioPlayer(contentsOf: src), player.duration > 0 else { return .failure(Refused(why: "\(shown): this Mac cannot play that file.")) }
     let secs = player.duration.rounded()
-    guard let id = ListMath.id(of: src) else { return .failure(Refused(why: "\(shown): Vogel could not read that file.")) }
+    guard let id = ListMath.id(of: src) else { return .failure(Refused(why: "\(shown): Master could not read that file.")) }
     let ext = src.pathExtension.lowercased()
     if listFile(id) == nil {
       do {
@@ -277,7 +277,7 @@ final class AlarmListStore {
         try? fm.removeItem(at: part)
         try fm.copyItem(at: src, to: part)   // an APFS clone where it can be: instant, no extra space
         try fm.moveItem(at: part, to: dest)
-      } catch { return .failure(Refused(why: "\(shown): Vogel could not keep it on this Mac.")) }
+      } catch { return .failure(Refused(why: "\(shown): Master could not keep it on this Mac.")) }
     }
     return .success(["id": id, "name": shown, "secs": secs, "bytes": size, "ext": ext])
   }

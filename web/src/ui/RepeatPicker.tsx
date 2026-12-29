@@ -36,7 +36,7 @@ export function RepeatPicker({ value, onChange, cls }: { value: RepeatDraft; onC
   );
 }
 
-/** The small gold streak number next to the edit button (from 2 in a row). PS 1.68 (feature "task-streaks"): its hover
+/** The small gold streak number next to the edit button (from 2 in a row). Master 1.68 (feature "task-streaks"): its hover
  *  says what it is ("7 days in a row"), and the same flame sits on each mini task of a repeating task (`mini`). The
  *  switch (Settings, Your list) off: the task's badge is exactly as before and mini tasks show none (they keep counting,
  *  so switching back on shows the real numbers). */

@@ -1,9 +1,9 @@
 // The Edit mode sounds on the phones (V1.56): the phone editor's sounds (ui/phonesfx.ts) under the shared Edit sound
 // rules (core/editsounds.ts), and only when the phone is not on silent. The developer, 13 Nov 2026: the phone's Edit mode follows the phone's
 // silent mode.
-// - PS GOS: the WebView plays on the media stream, which Android never mutes for Silent or Vibrate, so the shell says
+// - Master GOS: the WebView plays on the media stream, which Android never mutes for Silent or Vibrate, so the shell says
 //   the ring mode (ps-gos Ringer.kt, "ringer:get"); anything but "normal" is quiet. An older shell never answers: then
-//   it plays as the rest of PS does.
+//   it plays as the rest of Master does.
 // - The iPhone web app: while Edit mode is open its audio session is "ambient" (Safari 17 and later), which the
 //   ring/silent switch mutes; it goes back to what it was when Edit mode closes.
 // Also quiet when Edit mode sounds are off (Settings), the sound volume is 0 or muted, Do Not Disturb mutes sounds, or a

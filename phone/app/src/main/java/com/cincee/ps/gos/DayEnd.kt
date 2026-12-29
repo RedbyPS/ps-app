@@ -13,15 +13,15 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /**
- * The day countdown on the phone while PS is closed (PS 1.70; the rules are web src/core/daycount.ts, the plan
- * src/daycount.ts planOf). While PS is open and on screen the page draws the card itself, so nothing is posted then.
+ * The day countdown on the phone while Master is closed (Master 1.70; the rules are web src/core/daycount.ts, the plan
+ * src/daycount.ts planOf). While Master is open and on screen the page draws the card itself, so nothing is posted then.
  *  - The page hands over a plan ({type:"dayPlan"}) only when it changed: times and keys only, never a task or a title.
  *  - ONE exact alarm at the next moment: the end of the day ("End day now?" with Yes and "Give me 15 more mins") or the next
  *    reminder ("You have 4h 12m left" with Acknowledged).
  *  - 15 more mins here puts the notification away for 15 minutes at once, then it comes back (the page saves the same snooze).
  *    Swiping it away counts as 15 more mins too, like Esc on the Mac.
  *  - An answer goes to the page as {type:"dayAct"} and is saved in the vault, so the Mac's card goes too. While the page is not
- *    running it waits on disk (Taps.kt, PS 1.89 taps189: for the account whose plan made the notification, never another)
+ *    running it waits on disk (Taps.kt, Master 1.89 taps189: for the account whose plan made the notification, never another)
  *    and a background check carries it, exactly like the gym's Yes. Answered days and snoozes here are that account's own;
  *    a plan from another account takes the old one's notifications away.
  * Everything runs on its own thread, never the main one.
@@ -31,7 +31,7 @@ object DayEnd {
     private const val END_ID = 7101
     private const val REM_ID = 7102
     private const val SNOOZE_MS = 15 * 60_000L
-    private val ex = Executors.newSingleThreadExecutor { r -> Thread(r, "ps-day") }
+    private val ex = Executors.newSingleThreadExecutor { r -> Thread(r, "master-day") }
     fun work(done: (() -> Unit)? = null, f: () -> Unit) {
         ex.execute {
             try { runCatching(f).onFailure { Plog.i("day: failed (${it.javaClass.simpleName})") } }
@@ -45,7 +45,7 @@ object DayEnd {
     // ---------- from the page ----------
     fun setPlan(c: Context, j: JSONObject) = work {
         val p = DayPlan.from(j)
-        // PS 1.89 taps189: whose plan. Another account's takes the earlier one's notifications away. fix2 (Astra M7): what
+        // Master 1.89 taps189: whose plan. Another account's takes the earlier one's notifications away. fix2 (Astra M7): what
         // this phone kept before 1.89 (no owner) is never given to an account; it counts for no one once one is known.
         val was = planOwner(c)
         val owner = TapOwner.of(if (j.isNull("account")) null else j.optString("account")) ?: was
@@ -56,11 +56,11 @@ object DayEnd {
     }
     fun restore(c: Context, done: (() -> Unit)? = null) = work(done) { settle(c, "system") }
     fun alarm(c: Context, done: (() -> Unit)? = null) = work(done) { settle(c, "alarm") }
-    /** PS went off screen: a card that is due now becomes a notification. */
+    /** Master went off screen: a card that is due now becomes a notification. */
     fun pageHidden(c: Context) = work { settle(c, "hidden") }
 
     private fun plan(c: Context): DayPlan = DayPlan.parse(sp(c).getString("plan", null))
-    /** PS 1.89 taps189: the account whose vault sent the plan (null: none known yet). */
+    /** Master 1.89 taps189: the account whose vault sent the plan (null: none known yet). */
     private fun planOwner(c: Context): String? = TapOwner.of(sp(c).getString("owner", null))
     /** Ends answered here: the plan's own owner's only ("<owner>|<key>" on disk). */
     private fun answered(c: Context): Set<String> {
@@ -75,7 +75,7 @@ object DayEnd {
         val now = System.currentTimeMillis()
         val p = plan(c)
         val done = answered(c)
-        // PS 1.88 Lullaby: nothing new comes up while a sleep is open (Lullaby.kt asks again after waking).
+        // Master 1.88 Lullaby: nothing new comes up while a sleep is open (Lullaby.kt asks again after waking).
         val pageShows = (WebHost.shownNow && WebHost.unlocked) || Lullaby.quiet(c, now)
         if (!p.on) { cancel(c, END_ID, "upEnd"); cancel(c, REM_ID, "upRem"); disarm(c); return }
         val wakes = mutableListOf<Long>()
@@ -113,7 +113,7 @@ object DayEnd {
     private fun postEnd(c: Context, p: DayPlan, key: String, from: String) {
         if (!can(c)) return
         val n = Notification.Builder(c, CH)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#EC4E86"))
             .setContentTitle(p.words.ask)
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -130,7 +130,7 @@ object DayEnd {
         if (!can(c)) return
         val left = r.end - System.currentTimeMillis()
         val n = Notification.Builder(c, CH)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#EC4E86"))
             .setContentTitle(DayPlan.remindTitle(left))
             .setWhen(r.end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
             .setCategory(Notification.CATEGORY_REMINDER)

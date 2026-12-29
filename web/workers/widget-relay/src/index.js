@@ -1,9 +1,9 @@
-// PS Claude widget relay Worker (PS 1.91). NOT deployed and NOT registered in Claude: the developer deploys it himself, on his yes
+// Master Claude widget relay Worker (Master 1.91). NOT deployed and NOT registered in Claude: the developer deploys it himself, on his yes
 // (~/Projects/ps-handover-notes/v191/widget-report.md lists the steps).
 //
 // Why it exists: a Claude Home Screen widget reads a custom connector, and Claude calls a custom connector (a remote MCP
-// server) from Anthropic's cloud over public HTTPS on port 443 (support.claude.com 11175166). PS's task API is 127.0.0.1
-// only and stays that way. So PS on the Mac keeps ONE outbound WebSocket here, and this Worker passes each MCP call down
+// server) from Anthropic's cloud over public HTTPS on port 443 (support.claude.com 11175166). Master's task API is 127.0.0.1
+// only and stays that way. So Master on the Mac keeps ONE outbound WebSocket here, and this Worker passes each MCP call down
 // it and the Mac's answer back. The Mac (ps-mac WidgetConn.swift and web core/widgetconn.ts) checks everything:
 // the key, the account, the chosen lists and fields, the opt ins. This only passes things on.
 //
@@ -34,7 +34,7 @@ export async function sha256hex(data) {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The signature PS makes (ps-mac WidgetConnCore.swift bridgeSignature: the same test vectors). */
+/** The signature Master makes (ps-mac WidgetConnCore.swift bridgeSignature: the same test vectors). */
 export async function sign(key, time, method, path) {
   const msg = `ps-widget-v1\n${time}\n${method.toUpperCase()}\n${path}\n${await sha256hex(new Uint8Array())}`;
   const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -109,7 +109,7 @@ export function rate(state, nowMs) {
   return { start: s.start, n: s.n + 1 };
 }
 
-/** One room per PS account that switched the relay on (a Durable Object). Its Mac's socket, the calls waiting for the
+/** One room per Master account that switched the relay on (a Durable Object). Its Mac's socket, the calls waiting for the
  *  Mac's answer, a rate count: all in memory only. Nothing is ever stored. */
 export class Room {
   constructor(ctx, env) {
@@ -140,7 +140,7 @@ export class Room {
       const call = await request.json().catch(() => null);
       if (!call || typeof call.auth !== "string" || typeof call.body !== "string") return json(400, { error: "bad call" });
       const mac = this.ctx.getWebSockets("mac")[0];
-      if (!mac) return UNAVAILABLE();   // PS closed, asleep, offline, locked or the relay off: all the same
+      if (!mac) return UNAVAILABLE();   // Master closed, asleep, offline, locked or the relay off: all the same
       const id = this.newId();
       const answer = new Promise((resolve) => {
         const timer = setTimeout(() => { this.waiting.delete(id); resolve(null); }, ANSWER_WAIT_MS);

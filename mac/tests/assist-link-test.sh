@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for Connect Claude or Codex on the island (Sources/AssistLinkCore.swift, PS 1.87): the steps, the key's guess and
+# Unit tests for Connect Claude or Codex on the island (Sources/AssistLinkCore.swift, Master 1.87): the steps, the key's guess and
 # mask, the separate receipts, the rules for opening and the keyboard, the shapes, the motion and the frame checks.
 # Fictional keys only: no Keychain, no program, no network, no window, no sound.
 set -euo pipefail

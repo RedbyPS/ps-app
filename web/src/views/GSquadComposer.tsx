@@ -1,5 +1,5 @@
 // G Squad chat composer (PR 11): the box at the bottom of the chat and the one place a message is sent from. It is a small
-// piece on its own so another part of PS (the pop up Reply for a new message, PR 10) can use it: useComposer() holds the
+// piece on its own so another part of Master (the pop up Reply for a new message, PR 10) can use it: useComposer() holds the
 // text, the chip and an edit; ChatComposer draws it; sendChat() is the plain send. What a send is lives in squad/chatsend.ts.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { chatOp } from "../squad/chatmirror";
@@ -30,9 +30,9 @@ export interface ComposerState {
   startEdit: (l: ChatLine) => void;
   stopEdit: () => void;
   send: () => void;
-  /** Puts an emoji at the cursor (PS 1.63). */
+  /** Puts an emoji at the cursor (Master 1.63). */
   insert: (e: string) => void;
-  /** PS 1.64: the message being answered (the strip above the box), and the way to start or drop it. */
+  /** Master 1.64: the message being answered (the strip above the box), and the way to start or drop it. */
   reply: ReplyDraft | null;
   startReply: (r: ReplyDraft) => void;
   stopReply: () => void;
@@ -40,7 +40,7 @@ export interface ComposerState {
 /** What the composer's quote strip shows and what the sent reply carries (name is only for the strip). */
 export interface ReplyDraft extends ChatReply { name: string }
 
-/** The composer's state. onSent runs after a send or a save (the chat scrolls to the newest). listenAsk: another part of PS
+/** The composer's state. onSent runs after a send or a save (the chat scrolls to the newest). listenAsk: another part of Master
  *  may ask the chat to open with a draft and a chip (squad/chatopen.ts); it is never sent by itself. */
 export function useComposer(opts: { onSent?: () => void; listenAsk?: boolean; convKey?: string } = {}): ComposerState {
   const box = useRef<HTMLTextAreaElement>(null);
@@ -49,7 +49,7 @@ export function useComposer(opts: { onSent?: () => void; listenAsk?: boolean; co
   const [editing, setEditing] = useState<ChatLine | null>(null);
   const [reply, setReply] = useState<ReplyDraft | null>(null);
   const ask = useSyncExternalStore(composeStore.subscribe, composeStore.get);
-  // PS 1.65: a chat piece stays mounted while the conversation changes. Its text and quote stay with the conversation they were typed in
+  // Master 1.65: a chat piece stays mounted while the conversation changes. Its text and quote stay with the conversation they were typed in
   // (a DM line never rides into the squad), and an edit or a note chip stops. The window remounts per conversation, so it passes no key.
   const keeper = useRef(draftKeeper<ReplyDraft>());
   const was = useRef(opts.convKey);
@@ -107,7 +107,7 @@ export function About({ a, onClear }: { a: ChatAbout; onClear?: () => void }) {
   );
 }
 
-/** PS 1.63: the emoji button, and the GIF button (gif is null while the hub has not said it is set up: then no button). */
+/** Master 1.63: the emoji button, and the GIF button (gif is null while the hub has not said it is set up: then no button). */
 export interface ComposerExtras { emoji: boolean; gif: boolean | null; onEmoji: () => void; onGif: () => void }
 export function ChatComposer({ c, ready, loaded, extras, box: boxWord = "Message the squad" }: { c: ComposerState; ready: boolean; loaded: boolean; extras?: ComposerExtras; box?: string }) {
   const { box, text, editing, about } = c;

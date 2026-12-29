@@ -1,10 +1,10 @@
-# PS
+# Master
 
-PS is a to do and productivity app for the Mac, with a phone app for Android (built for GrapheneOS) and a
+Master is a to do and productivity app for the Mac, with a phone app for Android (built for GrapheneOS) and a
 website. Hold Tab over any app and your list appears. Your tasks, notes and settings are end to end
 encrypted: they are locked on your device before they are uploaded, and only your passphrase opens them.
 
-PS is made by the developer (Cincee). This is the source of every public feature of the app you download from
+Master is made by the developer (Cincee). This is the source of every public feature of the app you download from
 cincee.com/ps-app-mac, so you, or an AI you trust, can check what it does.
 
 ## What is in this repo
@@ -22,7 +22,7 @@ cincee.com/ps-app-mac, so you, or an AI you trust, can check what it does.
 Start with these:
 
 - [PRIVACY.md](PRIVACY.md): exactly what the developer, as the developer and the person who runs the server, can and cannot see.
-- [PERMISSIONS.md](PERMISSIONS.md): every Mac permission PS asks for, and why.
+- [PERMISSIONS.md](PERMISSIONS.md): every Mac permission Master asks for, and why.
 - [FEATURES.md](FEATURES.md): every feature and how to switch it off.
 - [CHECK-WITH-AI.md](CHECK-WITH-AI.md): a prompt you can paste into Claude Code or Codex to check this repo yourself.
 
@@ -32,7 +32,7 @@ Features that only run on the developer's own account are not included. The app 
 too, switched off for every account but the developer's, so this repo is not the complete source of the download.
 
 - Left out: AirPods and microphone auto routing, the follow up
-  radar, Campaigns, the Morning brief, Numerology, the PS rules, private release notes,
+  radar, Campaigns, the Morning brief, Numerology, the Master rules, private release notes,
   inviting other owners, and the server feeds behind them (calendar, Telegram, Fireflies, follow up). Client
   emails (Gmail and Instantly replies, with Reply) is in core since 1.60, off until each person switches it on. Also the developer's release tools and notes.
 - Second Computer is in this repo since 1.65, off until you switch it on (Settings, Second Computer).
@@ -65,9 +65,9 @@ cd mac
 ./build.sh
 ```
 
-The Force Touch middle click runs inside PS itself (`mac/Sources/MiddleClick*.swift`), under PS's own Device Control
+The Force Touch middle click runs inside Master itself (`mac/Sources/MiddleClick*.swift`), under Master's own Device Control
 and Data Access permission. `mac/middle-click/` holds the source of the separate PSMiddleClicker app; `build.sh` does
-not build it into PS.
+not build it into Master.
 `build.sh` signs with the developer's certificate by default. To sign with your own, make a self signed code signing
 certificate (`mac/signing/cert.cnf` shows the settings) and set its name in `build.sh`. Updates from cincee.com
 will not install over a copy you signed yourself, because the updater only accepts the developer's signature.
@@ -81,7 +81,7 @@ cd phone
 
 ## Using your own server
 
-On the Mac, PS can keep your vault in a Supabase project of your own instead of the developer's (at setup, or later in
+On the Mac, Master can keep your vault in a Supabase project of your own instead of the developer's (at setup, or later in
 Settings, Sync and account, "Supabase project"). [PRIVACY.md](PRIVACY.md) explains what that changes and what it does not.
 
 ## Reporting a problem

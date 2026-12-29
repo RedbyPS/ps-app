@@ -1,5 +1,5 @@
 // Offline test for Sources/ScreenFit.swift (V1.40, the Tab list on any screen size): the zoom rule, what the page is
-// told, and points to page pixels. Never starts PS, never opens a window.
+// told, and points to page pixels. Never starts Master, never opens a window.
 //   mkdir -p build/screenfit && cp tests/screenfit-test.swift build/screenfit/main.swift && swiftc build/screenfit/main.swift Sources/ScreenFit.swift -o build/screenfit/test && build/screenfit/test
 import AppKit
 

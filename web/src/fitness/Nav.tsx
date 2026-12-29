@@ -1,8 +1,9 @@
-// PS Fitness navigation (V1.43, the developer: "add a nav bar, maybe with a donut icon, so you click it and see all the options").
+// Master Fitness navigation (V1.43, the developer: "add a nav bar, maybe with a donut icon, so you click it and see all the options").
 // The round menu button (a donut ring until V1.47, now a three line hamburger) sits in the same top left corner on every screen. A tap opens the menu: Home,
 // then every section with its icon and one plain line, and at the bottom Sync and light or dark. On a wide Mac screen
 // the same list is a slim bar down the left. Back, Esc and the phone's back gesture close the menu first.
 // "Pick your look" (first launch and from Settings) is here too: the three looks in light and dark as live previews.
+import { useMacDesign } from "../master/mac/store";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { haptic } from "../gos/bridge";
 import { RIR_VALUES, rirLabel, type FitStyle } from "../core/fitness";
@@ -17,6 +18,8 @@ import { PeopleIcon } from "./Squad";
 let subTitle: string | null = null;
 const subSubs = new Set<() => void>();
 const subEmit = () => subSubs.forEach((f) => f());
+/** The Master design's name for it, the same as on the phone. */
+function GymWord() { return <>{useMacDesign() ? "Gym" : "Fitness"}</>; }
 export function useFitSub(title: string | null) {
   useEffect(() => {
     if (title == null) return;
@@ -106,7 +109,7 @@ export function FitMenu({ cur, onPick, onClose, foot }: { cur: FitSection; onPic
       <nav className="fit-menu" role="dialog" aria-modal="true" aria-label="Fitness menu">
         <header className="fit-menu-h">
           <DonutButton open onClick={() => close()} className="fit-menu-donut" />
-          <b>Fitness</b>
+          <b><GymWord /></b>
           <button ref={first} type="button" className="fit-menu-x" onClick={() => close()} aria-label="Close the menu" data-tip="Close the menu" data-tip-line="Or press Esc"><XIcon /></button>
         </header>
         <div className="fit-menu-list">
@@ -127,7 +130,7 @@ export function FitRail({ cur, onPick, onMenu, menuOpen, warn, foot }: { cur: Fi
   return (
     <nav className="fit-rail" aria-label="Fitness sections">
       <div className="fit-rail-in">
-        <div className="fit-rail-top"><DonutButton open={menuOpen} onClick={onMenu} warn={warn} /><b>Fitness</b></div>
+        <div className="fit-rail-top"><DonutButton open={menuOpen} onClick={onMenu} warn={warn} /><b><GymWord /></b></div>
         <Row k="home" title="Home" on={cur === "home"} slim onPick={onPick} />
         <div className="fit-menu-sep" aria-hidden="true" />
         {SECTIONS.map((s) => <Row key={s.k} k={s.k} title={s.title} on={cur === s.k} slim onPick={onPick} />)}
@@ -159,7 +162,7 @@ const LOOKS: { k: FitStyle; t: FitTheme; name: string; d: string }[] = [
 function LookMini({ k, t }: { k: FitStyle; t: FitTheme }) {
   return (
     <span className="fit fl-mini" data-fit-style={k} data-fit-theme={t} aria-hidden="true">
-      <span className="fl-bar"><svg width="14" height="14" viewBox="0 0 26 26"><circle cx="13" cy="13" r="8.2" fill="none" stroke="currentColor" strokeWidth="4.6" /></svg><b>Fitness</b></span>
+      <span className="fl-bar"><svg width="14" height="14" viewBox="0 0 26 26"><circle cx="13" cy="13" r="8.2" fill="none" stroke="currentColor" strokeWidth="4.6" /></svg><b><GymWord /></b></span>
       <span className="fl-card">
         <small>Up next</small>
         <b className="f-num">Day 2</b>

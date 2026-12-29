@@ -58,7 +58,7 @@ self.addEventListener("fetch", (e) => {
     }));
     return;
   }
-  // PS 1.80: the Gym scan reader (/client/ocr/, versioned folders that never change): kept the first time it is used,
+  // Master 1.80: the Gym scan reader (/client/ocr/, versioned folders that never change): kept the first time it is used,
   // so a scan at the gym with no signal still works. About 6 MB, so it is not fetched up front.
   if (url.pathname.startsWith("/client/ocr/")) {
     e.respondWith(caches.open(OCR).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((r) => {
@@ -103,7 +103,7 @@ self.addEventListener("push", (e) => {
   e.waitUntil(remWords().then((w) => {
     const x = w[d.id] || {};
     // iOS needs every push to show something. Same tag: a repeat replaces the one before.
-    return self.registration.showNotification(x.pill || "Reminder", { body: x.text || "Open PS to answer.", tag: "rem:" + d.id, renotify: true, data: { id: d.id } });
+    return self.registration.showNotification(x.pill || "Reminder", { body: x.text || "Open Master to answer.", tag: "rem:" + d.id, renotify: true, data: { id: d.id } });
   }));
 });
 self.addEventListener("notificationclick", (e) => {

@@ -1,5 +1,5 @@
 // The mobile web app (cincee.com/todolist-mobile): which Supabase project this phone talks to.
-// G Squad friends each have their own project (made by PS on their Mac, "Connect your own Supabase"). The phone
+// G Squad friends each have their own project (made by Master on their Mac, "Connect your own Supabase"). The phone
 // needs its address and publishable key once; both are public by design (core/project.ts). They are kept in this
 // browser only (localStorage), never sent anywhere but to that project. A secret key is refused outright.
 import { cleanInjected, normUrl, type DbSchema } from "../core/project.ts";

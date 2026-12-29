@@ -2,7 +2,7 @@
 // Second Computer drag and drop (protocol v1.2, 2 Nov 2026, the developer: "make it so it can actually drag and drop files as
 // well. yeah, make it very compatible"), end to end through the real page code (src/second/store.ts, view.ts,
 // views/SecondWindow.tsx). Two Macs in one process, each its own copy of the page, one shared made up vault with a
-// blob store, and a stand-in for each Mac's PS that answers the bridge the way ps-mac Second.swift and
+// blob store, and a stand-in for each Mac's Master that answers the bridge the way ps-mac Second.swift and
 // SecondDrop.swift do (the outbox, second:read, second:landAt, second:chunk with chunkOk, acks). FICTIONAL data.
 // Cases: a 130 MB file streams through a vault that holds 100 MB at most, while the other Mac is away and after it
 // comes back; the other Mac's page restarts halfway and carries on from its disk; an older other Mac gets plain
@@ -84,7 +84,7 @@ const CHUNK = 4 * MB;
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const b64 = (u: Uint8Array) => Buffer.from(u).toString("base64");
 
-/** A stand-in for one Mac's PS: Second.swift's answers, the outbox (SecondOutbox) and the landing (SecondLanding). */
+/** A stand-in for one Mac's Master: Second.swift's answers, the outbox (SecondOutbox) and the landing (SecondLanding). */
 class Native {
   device: string; name: string; chip: string; role: string; pub: string; streams: boolean;
   trusted: { device: string; name: string; pub: string; role: string; at: number }[] = [];
@@ -191,7 +191,7 @@ try {
     assert.ok(!dropTargetOk({ kind: "files", dir: "../etc" }) && !dropTargetOk({ kind: "files", root: "Bad Root" }) && !dropTargetOk({ kind: "msg", x: 1 }) && !dropTargetOk({ kind: "run" }));
     assert.equal(sendRefusal(700 * MB, { stream: true, pack: true, folder: false, month: 0, peer: "Home M1" }), null);
     assert.match(sendRefusal(1100 * MB, { stream: true, pack: true, folder: false, month: 0, peer: "Home M1" })!, /Too big: 1\.1 GB\. The limit is 1 GB a file or folder\./);
-    assert.match(sendRefusal(60 * MB, { stream: false, pack: false, folder: false, month: 0, peer: "Home M1" })!, /Too big for Home M1 as it is: 60 MB\. It takes 50 MB a file until PS app is updated there \(then up to 1 GB\)\./);
+    assert.match(sendRefusal(60 * MB, { stream: false, pack: false, folder: false, month: 0, peer: "Home M1" })!, /Too big for Home M1 as it is: 60 MB\. It takes 50 MB a file until Master app is updated there \(then up to 1 GB\)\./);
     assert.match(sendRefusal(5 * MB, { stream: true, pack: true, folder: false, month: 2046 * MB, peer: "Home M1" })!, /this month's 2 GB of Second Computer transfers \(2\.0 GB used\)/);
     assert.equal(fmtSize(1024 * MB), "1 GB");
     for (const t of ["Too big", "month"]) assert.ok(!/[–—]/.test(String(sendRefusal(t === "month" ? 5 * MB : 2000 * MB, { stream: true, pack: true, folder: false, month: t === "month" ? 2046 * MB : 0, peer: "M1" }))), "no dashes");
@@ -202,7 +202,7 @@ try {
   const n4 = new Native("dev-m4", "MacBook Air M4", "Apple M4", "primary"), n1 = new Native("dev-m1", "Home M1", "Apple M1", "secondary");
   paired(n4, n1);
   const m4 = await mac(n4);
-  await until("the M4 page knows its PS streams", () => !!m4.store.secondLocal().caps?.includes("stream") && !!m4.store.currentView().peer?.stream);
+  await until("the M4 page knows its Master streams", () => !!m4.store.secondLocal().caps?.includes("stream") && !!m4.store.currentView().peer?.stream);
   const big = new Uint8Array(randomBytes(130 * MB + 12345));
   const bigId = n4.stage("Film cut 3 (final) ✓ é.mov", big, { kind: "files" }, { m: Date.UTC(2026, 9, 30, 12) });
   await until("the vault is full while the M1 is away", () => (sfile(bigId)?.chunks.length ?? 0) >= 24 && m4.store.currentView().files.some((f) => f.id === bigId && f.stalled));
@@ -263,7 +263,7 @@ try {
     assert.equal(sha(n1.landed.get(picId)!.bytes), sha(pic));
   });
 
-  // ---------- a folder (packed by PS) and a drop into a shared folder ----------
+  // ---------- a folder (packed by Master) and a drop into a shared folder ----------
   const zip = new Uint8Array(randomBytes(2 * MB));
   const folderId = n4.stage("Client photos", zip, { kind: "files", root: "ps-shared", dir: "Inbox" }, { pack: "zip", mime: "application/zip" });
   await until("the folder landed", () => n1.landed.has(folderId));
@@ -275,7 +275,7 @@ try {
   // ---------- Finder's drag out ----------
   n4.page({ type: "second:fetchTo", req: "fetch-" + randomUUID(), device: "dev-m1", root: "ps-shared", path: "Reports/Q4 summary.pdf" });
   await until("the request went", () => n4.got.some((g) => g.type === "second:fetching"));
-  await ok("drag out: Finder's request becomes a signed request to the other Mac, and PS learns its id", () => {
+  await ok("drag out: Finder's request becomes a signed request to the other Mac, and Master learns its id", () => {
     const f = n4.got.find((g) => g.type === "second:fetching")!;
     const get = V.docs.filter((d) => d.kind === "sget").map((d) => JSON.parse((d.data as { env: { body: string } }).env.body)).find((b) => b.id === f.get);
     assert.ok(get, "no request in the vault");
@@ -283,7 +283,7 @@ try {
   });
 
   // ---------- the window ----------
-  await ok("the window: the Files pane and Messages are drop places PS can ask about, with Send files", () => {
+  await ok("the window: the Files pane and Messages are drop places Master can ask about, with Send files", () => {
     const h = m4.render("files");
     assert.match(h, /data-sdrop="files"/); assert.match(h, /data-sdrop-target="\{&quot;kind&quot;:&quot;files&quot;\}"/);
     assert.match(text(h), /Send files/);
@@ -311,7 +311,7 @@ try {
   await until("refused", () => !o4.outbox.has(tooBig));
   await ok("older Mac: over 50 MB it says why in plain words, and nothing goes up", () => {
     assert.ok(!sfile(tooBig));
-    assert.match(p4.store.secondLocal().note ?? "", /Too big for Home M1 as it is: 60 MB\. It takes 50 MB a file until PS app is updated there/);
+    assert.match(p4.store.secondLocal().note ?? "", /Too big for Home M1 as it is: 60 MB\. It takes 50 MB a file until Master app is updated there/);
   });
   const small = new Uint8Array(randomBytes(9 * MB)), smallId = o4.stage("Invoice.pdf", small);
   const fold = new Uint8Array(randomBytes(MB)), foldId = o4.stage("Mockups", fold, { kind: "files" }, { pack: "zip", mime: "application/zip" });

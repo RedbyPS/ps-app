@@ -1,0 +1,32 @@
+/* The fire on the left of a lesson in Meetings (2.00): a flame over its number, in a narrow column of its own so every name stays in one line. */
+.tm-meet ul.ls-on { grid-auto-rows: max-content; overflow-x: hidden; }   /* a long list scrolls, its rows are never squeezed */
+.tm-meet ul.ls-on > li { grid-template-columns: calc(26px * var(--k-fs, 1)) 1fr auto; }
+.tm-meet ul.ls-on > li > :is(.tm-meet-t, .tm-meet-n) { grid-column: 2; }
+.tm-meet ul.ls-on > li > :is(.tm-meet-j, .tm-meet-links) { grid-column: 3; }
+.ls-fire { grid-column: 1; grid-row: 1 / span 2; justify-self: start; position: relative; display: grid; justify-items: center; gap: 0; width: calc(30px * var(--k-fs, 1)); margin: 0 0 0 calc(-4px * var(--k-fs, 1)); padding: 3px 0 4px; border: 0; border-radius: 11px;
+  background: none; color: #FFB566; font: inherit; line-height: 1; cursor: pointer; transition: background .15s ease, transform .2s cubic-bezier(.22, 1, .36, 1); }
+.tm-meet li:has(.tm-meet-d) .ls-fire { grid-row: 2 / span 2; }
+.ls-fire::after { content: ""; position: absolute; inset: -6px -5px; }   /* easier to hit than it is big */
+.ls-fire b { font-size: calc(13px * var(--k-fs, 1)); font-weight: 780; letter-spacing: -.01em; }
+.ls-fire:hover, .ls-fire.on { background: color-mix(in srgb, #FF8A3D 17%, transparent); }
+.ls-fire:active { transform: scale(.94); }
+.ls-flame { display: block; width: calc(21px * var(--k-fs, 1)); height: calc(21px * var(--k-fs, 1)); overflow: visible; }
+.ls-flame .a { fill: #FF7A33; } .ls-flame .b { fill: #FFD25E; }
+/* On a light look the number needs a darker orange. */
+html:is([data-look="light"], [data-look][data-paper]) .ls-fire { color: #B4480C; }
+
+.ls-days { grid-column: 1 / -1; display: grid; margin: 7px 0 4px; padding: 9px 10px 5px; border-radius: 14px; cursor: default; background: color-mix(in srgb, #FF8A3D 10%, transparent); font-size: calc(12px * var(--k-fs, 1)); font-weight: 550; line-height: 1.3; animation: ls-in .22s cubic-bezier(.22, 1, .36, 1); }
+.ls-days > b { font-size: calc(13px * var(--k-fs, 1)); font-weight: 720; padding-bottom: 4px; }
+.ls-day { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; min-height: 32px; }
+.ls-day > span { flex: 1 1 auto; } .ls-day em { font-style: normal; }
+.ls-day i { font-style: normal; opacity: .62; }
+.ls-day.no > span { opacity: .62; text-decoration: line-through; text-decoration-thickness: 1px; }
+.ls-day button { flex: none; min-height: 28px; margin-right: -6px; padding: 0 6px; border: 0; border-radius: 9px; background: none; color: inherit; opacity: .66; font-size: inherit; font-weight: 600; line-height: 1; font-family: inherit; cursor: pointer; }
+.ls-day button:hover, .ls-day button:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+.ls-day.no button { opacity: 1; }
+/* The roomier lists of 2.00. */
+html[data-mm] .tm-side .ed-slot:not(.ed-moved) .ls-days { padding: 10px 12px 6px; font-size: calc(14px * var(--k-fs, 1)); } html[data-mm] .tm-side .ed-slot:not(.ed-moved) .ls-days > b { font-size: calc(15px * var(--k-fs, 1)); }
+html.gos .ls-day { min-height: 48px; } html.gos .ls-day button { min-height: 44px; font-size: calc(15px * var(--k-fs, 1)); }
+html.gos .ls-days { font-size: calc(15px * var(--k-fs, 1)); } html.gos .ls-days > b { font-size: calc(16px * var(--k-fs, 1)); }
+@keyframes ls-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .ls-days { animation: none; } .ls-fire { transition: none; } }

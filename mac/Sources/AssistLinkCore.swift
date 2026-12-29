@@ -1,4 +1,4 @@
-// Connect Claude or Codex on the Dynamic Island (PS 1.87), the rules only: no windows, no Keychain, no sounds, no clock.
+// Connect Claude or Codex on the Dynamic Island (Master 1.87), the rules only: no windows, no Keychain, no sounds, no clock.
 // tests/assist-link-test.sh checks every part with fakes. AssistLink.swift draws it and talks to AssistService.
 //
 // The developer, 9 Dec 2026: clicking Connect in the Tab list must play one smooth move: the list animates out by itself, then the island
@@ -96,7 +96,7 @@ struct AssistLinkFlow: Equatable {
   enum Event: Equatable {
     case open(AssistPick?)
     case checked([AssistPick])
-    /// PS 1.88 (review finding 8): one sign in found while the other is still being checked.
+    /// Master 1.88 (review finding 8): one sign in found while the other is still being checked.
     case oneFound(AssistPick)
     case checkSlow
     case useLogin(AssistPick)
@@ -143,7 +143,7 @@ struct AssistLinkFlow: Equatable {
       found = AssistPick.allCases.filter { $0 != .apple && ($0 == p || found.contains($0)) }
       return []
     case (.checking, .checkSlow):
-      // PS 1.88 (review finding 8): a sign in already found is offered even if the other check is still slow.
+      // Master 1.88 (review finding 8): a sign in already found is offered even if the other check is still slow.
       step = found.isEmpty ? .paste : .found
       return []
     case (.found, .useLogin(let p)) where found.contains(p):
@@ -177,7 +177,7 @@ struct AssistLinkFlow: Equatable {
       step = .hidden
       return [.clearSecret, .giveBackKeyboard, .collapse]
     case (_, .blocked):
-      // PS 1.88: hidden may still mean the way back into the island is playing (Escape, or settled after done), with the
+      // Master 1.88: hidden may still mean the way back into the island is playing (Escape, or settled after done), with the
       // window and its monitors up until it lands. 1Password or Signal ends that at once too, whatever the step says.
       guard visible else { return [.clearSecret, .hideNow] }
       step = .hidden
@@ -199,15 +199,15 @@ enum AssistLinkCue: String, Equatable { case open, done, error }
 // MARK: - when it may open, when it may take the keyboard
 
 enum AssistLinkRules {
-  /// Opens only from a click in PS (the list's Connect or Settings), with the vault open, never in a test copy's real panel,
+  /// Opens only from a click in Master (the list's Connect or Settings), with the vault open, never in a test copy's real panel,
   /// never over 1Password or Signal, Private hold or a locked screen.
   static func mayOpen(unlocked: Bool, protectedFront: Bool, privateHold: Bool, screenLocked: Bool) -> Bool {
     unlocked && !protectedFront && !privateHold && !screenLocked
   }
-  /// PS 1.88 (review finding 7): the page sends the link message only while the assistant is switched On and says so; a message
+  /// Master 1.88 (review finding 7): the page sends the link message only while the assistant is switched On and says so; a message
   /// without that (an older page, or anything else) never opens the card.
   static func pageSaysOn(_ msg: [String: Any]) -> Bool { msg["on"] as? Bool == true }
-  /// The card's own field takes the keyboard only after a click in PS opened it, never over 1Password or Signal, never in a test copy.
+  /// The card's own field takes the keyboard only after a click in Master opened it, never over 1Password or Signal, never in a test copy.
   static func mayTakeKeyboard(openedByClick: Bool, protectedFront: Bool, test: Bool) -> Bool {
     openedByClick && !protectedFront && !test
   }

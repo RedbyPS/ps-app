@@ -1,5 +1,5 @@
 // V1.47: the analogue clocks in Time zones (src/core/clockface.ts, src/views/TimeZones.tsx Face). On a friend's Mac
-// with a "Larger text" display PS zooms the page to 0.8 to 0.9, and WebKit scaled the hands' px pivot with it: the
+// with a "Larger text" display Master zooms the page to 0.8 to 0.9, and WebKit scaled the hands' px pivot with it: the
 // hands swung around a point up and left of the centre. These hold the hand angles and the 0,0 pivot.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

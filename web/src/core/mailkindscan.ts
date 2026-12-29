@@ -1,4 +1,4 @@
-// PS 1.89 human or automated: WHAT the Mac checks and WHETHER it may leave the Mac. Pure (no vault, no page, no timers).
+// Master 1.89 human or automated: WHAT the Mac checks and WHETHER it may leave the Mac. Pure (no vault, no page, no timers).
 //
 // Review Astra H6: the cloud test used to see one address per email. An Instantly reply carries two identities, the campaign's
 // lead and the actual sender; a client's thread answered by a colleague from a personal mailbox matched no client by the sender

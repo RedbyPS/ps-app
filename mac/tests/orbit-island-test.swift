@@ -303,7 +303,7 @@ do {
   ok("the row's words, word for word the prototype's", C.running(0) == "No chats running" && C.running(1) == "1 chat running" && C.running(4) == "4 chats running")
   ok("a chat's state and where it runs, as the list says them", C.meta(.working) == "Working" && C.meta(.done) == "Done, your turn" && C.meta(.need) == "Needs an answer"
      && C.sourceName("claude") == "Claude Code" && C.sourceName("codex") == "Codex" && C.sourceName("orca") == "Orca" && C.sourceName("terminal") == "CLI")
-  ok("the list's heading and its empty line", C.listTitle == "Chats PS thinks you are working on" && C.listEmpty == "No chats running right now.")
+  ok("the list's heading and its empty line", C.listTitle == "Chats Master thinks you are working on" && C.listEmpty == "No chats running right now.")
   let chats = [C.Chat(id: "a", title: "Landing page redesign", source: "claude", state: .working), C.Chat(id: "b", title: "Fix sync bug", source: "codex", state: .need),
                C.Chat(id: "c", title: "Research pricing", source: "orca", state: .done), C.Chat(id: "d", title: "Write proposal", source: "claude", state: .working)]
   let n = C.counts(chats)

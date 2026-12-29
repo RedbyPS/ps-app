@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/gos-corner.test.ts
-// PS 1.89 the phone's bottom corner (src/gos/corner.ts, cornerdock.ts, corner.css). The developer's screenshot: the New pill, the
+// Master 1.89 the phone's bottom corner (src/gos/corner.ts, cornerdock.ts, corner.css). The developer's screenshot: the New pill, the
 // Sleep button, the Gym card, the add button and the list dots overlapped each other and covered the last list rows.
 // One layout function places them all now. Here: every combination of the items, at every phone width from 320 to 430
 // and at text sizes 1, 1.3 and 2, never overlaps, never touches the tab bar, and the list can scroll its last row clear.

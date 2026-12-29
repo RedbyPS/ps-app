@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/opencache.test.ts
-// PS 1.80 gos-perf: opening the vault and the rebuild after a sync (core/opencache.ts, core/vault.ts rebuildDocs).
+// Master 1.80 gos-perf: opening the vault and the rebuild after a sync (core/opencache.ts, core/vault.ts rebuildDocs).
 // The rules first, then a timing of the old way (one decrypt after another, everything again after a sync) against the
 // new one, with real WebCrypto AES-256-GCM on a FICTIONAL vault of made up records. The timing is this Mac's Node, not a
 // phone: it shows the shape of the change, not the phone's numbers.
@@ -76,7 +76,7 @@ await ok("core/vault.ts: rebuildDocs opens through the cache a few at a time, an
   assert.match(rb, /const current = \(\) => meta === account && active\?\.\(\) !== false;/, "a lock or replaced pull never puts the old documents back");
   const lk = v.slice(v.indexOf("export function lock()"), v.indexOf("export async function signOutAndForget"));
   assert.match(lk, /opened\.clear\(\)/, "no opened copy outlives a lock");
-  // PS 1.80 merge: ios and gos-perf each added a cache; ONE is left, inside the one decrypt function.
+  // Master 1.80 merge: ios and gos-perf each added a cache; ONE is left, inside the one decrypt function.
   assert.doesNotMatch(v, /rowcache|PlainCache|openRow/, "no second decrypt cache");
   assert.equal(v.match(/new OpenCache</g)?.length, 1, "one cache");
   const or = v.slice(v.indexOf("async function decryptRow("), v.indexOf("// A record's kind must match its scope"));

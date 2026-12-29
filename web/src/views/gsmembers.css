@@ -1,4 +1,4 @@
-/* G Squad members list (PS 1.64, views/GSquadMembers.tsx): the pictures at the top right are a button; the list drops
+/* G Squad members list (Master 1.64, views/GSquadMembers.tsx): the pictures at the top right are a button; the list drops
    from it as a card (a sheet from the bottom on a narrow screen). Colours come from the window (--gw-*, --k-*). */
 .gsw-main { position: relative; }
 .gsm-btn { align-items: center; margin: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: calc(99px * var(--k-rd, 1)); padding-top: calc(4px * var(--k-dn, 1)); padding-bottom: calc(4px * var(--k-dn, 1));

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/twprivate.test.ts
-// Gate 2 review finding 7 (PS 1.90): a timeline widget edit left a plaintext copy of the widgets (reminder weekday and time,
+// Gate 2 review finding 7 (Master 1.90): a timeline widget edit left a plaintext copy of the widgets (reminder weekday and time,
 // timeline and page ids, places, Keep on desktop) in browser localStorage under ps.settingsBase, outside the vault. The real
 // core/actions.ts saveSettings and settings merger run here (bundled with esbuild, only the vault's storage swapped for an in
 // memory stand in, tests/fakevault-bundle.ts). Checks: an old cache entry is cleaned on load, moves and reminder saves never

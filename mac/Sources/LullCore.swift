@@ -1,16 +1,16 @@
-// PS 1.88 Lullaby, the Mac's half of a Lullaby sleep: the pure rules (LullSystem.swift carries out what they return).
+// Master 1.88 Lullaby, the Mac's half of a Lullaby sleep: the pure rules (LullSystem.swift carries out what they return).
 // No AppKit, no Core Audio, no IOKit, no helper and no clock of its own, so tests/lull-test.sh checks every case while
 // someone uses the Mac (with the restart helper's own engine, Helper/RebootCore.swift, compiled as shipped).
 // The page (web src/core/lullaby.ts, the source of every number here) sends lull:apply on every change of the
 // open sleep's lull, at page start and each minute while one is open; null means no Lullaby sleep. Idempotent.
 //
 // What the Mac does while a Lullaby sleep is open (contract D4, D7 to D10):
-//  - Silence: every output PS sees is muted, each once per sleep (the person's own change during the sleep then wins), and
+//  - Silence: every output Master sees is muted, each once per sleep (the person's own change during the sleep then wins), and
 //    its exact level from before (volume and mute) is written down BEFORE it is muted, so a crash, quit or restart still
 //    puts it back. At the wake time (by itself, page or not) or when the page says the sleep is over, every kept level
 //    goes back exactly; an output that is not there then is put back when it shows up again (Gate 2 finding 11: however
 //    late, each property kept until it is confirmed back, across reconnects and restarts).
-//    The person's own wake alarms ring through the mute at their usual loudness (AlarmOutputLease, as in 1.87); PS's
+//    The person's own wake alarms ring through the mute at their usual loudness (AlarmOutputLease, as in 1.87); Master's
 //    own sounds and alerts stay quiet (DND's lull switch) while the page counts the sleep as open, except meeting
 //    reminders, back at the wake time (coordinator ruling, Gate 2 Astra 9 and Fable 4: DND's lull meetings switch).
 //  - Restart timer (D9): Auto reboot On (Active) with T minutes and a sleep that needs more: the helper is given
@@ -20,7 +20,7 @@
 //    can only ever move the restart later than the person's own setting would (tests/lull-test.swift drives it).
 //    Gate 2 finding 1: a sleep that starts in an older lock period whose countdown (Postpone included) would end inside
 //    the sleep plus the buffer has that countdown started again from now, by a change the helper sees. Round 2 finding
-//    1: what the helper keeps is never under T, because PS may not be there at the next unlock and lock to bring T
+//    1: what the helper keeps is never under T, because Master may not be there at the next unlock and lock to bring T
 //    back: it gets T + 1 (or, at the 72 h most, T + 1 is not allowed: T - 1 and T again at once, so it keeps T). Never
 //    in Travel mode, Before First Unlock or after this boot's restart (the helper is not counting then).
 //  - AI answered Yes (D7, D8): on mains power a keep awake that holds only on the charger; on battery Sentry mode engages
@@ -62,7 +62,7 @@ enum LullRules {
   }
   /// Gate 2 finding 1: an older lock period's countdown (postponements included) that ends before the sleep plus the
   /// buffer. The helper starts its countdown again from now on any change of settings, so it is given a value it sees as
-  /// a change. Round 2 finding 1: that value is what the helper keeps for every later lock period too (PS may be gone at
+  /// a change. Round 2 finding 1: that value is what the helper keeps for every later lock period too (Master may be gone at
   /// the next unlock and lock), so it is never under T: T + 1, which covers the sleep (needed is at most T here). At the
   /// 72 h most T + 1 is not allowed: T itself, meaning the countdown is started again with T (LullAction.renewReboot).
   /// Nil: the countdown already covers it. `left`: the helper's own minutes left (nil: not counting, so nothing to
@@ -113,7 +113,7 @@ struct LullApplyN: Equatable {
   }
 }
 
-/// One output's level from before PS muted it (AlarmOutputLease.Kept on the wire to the output queue).
+/// One output's level from before Master muted it (AlarmOutputLease.Kept on the wire to the output queue).
 struct LullLevel: Codable, Equatable {
   var uid: String
   var volume: Float?
@@ -138,10 +138,10 @@ struct LullState: Codable, Equatable {
   var sentry: LullApplyN.Sentry?
   /// The page said it is over (or nothing is open).
   var closed = true
-  /// Levels from before PS muted, each property kept until it is confirmed back on its output (Gate 2 finding 11: for
+  /// Levels from before Master muted, each property kept until it is confirmed back on its output (Gate 2 finding 11: for
   /// as long as it takes, across reconnects and restarts).
   var kept: [LullLevel] = []
-  /// Outputs PS muted in this sleep, each once.
+  /// Outputs Master muted in this sleep, each once.
   var muted: [String] = []
   /// Auto reboot minutes laid over the person's own while it covers the sleep (nil: none), and the wake time it was
   /// worked out for.
@@ -175,7 +175,7 @@ enum LullAction: Equatable {
   case hold(Bool)                            // the mains only keep awake (AI Yes)
   case engage(lid: Bool, restartSecs: Double) // AI Yes on battery: Sentry mode now, no battery stop
   case sentryOver                            // that sleep is over: Sentry mode's no battery stop ends (Gate 2 finding 6)
-  case alerts(Bool)                          // PS alerts and its own sounds dropped (D4)
+  case alerts(Bool)                          // Master alerts and its own sounds dropped (D4)
   case meetings(Bool)                        // meeting reminders (and their sound) dropped (Gate 2 ruling: until the wake time)
 }
 
@@ -210,16 +210,16 @@ final class LullEngine {
 
   // ---------- windows (the page's lullOpen: a quiet sleep is over at its wake time, Night light 4 h after) ----------
   private var known: Bool { !state.closed && state.mode != nil }
-  /// PS alerts and the AI answer count while this is true (the same as the page: lullAlertsUntil).
+  /// Master alerts and the AI answer count while this is true (the same as the page: lullAlertsUntil).
   func open(_ now: Double) -> Bool { known && now < state.until + (state.mode == "night" ? Double(LullRules.bufferH) * LullRules.hourMs : 0) }
   /// The outputs stay muted until the wake time.
   func hush(_ now: Double) -> Bool { known && now < state.until }
   /// Coordinator ruling (Gate 2 Astra 9, Fable 4; the page's lullMeetUntil): meeting reminders for meetings not on the skip
   /// list come back at the wake time in both modes (the page's plan already leaves the skipped ones out until the sleep
-  /// ends or the wake time plus 4 h); every other PS alert follows `open` (Night light: the wake time plus 4 h).
+  /// ends or the wake time plus 4 h); every other Master alert follows `open` (Night light: the wake time plus 4 h).
   func meetQuiet(_ now: Double) -> Bool { known && now < state.until }
   /// Round 2 finding 7: the wake time of the sleep the page counts as open has passed, so the Mac's sound is back (also
-  /// on a Night light screen nobody woke from: SleepScreen's own quiet lets go; PS alerts keep `open`'s 4 hour hold).
+  /// on a Night light screen nobody woke from: SleepScreen's own quiet lets go; Master alerts keep `open`'s 4 hour hold).
   func soundBack(_ now: Double) -> Bool { known && now >= state.until }
   /// The restart timer covers the sleep plus the buffer.
   func covers(_ now: Double) -> Bool { known && now < state.until + Double(LullRules.bufferH) * LullRules.hourMs }
@@ -265,7 +265,7 @@ final class LullEngine {
 
   // ---------- the restart timer (D9) ----------
   /// The minutes the helper gets for the person's own setting (Travel mode is laid over this afterwards). Round 2 finding
-  /// 1: never under them (the helper keeps it for later lock periods, PS there or not).
+  /// 1: never under them (the helper keeps it for later lock periods, Master there or not).
   static func rebootMinutes(mode: String, minutes: Int, ext: Int?) -> Int {
     guard mode == "active", let e = ext, e > minutes else { return minutes }
     return min(e, LullRules.maxRestartH * 60)
@@ -414,7 +414,7 @@ struct LullRestartFacts: Equatable {
   let gap: String?
   /// What lullStatus.restart would say if the sleep started now.
   let restart: String
-  /// The auto reboot length PS would set for this sleep (nil: no change).
+  /// The auto reboot length Master would set for this sleep (nil: no change).
   let minutes: Int?
 
   /// `travel`: Travel mode is on, so its shorter timer wins and nothing is stretched (TravelCore.effective).

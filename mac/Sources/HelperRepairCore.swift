@@ -1,20 +1,20 @@
-// The restart helper repairs itself (V1.51; the developer, 12 Nov 2026: "PS app is still actually enabled in the security
+// The restart helper repairs itself (V1.51; the developer, 12 Nov 2026: "Master app is still actually enabled in the security
 // settings and to get it to support it again you have to unenable it and then re-enable it"). The rules only, with no
 // macOS calls, so tests/helper-repair-test.swift runs them offline. AutoReboot.swift does the repair.
 //
 // The cause, read from the Mac's own log on 11 Nov 2026 (launchd, smd and backgroundtaskmanagementd):
 //  - V1.48 changed the helper, so its code signature changed. launchd's job for it still carried the old helper's
 //    launch rule ("have LWCR=true"), so the new helper was refused at launch ("Launch Constraint Violation"), and
-//    macOS could not clean up its own record ("Unable to invalidate item": PS has no Apple team ID).
+//    macOS could not clean up its own record ("Unable to invalidate item": Master has no Apple team ID).
 //  - From then on launchd kept a broken job: every few seconds "Could not find and/or execute program specified by
 //    service: No such process: Contents/Resources/rebootd", while System Settings and SMAppService said enabled.
-//    PS's asks went to that job and simply never got an answer ("no answer in 10 s").
-//  - Set up (register) and switching PS app on again did not replace the broken job ("found existing item"). Only
+//    Master's asks went to that job and simply never got an answer ("no answer in 10 s").
+//  - Set up (register) and switching Master app on again did not replace the broken job ("found existing item"). Only
 //    switching it OFF removed it ("removing service: com.cincee.ps.rebootd"), and switching it ON submitted a fresh
 //    one that started at once ("Successfully spawned rebootd").
 //  - A plain update with the same pinned helper is fine: the helper restarts itself after the update and launchd
 //    starts it again (seen after V1.50). The breakage stays from the last helper change until someone does off, on.
-// So PS now does the off and on itself: SMAppService unregister (launchd drops the broken job) then register (a
+// So Master now does the off and on itself: SMAppService unregister (launchd drops the broken job) then register (a
 // fresh job). Only for a helper macOS lists as on that does not answer, at most once per build by itself, plus the
 // pop up's Try again with a growing wait. Never in a loop.
 import Foundation
@@ -35,7 +35,7 @@ struct HelperRepairFacts: Equatable {
   var pinOK: Bool? = nil         // the helper inside this app passes its signature check (nil: not checked yet)
   var testCopy = false
   var running = false            // a repair is under way
-  var triedThisLaunch = false    // PS already repaired by itself in this run
+  var triedThisLaunch = false    // Master already repaired by itself in this run
   var lastAutoBuild = ""         // the build that last repaired by itself ("" never)
   var build = ""                 // this build (CFBundleVersion)
 }
@@ -43,7 +43,7 @@ struct HelperRepairFacts: Equatable {
 enum HelperRepairCore {
   /// The broken job: macOS lists the helper as on, and it did not answer HelperAlertCore.failLimit times in a row.
   /// Not in Safe Mode (the helper answers there and does nothing on purpose), and not for a helper that fails its
-  /// own signature check (registering it again cannot help; only a fresh copy of PS can).
+  /// own signature check (registering it again cannot help; only a fresh copy of Master can).
   static func broken(state: String, failures: Int, safeMode: Bool, pinOK: Bool?) -> Bool {
     state == "on" && failures >= HelperAlertCore.failLimit && !safeMode && pinOK != false
   }
@@ -56,7 +56,7 @@ enum HelperRepairCore {
   }
 
   /// How long Try again waits after the last repair: 30 s, then 2 minutes, then 10 minutes for every one after.
-  /// `tries` counts the repairs PS made in this run (by itself and by Try again).
+  /// `tries` counts the repairs Master made in this run (by itself and by Try again).
   static func manualWait(tries: Int) -> TimeInterval {
     switch tries {
     case ..<1: return 0

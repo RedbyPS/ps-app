@@ -72,7 +72,7 @@ export function PhoneTilesHost() {
   const invert = st.swipeInvert === true;   // Settings, Controls, Invert swipe (V1.57)
   const p = now.page;
   if (!p || p.kind !== "panels") return null;
-  // PS 1.87: a Plan Today or Smart views panel is drawn only while its feature is On (Off removes its button). Read from
+  // Master 1.87: a Plan Today or Smart views panel is drawn only while its feature is On (Off removes its button). Read from
   // the settings here, not from the Tab list's piecesOn, which this host draws before (Gate 2: one draw behind).
   const shown = (id: string) => { const f = pieceFeature(kindOf(id)); return !f || productivityOn(st, f); };
   return createPortal(<PanelsPage key={p.id} tiles={(p.tiles ?? []).filter((t) => shown(t.id))} side={now.side} order={now.order} self={`page:${p.id}`} go={now.go} name={p.name ?? "Page"} invert={invert} />, document.body);
@@ -88,7 +88,7 @@ function PanelsPage({ tiles, side, order, self, go, name, invert }: { tiles: Til
     if (!el) return;
     let sx = 0, sy = 0, mode: "?" | "x" | "y" | null = null, dx = 0;
     const start = (e: TouchEvent) => {
-      if (panelOpen()) { mode = null; return; }   // PS 1.66: never move the pages behind an open panel (core/phonepanels.ts)
+      if (panelOpen()) { mode = null; return; }   // Master 1.66: never move the pages behind an open panel (core/phonepanels.ts)
       if (e.touches.length !== 1 || (e.target as Element).closest("input, textarea, [contenteditable='true'], input[type='range']")) { mode = null; return; }
       sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; mode = "?";
     };

@@ -1,9 +1,9 @@
 #!/bin/bash
-# 1.93 Grace round 3: this Mac's own release (build.sh) and the running Vogel's answer. Reads files only: build.sh is
+# 1.93 Grace round 3: this Mac's own release (build.sh) and the running Master's answer. Reads files only: build.sh is
 # never run, nothing is built, installed or signalled. The answer script runs on fixture files in a temporary folder.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-T="$(mktemp -d "${TMPDIR:-/tmp}/ps-local-install.XXXXXX")"
+T="$(mktemp -d "${TMPDIR:-/tmp}/master-local-install.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 fails=0; n=0
 ok() { n=$((n + 1)); if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
@@ -30,7 +30,7 @@ ok "a refusal, a time out or an unknown answer exits"   'grep -A3 "^    else" <<
 ok "no old way install message remains"                 '! grep -q "installing the old way" "$B"'
 ok "it waits long enough for the guarded steps (2 min)" 'grep -q "seq 1 600" <<<"$BR"'
 LEG="$(awk '/^  if \[ "\$handed" != 1 \]; then/,/^  fi$/' "$B")"
-ok "the old way never replaces a Vogel still running"   'awk "/did not quit/{a=NR} /mv \"\\\$INSTALLED\"/{b=NR} END{exit !(a && b && a < b)}" <<<"$LEG"'
+ok "the old way never replaces a Master still running"   'awk "/did not quit/{a=NR} /mv \"\\\$INSTALLED\"/{b=NR} END{exit !(a && b && a < b)}" <<<"$LEG"'
 ok "install-web.sh is reached only after a handoff or the old way" 'awk "/exit 1/{e=NR} /install-web.sh/{w=NR} END{exit !(e && w && e < w)}" <<<"$(sed -n "/pstool\" notify/,/bash \"\$HERE\/install-web.sh\"/p" "$B")"'
 
 U="$HERE/Sources/Updater.swift"

@@ -1,4 +1,4 @@
-// PS 1.80 island timers (core/islandclock.ts): Settings, Dynamic Island, Progress check-ins. The 10 timer and 10 stopwatch
+// Master 1.80 island timers (core/islandclock.ts): Settings, Dynamic Island, Progress check-ins. The 10 timer and 10 stopwatch
 // designs with small live previews (hover one, or Show animations, for its 5 second sample, like the Mac's right click menu), Off,
 // and putting the clock back on the island. Kept simple: one click picks a design. Check-ins come through Do Not Disturb by
 // default; the switch that holds them lives in the Do Not Disturb settings (views/DndSettings.tsx), and this only says so.

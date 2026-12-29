@@ -7,7 +7,7 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let out = URL(fileURLWithPath: CommandLine.arguments[1]); try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 let tmp = URL(fileURLWithPath: CommandLine.arguments[2])
 
-// a 40 second synthetic "speech" take: phrases and pauses (fixed seed), mono, AAC, written like PS writes audio
+// a 40 second synthetic "speech" take: phrases and pauses (fixed seed), mono, AAC, written like Master writes audio
 func makeTake() -> URL {
   let url = tmp.appendingPathComponent("2026-12-15 Design review.m4a")
   let w = try! AVAssetWriter(outputURL: url, fileType: .mp4)

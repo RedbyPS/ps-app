@@ -1,7 +1,7 @@
 // The Edit overview's sounds (V1.56). The developer, 13 Nov 2026: "Obviously add cool sound effects in too." Short (all under
 // 0.4 s), soft, made here from plain tones and filtered noise (no recordings of anyone's sounds), and quiet enough for
 // all day use. One list of tones, shared: the website and the phones play them with Web Audio (src/ui/sfx.ts sfx.edit),
-// PS on a Mac plays its own copy by the same name (ps-mac Sources/Sfx.swift, the same numbers). The phones' Edit modes
+// Master on a Mac plays its own copy by the same name (ps-mac Sources/Sfx.swift, the same numbers). The phones' Edit modes
 // use this module unchanged.
 //
 // When they play (editSoundOk): "Edit mode sounds" on (settings.editSounds, missing = on), the sound volume above 0 and

@@ -1,6 +1,6 @@
 // Live check of Soundboard sharing on the hub (V1.47): node --experimental-strip-types scripts/gsquad-sb-hub-check.ts
 // Talks ONLY to the hub project (zxhvchchfrkfqxuyorqo) with fictional members ("Alex", "Sam") and a made up sound (a
-// few seconds of generated noise, never played), runs the same sealing and acts PS runs (core/sbseal.ts), then both
+// few seconds of generated noise, never played), runs the same sealing and acts Master runs (core/sbseal.ts), then both
 // leave, which deletes the test squad and every sb row with it (on delete cascade). Never touches any vault project.
 // Prints the bytes each act moved (the egress estimate).
 import assert from "node:assert/strict";

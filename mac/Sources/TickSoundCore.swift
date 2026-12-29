@@ -1,6 +1,6 @@
 import Foundation
 
-// PS 1.87 one tick sound everywhere (the developer: "ticking a task anywhere must play the same tick sound as the Tab list"). The rules for the
+// Master 1.87 one tick sound everywhere (the developer: "ticking a task anywhere must play the same tick sound as the Tab list"). The rules for the
 // Mac's half, plain values only (tests/tick-sound-test.sh). The page's copy is web src/core/ticksound.ts tickSoundDecide;
 // TickSound.swift plays what this decides. The choice comes from the page with the island's state ({"tick": {"name", "vol"}},
 // core/ticksound.ts tickIsland): the Tab list's tick sound and volume, nothing when Off or muted. A tick sound from a page carries the

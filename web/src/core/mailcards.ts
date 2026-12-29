@@ -1,7 +1,7 @@
 // Client email cards that stay until the developer clicks Dismiss (the developer, 20 Oct 2026: "so I will absolutely see
 // it"). One card per client email thread whose newest email he has not dismissed yet. Dismissed is
 // kept in the vault on the reply record itself (Reply.seenAt = the date of the email he dismissed),
-// encrypted like everything else, so PS (the pop-up stack) and the website (the stack in the corner)
+// encrypted like everything else, so Master (the pop-up stack) and the website (the stack in the corner)
 // show the same cards and a Dismiss on either clears both. A newer email in the thread shows a card
 // again. Only mail after settings.mailCardsSince counts, so old mail never floods in.
 // "Remind me in 15 mins" (the developer, 27 Oct 2026): the card goes away and comes back at that time, still
@@ -10,6 +10,7 @@
 // A newer email in the thread shows the card at once; a Dismiss always wins.
 // Beside client emails, the developer's own lists decide too (core/mailrules.ts, 4 Nov 2026): "Always notify me" senders get a card
 // with no client name, a muted sender never gets one, and his own Gmail accounts never do.
+import { plainText } from "./plaintext.ts";
 import type { ClientRec, Doc, Reply, Settings } from "./model";
 import { firstSentences, gmailThreadLink, replierName } from "./mail.ts";
 import { mailRulesOf, mailVerdict, ownAccounts, type MailRules } from "./mailrules.ts";
@@ -27,18 +28,18 @@ export interface MailCard {
   client: boolean;      // a client's email (false: a sender on the developer's "Always notify me" list)
   from?: string;        // V1.43: the sender, so a focus mode's "always gets through" people can come through
   fromName?: string | null;
-  // PS 1.89 human or automated (core/mailkind.ts): who wrote it and who decided; check: the Mac's check is still to come.
+  // Master 1.89 human or automated (core/mailkind.ts): who wrote it and who decided; check: the Mac's check is still to come.
   kind: MailKind; kindBy: MailKindBy; kindAt: number; check: boolean;
   key: string;          // the email the kind is for ("m:" and its Message-ID): the Mac's check and its result carry it
   subject: string;      // what that check reads: the subject and the opening already in the vault
   opening: string;
   rules: MailKind;      // the rules' own answer
 }
-/** PS 1.89: whose list to make: the people (as always), the quieter list, or both. local: the Mac's own answers of this run. */
+/** Master 1.89: whose list to make: the people (as always), the quieter list, or both. local: the Mac's own answers of this run. */
 export interface MailCardOpts { want?: MailKind | "all"; local?: KindLookup }
 
 /** The lists that came with these records: every settings record joined entry by entry (core/mailrules.ts mailRulesOf).
- *  PS 1.83: it used to read the newest settings copy only, so a small second record saved by a device before its first
+ *  Master 1.83: it used to read the newest settings copy only, so a small second record saved by a device before its first
  *  download hid every card from the people on Always notify me, and let a muted sender through. */
 function rulesIn(all: Doc<unknown>[]): MailRules | undefined {
   return mailRulesOf(all.filter((d): d is Doc<Settings> => d.kind === "settings"));
@@ -86,7 +87,7 @@ export function mergeReply(a: Reply, b: Reply): Reply {
   let out: Reply = { ...base };
   if (seenAt) out.seenAt = seenAt;
   if (rem) { out.remindAt = rem.remindAt; out.remindFor = rem.remindFor; }
-  // PS 1.89 (core/mailkind.ts): the Mac's result for the newer email holds whichever copy has it, and so do its header marks.
+  // Master 1.89 (core/mailkind.ts): the Mac's result for the newer email holds whichever copy has it, and so do its header marks.
   out = mergeReplyKind(out, a, b);
   if (!cleanHints(out.hintsFor === out.lastKey ? out.hints : null)) {
     const other = base === a ? b : a;
@@ -121,7 +122,7 @@ export function mailCards(docs: Iterable<Doc<unknown>>, since: string | null | u
   const all = [...docs];
   const clients = new Map(all.filter((d) => d.kind === "client").map((d) => [d.id, d as Doc<ClientRec>]));
   const rules = rulesIn(all), own = ownAccounts(all);
-  // PS 1.89 (core/mailkind.ts): only emails a person wrote, unless the quieter list (or both) is asked for.
+  // Master 1.89 (core/mailkind.ts): only emails a person wrote, unless the quieter list (or both) is asked for.
   const settings = all.filter((d) => d.kind === "settings");
   const mk = mailKindOf(settings as Doc<{ mailKind?: unknown }>[]), on = mailKindOnOf(settings as Doc<{ mailKindOff?: unknown }>[]);
   const want = o.want ?? "human";
@@ -140,7 +141,7 @@ export function mailCards(docs: Iterable<Doc<unknown>>, since: string | null | u
       return {
         id: `m:${r.id}`.slice(0, 40), replyId: r.id, title: `${name} just sent an email`,
         sub: [company, r.data.subject].filter(Boolean).join(" · "),
-        body: firstSentences(r.data.opening || r.data.snippet, 4),
+        body: firstSentences(plainText(r.data.opening || r.data.snippet), 4),
         url: gmailThreadLink(r.data.account, r.data.threadId), at: r.data.date,
         rev: `${r.data.lastKey || r.data.date}|${r.data.remindAt && r.data.remindFor === r.data.date ? r.data.remindAt : ""}`,   // the email's Message-ID, never a time of its own
         client: !!r.data.clientId,

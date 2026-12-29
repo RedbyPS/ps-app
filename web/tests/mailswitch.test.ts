@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/mailswitch.test.ts
-// PS 1.60 Client emails for everyone: the per person switch (fails closed), the one Message-ID identity and the dedupe, the
+// Master 1.60 Client emails for everyone: the per person switch (fails closed), the one Message-ID identity and the dedupe, the
 // step guide's lines, and that nothing owner specific or secret is left in the mail files, migrations or functions.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";

@@ -2,7 +2,7 @@
 // the person's new synced vault, the backup file, and the state the screens show. The safety rules live in
 // core/localstore.ts (the local vault) and core/move.ts (the move); this file only decides WHEN, and never deletes.
 //
-// Where it runs: PS on the Mac (main page, the one that holds the vault; the Tab list asks it through "looks"), PS GOS
+// Where it runs: Master on the Mac (main page, the one that holds the vault; the Tab list asks it through "looks"), Master GOS
 // and the mobile web app. Not on the website (cincee.com/client stays as it is), and never for the developer's own account: the
 // move gate stands aside for the developer (core/vault.ts finishUnlock) and Start now only shows on a device nobody signed in on.
 import { useSyncExternalStore } from "react";
@@ -12,6 +12,7 @@ import { deviceHolder, localKeyMessage, shellHolder } from "./core/localholders"
 import { createLocalVault, discardLocalBackup, loadLocalRows, nudgeDue, openLocalVault, readHead, updateHead, type KeyHolder, type LocalHead } from "./core/localstore";
 import { stableJson, type MoveProgress, type Payload } from "./core/move";
 import { moveIntoAccount, type GateChoice } from "./core/movegate";
+import { laterStarter } from "./core/laterstart";
 import { backupFileName, makeBackup, NOT_IN_BACKUP, openBackup, planImport } from "./core/backup";
 import { joinTimes, splitTimes, timedKind, timesOf } from "./core/fieldtimes";
 import { CARRY_DONE, CARRY_OPENED, okHash, okSid, sameAccount } from "./core/carry";
@@ -21,18 +22,18 @@ import { PROJECT, addFromBackup, docs, importCheck, importNewer, lastUsername, l
 
 type W = Window & { webkit?: { messageHandlers?: { ps?: { postMessage(m: string): void } } }; gosNative?: { postMessage(m: string): void }; __psMobile?: unknown };
 const MODE = import.meta.env.MODE;
-const isPs = MODE === "ps", isGos = MODE === "gos";
+const isMaster = MODE === "ps", isGos = MODE === "gos";
 const isMweb = !isGos && (globalThis as { __psMobile?: unknown }).__psMobile === true;
 /** Which kind of device this is, for local first. null: the website (no local first there). */
-export const LOCAL_PLATFORM: "mac" | "phone" | "web" | null = isPs ? "mac" : isGos ? "phone" : isMweb ? "web" : null;
-/** The page that holds the vault (not PS's Tab list or Second Computer window, which hold no keys). */
-const mainPage = () => typeof location !== "undefined" && !(isPs && /\/(overlay|second-window|fitview)\/?$/.test(location.pathname));
+export const LOCAL_PLATFORM: "mac" | "phone" | "web" | null = isMaster ? "mac" : isGos ? "phone" : isMweb ? "web" : null;
+/** The page that holds the vault (not Master's Tab list or Second Computer window, which hold no keys). */
+const mainPage = () => typeof location !== "undefined" && !(isMaster && /\/(overlay|second-window|fitview)\/?$/.test(location.pathname));
 
-const psPost = (m: object) => (window as W).webkit?.messageHandlers?.ps?.postMessage(JSON.stringify(m));
+const masterPost = (m: object) => (window as W).webkit?.messageHandlers?.ps?.postMessage(JSON.stringify(m));
 const gosPost = (m: object) => (window as W).gosNative?.postMessage(JSON.stringify(m));
 let keychain: ReturnType<typeof shellHolder> | null = null;
 function holders(): KeyHolder[] {
-  if (LOCAL_PLATFORM === "mac") return [keychain ??= shellHolder("keychain", psPost)];
+  if (LOCAL_PLATFORM === "mac") return [keychain ??= shellHolder("keychain", masterPost)];
   if (LOCAL_PLATFORM === "phone") return [shellHolder("keystore", gosPost), deviceHolder];
   return [deviceHolder];
 }
@@ -46,10 +47,10 @@ export type MoveView =
   | { phase: "failed"; code: string; message: string; failed: number; unreadable: boolean }
   | { phase: "key"; denied: boolean }
   | { phase: "done"; count: number };
-/** What PS's Tab list gets from the main page (it holds no vault): the last note, and the copy kept after a move. */
+/** What Master's Tab list gets from the main page (it holds no vault): the last note, and the copy kept after a move. */
 export interface LocalMirror { note: string | null; backup: { movedAt: string; count: number } | null }
 export interface LocalView {
-  mirror: LocalMirror | null;     // PS's Tab list only
+  mirror: LocalMirror | null;     // Master's Tab list only
   ready: boolean;                 // the head was read once
   head: LocalHead | null;
   open: "idle" | "opening" | "denied" | "lost" | "error";
@@ -131,7 +132,7 @@ export async function openLocal(): Promise<boolean> {
   }
   return false;
 }
-/** Mac: a new PS build may read the Keychain only after the person allows it (their click). */
+/** Mac: a new Master build may read the Keychain only after the person allows it (their click). */
 export async function allowAndOpen(): Promise<boolean> {
   if (keychain) { const g = await keychain.allow().catch(() => null); if (!g || g.status !== "ok") { set({ open: "denied" }); return false; } }
   return openLocal();
@@ -141,22 +142,40 @@ export async function allowAndOpen(): Promise<boolean> {
 export async function canStartHere(): Promise<boolean> {
   if (!LOCAL_PLATFORM || !mainPage()) return false;
   if (PROJECT.custom) return false;   // a project of their own is linked here: its Create account or Sign in instead
-  if (await lastUsername().catch(() => "")) return false;
-  return !(await readHead(localKv).catch(() => undefined));
+  // 22 Dec 2026: a lookup that fails (storage blocked or unreadable) is not "nobody used this device": no Start now then.
+  try {
+    if (await lastUsername()) return false;
+    return !(await readHead(localKv));
+  } catch { return false; }
 }
 
-/** Start now: nothing to fill in (V1.49: the first name went; an empty name is kept as no name). */
-export async function startNow(name = ""): Promise<void> {
-  const { head, vk } = await createLocalVault(localKv, holders(), name);
-  void keepStorage();
-  set({ head, open: "idle" });
-  try { localStorage.setItem("psm.local", "1"); } catch { /* the mobile web app's start screen only */ }
-  await unlockLocal(head, vk);
-  await seedNewOwner(name);
+/** Start now: nothing to fill in (V1.49: the first name went; an empty name is kept as no name). One at a time
+ *  (22 Dec 2026): two starts racing could both pass createLocalVault's "nothing here yet" check, so a second call while one
+ *  runs gets the same promise. */
+let starting: Promise<void> | null = null;
+export function startNow(name = ""): Promise<void> {
+  return (starting ??= (async () => {
+    const { head, vk } = await createLocalVault(localKv, holders(), name);
+    void keepStorage();
+    set({ head, open: "idle" });
+    try { localStorage.setItem("psm.local", "1"); } catch { /* the mobile web app's start screen only */ }
+    await unlockLocal(head, vk);
+    await seedNewOwner(name);
+  })().finally(() => { starting = null; }));
 }
+
+/** "Log in and create a password later" on the Mac's Sign in form (core/laterstart.ts): Start now, checked again at the
+ *  click. The Mac remembers the choice the same way Start now does. */
+const later = laterStarter({
+  status: () => vaultStore.get().status,
+  canStart: canStartHere,
+  start: async () => { if (LOCAL_PLATFORM === "mac") masterPost({ type: "setup:store", store: "local" }); await startNow(""); },
+});
+export const startLater = later.run;
+export const laterRunning = later.running;
 
 // ---------- Turn on sync ----------
-/** What happens: Mac opens PS's own Supabase setup (or the sign in when a project is linked already), the mobile web
+/** What happens: Mac opens Master's own Supabase setup (or the sign in when a project is linked already), the mobile web
  *  app its Connect screen. The phone app says it is not there yet. The local vault stays untouched either way. */
 export async function turnOnSync(): Promise<{ ok: boolean; say?: string }> {
   const h = await refreshHead();
@@ -166,7 +185,7 @@ export async function turnOnSync(): Promise<{ ok: boolean; say?: string }> {
   await refreshHead();
   armGate();
   if (LOCAL_PLATFORM === "mac") {
-    if (!PROJECT.custom) { psPost({ type: "project:setup", local: true }); return { ok: true }; }
+    if (!PROJECT.custom) { masterPost({ type: "project:setup", local: true }); return { ok: true }; }
     lock();   // the Sign in window: Create account on a new project, Sign in on one with an account
     return { ok: true };
   }
@@ -240,7 +259,7 @@ export async function reopenLocalBackup(): Promise<void> {
 function allRecords() {
   return [...vaultStore.get().docs.values()].filter((d) => !d.ws && !NOT_IN_BACKUP.has(d.kind)).map((d) => ({ id: d.id, kind: d.kind as string, data: withTimes(d) }));
 }
-/** PS 1.89 import189 (review 2, Medium 3): a record carries its change times into the file, sealed as in the vault (`_t`,
+/** Master 1.89 import189 (review 2, Medium 3): a record carries its change times into the file, sealed as in the vault (`_t`,
  *  `_d`, `_h`), only where they can be trusted, so an import can tell a newer field from an older one (importNewer). */
 function withTimes(d: { kind: string; ws: string | null; data: unknown }): unknown {
   const t = timesOf(d.data);
@@ -248,14 +267,14 @@ function withTimes(d: { kind: string; ws: string | null; data: unknown }): unkno
 }
 /** Export my data: the encrypted file's text and a name for it. */
 export async function exportBackup(pass: string): Promise<{ text: string; name: string; count: number }> {
-  if (vaultStore.get().status !== "unlocked") throw new Error("Open Vogel first.");
+  if (vaultStore.get().status !== "unlocked") throw new Error("Open Master first.");
   const recs = allRecords();
-  const text = await makeBackup(recs, pass, { name: view.head?.name ?? "", made: typeof __PS_VERSION__ === "object" ? __PS_VERSION__.name : undefined });   // review fix 2: which PS wrote it
+  const text = await makeBackup(recs, pass, { name: view.head?.name ?? "", made: typeof __MASTER_VERSION__ === "object" ? __MASTER_VERSION__.name : undefined });   // review fix 2: which Master wrote it
   if (vaultStore.get().local) await updateHead(localKv, (x) => ({ ...x, exportedAt: new Date().toISOString() })).catch(() => {});
   await refreshHead();
   return { text, name: backupFileName(), count: recs.length };
 }
-/** Saves a text file the normal way (PS on the Mac asks where with its own Save panel). */
+/** Saves a text file the normal way (Master on the Mac asks where with its own Save panel). */
 export function saveTextFile(text: string, name: string) {
   if (LOCAL_PLATFORM === "phone") { gosPost({ type: "file:save", name, text }); return; }   // the phone app writes it to Downloads
   const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
@@ -264,19 +283,19 @@ export function saveTextFile(text: string, name: string) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-/** Import a backup. A signed in owner vault (PS 1.89 import189): only a backup of this same account (its settings record
+/** Import a backup. A signed in owner vault (Master 1.89 import189): only a backup of this same account (its settings record
  *  is this vault's, core/carry.ts sameAccount), and only the records the server never had: no copy and no deletion
  *  marker there or here, asked of the server now (vault.ts importCheck). Each goes up only where the server still has
  *  nothing for its id, and a copy the server got meanwhile wins over it, a deletion included (vault.ts addFromBackup,
  *  settleImport). Nothing here is ever overwritten, deleted or folded in, settings included. A local vault or a client:
  *  1.87's import (adds what this device does not have, folds the settings in, deletes nothing).
  *  The import stays in the unlock it started in: a lock, another unlock or another account stops it ("Vault changed.").
- *  PS 1.89 keep189 (carry187, core/carry.ts): `carry`, the hash of a 1.87 file PS found in Downloads and the import screen
+ *  Master 1.89 keep189 (carry187, core/carry.ts): `carry`, the hash of a 1.87 file Master found in Downloads and the import screen
  *  opened with, and `carrySid`, the unlock it was offered to (Astra r5 7). That file is imported only in that unlock and
- *  only into its own account, and PS is told it may put the file in the Trash only once every record of it is on this
+ *  only into its own account, and Master is told it may put the file in the Trash only once every record of it is on this
  *  device and went up, or is one the server has. */
 export async function importBackup(text: string, pass: string, carry?: string, carrySid?: string): Promise<{ added: number; same: number; kept: number; skipped: number }> {
-  if (vaultStore.get().status !== "unlocked") throw new Error("Open Vogel first.");
+  if (vaultStore.get().status !== "unlocked") throw new Error("Open Master first.");
   // keep189 (Astra r5 7): a found file offered to another unlock: nothing is done here.
   if (carry !== undefined && (!carrySid || carrySid !== unlockToken())) return { added: 0, same: 0, kept: 0, skipped: 0 };
   const sid = unlockToken(), opened = vaultStore.get();
@@ -322,14 +341,14 @@ export async function importBackup(text: string, pass: string, carry?: string, c
   // keep189 carry187: the file has done its job only when every record of it is on this device and none still waits to go
   // up, or is one the server has (Gate 2 r4, Astra 7: records here from an earlier import that still wait keep it too).
   const now = vaultStore.get().docs;
-  if (carry !== undefined && file.records.every((r) => NOT_IN_BACKUP.has(r.kind) || (now.has(r.id) ? !now.get(r.id)!.pending : !!check?.known.has(r.id)))) psPost({ type: CARRY_DONE, hash: carry, sid: carrySid });
+  if (carry !== undefined && file.records.every((r) => NOT_IN_BACKUP.has(r.kind) || (now.has(r.id) ? !now.get(r.id)!.pending : !!check?.known.has(r.id)))) masterPost({ type: CARRY_DONE, hash: carry, sid: carrySid });
   return { added, same: plan.same, kept: plan.kept, skipped };
 }
 export function setLocalNote(s: string | null) { set({ note: s }); }
 /** The phone app's answer to file:save (ps-gos LocalKey.kt BackupSave). */
 export function fileSavedMessage(m: { type?: unknown; ok?: unknown; name?: unknown }): boolean {
   if (m?.type !== "file:saved") return false;
-  set({ note: m.ok === true ? `Saved to your Downloads as ${String(m.name || "a PS backup").slice(0, 80)}.` : "The phone could not save the file. Try again." });
+  set({ note: m.ok === true ? `Saved to your Downloads as ${String(m.name || "a Master backup").slice(0, 80)}.` : "The phone could not save the file. Try again." });
   return true;
 }
 
@@ -339,12 +358,12 @@ export function syncNudgeDue(local: { since: string } | null, dismissedAt: strin
   return !!local && nudgeDue(local.since, dismissedAt, now);
 }
 
-// ---------- PS's Tab list asks the main page (ps.ts "looks" patch localOp) ----------
+// ---------- Master's Tab list asks the main page (master.ts "looks" patch localOp) ----------
 let lastOp = 0;
 export async function localOp(o: Record<string, unknown>): Promise<void> {
-  // PS 1.89 keep189 (core/carry.ts, Astra r5 7): the Tab list opened the import screen with a found 1.87 file. The Mac
+  // Master 1.89 keep189 (core/carry.ts, Astra r5 7): the Tab list opened the import screen with a found 1.87 file. The Mac
   // counts that file as offered only on this word, and only while this page is still in the unlock the offer was for.
-  if (o.op === "carryOpened") { if (mainPage() && okHash(o.hash) && okSid(o.sid) && o.sid === unlockToken()) psPost({ type: CARRY_OPENED, hash: o.hash, sid: o.sid }); return; }
+  if (o.op === "carryOpened") { if (mainPage() && okHash(o.hash) && okSid(o.sid) && o.sid === unlockToken()) masterPost({ type: CARRY_OPENED, hash: o.hash, sid: o.sid }); return; }
   if (!mainPage() || Date.now() - lastOp < 300) return;
   lastOp = Date.now();
   const op = o.op;

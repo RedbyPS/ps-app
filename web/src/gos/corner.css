@@ -1,4 +1,4 @@
-/* The phone's bottom corner (PS 1.89). The developer's screenshot: the New pill, the Sleep button, the Gym card, the add button
+/* The phone's bottom corner (Master 1.89). The developer's screenshot: the New pill, the Sleep button, the Gym card, the add button
    and the list dots overlapped each other and covered the last rows of the list, because each pinned itself to the
    screen with its own offset. Now every item carries data-corner="<name>", one function decides where each goes
    (gos/corner.ts) and the page side measures them and moves them there (gos/cornerdock.ts).

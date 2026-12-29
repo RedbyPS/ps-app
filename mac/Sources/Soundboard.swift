@@ -5,11 +5,11 @@
 // them, serves them, imports, moves the storage folder and rings the timed plays. The contract with the page is
 // v147-soundboard-contract.md (message names and shapes fixed there); the pure rules are in SoundboardMath.swift.
 //
-// - Files: `~/Music/PS Soundboard` by default, or a folder picked with PS's Open panel (kept in this Mac's defaults,
-//   "sb.folder"; PS is not sandboxed, so no security scoped bookmark is needed). Readable layout `<root>/<folder>/<name>`,
+// - Files: `~/Music/PS Soundboard` by default, or a folder picked with Master's Open panel (kept in this Mac's defaults,
+//   "sb.folder"; Master is not sandboxed, so no security scoped bookmark is needed). Readable layout `<root>/<folder>/<name>`,
 //   the index in `<root>/.ps-soundboard.json`. Files copied in with Finder are picked up on the next `sb:get`; index
 //   entries whose file is gone are dropped then. Imports are copies: a file is never changed where it came from.
-// - Safety rule: PS only ever deletes files PS itself put there (index `own`: imports, drops, squad sounds, copies
+// - Safety rule: Master only ever deletes files Master itself put there (index `own`: imports, drops, squad sounds, copies
 //   made while moving). Files found in the folder (someone may pick their own Music folder) are adopted: Remove only
 //   takes them off the list (`ignored` in the index, so they do not come back) and a move leaves them where they were.
 // - Copies arrive in `<root>/.ps-incoming` (hidden, so a look at the folder never sees a half copied file) and are
@@ -23,7 +23,7 @@
 //   re-armed after wake and clock or time zone changes. A ring plays the file with AVPlayer (a video plays its sound)
 //   with this Mac's volume set to the alarm level and put back after (as SleepSound and Sleep mode's alarms do), and
 //   shows a small card with Stop. Esc stops it (main.swift escKey and the keyboard tap). Do Not Disturb: it rings
-//   through, the same rule as Sleep mode's alarms (SleepScreen.swift), which are PS's own alarms on this Mac.
+//   through, the same rule as Sleep mode's alarms (SleepScreen.swift), which are Master's own alarms on this Mac.
 // - Golden rule: the card steps aside while 1Password or Signal is in front (only whether one is in front is read).
 // Nothing on the main thread blocks: the index and small work on `ioQ`, copies on `jobQ`, serving on `serveQ`, the
 // volume on `volQ`. A self test copy (PS_SELFTEST) keeps its own folder under its test dir, never opens a panel, never
@@ -134,7 +134,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       DispatchQueue.main.async { [self] in
         plan = SbMath.plan(saved)
         lastCheck = Date()
-        if !plan.isEmpty { psLog("PS soundboard: \(plan.count) timed plays armed") }
+        if !plan.isEmpty { masterLog("Master soundboard: \(plan.count) timed plays armed") }
         arm()
       }
     }
@@ -194,7 +194,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var incoming: URL { root.appendingPathComponent(".ps-incoming", isDirectory: true) }
   private func rootExists() -> Bool { var d: ObjCBool = false; return fm.fileExists(atPath: root.path, isDirectory: &d) && d.boolValue }
 
-  /// The index in `dir`: its entries (an old entry without `own` is PS's only in the default folder) and ignored paths.
+  /// The index in `dir`: its entries (an old entry without `own` is Master's only in the default folder) and ignored paths.
   private static func readIndex(_ dir: URL) -> (items: [SbMath.Item], ignored: [String]) {
     guard let d = try? Data(contentsOf: dir.appendingPathComponent(".ps-soundboard.json")), let j = try? JSONSerialization.jsonObject(with: d) else { return ([], []) }
     let inDefault = dir.resolvingSymlinksInPath().standardizedFileURL.path == defaultRoot().resolvingSymlinksInPath().standardizedFileURL.path
@@ -203,7 +203,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private func loadIndex() { let r = Soundboard.readIndex(root); index = r.items; ignored = r.ignored; indexFor = root.path }
   private func saveIndex() {
     guard let d = try? JSONSerialization.data(withJSONObject: SbMath.indexJSON(index, ignored: ignored), options: [.sortedKeys]) else { return }
-    do { try d.write(to: indexFile, options: .atomic) } catch { psLog("PS soundboard: the index could not be written") }
+    do { try d.write(to: indexFile, options: .atomic) } catch { masterLog("Master soundboard: the index could not be written") }
   }
   /// Every audio and video file under `dir` (relative paths and sizes), hidden ones and packages skipped, at most
   /// SbMath.maxDepth folders down. Symbolic links are not followed.
@@ -239,7 +239,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       sizes = Dictionary(found.map { ($0.path, $0.size) }, uniquingKeysWith: { a, _ in a })
       let m = SbMath.merge(index, files: found.map(\.path), ignored: ignored, now: (Date().timeIntervalSince1970 * 1000).rounded())
       index = m.items; ignored = m.ignored
-      if m.changed { saveIndex(); psLog("PS soundboard: index of \(index.count)") }
+      if m.changed { saveIndex(); masterLog("Master soundboard: index of \(index.count)") }
     }
     publish()
     return lib()
@@ -263,7 +263,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private func ensureRoot() -> String? {
     if rootExists() { return nil }
     if custom { return "The Soundboard folder is not there. Plug its drive in or choose another folder." }
-    do { try fm.createDirectory(at: root, withIntermediateDirectories: true) } catch { return "Vogel could not make the Soundboard folder." }
+    do { try fm.createDirectory(at: root, withIntermediateDirectories: true) } catch { return "Master could not make the Soundboard folder." }
     indexFor = root.path; index = []; ignored = []
     return nil
   }
@@ -280,7 +280,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       try fm.moveItem(at: tmp, to: root.appendingPathComponent(rel))
       var id = SbMath.newId()
       while index.contains(where: { $0.id == id }) { id = SbMath.newId() }
-      index.append(SbMath.Item(id: id, path: rel, name: SbMath.displayName(n), added: (Date().timeIntervalSince1970 * 1000).rounded(), own: true))   // PS wrote it: PS's own
+      index.append(SbMath.Item(id: id, path: rel, name: SbMath.displayName(n), added: (Date().timeIntervalSince1970 * 1000).rounded(), own: true))   // Master wrote it: Master's own
       sizes[rel] = ((try? fm.attributesOfItem(atPath: root.appendingPathComponent(rel).path)[.size]) as? NSNumber)?.int64Value ?? 0
       return true
     } catch {
@@ -300,11 +300,11 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let p = NSOpenPanel()
     if folder {
       p.canChooseDirectories = true; p.canChooseFiles = false; p.allowsMultipleSelection = false
-      p.prompt = "Add folder"; p.message = "Pick a folder. Vogel copies its audio and video files into your Soundboard."
+      p.prompt = "Add folder"; p.message = "Pick a folder. Master copies its audio and video files into your Soundboard."
     } else {
       p.canChooseDirectories = false; p.canChooseFiles = true; p.allowsMultipleSelection = true
       p.allowedContentTypes = Soundboard.pickTypes
-      p.prompt = "Add"; p.message = "Pick audio or video files. Vogel copies them into your Soundboard."
+      p.prompt = "Add"; p.message = "Pick audio or video files. Master copies them into your Soundboard."
     }
     if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
     p.begin { [weak self] r in
@@ -315,7 +315,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// Files dropped on the Tab list while the Soundboard is open (SecondDrop.swift).
   func dropped(_ urls: [URL], from web: WKWebView) {
     guard !urls.isEmpty else { return }
-    psLog("PS soundboard: \(urls.count) dropped")
+    masterLog("Master soundboard: \(urls.count) dropped")
     importURLs(urls, page: Weak(web))
   }
   /// The drag hovering over the Tab list (on) or gone (off).
@@ -398,7 +398,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         if (try? fm.contentsOfDirectory(atPath: incoming.path))?.isEmpty == true { try? fm.removeItem(at: incoming) }   // a squad sound may be arriving
         l = refresh()
       }
-      DispatchQueue.main.async { psLog("PS soundboard: \(n) added, \(skipped) skipped") }
+      DispatchQueue.main.async { masterLog("Master soundboard: \(n) added, \(skipped) skipped") }
       send(["ev": "added", "n": n, "skipped": skipped], to: page)
       sendAll(l)
     }
@@ -422,7 +422,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         let f = root.appendingPathComponent(i.path)
         let real = f.resolvingSymlinksInPath().standardizedFileURL.path
         guard real.hasPrefix(rp + "/") else { continue }
-        // PS's own copy only: to the Bin (the user can still get it back), or deleted when the Bin cannot take it.
+        // Master's own copy only: to the Bin (the user can still get it back), or deleted when the Bin cannot take it.
         if (try? fm.trashItem(at: f, resultingItemURL: nil)) == nil { try? fm.removeItem(at: f) }
         if !fm.fileExists(atPath: f.path) {
           index.removeAll { $0.id == id }; gone += 1
@@ -431,7 +431,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       }
       if gone > 0 { saveIndex() }
       let l = refresh()
-      DispatchQueue.main.async { psLog("PS soundboard: \(gone) removed") }
+      DispatchQueue.main.async { masterLog("Master soundboard: \(gone) removed") }
       sendAll(l)
     }
   }
@@ -467,7 +467,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       beforePanel()
       let p = NSOpenPanel()
       p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.allowsMultipleSelection = false
-      p.prompt = "Use this folder"; p.message = "Pick where your Soundboard files live. Vogel moves them there."
+      p.prompt = "Use this folder"; p.message = "Pick where your Soundboard files live. Master moves them there."
       if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
       p.begin { [weak self] r in
         guard r == .OK, let u = p.url else { return }
@@ -494,8 +494,8 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       let dest = newRoot.resolvingSymlinksInPath().standardizedFileURL
       if dest.path == from { ioQ.sync { custom = !isDefault; saveFolder(dest, isDefault: isDefault) }; finish(nil); return }
       guard SbMath.moveOk(from: from, to: dest.path) else { finish("Pick a folder outside the Soundboard folder."); return }
-      do { try fm.createDirectory(at: dest, withIntermediateDirectories: true) } catch { finish("Vogel could not use that folder. Pick another one."); return }
-      guard fm.isWritableFile(atPath: dest.path) else { finish("Vogel cannot write in that folder. Pick another one."); return }
+      do { try fm.createDirectory(at: dest, withIntermediateDirectories: true) } catch { finish("Master could not use that folder. Pick another one."); return }
+      guard fm.isWritableFile(atPath: dest.path) else { finish("Master cannot write in that folder. Pick another one."); return }
       let there = Soundboard.readIndex(dest), theirs = there.items
       let existing = Set(Soundboard.scan(dest).map(\.path)).union(theirs.map(\.path)).union(there.ignored)
       let plan = oldExists ? SbMath.movePlan(items.map(\.path), existing: existing) : []
@@ -529,18 +529,18 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       if let failed {
         for f in made { try? fm.removeItem(at: f) }
         for d in madeDirs.sorted(by: { $0.path.count > $1.path.count }) { if (try? fm.contentsOfDirectory(atPath: d.path))?.isEmpty == true { try? fm.removeItem(at: d) } }
-        DispatchQueue.main.async { psLog("PS soundboard: move failed, the old folder is kept") }
-        finish("Vogel could not move the Soundboard. \(failed) Nothing was changed.")
+        DispatchQueue.main.async { masterLog("Master soundboard: move failed, the old folder is kept") }
+        finish("Master could not move the Soundboard. \(failed) Nothing was changed.")
         return
       }
       send(["ev": "progress", "done": plan.count, "total": plan.count, "name": ""], to: page)
-      // The new folder is the one now; then the old copies go (only the files PS had, the old list, empty folders).
+      // The new folder is the one now; then the old copies go (only the files Master had, the old list, empty folders).
       ioQ.sync {
         root = dest; custom = !isDefault; index = all; ignored = there.ignored; indexFor = dest.path
         saveFolder(dest, isDefault: isDefault)
         publish()
       }
-      // Only PS's own files leave the old folder; adopted ones (found there, not put there by PS) stay where they were.
+      // Only Master's own files leave the old folder; adopted ones (found there, not put there by Master) stay where they were.
       let gone = oldExists ? SbMath.oldToDelete(items, copied: copied) : []
       if oldExists {
         for p in gone { try? fm.removeItem(at: old.appendingPathComponent(p)) }
@@ -548,7 +548,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         try? fm.removeItem(at: old.appendingPathComponent(".ps-incoming", isDirectory: true))
         for dir in Set(gone.map { SbMath.folder($0) }).sorted(by: { $0.count > $1.count }) { pruneEmpty(dir, under: old) }
       }
-      DispatchQueue.main.async { psLog("PS soundboard: copied \(copied.count) files (\(gone.count) old copies deleted) to the \(isDefault ? "default" : "chosen") folder") }
+      DispatchQueue.main.async { masterLog("Master soundboard: copied \(copied.count) files (\(gone.count) old copies deleted) to the \(isDefault ? "default" : "chosen") folder") }
       finish(nil)
     }
   }
@@ -601,7 +601,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       guard p.size > 0, land(part, dir: SbMath.squadFolder, name: p.name + "." + p.ext) else { fail("That sound could not be saved."); return }
       saveIndex()
       let l = refresh()
-      DispatchQueue.main.async { psLog("PS soundboard: a sound from the squad was saved") }
+      DispatchQueue.main.async { masterLog("Master soundboard: a sound from the squad was saved") }
       sendAll(l)
     }
   }
@@ -654,7 +654,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   private func setPlan(_ v: Any?) {
     let next = SbMath.plan(v)
-    if next != plan { psLog("PS soundboard: \(next.count) timed plays") }
+    if next != plan { masterLog("Master soundboard: \(next.count) timed plays") }
     plan = next
     let json = next.map(\.json), pf = planFile
     ioQ.async {
@@ -683,11 +683,11 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// A plan item is due: its file is looked for off the main thread (a drive can be slow), then it rings.
   private func ringDue(_ p: SbMath.Plan) {
     lock.lock(); let f = filesById[p.media]; lock.unlock()
-    guard let f else { psLog("PS soundboard: a timed play was skipped, its file is gone"); return }
+    guard let f else { masterLog("Master soundboard: a timed play was skipped, its file is gone"); return }
     serveQ.async { [weak self] in
       let there = FileManager.default.fileExists(atPath: f.path)
       DispatchQueue.main.async { [weak self] in
-        if there { self?.startRing(p, f) } else { psLog("PS soundboard: a timed play was skipped, its file is gone") }
+        if there { self?.startRing(p, f) } else { masterLog("Master soundboard: a timed play was skipped, its file is gone") }
       }
     }
   }
@@ -699,7 +699,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let gen = ringGen, r = Ring(plan: p, at: Date())
     ring = r
     Soundboard.setRinging(true)
-    psLog("PS soundboard: timed play\(p.loop ? " (repeat)" : "")")
+    masterLog("Master soundboard: timed play\(p.loop ? " (repeat)" : "")")
     sendAll(["ev": "ring", "plan": p.id, "media": p.media, "name": p.name])
     showCard(r)
     let end = DispatchWorkItem { [weak self] in if self?.ringGen == gen { self?.stopRing("time") } }
@@ -732,7 +732,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   /// timed play is never silent. Once: 30 seconds; repeat: until Stop or the 10 minutes.
   private func fallback(_ gen: Int) {
     guard let r = ring, ringGen == gen, r.fallback == nil else { return }
-    psLog("PS soundboard: the file cannot play on this Mac, the alarm sound rings instead")
+    masterLog("Master soundboard: the file cannot play on this Mac, the alarm sound rings instead")
     r.player?.pause(); r.player = nil
     let a = try? AVAudioPlayer(data: SleepSound.shared.ringData("alarm", own: false))
     a?.numberOfLoops = -1; a?.volume = 1; a?.play()
@@ -767,7 +767,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     r.fallback?.stop(); r.fallback = nil
     if let v = r.savedVolume { volQ.async { [self] in volumeSet(v.volume, v.muted) } }
     closeCard(r)
-    psLog("PS soundboard: timed play stopped (\(why))")
+    masterLog("Master soundboard: timed play stopped (\(why))")
     sendAll(["ev": "ringEnd", "plan": r.plan.id])
   }
   /// Esc (main.swift): stops a ring. True when there was one.
@@ -837,7 +837,7 @@ final class Soundboard: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     stopRing("stop")
   }
 
-  // The card: dark glass like the other PS cards, the file's name as plain text (textContent), one Stop button.
+  // The card: dark glass like the other Master cards, the file's name as plain text (textContent), one Stop button.
   private static let cardPage = #"""
   <!doctype html><html><head><meta charset="utf-8"><style>
   html,body{margin:0;background:transparent;overflow:hidden;color:#fff;font:14px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;cursor:default}

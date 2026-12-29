@@ -1,5 +1,5 @@
 // The local vault's own browser database (local first, V1.44). One fixed name on every device and for every Supabase
-// project: linking a project reloads PS with another project database (core/project.ts localDbName), and the local
+// project: linking a project reloads Master with another project database (core/project.ts localDbName), and the local
 // vault must still be here after that. Ciphertext, wraps and one non extractable browser key only (core/localstore.ts).
 import type { KV } from "./localstore.ts";
 

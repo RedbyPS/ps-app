@@ -40,11 +40,11 @@ export const SLEEP_ENTRIES: SleepEntry[] = [
   // ---------- Clock and look (with a live preview of the sleep screen) ----------
   { id: "face", group: "clock", name: "Clock face", line: "Digital numbers, or an analogue face with hands.", words: ["analogue", "analog", "digital", "clock face", "hands", "dial", "roman", "numbers", "ticks", "second hand", "sweep", "face"] },
   { id: "size", group: "clock", name: "Clock size", line: "How big the clock is. It never runs off the screen.", words: ["size", "bigger", "smaller", "large", "big", "small", "scale"] },
-  { id: "font", group: "clock", name: "Font", line: "Twelve fonts, all built into Vogel.", words: ["font", "typeface", "letters", "thin", "bold", "rounded", "mono", "serif", "typewriter", "pixel", "handwritten", "marker", "chalk", "digital"] },
+  { id: "font", group: "clock", name: "Font", line: "Twelve fonts, all built into Master.", words: ["font", "typeface", "letters", "thin", "bold", "rounded", "mono", "serif", "typewriter", "pixel", "handwritten", "marker", "chalk", "digital"] },
   { id: "colour", group: "clock", name: "Clock colour", line: "A preset, or any colour on the colour wheel.", words: ["colour", "color", "wheel", "amber", "red", "night red", "hue", "tint"] },
   { id: "text", group: "clock", name: "Colour of the other words", line: "The date, Asleep for, the alarms and the panel. Same as the clock, or its own.", more: true, words: ["text", "words", "colour", "color", "date colour"] },
   { id: "bright", group: "clock", name: "Brightness", line: "How bright the clock glows. Keep it low in a dark room.", words: ["brightness", "dim", "dark", "glow", "bright"] },
-  { id: "bg", group: "clock", name: "Background", line: "Near black, a dim shade of the clock colour, the Vogel background or any colour.", more: true, words: ["background", "black", "backdrop", "wallpaper"] },
+  { id: "bg", group: "clock", name: "Background", line: "Near black, a dim shade of the clock colour, the Master background or any colour.", more: true, words: ["background", "black", "backdrop", "wallpaper"] },
   { id: "weight", group: "clock", name: "Weight", line: "How thick the numbers are. Usual is the font's own.", more: true, words: ["weight", "bold", "thin", "light", "heavy", "thick"] },
   { id: "spacing", group: "clock", name: "Letter spacing", line: "More or less room between the numbers.", more: true, words: ["spacing", "letter spacing", "kerning", "tracking", "gap"] },
   { id: "hours", group: "clock", name: "12 or 24 hour, and seconds", line: "7:05 PM or 19:05, with or without seconds.", more: true, words: ["12 hour", "24 hour", "am", "pm", "seconds", "time format"] },
@@ -53,7 +53,7 @@ export const SLEEP_ENTRIES: SleepEntry[] = [
 
   // ---------- Wake me up and alarms ----------
   { id: "alarms", group: "alarms", name: "Alarms", line: "Up to five wake times, each with its own sound and wake style.", words: ["alarm", "alarms", "wake up", "ring", "morning", "time", "add alarm"] },
-  // PS 1.65 (the developer's friend, 17 Nov 2026): the next morning only, moved or skipped, behind Touch ID (core/alarmonce.ts).
+  // Master 1.65 (the developer's friend, 17 Nov 2026): the next morning only, moved or skipped, behind Touch ID (core/alarmonce.ts).
   // The control itself sits in the Alarms row ("the same in Settings, Sleep mode, the alarm row"); this row is its switch.
   { id: "once", group: "alarms", more: true, name: "Just tomorrow", line: "Skip tomorrow's alarm or set it later, for that one morning, under your alarms. It asks for Touch ID first.", words: ["just tomorrow", "tomorrow only", "skip", "skip tomorrow", "later", "snooze", "sleep in", "lie in", "one time", "once", "next alarm", "only tomorrow", "went to bed late", "change alarm"] },
   { id: "ring-always", group: "alarms", name: "Alarms ring even when Sleep mode is off", line: "On: your alarms ring at their time on your Mac and phone, whether or not you pressed Sleep.", words: ["ring", "always", "without sleep mode", "sleep mode off", "alarm clock", "every day", "no matter what"] },
@@ -83,7 +83,7 @@ export const SLEEP_ENTRIES: SleepEntry[] = [
 
   // ---------- Security and leaving ----------
   { id: "lock", group: "leave", name: "Ask for Touch ID to leave", line: "Wake up and Customise ask for Touch ID or your password (a phone: its own unlock).", words: ["touch id", "password", "lock", "fingerprint", "unlock", "leave"] },
-  { id: "esc", group: "leave", name: "Esc always leaves", line: "Esc leaves Sleep mode at once and locks Vogel, so your list asks for Touch ID again.", words: ["esc", "escape", "leave", "stuck", "exit", "get out"] },
+  { id: "esc", group: "leave", name: "Esc always leaves", line: "Esc leaves Sleep mode at once and locks Master, so your list asks for Touch ID again.", words: ["esc", "escape", "leave", "stuck", "exit", "get out"] },
 
   // ---------- Breaks and Sleep log ----------
   { id: "ask", group: "log", name: "After Wake up", line: "Ask before logging last night, or log it straight away.", words: ["log", "sleep log", "wake", "ask", "straight away", "save"] },

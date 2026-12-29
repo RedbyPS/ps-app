@@ -218,7 +218,7 @@ ok("G Squad tasks per day and month follow the reset time", () => {
   assert.deepEqual(tasksCard(todos, NOW, TB).m, { "2026-11": 2 });
 });
 
-// PS 1.68 streaks on mini tasks: the Reset ends each one's round with its parent's.
+// Master 1.68 streaks on mini tasks: the Reset ends each one's round with its parent's.
 ok("a Reset keeps the streak of done mini tasks of a repeating task and ends the missed ones", () => {
   const subs = [{ id: "s1", title: "Water", done: true, doneAt: "2026-11-07T05:00:00Z", streak: 6, streakTicked: true, bestStreak: 6 },
     { id: "s2", title: "Stretch", done: false, streak: 3, bestStreak: 5 }];

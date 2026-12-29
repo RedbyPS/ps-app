@@ -1,8 +1,8 @@
-/* G Squad, the Signal look (PS 1.63, feature "gsquad-signal"): views/GSquadChat.tsx, GSquadPickers.tsx, GSquadWindow.tsx.
+/* G Squad, the Signal look (Master 1.63, feature "gsquad-signal"): views/GSquadChat.tsx, GSquadPickers.tsx, GSquadWindow.tsx.
    Two parts. (1) New parts that work anywhere the chat shows (.gc.sig, the website's chat pop up too): the emoji button, the
    reaction bar and pills, emoji only messages, GIFs and the two pickers. (2) Rules that start with .gsw.lk-new.sg: the sleek,
    flat, tight look of the whole G Squad window (slim list, compact header, flat bubbles, a thin box). The Classic look (Squad
-   settings, Appearance) never gets .sg, so it stays what it was. The layout is the usual messenger layout drawn with PS's own
+   settings, Appearance) never gets .sg, so it stays what it was. The layout is the usual messenger layout drawn with Master's own
    colours (--k-*), icons and shapes, no borrowed marks. Only transform and opacity animate; reduced motion ends them. */
 
 /* ---------- (1) the new parts ---------- */

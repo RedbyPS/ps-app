@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for saving the pages before PS quits or reloads (Sources/SaveFirstCore.swift, PS 1.74; 1.93 Grace: the
+# Unit tests for saving the pages before Master quits or reloads (Sources/SaveFirstCore.swift, Master 1.74; 1.93 Grace: the
 # answer decides). Pure values, plus read only checks of the wiring in main.swift, Updater.swift and SaveFirstAlert.swift.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

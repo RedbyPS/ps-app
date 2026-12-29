@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/repeatp1.test.ts
-// Repeating tasks in Priority 1 (PS 1.83, core/repeatp1.ts, feature "repeat-p1"): a monthly (weekly, yearly) task can be Priority 1,
+// Repeating tasks in Priority 1 (Master 1.83, core/repeatp1.ts, feature "repeat-p1"): a monthly (weekly, yearly) task can be Priority 1,
 // shows there from its day, leaves it when ticked, comes back on its next day after the Reset; its P1 clock counts from its day;
 // every day tasks can be Priority 1 as of 1.86; the switch off keeps the earlier behavior. FICTIONAL data only.
 import assert from "node:assert/strict";

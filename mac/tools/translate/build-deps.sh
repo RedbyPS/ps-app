@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds the two C++ libraries the offline translator helper (PSTranslate) links in, once, into a cache
 # outside the repo: CTranslate2 (MIT, CPU only: Apple Accelerate for float, Google Ruy for int8, no OpenMP)
-# and SentencePiece (Apache 2.0). Sources are pinned tags; nothing here is downloaded at run time by PS.
+# and SentencePiece (Apache 2.0). Sources are pinned tags; nothing here is downloaded at run time by Master.
 # Usage: bash tools/translate/build-deps.sh   (prints the prefix it installed to)
 # PS_BUILD_CACHE overrides the cache (default ~/Library/Caches/ps-build).
 set -euo pipefail

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/alarmonce.test.ts
-// Just tomorrow (PS 1.65, src/core/alarmonce.ts and its use in src/core/sleepmode.ts): the override applies once and clears
+// Just tomorrow (Master 1.65, src/core/alarmonce.ts and its use in src/core/sleepmode.ts): the override applies once and clears
 // itself, crossing midnight, time zones and a clock change, skip, undo, a main alarm changed while it is set, backups of the same
 // morning, the plan's line for the shells, and the Touch ID gate with a fake authenticator. FICTIONAL data.
 import assert from "node:assert/strict";
@@ -220,7 +220,7 @@ await ok("ordinary overlay Settings cannot set or clear an authenticated overrid
 });
 await ok("Mac actual relay and reconstructed-overlay ACK wiring", () => {
   const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
-  const mac = src("../../mac/Sources/main.swift"), sleep = src("../../mac/Sources/SleepScreen.swift"), ps = src("../src/ps.ts"), engine = src("../src/sleepmode/engine.ts"), once = src("../src/sleepmode/once.ts");
+  const mac = src("../../mac/Sources/main.swift"), sleep = src("../../mac/Sources/SleepScreen.swift"), ps = src("../src/master.ts"), engine = src("../src/sleepmode/engine.ts"), once = src("../src/sleepmode/once.ts");
   assert.match(mac, /SleepScreen.shared.writeOnce = .*sendToMain/);
   assert.match(mac, /if message.webView === main \{\s+if type == "sleep:onceSaved"/);
   assert.match(sleep, /case "sleep:get": send\(\); replayResults\(\)/);
@@ -228,7 +228,7 @@ await ok("Mac actual relay and reconstructed-overlay ACK wiring", () => {
   assert.match(sleep, /account == lastAccount, account == onceWrite.entry\?\.value.account, let w = onceWrite.take\(id\)/);
   assert.match(ps, /type === "sleep:writeOnce".*writeMacOnce/);
   assert.match(once, /return persistMacOnce\(c, at, localTz\(\), change => saveSettings\(change, account\)/);
-  assert.match(once, /const answer = await result;\s+psPost\(\{ type: "sleep:onceSaved"/);
+  assert.match(once, /const answer = await result;\s+masterPost\(\{ type: "sleep:onceSaved"/);
   assert.match(engine, /JSON.stringify\(sleepModeOf\(settingsData\(vaultStore.get\(\)\)\).once\) !== r.expected/);
   assert.match(engine, /type: "sleep:wakeSeen"/);
 });

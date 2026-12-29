@@ -1,4 +1,4 @@
-/* PS Fitness Sleep (V1.40). Fitness tokens only (--f-*), so every Fitness look, light and dark, dresses it. Class
+/* Master Fitness Sleep (V1.40). Fitness tokens only (--f-*), so every Fitness look, light and dark, dresses it. Class
    prefix fz-. Short nights are never red: bars on target take the accent, the rest stay plain. Only transform and
    opacity animate. */
 .fz { --fz-gap: calc(12px * var(--k-dn, 1)); color: var(--f-ink); font-family: var(--f-font); }

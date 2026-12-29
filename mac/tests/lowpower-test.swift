@@ -1,4 +1,4 @@
-// Unit tests for Low power mode's Mac rules (Sources/LowPowerCore.swift, PS 1.65). No window, no timer, no network.
+// Unit tests for Low power mode's Mac rules (Sources/LowPowerCore.swift, Master 1.65). No window, no timer, no network.
 import Foundation
 
 var fails: [String] = [], n = 0

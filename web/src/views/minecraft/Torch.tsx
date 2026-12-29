@@ -3,11 +3,11 @@
 // well, red, green, white"). The torch button and the colour row: White, Warm, the developer (never raises the
 // brightness, kind to your eyes at night), Green, Blue, and Custom (a hue and how pale). The last colour
 // and the brightness setting are kept on this device only. Works fully offline.
-// In PS the light is a native full screen window (ps-mac Sources/Torch.swift); elsewhere the page lights
+// In Master the light is a native full screen window (ps-mac Sources/Torch.swift); elsewhere the page lights
 // itself (torch-bridge.ts). Mount: <Torch /> anywhere in the Minecraft mode panel.
 import { useEffect, useState, type CSSProperties } from "react";
 import "./torch.css";
-import { PS } from "../../ps";
+import { MASTER_MAC } from "../../master";
 import { askTorch, closeTorch, openTorch, useTorch } from "./torch-bridge";
 import { CUSTOM_ID, customColor, inkOn, lightFor, mixColor, loadPrefs, savePrefs, toHuePale, TORCH_PRESETS, type TorchPrefs } from "./torch-logic";
 
@@ -128,7 +128,7 @@ export function Torch() {
         </div>
       )}
 
-      {PS && (
+      {MASTER_MAC && (
         <label className="mct-bright">
           <input type="checkbox" checked={prefs.bright} onChange={(e) => setBright(e.currentTarget.checked)} />
           <span className="mct-check" aria-hidden="true" />
@@ -136,7 +136,7 @@ export function Torch() {
         </label>
       )}
       {prefs.pick === "red" && <div className="mct-note">Red keeps your brightness as it is, easy on your eyes in the dark.</div>}
-      {PS && prefs.bright && !st.canBright && <div className="mct-note">This screen's brightness cannot be changed by Vogel.</div>}
+      {MASTER_MAC && prefs.bright && !st.canBright && <div className="mct-note">This screen's brightness cannot be changed by Master.</div>}
       {tried && st.refused === "protected" && <div className="mct-note warn">Not over 1Password or Signal. Switch to another app first.</div>}
     </div>
   );

@@ -43,7 +43,7 @@ ok("the order and the words (plain, no dashes, every step has words, all in the 
   // The view draws no words of its own: only from walkwords.ts (the picture's little labels aside).
   const view = read("../src/views/Walkthrough.tsx");
   for (const w of Object.values(WALK_WORDS)) for (const l of [w.title, ...w.lines]) assert.ok(!view.includes(l), `the view repeats "${l}"`);
-  assert.equal(fillWalk("{app} never reads", { app: "PS app" }), "PS app never reads");
+  assert.equal(fillWalk("{app} never reads", { app: "Master app" }), "Master app never reads");
   assert.equal(fillWalk(WALK_BUTTONS.count, { n: 2, total: 8 }), "2 of 8");
   assert.equal(WALK_BUTTONS.skip, "Skip");
 });
@@ -63,7 +63,7 @@ ok("a friend sees every step once, in order, then never again", () => {
   assert.equal(walkReady(facts({ seen })), false);
 });
 
-ok("the 1Password and Signal step follows the BUILD (PS 1.71): never in the developer's own build, for every account in the G Squad build", () => {
+ok("the 1Password and Signal step follows the BUILD (Master 1.71): never in the developer's own build, for every account in the G Squad build", () => {
   // The developer's own build: the Mac says the list does not open over them, whoever is signed in.
   for (const red of [true, false]) {
     const own = clickThrough(facts({ red, overProtected: false }));
@@ -124,7 +124,7 @@ ok("Mac app only: the website and the phone never show it, and never mark it see
   assert.deepEqual(stepsFor(facts({ mac: false })), []);
   assert.equal(nextStep(facts({ mac: false })), null);
   assert.deepEqual(skipAll(facts({ mac: false })), []);
-  assert.match(read("../src/views/PsApp.tsx"), /<WalkthroughHost \/>/);
+  assert.match(read("../src/views/MasterApp.tsx"), /<WalkthroughHost \/>/);
   assert.doesNotMatch(read("../src/App.tsx"), /WalkthroughHost/);
   assert.doesNotMatch(read("../src/gos/GosLayer.tsx"), /WalkthroughHost/);
 });
@@ -158,7 +158,7 @@ ok("seen is saved per step, synced, and two devices never undo each other", () =
   assert.deepEqual(cleanWalkSeen({ at: { "158-menu": "yesterday", nope: new Date(T0).toISOString(), "158-ai": 5 } }), { at: {} });
   assert.deepEqual(cleanWalkSeen("x"), { at: {} });
   assert.match(read("../src/core/model.ts"), /walkSeen\?: import\("\.\/walkthrough"\)\.WalkSeen;/);
-  assert.match(read("../src/ps.ts"), /o\.walkSeen = mergeWalkSeen\(settingsData\(vaultStore\.get\(\)\)\.walkSeen, p\.walkSeen\)/);
+  assert.match(read("../src/master.ts"), /o\.walkSeen = mergeWalkSeen\(settingsData\(vaultStore\.get\(\)\)\.walkSeen, p\.walkSeen\)/);
 });
 
 ok("never two at once: the tips and the V1.56 pop-ups wait for it, it waits for them", () => {
@@ -175,7 +175,7 @@ ok("gentle like the tips: no focus taken, only inside the page, the same quiet r
   assert.doesNotMatch(view, /\.focus\(/);
   assert.match(view, /onMouseDown=\{\(e\) => \{ e\.preventDefault\(\); e\.stopPropagation\(\); \}\}/);
   assert.match(view, /createPortal\(<WalkCard/);
-  assert.doesNotMatch(view, /psPost\(/, "no native window or notification");
+  assert.doesNotMatch(view, /masterPost\(/, "no native window or notification");
   assert.match(view, /const block = blocker\(bf\)/);
   assert.match(view, /hidesShowing\(block\)/);
   assert.match(view, /protectedFront: frontIsProtected\(\)/);

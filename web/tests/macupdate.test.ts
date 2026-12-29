@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/macupdate.test.ts
-// Mac PS updates in the gear menu (src/core/macupdate.ts): only known states and plain values reach the
+// Mac Master updates in the gear menu (src/core/macupdate.ts): only known states and plain values reach the
 // menu, and the gear's dot shows only while something waits for the developer. FICTIONAL versions.
 import assert from "node:assert/strict";
 const U = await import("../src/core/macupdate.ts");

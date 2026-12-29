@@ -1,4 +1,4 @@
-// PS 1.88 Lullaby on the website, the iOS web app (/todolist-mobile) and the phone's web layer (gos/GosLayer.tsx): the
+// Master 1.88 Lullaby on the website, the iOS web app (/todolist-mobile) and the phone's web layer (gos/GosLayer.tsx): the
 // chooser and "You slept for X" as centred cards (the Mac draws both in its island, ps-mac). Flow: sleepmode/lullaby.ts.
 // Rules and every word: core/lullaby.ts LULL_WORDS.
 // - The card grows out of the button that opened it (or the phone's island) and bounces back into it on Escape or Cancel.

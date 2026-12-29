@@ -1,4 +1,4 @@
-// PS Fitness exercises (V1.43): the 153 exercise library with its pictures, in one place to browse. Search by name,
+// Master Fitness exercises (V1.43): the 153 exercise library with its pictures, in one place to browse. Search by name,
 // filter by body part, tap a row for the big card (the rep playing, the muscles it works, the one line form tip).
 // Read only: adding an exercise still happens in the gym (Add) or in a program, as before.
 import { ScanSearch } from "./Scan";

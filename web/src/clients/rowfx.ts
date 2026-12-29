@@ -1,4 +1,4 @@
-// PS 1.80 (the developer, 1 Dec 2026: polished animations on every row in the CRM): one small set of row effects and sounds for the
+// Master 1.80 (the developer, 1 Dec 2026: polished animations on every row in the CRM): one small set of row effects and sounds for the
 // Clients screen's tasks, project steps, stages (StageLine.tsx) and files and activity (ProjectFiles.tsx).
 //  - entry: a row that appears after the list first drew (added here, or arriving from another device) slides in once. Rows
 //    already there never replay: a sync or a timer tick redraws them with the same ids, so nothing new is seen.
@@ -26,7 +26,7 @@ export function crmSound(kind: CrmSound, key: string | null = null) {
     case "open": return fxSfx("tz-open", TZ_TONES.open);
     case "close": return fxSfx("tz-back", TZ_TONES.back);
     case "save": return fxSfx("edit-save", EDIT_SOUNDS["edit-save"]);
-    case "done": { playTaskTick(key); return; }   // PS 1.87: the Tab list's tick sound, the one setting (ui/ticksfx.ts)
+    case "done": { playTaskTick(key); return; }   // Master 1.87: the Tab list's tick sound, the one setting (ui/ticksfx.ts)
     case "undone": playTaskTick(key, { undo: true }); return fxSfx("edit-tick", EDIT_SOUNDS["edit-tick"]);
   }
 }

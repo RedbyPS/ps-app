@@ -1,11 +1,11 @@
-// Settings, Client emails (PS 1.60): the per person switch (core/mailswitch.ts), the Gmail accounts that are connected, and the
+// Settings, Client emails (Master 1.60): the per person switch (core/mailswitch.ts), the Gmail accounts that are connected, and the
 // ONE button, Copy for your AI (core/mailaiprompt.ts), that copies everything an AI needs to connect Gmail for you (the
 // developer's friend, 15 Nov 2026), and behind a small link the old step guide (core/mailsetup.ts). On unless you switch it off (V1.62: the public build gets
 // every feature; before that it was off until switched on), and only offered to the first owner of their own Supabase
 // project, because the mail functions seal every email to that project's own owner. The email panel's Connect Gmail lands here.
-// Replies are sent by the Mac (Reply from PS app). On the website and the phone, Reply hands the reply to your Mac.
+// Replies are sent by the Mac (Reply from Master app). On the website and the phone, Reply hands the reply to your Mac.
 import { useEffect, useMemo, useState } from "react";
-import { saveSettings } from "../core/actions";
+import { taskMapActions } from "./TaskMap";
 import { settingsData } from "../core/select";
 import { mailCan, MAIL_FEATURE } from "../core/mailswitch";
 import { mailOnSnap } from "../core/mailsnap";
@@ -41,7 +41,7 @@ export function ClientEmailsSettings({ compact: _compact = false }: { compact?: 
   useEffect(() => forgetGmailKnown, []);   // after Settings closes, the email panel asks again (an account may be connected now)
   const set = (v: boolean) => {
     if (!can) return;
-    void saveSettings({ squadFeatures: { ...cleanSwitches(st.squadFeatures), [MAIL_FEATURE]: v } }).then(() => { if (v) mailSwitchChanged(); toast(v ? "Client emails on" : "Client emails off"); }).catch((e) => toast(String((e as Error).message || e)));
+    void taskMapActions.looks({ squadFeatures: { ...cleanSwitches(st.squadFeatures), [MAIL_FEATURE]: v } }).then(() => { if (v) mailSwitchChanged(); toast(v ? "Client emails on" : "Client emails off"); }).catch((e) => toast(String((e as Error).message || e)));
   };
   return (
     <section className="panel stack" aria-labelledby="ce-h">

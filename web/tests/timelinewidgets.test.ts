@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/timelinewidgets.test.ts
-// PS 1.90 Timeline widgets and Island reminders (core/timelinewidgets.ts, core/timelines.ts remainOf and remainWords): the one rule
+// Master 1.90 Timeline widgets and Island reminders (core/timelinewidgets.ts, core/timelines.ts remainOf and remainWords): the one rule
 // for time left (calendar days, full months and years, clock changes), the records (cleaning, one per timeline, carried fields),
 // the changes the Tab list sends (place, move, remove, Undo, reminders, desktop, a built in taken over by its copy), cleanup when
 // a page or a timeline is gone, older builds and two devices, placement on the map, the reminder schedule (due, next, catch up,

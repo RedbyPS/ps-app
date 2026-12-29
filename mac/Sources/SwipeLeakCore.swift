@@ -1,11 +1,11 @@
 import Foundation
 
-/// PS 1.73 swipe leak (the developer, 21 Nov 2026: on Jan's Mac a two finger swipe left to right "was dismissing an Apple
-/// notification on the top right of his screen ... I need it to ignore swipes when he's using the PS app").
+/// Master 1.73 swipe leak (the developer, 21 Nov 2026: on Jan's Mac a two finger swipe left to right "was dismissing an Apple
+/// notification on the top right of his screen ... I need it to ignore swipes when he's using the Master app").
 /// Pure rules, unit tested in tests/swipeleak-test.sh. The AppKit side is SwipeLeak.swift.
 ///
 /// Two rules, nothing else:
-///  1. Card route. While the Tab list is up, PS's own top right cards (Toast.swift) sit above it, and a sideways two
+///  1. Card route. While the Tab list is up, Master's own top right cards (Toast.swift) sit above it, and a sideways two
 ///     finger swipe over a card used to dismiss the card instead of moving the list's page. Now a gesture whose first
 ///     real move is sideways goes to the list, whole, while the list is up. Up or down first stays with the cards (the
 ///     stack scrolls, "Remind me in" changes). With the list hidden nothing changes: the cards keep every gesture.

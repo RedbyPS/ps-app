@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/phoneisland.test.ts
-// PS 1.66: the island inside PS on the phone (core/phoneisland.ts), the round Add task button and the swipe guard.
+// Master 1.66: the island inside Master on the phone (core/phoneisland.ts), the round Add task button and the swipe guard.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ISL_WORDS, NOTE_MS, countdown, nextLook, pickMoment, type IslandIn } from "../src/core/phoneisland.ts";

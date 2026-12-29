@@ -60,7 +60,7 @@ const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url),
 const actions = src("core/actions.ts");
 assert.match(actions, /saveSettings\(\(current\) => \(\{ mailRules: setRule\(current\?\.mailRules/);
 assert.match(actions, /updateClient\(clientId, \(current\) =>/);
-const bridge = src("ps.ts");
+const bridge = src("master.ts");
 const calReply = bridge.slice(bridge.indexOf('else if (m.type === "localCal")'), bridge.indexOf('else if (m.type === "pull")', bridge.indexOf('else if (m.type === "localCal")')));
 assert.match(calReply, /const account = localCalReplyOwner\(m\.session\);\s*if \(!account\) return;/);
 assert.match(calReply, /if \(cal\) \{\s*void saveLocalCalendar\(cal, account\);/);

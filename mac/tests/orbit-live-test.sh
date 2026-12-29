@@ -1,6 +1,6 @@
 #!/bin/bash
 # A live run of the Dynamic Orb's feed (Sources/OrbitFeed.swift) in a temp home: the real feed object and the real hook
-# script, a made up Orca answer, and every outside effect recorded instead of done. No PS, no window, no app brought
+# script, a made up Orca answer, and every outside effect recorded instead of done. No Master, no window, no app brought
 # forward, no Apple event, no key read; the real ~/.claude, ~/.codex and ~/Library/PS are never touched.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

@@ -1,4 +1,4 @@
-/* PS GOS touch polish for the Plan pane panels: clocks, timelines, meetings, follow-up radar, campaign stats, Morning brief, screen time.
+/* Master GOS touch polish for the Plan pane panels: clocks, timelines, meetings, follow-up radar, campaign stats, Morning brief, screen time.
    Owned by one polish session; every rule is scoped to html.gos so the website and the Mac never see it. */
 
 /* ---------- shared: a small rise for anything that opens in place ---------- */

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-scanread.test.ts
-// PS 1.80 Gym scan on the iPhone web app (src/fitness/scan-read.ts): the same label search as the GOS phone app
+// Master 1.80 Gym scan on the iPhone web app (src/fitness/scan-read.ts): the same label search as the GOS phone app
 // (ps-gos GymScan.kt ScanText.search, LabelScanTest.kt). The recorded reads in tests/fixtures/gym-labels are what Tesseract
 // read from five real machine labels with the phone's own models at every turn, scale and tilt (copied from ps-gos).
 // Replaying them here proves the page answers what the phone answers.

@@ -1,4 +1,4 @@
-// PS 1.88 Lullaby (Gate 2, Astra 8): sleepmode/pushhold.ts's queue through Supabase. Row level security keeps it to this
+// Master 1.88 Lullaby (Gate 2, Astra 8): sleepmode/pushhold.ts's queue through Supabase. Row level security keeps it to this
 // owner's own phones; only row ids, HELD_AT or null and "now" are sent.
 import { sb } from "../core/vault";
 import { HELD_AT, type PushDb, type QRow } from "./pushhold";

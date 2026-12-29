@@ -1,4 +1,4 @@
-// Full screen panels on the phone (PS 1.60, phone fixes): the top safe area and the size of the close and minimise
+// Full screen panels on the phone (Master 1.60, phone fixes): the top safe area and the size of the close and minimise
 // targets. The Android shell hands the page the status bar's height (--gos-inset-top, gos/bridge.ts), and the page
 // is drawn edge to edge, so a panel that starts at the very top lands under the clock (the Soundboard did).
 //   - gos/gos.css gives every phone panel --safe-top (the real status bar height) and --sat (the same, for panels

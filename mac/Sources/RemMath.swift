@@ -29,12 +29,12 @@ enum RemMath {
     var task = ""
     var date = ""
     var open = ""
-    // PS 1.65 Checklist reminder (web core/chkremind.ts): a card with a few choices instead of Yes and Remind me in. `sure` is
+    // Master 1.65 Checklist reminder (web core/chkremind.ts): a card with a few choices instead of Yes and Remind me in. `sure` is
     // the choice that asks "Are you sure?" and wants `word` typed (-1: none), `ask` is that box's line. Empty `choices` = the usual card.
     var choices: [String] = []
     var sure = -1
     var ask = ""
-    // PS 1.73 (web core/duealerts.ts): `one` = only the confirm button (the Priority 1 alarm's "I acknowledge", no snooze);
+    // Master 1.73 (web core/duealerts.ts): `one` = only the confirm button (the Priority 1 alarm's "I acknowledge", no snooze);
     // `ring` = its sound loops while the card is up, for Reminders.ringFor at most, like an alarm.
     var one = false
     var ring = false
@@ -119,7 +119,7 @@ enum RemMath {
       if let d = o["date"] as? String, d.range(of: dayPattern, options: .regularExpression) != nil { i.date = d }
       i.open = line(o["open"], 30)
     }
-    // PS 1.73: the nags and the Priority 1 alarm are once items on their task (web core/duealerts.ts), so they keep their one day.
+    // Master 1.73: the nags and the Priority 1 alarm are once items on their task (web core/duealerts.ts), so they keep their one day.
     i.one = o["one"] as? Bool ?? false
     i.ring = o["ring"] as? Bool ?? false
     if let c = o["choices"] as? [Any] {
@@ -210,8 +210,8 @@ enum RemMath {
     if snoozeUntil > now.timeIntervalSince1970 * 1000 { return .snoozed }
     return .show
   }
-  /// One check's answer for one reminder (Reminders.check): is its card meant to be up? `quiet` is a calendar meeting, PS Do Not
-  /// Disturb for follow ups, Sleep mode or the Sentry cover. PS 1.90 (the developer, 14 Dec 2026): `lull` is an open Lullaby sleep (its PS
+  /// One check's answer for one reminder (Reminders.check): is its card meant to be up? `quiet` is a calendar meeting, Master Do Not
+  /// Disturb for follow ups, Sleep mode or the Sentry cover. Master 1.90 (the developer, 14 Dec 2026): `lull` is an open Lullaby sleep (its Master
   /// alerts and sounds quiet, DND.lullSilences). While it lasts no card opens, even after an unlock, and one up steps aside; when it
   /// ends the next check opens whatever the schedule still shows, with done and snooze as they were. The Priority 1 alarm (`ring`)
   /// keeps its own rules, as before: Lullaby never held it.
@@ -223,7 +223,7 @@ enum RemMath {
     case .done, .snoozed, .off: return false
     }
   }
-  /// The checklist card (PS 1.65) waits under the same gates; it is never an alarm.
+  /// The checklist card (Master 1.65) waits under the same gates; it is never an alarm.
   static func chkQuiet(quiet: Bool, lull: Bool) -> Bool { quiet || lull }
   static func nextWake(_ i: Item, snoozeUntil: Double, now: Date) -> Date? {
     var t: [Date] = []
@@ -234,14 +234,14 @@ enum RemMath {
     return t.min()
   }
   /// Does what was typed clear it? Any case, spaces at the ends trimmed; one click when `click`.
-  /// PS 1.65 Checklist reminder: what its card tells the page. "away" is a card dropped before it came up; the page must hear it too, or
+  /// Master 1.65 Checklist reminder: what its card tells the page. "away" is a card dropped before it came up; the page must hear it too, or
   /// it waits on a card that is not there and the reminder never comes again.
   static let chkOutcomes: Set<String> = ["rethink", "forgot", "sure", "esc", "away"]
   static func confirms(_ i: Item, _ typed: String) -> Bool {
     i.click || typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == i.word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
   }
 
-  // ---------- PS 1.90: same-time Priority 1 alarms share one card (the developer, 15 Dec 2026) ----------
+  // ---------- Master 1.90: same-time Priority 1 alarms share one card (the developer, 15 Dec 2026) ----------
   // The phone rings Priority 1 alarms due at the same moment as one alarm (ps-gos GymClock.alarmsDue and alarmMembers: `one`, a
   // `p` id, the same `at` and `day`), with one typed yes. The Mac does the same with the plan items the page already sends: one card
   // lists them, one typed yes acknowledges each one it showed, each with its own id and day (the usual remAct done, so nothing new
@@ -288,7 +288,7 @@ enum RemMath {
   struct Mark: Codable, Equatable { var done = ""; var snoozeUntil = 0.0; var at = 0.0; var seen = 0.0 }
   static let markKeepMs = 48 * 3_600_000.0
   static let markMax = 120
-  /// Stale plans (PS 1.90): a Priority 1 alarm whose plan state is older than the newest one seen takes that one. `local` is this
+  /// Stale plans (Master 1.90): a Priority 1 alarm whose plan state is older than the newest one seen takes that one. `local` is this
   /// Mac's own answers: one for an alarm that left the plan is kept as its mark (setPlan forgets the answer itself). A mark goes once
   /// its alarm has not been in a plan for 48 hours (one still in the plan never goes), and the oldest go past 120.
   static func reconcile(_ items: [Item], marks: [String: Mark], local: [String: Mark], now: Double) -> (items: [Item], marks: [String: Mark]) {

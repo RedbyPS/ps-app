@@ -1,4 +1,4 @@
-// Purchases (PS 1.65): the finance screen over the person's saved receipts, and the button that opens it (in the Tab list on the Mac,
+// Purchases (Master 1.65): the finance screen over the person's saved receipts, and the button that opens it (in the Tab list on the Mac,
 // the website's list, and the phone's menu). It reads the vault's receipts (src/receipts.ts) and does every sum in core/purchases.ts,
 // so this file only draws. Scanning a receipt is on the phone only (views/ReceiptScan.tsx); viewing is everywhere. On the Mac's Tab
 // list the photo of a receipt is not available (that window holds no keys): it opens on the website and the phone.

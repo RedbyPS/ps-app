@@ -1,5 +1,5 @@
-// Screen time, kept by PS instead of macOS (PS > Settings > Screen time). Never chosen: on for everyone
-// else (public PS, 7 Nov 2026: a friend's screen time stayed empty because nobody ever turned it on),
+// Screen time, kept by Master instead of macOS (Master > Settings > Screen time). Never chosen: on for everyone
+// else (public Master, 7 Nov 2026: a friend's screen time stayed empty because nobody ever turned it on),
 // off for the developer (Owner.red), who turns it on himself. The pop-up in the Tab list says when it is off and
 // has a Turn on button (web TaskMap.tsx ScreenTimePop).
 // Counts how long each app is in front, per local day. Not counted: 5 minutes or more with no
@@ -49,7 +49,7 @@ final class ScreenTime {
     account()
     if let on { ScreenTime.store.set(on, forKey: "screenTime.enabled") } else { ScreenTime.store.removeObject(forKey: "screenTime.enabled") }
     last = Date()
-    psLog("PS screentime: \(on.map { $0 ? "on" : "off" } ?? "not chosen, \(enabled ? "on" : "off")")")
+    masterLog("Master screentime: \(on.map { $0 ? "on" : "off" } ?? "not chosen, \(enabled ? "on" : "off")")")
     if enabled { send() }
   }
 
@@ -64,7 +64,7 @@ final class ScreenTime {
   func start() {
     load()
     loadTimeline()
-    // PS (or the Mac) was off: the developer was away from the last moment it saw him.
+    // Master (or the Mac) was off: the developer was away from the last moment it saw him.
     if let s = lastSeen, Date().timeIntervalSince(s) >= 60 { awaySince = s }
     setCurrent(NSWorkspace.shared.frontmostApplication)
     let ws = NSWorkspace.shared.notificationCenter
@@ -93,11 +93,11 @@ final class ScreenTime {
         self.last = Date()
       }
     }
-    // PS 1.65 Low power mode (LowPower.swift): screen time sleeps with the rest; the send catches up once on wake.
+    // Master 1.65 Low power mode (LowPower.swift): screen time sleeps with the rest; the send catches up once on wake.
     LowPower.shared.every("screentime", 10, catchUp: false) { [weak self] in self?.account() }
     LowPower.shared.every("screentime", 60, catchUp: false) { [weak self] in
       self?.save()
-      // PS 1.65: the Activity monitor's App history rides this minute (no timer of its own; its own queue, only while screen time is on).
+      // Master 1.65: the Activity monitor's App history rides this minute (no timer of its own; its own queue, only while screen time is on).
       if ActivityMonitor.runtimeEnabled, self?.enabled == true { ActivityMonitor.shared.historyTick() }
     }
     LowPower.shared.every("screentime", 3 * 60) { [weak self] in self?.send() }
@@ -173,7 +173,7 @@ final class ScreenTime {
       awaySince = nil
       lastSeen = now
     } else if awaySince == nil {
-      // Left at the last input (idle) or the last moment PS saw the developer here (lock, sleep, display off),
+      // Left at the last input (idle) or the last moment Master saw the developer here (lock, sleep, display off),
       // or at the end of a meeting that ended since: sitting still through it was not away.
       let left = idle >= ScreenTime.idleLimit ? now.addingTimeInterval(-idle) : (lastSeen ?? now)
       awaySince = MeetingTime.shared.after(left, now: now)
@@ -327,7 +327,7 @@ final class ScreenTime {
       try data.write(to: file, options: .atomic)
       try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
       dirty = false
-    } catch { psLog("PS screentime: could not save the local file") }
+    } catch { masterLog("Master screentime: could not save the local file") }
   }
 
   // MARK: app icons for the pop-up (never stored; never for 1Password or Signal)

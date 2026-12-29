@@ -43,7 +43,7 @@ ok("held under Sentry mode or the Sleep mode screen", DayCore.held(sentry: true,
 ok("island off: a stand-in island", DayCore.needsStandIn(islandOnScreen: false) && !DayCore.needsStandIn(islandOnScreen: true))
 ok("no dashes in the words", ![DayCore.wEnd, DayCore.wYes, DayCore.wSnooze, DayCore.wAck, DayCore.wMissed].contains { $0.contains("\u{2013}") || $0.contains("\u{2014}") })
 
-// PS 1.91: how long the snooze is (DaySnoozeCore)
+// Master 1.91: how long the snooze is (DaySnoozeCore)
 let pickMsg: [String: Any] = ["min": 5, "max": 240, "step": 5]
 let pc = DayCard.from(["kind": "end", "key": key, "title": "End day now?", "snooze": "Give me 15 more mins", "pick": pickMsg, "sid": "abc123"])!
 let pk = pc.pick!
@@ -126,6 +126,21 @@ ok("VoiceOver: minutes and hours", DaySnoozeCore.spoken(15) == "15 minutes" && D
    && DaySnoozeCore.spoken(125) == "2 hours 5 minutes" && DaySnoozeCore.label == "Snooze for")
 let allWords = (stride(from: 5, through: 240, by: 5).flatMap { [DaySnoozeCore.words($0), DaySnoozeCore.spoken($0)] }) + [DaySnoozeCore.label]
 ok("no dashes in the 1.91 words", !allWords.contains { $0.contains("\u{2013}") || $0.contains("\u{2014}") })
+
+// ---------- Master (the developer, 23 Dec 2026): Yes with rules to check, and End my day early on the island ----------
+do {
+  let key = "2026-12-02T08:00:00.000Z"
+  func card(_ o: [String: Any]) -> DayCard? { DayCard.from(["kind": "end", "key": key, "title": "End day now?", "yes": "Yes", "snooze": "Give me 15 more mins"].merging(o) { _, b in b }) }
+  ok("a card with rules to check says so", card(["confirmsClose": true, "check": true])?.check == true)
+  ok("an older page, or no rules: Yes ends the day as before", card(["confirmsClose": true])?.check == false && card([:])?.check == false)
+  ok("once the day is ending the rules are done", card(["confirmsClose": true, "closing": true, "check": true])?.check == false)
+  ok("junk is not a rule check", card(["confirmsClose": true, "check": "yes"])?.check == false && card(["check": true])?.check == false)
+  ok("Yes still says which end of day it is for", DayCore.answer(card(["confirmsClose": true, "check": true])!, "yes")?.id == "yes|\(key)")
+  ok("the list comes up only with the vault open", DayCore.mayOpenEnd(unlocked: true, protectedFront: false) && !DayCore.mayOpenEnd(unlocked: false, protectedFront: false))
+  ok("never over 1Password or Signal", !DayCore.mayOpenEnd(unlocked: true, protectedFront: true) && !DayCore.mayOpenEnd(unlocked: false, protectedFront: true))
+  ok("the menu says early before zero, not at zero, and nothing without a countdown", DayCore.endWords(DayIn(end: 1_796_203_800_000)) == "End my day early"
+     && DayCore.endWords(DayIn(end: 1_796_203_800_000, zero: true)) == "End my day" && DayCore.endWords(DayIn(p1: 1_796_203_800_000)) == nil && DayCore.endWords(nil) == nil)
+}
 
 print("daycount: \(pass) passed, \(fail) failed")
 exit(fail == 0 ? 0 : 1)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for PS 1.60's welcome-back rules (Sources/WelcomeBackCore.swift, IslandMotionCore.swift).
+# Unit tests for Master 1.60's welcome-back rules (Sources/WelcomeBackCore.swift, IslandMotionCore.swift).
 # Pure values only, no window opens, no sound plays. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

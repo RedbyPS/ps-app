@@ -111,3 +111,125 @@ export const staleWaiting = (r: StaleRun | undefined, now: number) => !!r && now
 export function staleLog(id: string, r: StaleRun, now: number): string {
   return `vault: change ${id.slice(0, 8)} keeps meeting a newer copy on the server (${r.n} times); kept on this device, next try in ${Math.round((r.until - now) / 60_000)} min`;
 }
+
+// ---------- capacity warnings (next release, design master-capacity section 2): block first ----------
+// A confirmed restriction is read from the provider's own answer, with no usage data at all. The token is bounded and
+// stands alone (the live sign in answer has it only in its message: "... violations: exceed_egress_quota").
+const QUOTA_TOKEN_ANY = /(?:^|[^a-z0-9_])(exceed_([a-z_]{1,40})_quota)(?![a-z0-9_])/;
+export interface QuotaHit { code: string; quota: string | null }
+/** 402 with an exceed_*_quota token in its code or message: that quota. 402 without one: "restricted" (no quota named,
+ *  so never any upgrade advice). Anything else (another status, a token without 402): null. */
+export function parseQuota(status: number, body: unknown = ""): QuotaHit | null {
+  if (Number(status) !== 402) return null;
+  let text = "";
+  if (typeof body === "string" && body.length <= 8192 && body.trimStart().startsWith("{")) {
+    try { body = JSON.parse(body); } catch { /* a plain message */ }
+  }
+  if (typeof body === "string") text = body;
+  else if (body && typeof body === "object") {
+    const o = body as { code?: unknown; error_code?: unknown; message?: unknown; msg?: unknown; error?: unknown };
+    text = [o.code, o.error_code, o.message, o.msg, o.error].map((x) => (typeof x === "string" ? x : "")).join(" ");
+  }
+  const m = QUOTA_TOKEN_ANY.exec(text.slice(0, 2000));
+  return m ? { code: m[1], quota: m[2] } : { code: "restricted", quota: null };
+}
+
+// Persist only reviewed, fixed operation names. Storage paths, filters, object IDs and grant parameters stay private.
+// Password sign in and the designated loop probe have separate checks after validating the account or generation.
+const OPERATIONS = ["role", "capacity", "whatsapp"] as const;
+export type BlockOperation = typeof OPERATIONS[number];
+function safeOperation(value: unknown): value is BlockOperation {
+  return OPERATIONS.some((op) => op === value);
+}
+export interface BlockState {
+  code: string; quota: string | null; since: number;
+  /** The newest refusal (review r1, 6: recovery is judged against it, never against the episode's start). */
+  at?: number;
+  /** Omitted for dynamic or unrecognised operations. Only a designated proof can then clear the block. */
+  op?: BlockOperation;
+}
+/** Stored: the block, or only when it was last cleared (so an answer sent before a recovery never brings it back). */
+export type BlockStored = (BlockState & { clearedAt?: number }) | { clearedAt: number };
+export interface BlockStore { load(): BlockStored | null; save(s: BlockStored | null): void }
+export interface BlockRequest { sentAt: number; clearedAt: number }
+/** One per project: the provider confirmed a restriction (sign in, the session refresh, or any answer of this project).
+ *  It never blocks or rewrites a request by itself; callers read it to keep background work quiet. Cleared only by the
+ *  designated recovery proof (the probe's success, a successful sign in) or a successful retry of the refused operation
+ *  sent after its newest refusal. */
+export class QuotaBlocked {
+  state: BlockState | null = null;
+  /** When it was last cleared (this page or another of the project). */
+  clearedAt = 0;
+  private store?: BlockStore;
+  private subs = new Set<() => void>();
+  constructor(store?: BlockStore) { this.store = store; this.load(false); }
+  /** Reads the stored state (another page of the project may have changed it). A change is published to subscribers
+   *  (review r1, 6), so locked screens and extras on every page agree. true: it changed. */
+  load(notify = true): boolean {
+    type Raw = Partial<BlockState & { clearedAt: number }>;
+    const read = (): Raw | null => { try { return (this.store?.load() ?? null) as Raw | null; } catch { return null; } };
+    const s = read();
+    const before = this.state;
+    // A stale event, missing key or malformed value is not recovery evidence.
+    if (!s) return false;
+    const last = before?.at ?? before?.since ?? 0;
+    const cleared = Number.isFinite(s.clearedAt) ? Number(s.clearedAt) : 0;
+    if (s.code === undefined) {
+      if (!cleared || cleared < last) return false;
+      this.state = null;
+    } else {
+      const match = typeof s.code === "string" && /^(?:restricted|exceed_([a-z_]{1,40})_quota)$/.exec(s.code);
+      if (!match || typeof s.since !== "number" || !Number.isFinite(s.since)) return false;
+      const at = Number.isFinite(s.at) ? Number(s.at) : s.since;
+      if (at < Math.max(last, this.clearedAt)) return false;
+      this.state = { code: match[0], quota: match[1] ?? null, since: s.since, at, ...(safeOperation(s.op) ? { op: s.op } : {}) };
+    }
+    this.clearedAt = Math.max(this.clearedAt, cleared);
+    const changed = JSON.stringify(this.state) !== JSON.stringify(before);
+    if (!changed) this.state = before;
+    if (changed && notify) this.emit();
+    return changed;
+  }
+  blocked(): boolean { return !!this.state; }
+  observeRequest(sentAt: number): BlockRequest { return { sentAt, clearedAt: this.clearedAt }; }
+  /** A quota answer to a request (`op`) sent at `sentAt`: kept (the first time it is seen keeps its start; a named quota
+   *  replaces "restricted"); the newest refusal and its operation are noted. An answer to a request sent before the last
+   *  clear is stale and changes nothing. true: the block started or its code changed. */
+  hit(h: QuotaHit, now: number, request = this.observeRequest(now), op?: BlockOperation): boolean {
+    // A peer may have cleared this episode while the response body was being read. Its event can arrive later.
+    if (this.store) this.load();
+    // In a millisecond tie the recovery wins if it was not yet observed at dispatch.
+    if (request.sentAt < this.clearedAt ||
+        (request.sentAt === this.clearedAt && request.clearedAt < this.clearedAt)) return false;
+    const was = this.state;
+    const keep = was && (was.code === h.code || h.code === "restricted") ? was : null;
+    const reason = keep ?? h;
+    this.state = { code: reason.code, quota: reason.quota, since: was?.since ?? now,
+      at: Math.max(was?.at ?? was?.since ?? 0, now), ...(safeOperation(op) ? { op } : {}) };
+    this.save();
+    if (keep) return false;
+    this.emit();
+    return true;
+  }
+  /** A successful answer of `op` sent at `sentAt`: proof of recovery only for the refused operation itself, sent after
+   *  its newest refusal. */
+  recovered(op: BlockOperation | undefined, sentAt: number): boolean {
+    const s = this.state;
+    return !!s && !!s.op && s.op === op && sentAt > (s.at ?? s.since);
+  }
+  /** Even a probe or sign in cannot clear a refusal which arrived while it was in flight. Every hit replaces state. */
+  prove(startedWith: BlockState | null): boolean {
+    if (!startedWith || startedWith !== this.state) return false;
+    // A peer may already have recorded a newer refusal while its storage event is still queued.
+    if (this.store && this.load()) return !this.state;
+    return this.clear();
+  }
+  clear(now = Date.now()): boolean {
+    if (!this.state) return false;
+    this.state = null; this.clearedAt = now; this.save(); this.emit();
+    return true;
+  }
+  subscribe(f: () => void) { this.subs.add(f); return () => { this.subs.delete(f); }; }
+  private emit() { this.subs.forEach((f) => { try { f(); } catch { /* a listener's own fault */ } }); }
+  private save() { try { this.store?.save(this.state ? (this.clearedAt ? { ...this.state, clearedAt: this.clearedAt } : { ...this.state }) : this.clearedAt ? { clearedAt: this.clearedAt } : null); } catch { /* this page only */ } }
+}

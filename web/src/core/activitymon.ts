@@ -1,10 +1,10 @@
-// Activity monitor (PS 1.65, the developer's request of 17 Nov 2026): the page's pure rules. The Mac reads the numbers
+// Activity monitor (Master 1.65, the developer's request of 17 Nov 2026): the page's pure rules. The Mac reads the numbers
 // (mac/Sources/ActivityMonitor.swift, its rules in ActivityCore.swift) and hands them over only while the screen is open;
 // this file turns them into what views/ActivityMonitor.tsx draws: the process table (grouping, sorting, search, heat), the
 // End task steps, the graphs' paths, App history and the words. No React, no DOM, no clock: tests/activitymon.test.ts checks it.
 //
 // GOLDEN RULE, checked again here: a row, a startup item or a history line that names 1Password or Signal is dropped before
-// anything else looks at it (PS on the Mac already dropped them at its first read). Only the whole Mac totals include them.
+// anything else looks at it (Master on the Mac already dropped them at its first read). Only the whole Mac totals include them.
 import { isProtectedApp } from "./protected.ts";
 import type { EditTone } from "./editsounds.ts";
 import { ISLAND_BURST_SOUNDS } from "./islandburst.ts";
@@ -12,12 +12,12 @@ export { burstFrames, islandBox, type Place } from "./islandburst.ts";
 
 export { ACTIVITY_FEATURE } from "./features.ts";
 
-// ---------- what PS on the Mac sends ----------
+// ---------- what Master on the Mac sends ----------
 /** One row's live numbers: pid, CPU % of the whole Mac, memory bytes, disk read and write per second, network received and
  *  sent per second (-1: not known), power in watts, threads. */
 export type RowNums = [number, number, number, number, number, number, number, number, number];
 /** What a row is (sent only when new or changed): name, bundle id (for the icon), the row it folds under (0: none), a Dock app,
- *  macOS's own, may be ended, is PS, start time (ms). */
+ *  macOS's own, may be ended, is Master, start time (ms). */
 export type Meta = { n: string; id: string; g: number; app: boolean; sys: boolean; end: boolean; ps?: boolean; st: number };
 export type CpuInfo = { t: number; u: number; s: number; cores: number[]; kinds: string[]; name: string; up: number; procs: number; thr: number };
 export type MemInfo = { total: number; used: number; app: number; wired: number; comp: number; cached: number; free: number; swap: number; swapT: number; press: "normal" | "warn" | "critical" };
@@ -231,7 +231,7 @@ export const END_WAIT_MS = 8000;
 /** What the Mac is asked to do after an event, if anything. */
 export type EndSend = { pid: number; st: number; step: "quit" | "force" } | null;
 
-/** May the page offer End task on this row? Only rows PS said may be ended, never macOS's own, PS or a protected app. */
+/** May the page offer End task on this row? Only rows Master said may be ended, never macOS's own, Master or a protected app. */
 export const canEnd = (p: Pick<Proc, "end" | "sys" | "ps" | "n" | "id">) => p.end && !p.sys && !p.ps && !isProtectedApp(p.n) && !isProtectedApp(p.id);
 
 export function endStep(cur: EndState, e: EndEvent): { next: EndState; send: EndSend } {
@@ -350,7 +350,7 @@ export function perfItems(s: Snap): PerfItem[] {
 // ---------- App history ----------
 export type HistoryMsg = { days: string[]; cpu: Record<string, { id: string; name: string; secs: number }[]>; net: Record<string, Record<string, [number, number]>>; fake?: boolean };
 export type HistoryRow = { key: string; id: string; name: string; front: number; cpu: number; rx: number; tx: number };
-/** One line per app over `days`: time in front (screen time), CPU time (PS's own minute tally) and network (the Network
+/** One line per app over `days`: time in front (screen time), CPU time (Master's own minute tally) and network (the Network
  *  monitor's history). Screen time and CPU are joined by bundle id, network by app name. Busiest first. Protected never. */
 export function historyRows(days: readonly string[], screen: Map<string, { apps: { id: string; name: string; secs: number }[] }>, h: HistoryMsg | null): HistoryRow[] {
   const rows = new Map<string, HistoryRow>();
@@ -414,12 +414,12 @@ export const AM_WORDS = {
   columns: "Columns",
   endTask: "End task",
   cancel: "Cancel",
-  cannotEnd: "macOS and Vogel processes cannot be ended here",
+  cannotEnd: "macOS and Master processes cannot be ended here",
   helpers: (n: number) => `${n} helper${n === 1 ? "" : "s"}`,
   noMatch: "No process matches.",
   netOff: "Network numbers need the Network monitor switched on",
   sys: "macOS",
-  you: "Vogel",
+  you: "Master",
   cpu: { util: "Utilisation", user: "Apps", system: "macOS", up: "Up for", procs: "Processes", threads: "Threads in your apps", cores: "Cores",
     e: "Efficiency", p: "Performance", perCore: "Each core" },
   mem: { used: "Used", app: "App memory", wired: "Kept by macOS", comp: "Compressed", cached: "Cached files", free: "Free", swap: "Swap used", pressure: "Memory pressure", of: "of" },
@@ -429,13 +429,13 @@ export const AM_WORDS = {
   bat: { charge: "Charge", charging: "Charging", onBattery: "On battery", plugged: "Plugged in", health: "Health", cycles: "Charge cycles", left: "Time left", toFull: "Until full",
     draw: "Power draw", unknown: "Working it out" },
   history: { today: "Today", week: "Last 7 days", app: "App", front: "Time in front", cpu: "CPU time", net: "Network",
-    none: "Nothing counted yet. CPU time is counted once a minute while Vogel runs and screen time is on.",
-    note: "Time in front comes from screen time. CPU time is counted once a minute while Vogel runs. Network counts while the Network or Activity monitor is open." },
+    none: "Nothing counted yet. CPU time is counted once a minute while Master runs and screen time is on.",
+    note: "Time in front comes from screen time. CPU time is counted once a minute while Master runs. Network counts while the Network or Activity monitor is open." },
   startup: { name: "App", runs: "Starts", atLogin: "At login", kept: "Kept running", off: "Off", folder: "For", user: "You", mac: "Everyone on this Mac",
     hidden: "macOS keeps the apps under Open at Login to itself, so they are not listed here.", open: "Open Login Items", none: "No launch agents found." },
   intro: { headline: "New: the Activity monitor.", ask: "See what your Mac is doing: the chart button next to Network in the Tab list.", show: "Ok" },
   tour: { title: "Activity monitor", line: "See what your Mac is doing, live, and end a stuck app.", where: "The chart button next to Network, top right of the Tab list. Switch: Settings, Mac, Activity monitor" },
   setting: { name: "Activity monitor", line: "The chart button: what your Mac is doing, live.", on: "On", off: "Off",
     noteOn: "On: the chart button next to Network. It reads this Mac only while it is open, and nothing it sees leaves this Mac.",
-    noteOff: "Off: no chart button, and Vogel reads nothing for it.", speed: "Update every" },
+    noteOff: "Off: no chart button, and Master reads nothing for it.", speed: "Update every" },
 } as const;

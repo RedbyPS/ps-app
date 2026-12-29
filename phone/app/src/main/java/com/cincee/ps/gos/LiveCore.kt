@@ -10,7 +10,7 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /*
- * PS 1.89 (gospush): the live link's engine, with no Android in it, so the unit tests run the very code the phone runs
+ * Master 1.89 (gospush): the live link's engine, with no Android in it, so the unit tests run the very code the phone runs
  * against a local fake Realtime server and a model of a sleeping phone (LiveLatencyTest). LiveLink.kt is the phone.
  *
  * Why it was rebuilt (the developer, 11 Dec 2026: notifications late and in batches, sometimes none for 4 hours;
@@ -72,7 +72,7 @@ class LiveSocket(private val host: String, private val path: String, private val
     @Volatile private var out: OutputStream? = null
     @Volatile private var closed = false
     private val rnd = SecureRandom()
-    fun start() = Thread({ run() }, "ps-live-read").apply { isDaemon = true }.start()
+    fun start() = Thread({ run() }, "master-live-read").apply { isDaemon = true }.start()
 
     private fun run() {
         var why = "closed"
@@ -83,7 +83,7 @@ class LiveSocket(private val host: String, private val path: String, private val
             val o = s.outputStream
             val key = Base64.getEncoder().encodeToString(ByteArray(16).also(rnd::nextBytes))
             o.write(("GET $path HTTP/1.1\r\nHost: $host\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-                "Sec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\nUser-Agent: PS app\r\n\r\n").toByteArray())
+                "Sec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\nUser-Agent: Master app\r\n\r\n").toByteArray())
             o.flush()
             val inp = DataInputStream(BufferedInputStream(s.inputStream))
             val head = readHead(inp)

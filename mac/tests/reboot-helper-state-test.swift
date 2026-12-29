@@ -1,4 +1,4 @@
-// Offline test for Sources/RebootHelperCore.swift (V1.45): what PS remembers about the restart helper, when it says
+// Offline test for Sources/RebootHelperCore.swift (V1.45): what Master remembers about the restart helper, when it says
 // macOS switched it off after an update, when the card shows, when the settings are sent again. Asks macOS nothing.
 //   bash tests/reboot-helper-state-test.sh
 import Foundation
@@ -17,7 +17,7 @@ check("remember-approve-keeps", RebootHelperCore.remember(state: "approve", answ
 check("remember-off-blip-keeps", RebootHelperCore.remember(state: "off", answered: false, memory: on143, build: b144) == on143)
 check("remember-missing-keeps", RebootHelperCore.remember(state: "missing", answered: false, memory: on143, build: b144) == on143)
 
-// Migration from a PS before V1.45 (no memory yet): saved settings mean it was on once, build unknown.
+// Migration from a Master before V1.45 (no memory yet): saved settings mean it was on once, build unknown.
 check("migrate-settings", RebootHelperCore.migrate(stored: nil, hasSettings: true) == HelperMemory(wasOn: true, onBuild: ""))
 check("migrate-nothing", RebootHelperCore.migrate(stored: nil, hasSettings: false) == none)
 check("migrate-stored-wins", RebootHelperCore.migrate(stored: none, hasSettings: true) == none)
@@ -67,17 +67,17 @@ check("story-one-card", cards == 1)
 step("on", answered: true, build: b144)
 check("story-settings-sent", sent == 1)
 check("story-memory-144", mem == HelperMemory(wasOn: true, onBuild: b144))
-prev = nil; told = false   // PS restarts into 1.45; the pinned helper is unchanged, so macOS still says on
+prev = nil; told = false   // Master restarts into 1.45; the pinned helper is unchanged, so macOS still says on
 step("on", answered: true, build: b145)
 check("story-145-no-card", cards == 1)
 check("story-145-memory", mem == HelperMemory(wasOn: true, onBuild: b145))
-step("approve", answered: false, build: b145)   // The developer switches PS off himself in System Settings
+step("approve", answered: false, build: b145)   // The developer switches Master off himself in System Settings
 check("story-own-switch-no-card", cards == 1)
 check("story-own-switch-says-settings", RebootHelperCore.offBy(state: "approve", memory: mem, build: b145) == .settings)
 
 // The words: plain, the app's own name, no dashes of any kind.
-let words = [RebootHelperCore.cardTitle(app: "PS"), RebootHelperCore.cardSub(app: "My PS"), RebootHelperCore.cardButton]
-check("words-name", RebootHelperCore.cardSub(app: "My PS").contains("Find My PS under Allow in the Background and switch it on. If it already looks on, switch it off and then on again."))
+let words = [RebootHelperCore.cardTitle(app: "Master"), RebootHelperCore.cardSub(app: "My Master"), RebootHelperCore.cardButton]
+check("words-name", RebootHelperCore.cardSub(app: "My Master").contains("Find My Master under Allow in the Background and switch it on. If it already looks on, switch it off and then on again."))
 check("words-no-dashes", !words.joined().contains { "\u{2013}\u{2014}".contains($0) })
 check("words-button-fits", RebootHelperCore.cardButton.count <= 24)
 check("words-id-prefix", RebootHelperCore.cardId.hasPrefix("rh:") && RebootHelperCore.cardId.count <= 40)

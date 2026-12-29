@@ -14,7 +14,7 @@ export const setWhatsNewShowing = (v: boolean) => set("whatsNew", v);
 export const useFaceShowing = () => useSyncExternalStore(sub, () => flags.face);
 export const useWhatsNewShowing = () => useSyncExternalStore(sub, () => flags.whatsNew);
 
-/** PS 1.60: the page's one queue of island cards (core/islandqueue.ts, the same rules as the Mac's). Every card of this page
+/** Master 1.60: the page's one queue of island cards (core/islandqueue.ts, the same rules as the Mac's). Every card of this page
  *  that hangs from the island joins it, so there is never one on top of another. */
 export const islandCards = islandQueueRuntime();
 

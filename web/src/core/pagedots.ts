@@ -1,4 +1,4 @@
-// The list's page dots on the phone, like the iPhone home screen's (PS 1.60, phone fixes). Pure rules, no screen:
+// The list's page dots on the phone, like the iPhone home screen's (Master 1.60, phone fixes). Pure rules, no screen:
 // where a finger lands among the dots, which way a tap goes, and when a press and slide counts as scrubbing.
 //   - A tap on the left half of the dots pill goes one page back, on the right half one page forward.
 //   - Press and slide along the pill (more than SLIDE_PX sideways) scrubs: the page under the finger is shown, and each

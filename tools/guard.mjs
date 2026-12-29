@@ -34,7 +34,7 @@ if (!layerPath) stop("say which layer is yours: --layer <path to layer.json>");
 if (install) {
   const hook = join(CORE, ".git/hooks/pre-push");
   mkdirSync(dirname(hook), { recursive: true });
-  writeFileSync(hook, `#!/bin/sh\n# PS layer guard (tools/guard.mjs): nothing of the layer below goes into core.\nexec node "${join(CORE, "tools/guard.mjs")}" --layer "${layerPath}"\n`);
+  writeFileSync(hook, `#!/bin/sh\n# Master layer guard (tools/guard.mjs): nothing of the layer below goes into core.\nexec node "${join(CORE, "tools/guard.mjs")}" --layer "${layerPath}"\n`);
   chmodSync(hook, 0o755);
   console.log(`guard: installed ${hook} for the layer ${layerPath}`);
   process.exit(0);
@@ -76,7 +76,7 @@ for (const [f, blob] of outgoing) {
   if (layerBlobs.has(blob)) problems.push(`${f}: the same content as your layer's ${layerBlobs.get(blob)}`);
 }
 if (L.audit && outgoing.size) {
-  const dir = mkdtempSync(join(tmpdir(), "ps-guard-"));
+  const dir = mkdtempSync(join(tmpdir(), "master-guard-"));
   for (const [f, blob] of outgoing) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), git("cat-file", "blob", blob)); }
   const [cmd, ...args] = L.audit;
   const r = spawnSync(cmd, [...args.map((x) => (x.startsWith(".") ? resolve(L.dir, x) : x)), dir], { stdio: "inherit", cwd: L.dir });

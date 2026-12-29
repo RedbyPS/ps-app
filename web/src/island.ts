@@ -1,4 +1,4 @@
-// PS Dynamic Island, the main window half (core/island.ts says what it shows; ps-mac Island.swift draws
+// Master Dynamic Island, the main window half (core/island.ts says what it shows; ps-mac Island.swift draws
 // it). Posts {type:"island", state} whenever what it shows changes, and again every minute so a restarted
 // native side catches up. A tick on the island comes back as {type:"islandAction", action:"tick"|"untick",
 // id} and ticks the task exactly as the Tab list does (toggleTodo: streaks, mini tasks, the day log).
@@ -30,6 +30,7 @@ import { dndMutes } from "./core/dnd";
 import { dndIslandAnswer } from "./dndisland";
 import { runPomoOp } from "./pomodoro";
 import { fitIslandPart } from "./fitness/fitisland";
+import { gymHoldEnds, gymHolds } from "./fitness/gymquiet";
 import { productivityOn } from "./core/productivity";
 import { welcomeDoneIds, welcomeIsland, type WelcomeIn } from "./core/welcomeback";
 import { pendingSummary, summaryPrefs } from "./core/workoutsummary";
@@ -56,7 +57,7 @@ let post: Post = () => {};
 let macReturnCard = false;
 let last = "";
 let event: IslandEvent | null = null;
-let eventTimer = 0;
+let eventTimer = 0, holdTimer = 0;
 /** Cards this page run has already seen: each pops the island once, and a restart pops none that are old. */
 const seen = new Set<string>();
 /** The last tick from the island, so its Undo also puts the task back in progress. */
@@ -65,7 +66,7 @@ let lastTick: IslandTick | null = null;
 let shown: IslandState | null = null;
 /** What Welcome back was last told (the only tasks its Done may tick). */
 let welcomeTold: (WelcomeIn & { account: string | null }) | null = null;
-/** PS 1.80: kept over a page reload in this PS run (sessionStorage: task ids and times only, gone when PS quits). */
+/** Master 1.80: kept over a page reload in this Master run (sessionStorage: task ids and times only, gone when Master quits). */
 const CLOCK_KEY = "ps.islandWorkClock";
 const checkInClock = localProgressClock({
   load: () => { try { return JSON.parse(sessionStorage.getItem(CLOCK_KEY) || "null"); } catch { return null; } },
@@ -75,11 +76,11 @@ const checkInClock = localProgressClock({
 /** Client emails, Instantly replies and finished chats, each with whether it just arrived. */
 function cardsNow(s: Snapshot, now: number): { mail: number; leads: number; cards: IslandCard[] } {
   const st = settingsData(s);
-  // PS 1.61: client emails and lead replies only with Client emails switched on (core/mailswitch.ts, fails closed), the same
+  // Master 1.61: client emails and lead replies only with Client emails switched on (core/mailswitch.ts, fails closed), the same
   // as the pop up cards. The developer saw a "1" on the island with no email panel to open (1.60 counted them regardless).
   const mailOn = mailOnSnap(s);
   const mail = mailOn ? mailCards(s.docs.values(), st.mailCardsSince, 20, now) : [];
-  const leads = mailOn ? leadCards(irepFeed(s), st.leadCards, now, 20, kindOpts(st)) : [];   // PS 1.89: people only (core/mailkind.ts)
+  const leads = mailOn ? leadCards(irepFeed(s), st.leadCards, now, 20, kindOpts(st)) : [];   // Master 1.89: people only (core/mailkind.ts)
   const ai = aiCardsNow(st, now);   // V1.58: a chat that sent a message has no plain card; Settings may show neither
   const chats = ai.chats;
   const cards: IslandCard[] = [];
@@ -95,9 +96,9 @@ function cardsNow(s: Snapshot, now: number): { mail: number; leads: number; card
   for (const c of ai.msgs) cards.push({ id: c.id, kind: "chat", title: c.text, sub: c.from, url: "", privTitle: AI_MSG_PRIVATE, at: Date.parse(c.at) || 0, fresh: c.fresh });
   // The counts open the Tab list's email panel (core/mailopen.ts): none while it is taken off the Tab list in Edit mode.
   const counts = islandMailOk(mailOn, tabLayout(s));
-  // PS 1.68: the envelope counts what the email panel lists (core/mailopen.ts isOpenReply), every one, not the pop-up cards (which
+  // Master 1.68: the envelope counts what the email panel lists (core/mailopen.ts isOpenReply), every one, not the pop-up cards (which
   // also held emails already dealt with and stopped at 20). The cards above still decide what pops the island open.
-  // PS 1.89 human or automated (core/mailkind.ts): the envelope counts the emails people wrote; the quieter list is not counted.
+  // Master 1.89 human or automated (core/mailkind.ts): the envelope counts the emails people wrote; the quieter list is not counted.
   return { mail: counts && mailOn ? splitReplies(openReplies(s), st.mailKind, st.mailKindOff !== true, now).people.length : 0, leads: counts ? leads.length : 0, cards };
 }
 function tabLayout(s: Snapshot) { const d = tabLayoutDoc(s); return d ? cleanLayout(d.data) : null; }
@@ -111,7 +112,11 @@ function sync(force = false) {
   }
   const now = Date.now();
   const { mail, leads, cards } = cardsNow(s, now);
-  const fresh = pickEvent(cards, seen);
+  // The new Gym (fitness/gymquiet.ts): a note that comes while a set is being logged waits until it is, and is picked then.
+  const fresh = gymHolds(now) ? null : pickEvent(cards, seen);
+  clearTimeout(holdTimer);
+  const again = gymHoldEnds(now);
+  if (again != null) holdTimer = window.setTimeout(() => sync(), Math.max(50, again - now + 30));
   if (fresh) {
     event = fresh;
     clearTimeout(eventTimer);
@@ -133,25 +138,25 @@ function sync(force = false) {
   const stand = standIsland(standPrefs(st.standup), now, soundOk, (at) => breaks.some(([a, b]) => at >= a && at < b), standTest, standAskDue(st));
   // The next meeting bubble (core/meetbubble.ts): the meetings the Meetings panel already has.
   const meet = meetIsland(meetEv, st.meetHidden, meetBubblePrefs(st.meetBubble), now, !!st.privateMode);
-  // PS 1.60: Welcome back (the tasks being worked on) and the workout summary waiting for this Mac, each only with its
+  // Master 1.60: Welcome back (the tasks being worked on) and the workout summary waiting for this Mac, each only with its
   // feature and switch on. The workout's mark is saved on the workout when the Mac says it showed it (islandMessage).
   const active = macReturnCard && shown.task && !shown.task.dim ? shown.task.id : undefined;
   const welcome = feature("welcome-back") ? welcomeIsland(todos(s), st, !!st.privateMode, active) : null;
   welcomeTold = welcome ? { ...welcome, account: s.userId } : null;
   const workout = feature("workout-summary") && !st.privateMode ? pendingSummary(fitWorkouts(s), now, summaryPrefs(st.workoutMac)) : null;
   // V1.60 Fitness on the phone's island (src/fitness/fitisland.ts): Scanning, Found, Workout added, rest, progress hints. Null off the phone.
-  // PS 1.65 Low power mode (core/lowpower.ts): the leaf, and what is asleep for its card. The island itself stays fully active.
+  // Master 1.65 Low power mode (core/lowpower.ts): the leaf, and what is asleep for its card. The island itself stays fully active.
   const lps = lowPower.state();
   const lp = lps.on ? { names: asleepNames(lps, lowPower.feeds()), why: lps.why } : null;
-  // PS 1.66: the AFK timer's one question (core/afkask.ts): its words while it is still due, for the Mac's AFK card (Afk.swift).
+  // Master 1.66: the AFK timer's one question (core/afkask.ts): its words while it is still due, for the Mac's AFK card (Afk.swift).
   const afkAsk = afkAskIsland(st);
-  // PS 1.70 the day countdown in the task area (src/daycount.ts): its end, at zero, and the shown task's own Priority 1 timer.
+  // Master 1.70 the day countdown in the task area (src/daycount.ts): its end, at zero, and the shown task's own Priority 1 timer.
   const day = shown.task && !st.privateMode ? dayIsland(s, shown.task.id, now) : dayIsland(s, null, now);
-  // PS 1.77 progress check-ins and task timers (core/islandprogress.ts): the task's start on the wall clock, so the Mac counts by itself.
-  // PS 1.80 the timer or stopwatch beside the task (core/islandclock.ts), counted from the same start (core/islandwork.ts).
+  // Master 1.77 progress check-ins and task timers (core/islandprogress.ts): the task's start on the wall clock, so the Mac counts by itself.
+  // Master 1.80 the timer or stopwatch beside the task (core/islandclock.ts), counted from the same start (core/islandwork.ts).
   const work = workPart(s, st, shown, now);
-  // PS 1.80 the grey bar while the island is off (core/islandbar.ts, ps-mac IslandGhostBar.swift): only sent with the vault open.
-  // PS 1.87 the tick sound for the Mac's own ticks (the island, Welcome back): the Tab list's choice and volume, null when Off or
+  // Master 1.80 the grey bar while the island is off (core/islandbar.ts, ps-mac IslandGhostBar.swift): only sent with the vault open.
+  // Master 1.87 the tick sound for the Mac's own ticks (the island, Welcome back): the Tab list's choice and volume, null when Off or
   // muted (core/ticksound.ts tickIsland; ps-mac TickSound.swift plays it the moment the green tick shows, so nothing plays here).
   const tick = tickIsland(st);
   send({ ...shown, meets, pomo, stand, meet, welcome: macReturnCard ? welcomeTold : welcome, workout, fit: fitIslandPart(now), lp, afkAsk, day, progress: work.progress, clock: work.clock, bar: barState(st), tick }, force);
@@ -166,7 +171,7 @@ function workPart(s: Snapshot, st: Partial<Settings>, shown: IslandState, now: n
   const hist = teOn && shown.task && !shown.task.dim ? histFor(tRecs, shown.task.id, shown.task.title) : null;
   return islandWork({ st, doc, liveRecs, shown, sessionStarts, now, progressOn: feature("island-progress"), teOn, quiet: dndMutes(st.dnd, "island", now), hist });
 }
-/** PS 1.87: the island's task's earlier times (core/checkin.ts) from the Time spent month records already on this device. Worked
+/** Master 1.87: the island's task's earlier times (core/checkin.ts) from the Time spent month records already on this device. Worked
  *  out again only when the task or a month record changes (never each minute). */
 let histMemo: { key: string; out: TaskTimes } | null = null;
 function histFor(recs: { id: string; data: unknown }[], id: string, title: string): TaskTimes {
@@ -184,12 +189,12 @@ function fitWorkouts(s: Snapshot): { id: string; data: FitWorkout }[] {
 }
 function send(state: object, force: boolean) {
   const json = JSON.stringify(state);
-  if (json !== last || !localState) { localState = state; localSubs.forEach((f) => f()); }   // PS 1.66: the phone's in-app island (gos/PhoneIsland.tsx)
+  if (json !== last || !localState) { localState = state; localSubs.forEach((f) => f()); }   // Master 1.66: the phone's in-app island (gos/PhoneIsland.tsx)
   if (!force && json === last) return;
   last = json;
   post({ type: "island", state });
 }
-/** PS 1.66: the island state for the island drawn inside PS on the phone (gos/PhoneIsland.tsx), the same one the shell gets. */
+/** Master 1.66: the island state for the island drawn inside Master on the phone (gos/PhoneIsland.tsx), the same one the shell gets. */
 let localState: object | null = null;
 const localSubs = new Set<() => void>();
 export const islandLocal = {
@@ -209,7 +214,7 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
     if (welcomeTold?.contextOn) post({ type: "welcomeSourceReady", id: m.id });
     return true;
   }
-  if (m.action === "dndIsland") { dndIslandAnswer(m.id, s.userId); return true; }   // PS 1.80 the moon's first time card (src/dndisland.ts)
+  if (m.action === "dndIsland") { dndIslandAnswer(m.id, s.userId); return true; }   // Master 1.80 the moon's first time card (src/dndisland.ts)
   // Pomodoro: the island's Start on a break that waits (Start the next one by itself is off).
   if (m.action === "pomoBegin") { void runPomoOp("begin"); return true; }
   // V1.59 the first stand-up's question (ps-mac IslandBubble.swift): seen as it shows, then the answer. Saved once.
@@ -229,7 +234,7 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
     }).then(() => sync(true));
     return true;
   }
-  // PS 1.80 the island's timer or stopwatch (core/islandclock.ts): its menu (a design, Turn off), "Turn on timer", its spot off the
+  // Master 1.80 the island's timer or stopwatch (core/islandclock.ts): its menu (a design, Turn off), "Turn on timer", its spot off the
   // island and Reset to default. Only known fields with good values; everything else in the stored object stays as it was.
   if (m.action === "clock") {
     const change = clockChange(m.id);
@@ -242,38 +247,38 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
     }
     return true;
   }
-  // PS 1.66 the AFK timer's question (ps-mac Afk.swift): Turn off or Keep it on. Saved once; the Mac switches its timer off itself.
+  // Master 1.66 the AFK timer's question (ps-mac Afk.swift): Turn off or Keep it on. Saved once; the Mac switches its timer off itself.
   if (m.action === "afkAsk") {
     const patch = afkAskPatch(m.id);
     if (patch && settingsData(s).afkAsk !== true) void saveSettings(patch).then(() => sync(true));
     return true;
   }
-  // PS 1.60 Welcome back: Done with the ticked ids (a JSON list in `id`). Each is ticked like a tick on the island.
-  // PS 1.87: silent here; the Mac played each tick's sound as its green tick showed (ps-mac TickSound.swift).
+  // Master 1.60 Welcome back: Done with the ticked ids (a JSON list in `id`). Each is ticked like a tick on the island.
+  // Master 1.87: silent here; the Mac played each tick's sound as its green tick showed (ps-mac TickSound.swift).
   if (m.action === "welcomeDone") {
     if (welcomeTold?.account !== s.userId) return true;
     const ids = welcomeDoneIds(m.id, welcomeTold?.tasks ?? [], new Map(todos(s).map((d) => [d.id, d])));
     for (const id of ids) void toggleTodo(id);
     return true;
   }
-  // PS 1.60 workout summary: this Mac showed it. The mark goes on the workout (once, synced), so no other Mac shows it.
+  // Master 1.60 workout summary: this Mac showed it. The mark goes on the workout (once, synced), so no other Mac shows it.
   if (m.action === "workoutShown") {
     const d = typeof m.id === "string" ? s.docs.get(m.id) : undefined;
     if (d && (d.kind as string) === "fwork" && !(d.data as unknown as FitWorkout).macShown) void workoutPatch(d.id, { macShown: new Date().toISOString() }).then(() => sync(true));
     return true;
   }
-  // PS 1.70 the day countdown's card out of the island (ps-mac DayCountdown.swift): End day now? and the reminders.
+  // Master 1.70 the day countdown's card out of the island (ps-mac DayCountdown.swift): End day now? and the reminders.
   if (m.action === "dayEnd" || m.action === "dayRem") { dayIslandAction(m.action, m.id); return true; }
-  // PS 1.87 the bedtime check-in out of the island (ps-mac BedCheck.swift): shown (marked once), or closed by a button (nothing changes).
+  // Master 1.87 the bedtime check-in out of the island (ps-mac BedCheck.swift): shown (marked once), or closed by a button (nothing changes).
   if (m.action === "bedCheck") { bedIslandAction(m.id); return true; }
-  // PS 1.90 a timeline reminder out of the island: shown (marked once, synced), closed or dropped (nothing), deskOff (src/tlwatch.ts).
+  // Master 1.90 a timeline reminder out of the island: shown (marked once, synced), closed or dropped (nothing), deskOff (src/tlwatch.ts).
   if (m.action === "tlw") { tlwIslandAction(m.id); return true; }
-  // PS 1.88 Lullaby: the island's chooser (go|<json>, cancel, setup) and its wake card (shown|id, closed|id).
+  // Master 1.88 Lullaby: the island's chooser (go|<json>, cancel, setup) and its wake card (shown|id, closed|id).
   if (m.action === "lull") { lullIslandAction(m.id); return true; }
   if (m.action === "lullWoke") { lullWokeAction(m.id); return true; }
-  // PS 1.65 Low power mode: the leaf card's Wake everything.
+  // Master 1.65 Low power mode: the leaf card's Wake everything.
   if (m.action === "lowPowerWake") { lowPower.wakeAll(); return true; }
-  // PS 1.80 the grey bar's and the island's menus (ps-mac IslandGhostBar.swift): Turn on, Turn off, Turn off and hide the
+  // Master 1.80 the grey bar's and the island's menus (ps-mac IslandGhostBar.swift): Turn on, Turn off, Turn off and hide the
   // bar, and the bar's choice in Settings. From the newest saved settings, once per account; the island is sent at once.
   if (m.action === "islandMode" || m.action === "islandBar") {
     const answer = { action: m.action, id: m.id };
@@ -292,11 +297,11 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   const d = s.docs.get(m.id) as Doc<Todo> | undefined;
   if (!d || d.kind !== "todo") return true;
   // Only a task the island shows, open and still in the list; Undo only for the island's own last tick (V1.44 #10).
-  // PS 1.87: no sound here. The Mac's island plays it natively (TickSound.swift) and the phone's island plays it before it asks
+  // Master 1.87: no sound here. The Mac's island plays it natively (TickSound.swift) and the phone's island plays it before it asks
   // (gos/PhoneIsland.tsx playTaskTick), so one tick is heard once.
   if (m.action === "tick" && canTick(shown, d.id, d.data)) {
     lastTick = { id: d.id, at: Date.now(), working: workingIdsOf(settingsData(s)) };
-    void toggleTodo(d.id, true);   // PS 1.91: a click on the island (core/intelrec.ts)
+    void toggleTodo(d.id, true);   // Master 1.91: a click on the island (core/intelrec.ts)
   } else if (m.action === "untick" && canUndo(lastTick, d.id, d.data, Date.now())) {
     const back = lastTick?.working ?? null;
     lastTick = null;
@@ -305,7 +310,7 @@ export function islandMessage(m: { type?: string; action?: string; id?: string }
   return true;
 }
 
-/** PS 1.77 Settings, Dynamic Island, Progress check-ins, Show me: one sample buzz on this Mac now (never saved, nothing counted). */
+/** Master 1.77 Settings, Dynamic Island, Progress check-ins, Show me: one sample buzz on this Mac now (never saved, nothing counted). */
 export function islandProgressTest(look: string, title: string | null) {
   post({ type: "islandProgressTest", look, title: title || null });
 }
@@ -315,7 +320,7 @@ export function islandNow() { sync(true); }
 let standTest: number | null = null;
 export function islandStandTest() { standTest = Date.now() + STAND_LEAD_MS + 400; sync(true); }
 
-/** PS main window only. */
+/** Master main window only. */
 export function startIsland(p: Post, platform?: "mac") {
   post = p;
   macReturnCard = platform === "mac";
@@ -332,7 +337,7 @@ export function startIsland(p: Post, platform?: "mac") {
     }
   });
   window.setInterval(() => sync(true), 60_000);   // a restarted island catches up within a minute (stays on in Low power mode: the island is fully active)
-  lowPower.subscribe(() => sync());   // PS 1.65: the leaf comes and goes at once
+  lowPower.subscribe(() => sync());   // Master 1.65: the leaf comes and goes at once
   // Back from sleep, a lock or the network: send at once rather than up to a minute later (V1.44 #10).
   const now = () => sync(true);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") now(); });

@@ -9,3 +9,4 @@ app/src/main/assets/client/
 release/
 .kotlin/
 .claude/settings.local.json
+testapp/src/main/assets/client

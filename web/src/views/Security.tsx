@@ -17,7 +17,7 @@ import { secondOnSnap } from "../core/secondsnap";
 import { isOnline, machineMs, seenText, timerOn, type LockPeriod, type Machine, type RebootSetMode, type StatBody } from "../core/second";
 import { secondStore } from "../second/store";
 import { parseEnv, secondView, type SecondView } from "../second/view";
-import { psPost, psSignOut, usePsSettings, type RebootSettings } from "../ps";
+import { masterPost, masterSignOut, useMasterSettings, type RebootSettings } from "../master";
 import { sfx } from "../ui/sfx";
 import { morph } from "./DimensionX";
 import { chipText, lengthText, REBOOT_CHOICES, RebootCard } from "./RebootCard";
@@ -69,19 +69,19 @@ function needsLook(r: RebootSettings | undefined, v: SecondView) {
   return r?.fileVault === "off" || r?.passwordImmediately === false || r?.helper === "approve" || (v.role === "primary" && restartsSoon(v.machine));
 }
 
-/** Security, a row in the top right menu (PS 1.70, views/TopMenu.tsx; a shield since then). PS on a Mac only. */
+/** Security, a row in the top right menu (Master 1.70, views/TopMenu.tsx; a shield since then). Master on a Mac only. */
 export function SecurityButton({ s }: { s: Snapshot }) {
   const want = useOpen();
-  const st = usePsSettings();
+  const st = useMasterSettings();
   const v = useSecondView(s);
-  useEffect(() => { psPost({ type: "psSettings:get" }); }, []);
+  useEffect(() => { masterPost({ type: "psSettings:get" }); }, []);
   const warn = needsLook(st?.reboot, v);
   const label = warn ? "Security: something needs a look" : "Security";
   return (
     <button type="button" className={`sec-btn${want ? " sec-open" : ""}${warn ? " sec-warn" : ""}`} onClick={() => { sfx.click(); openSecurity(!want); }}
       aria-haspopup="dialog" aria-expanded={want} aria-label={label}
       data-tip={warn ? "Security needs a look" : "Security"} data-tip-line={warn ? "Click to see what needs you" : "Auto reboot, Are you sure and signing in"}>
-      <TopIcon id="security" />   {/* PS 1.70: a shield (the padlock means Lock now), the menu's own */}
+      <TopIcon id="security" />   {/* Master 1.70: a shield (the padlock means Lock now), the menu's own */}
       {warn && <i className="sec-dot" aria-hidden="true" />}
     </button>
   );
@@ -95,7 +95,7 @@ export function SecurityWindow({ s }: { s: Snapshot }) {
   const win = useRef<HTMLElement>(null), dim = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const padlock = () => document.querySelector<HTMLElement>(".tm-tr .sec-btn");
-  // PS can ask for it too (the same way the pop-up's Settings button opens Mac settings).
+  // Master can ask for it too (the same way the pop-up's Settings button opens Mac settings).
   useEffect(() => {
     const w = window as Window & { __psOpenSecurity?: () => boolean };
     w.__psOpenSecurity = () => { openSecurity(true); return true; };
@@ -107,11 +107,11 @@ export function SecurityWindow({ s }: { s: Snapshot }) {
   }, [want]);
   useLayoutEffect(() => {
     if (phase === "open") {
-      psPost({ type: "dimx", open: true });          // PS pins the list and gives it the keyboard (Esc comes back here)
-      psPost({ type: "psSettings:get" });
+      masterPost({ type: "dimx", open: true });          // Master pins the list and gives it the keyboard (Esc comes back here)
+      masterPost({ type: "psSettings:get" });
       void morph(win.current, padlock(), dim.current, "in", { body: ".cs-content", tint: ".cs-morph" });
     } else if (phase === "closing") {
-      psPost({ type: "dimx", open: false });
+      masterPost({ type: "dimx", open: false });
       void morph(win.current, padlock(), dim.current, "out", { body: ".cs-content", tint: ".cs-morph" }).then(() => setPhase((p) => (p === "closing" ? "closed" : p)));
     }
   }, [phase, host]);
@@ -151,7 +151,7 @@ export function SecurityWindow({ s }: { s: Snapshot }) {
 
 function SecurityBody({ s }: { s: Snapshot }) {
   const v = useSecondView(s);
-  const second = secondOnSnap(s);   // PS 1.65: the other Mac and the phones need Second Computer, now everyone's behind its switch
+  const second = secondOnSnap(s);   // Master 1.65: the other Mac and the phones need Second Computer, now everyone's behind its switch
   return (
     <>
       <Glance s={s} v={v} second={second} />
@@ -168,10 +168,10 @@ function SecurityBody({ s }: { s: Snapshot }) {
 // ---------- the restart helper pop up (open source build): it can be switched off, next to Auto reboot ----------
 /** "Remind me to set up the restart helper": On (default) or Off, this Mac only (ps-mac HelperAlert.swift). */
 function HelperRemindRow() {
-  const st = usePsSettings();
+  const st = useMasterSettings();
   if (!st) return null;
   const on = st.helperRemind !== false;
-  const set = (v: boolean) => { if (v !== on) { sfx.click(); psPost({ type: "psSettings:helperRemind", on: v }); } };
+  const set = (v: boolean) => { if (v !== on) { sfx.click(); masterPost({ type: "psSettings:helperRemind", on: v }); } };
   return (
     <section className="panel stack sec-remind" aria-labelledby="sec-remind-h">
       <h2 className="h2" id="sec-remind-h">Remind me to set up the restart helper</h2>
@@ -202,7 +202,7 @@ const at = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, { wee
 /** This Mac: read while the developer is at it, so it is unlocked and the timer is not running; it says what it counts from. */
 function myClock(r: RebootSettings | undefined): ClockView {
   const idle = (line: string) => ({ digits: "00:00:00", line, live: false });
-  if (!r) return { digits: "--:--:--", line: "Waiting for Vogel", live: false };
+  if (!r) return { digits: "--:--:--", line: "Waiting for Master", live: false };
   if (r.helper !== "on") return { digits: "--:--:--", line: helperWords(r.helper, r.offBy, appName())?.clock ?? "Not running: the restart helper is not set up", live: false };
   if (r.mode === "off") return { digits: "--:--:--", line: "Auto reboot is off", live: false };
   const s = r.status;
@@ -215,7 +215,7 @@ function myClock(r: RebootSettings | undefined): ClockView {
 function peerClock(name: string, st: StatBody | null, online: boolean): ClockView {
   const m = st?.machine, t = m?.timer;
   const idle = (line: string) => ({ digits: "00:00:00", line, live: false });
-  if (!t) return { digits: "--:--:--", line: st ? `${name} sends no timer yet (an older PS app there)` : `Nothing heard from ${name} yet`, live: false };
+  if (!t) return { digits: "--:--:--", line: st ? `${name} sends no timer yet (an older Master app there)` : `Nothing heard from ${name} yet`, live: false };
   if (t.safeMode) return { digits: "--:--:--", line: "Paused: it started in Safe Mode", live: false };
   if (t.mode === "off" || t.asked === "off") return { digits: "--:--:--", line: "Auto reboot is off there", live: false };
   const dl = machineMs(t.deadline);
@@ -297,7 +297,7 @@ const fmtLeft = (ms: number) => { const h = Math.floor(ms / HOUR), mm = Math.rou
 const HELPER: Record<string, string> = { approved: "Switched on", "needs approval": "Needs your OK on that Mac", "not set up": "Not set up", missing: "Not in that build" };
 
 function Glance({ s, v, second }: { s: Snapshot; v: SecondView; second: boolean }) {
-  const r = usePsSettings()?.reboot;
+  const r = useMasterSettings()?.reboot;
   const mode = r?.mode === "active" ? "Active" : r?.mode === "watch" ? "Watch only" : "Off";
   const mine: Row[] = [
     fileVaultRow(r?.fileVault), passwordRow(r?.passwordImmediately),
@@ -314,7 +314,7 @@ function Glance({ s, v, second }: { s: Snapshot; v: SecondView; second: boolean 
     fileVaultRow(m?.fileVault), passwordRow(m?.passwordImmediately),
     { k: "Auto reboot", val: timerText(m), good: timerOn(m) ? true : null },
     { k: "Restart helper", val: m?.helper ? HELPER[m.helper] ?? m.helper : "Unknown", good: m?.helper === "approved" ? true : m?.helper === "needs approval" ? false : null,
-      fix: "On that Mac: System Settings, General, Login Items & Extensions: switch on Vogel. If it already looks on, switch it off and then on again." },
+      fix: "On that Mac: System Settings, General, Login Items & Extensions: switch on Master. If it already looks on, switch it off and then on again." },
   ];
   const myPeriods = r?.helper === "on" ? r.status?.periods : undefined;
   return (
@@ -323,7 +323,7 @@ function Glance({ s, v, second }: { s: Snapshot; v: SecondView; second: boolean 
         periods={<Periods list={myPeriods} missing={r?.helper === "on" ? "The restart helper on this Mac writes these from this version on." : "Set up the restart helper to keep these."} />} />
       {second && v.peer && (
         <GlanceCard title={v.peer.name} sub={v.role === "primary" ? "Your second Mac" : "Your main Mac"} rows={theirs} online={online} clock={() => peerClock(v.peer!.name, st, online)}
-          periods={<Periods list={m?.timer?.periods} missing={`${v.peer.name} sends these once it has this version of Vogel.`} />} />
+          periods={<Periods list={m?.timer?.periods} missing={`${v.peer.name} sends these once it has this version of Master.`} />} />
       )}
     </div>
   );
@@ -376,7 +376,7 @@ function OtherMac({ s, v }: { s: Snapshot; v: SecondView }) {
       {primary ? (
         <>
           {m?.helper && m.helper !== "approved" && (
-            <div className="banner">Restart, Shut down and Postpone need PS's restart helper switched on once on {name}: System Settings, General, Login Items & Extensions. If it already looks on, switch it off and then on again.</div>
+            <div className="banner">Restart, Shut down and Postpone need Master's restart helper switched on once on {name}: System Settings, General, Login Items & Extensions. If it already looks on, switch it off and then on again.</div>
           )}
           {confirm ? (
             <div className="banner sec-confirm" role="alertdialog" aria-label={confirm === "restart" ? `Restart ${name}?` : `Shut down ${name}?`}>
@@ -398,7 +398,7 @@ function OtherMac({ s, v }: { s: Snapshot; v: SecondView }) {
           )}
           {(sent || local.note) && <small className="hint" role="status">{sent ?? local.note}</small>}
           {t?.set ? <RemoteReboot key={v.peer.device} name={name} t={t} helperOn={m?.helper === "approved"} />
-            : <small className="hint">Update PS on {name} to choose its auto reboot from here.</small>}
+            : <small className="hint">Update Master on {name} to choose its auto reboot from here.</small>}
           <small className="hint">
             Signed by this Mac, good for 2 minutes and refused if replayed. After a restart or shut down, {name} is offline for Second
             Computer until someone logs in at it: FileVault locks the disk, which is the point.
@@ -415,7 +415,7 @@ function OtherMac({ s, v }: { s: Snapshot; v: SecondView }) {
 const clock = (ms: number) => new Date(ms).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 const MODES: [RebootSetMode, string][] = [["off", "Off"], ["watch", "Watch only"], ["active", "Active"]];
-/** The other Mac's auto reboot, chosen here (the developer, 2 Nov 2026). Each choice is a signed command its PS carries out as if
+/** The other Mac's auto reboot, chosen here (the developer, 2 Nov 2026). Each choice is a signed command its Master carries out as if
  *  the developer had chosen it there; the tabs show what it last reported, or what was just sent until it reports back. */
 function RemoteReboot({ name, t, helperOn }: { name: string; t: NonNullable<Machine["timer"]>; helperOn: boolean }) {
   const reported: RebootSetMode = t.asked === "off" || t.asked === "watch" || t.asked === "active" ? t.asked : t.mode ?? "watch";
@@ -430,7 +430,7 @@ function RemoteReboot({ name, t, helperOn }: { name: string; t: NonNullable<Mach
     return () => clearTimeout(id);
   }, [pending]);
   const mode = pending?.mode ?? reported, minutes = pending?.minutes ?? reportedMinutes;
-  // PS 1.80: with Travel mode on there, that Mac refuses these (ps-mac RemoteCommand): nothing is sent, and the reason is said.
+  // Master 1.80: with Travel mode on there, that Mac refuses these (ps-mac RemoteCommand): nothing is sent, and the reason is said.
   const travel = t.travel === true;
   const send = (m: RebootSetMode, n: number) => {
     if (travel) return;
@@ -481,7 +481,7 @@ function Phones({ v }: { v: SecondView }) {
         A phone you trust can restart, shut down and lock this Mac, after your fingerprint on the phone. It can never run jobs or see
         files. Trust shows a six digit code here and on the phone: trust it only if they match.
       </p>
-      {v.phones.length === 0 ? <small className="hint">No phone has asked yet. On the phone: Vogel, Settings, Your Macs.</small>
+      {v.phones.length === 0 ? <small className="hint">No phone has asked yet. On the phone: Master, Settings, Your Macs.</small>
         : v.phones.map((p) => (
           <div key={p.device} className="row sec-phone">
             <span className="stack tight"><b>{p.name}</b><small className="hint">{p.trusted ? "Trusted for restart, shut down and lock" : `Asked ${seenText(p.at)}`}</small></span>
@@ -501,11 +501,11 @@ function SignOut() {
     <section className="panel stack" aria-labelledby="sec-out-h">
       <h2 className="h2" id="sec-out-h">Signing in on this Mac</h2>
       <p className="muted" style={{ margin: 0 }}>
-        With Remember me, PS stays signed in on this Mac (through quits, restarts, sleep and Mac lock). Lock closes it until Touch ID or
+        With Remember me, Master stays signed in on this Mac (through quits, restarts, sleep and Mac lock). Lock closes it until Touch ID or
         your Mac password opens it again. Your keys stay in this Mac's Keychain only (not iCloud) and never leave it. Sign out forgets
         this Mac: next time it is your passphrase.
       </p>
-      <button type="button" className="btn ghost" style={{ justifySelf: "start" }} onClick={psSignOut}>Sign out of this Mac</button>
+      <button type="button" className="btn ghost" style={{ justifySelf: "start" }} onClick={masterSignOut}>Sign out of this Mac</button>
     </section>
   );
 }

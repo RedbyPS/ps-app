@@ -155,7 +155,7 @@ export function fakeDocs(): Doc[] {
   push("daylog", null, { date: d(-2), updatedAt: new Date().toISOString(), items: [
     { todoId: "x1", title: "Stretch for ten minutes", at: new Date(Date.now() - 44 * 3600_000).toISOString(), repeat: true },
   ] });
-  // Fictional screen time (what PS would send), so the To-do card and the Map show it in dev.
+  // Fictional screen time (what Master would send), so the To-do card and the Map show it in dev.
   const screen = (k: number, f: number) => push("screentime", null, { day: d(k), updatedAt: new Date().toISOString(), apps: [
     { id: "com.example.editor", name: "Code Editor", secs: Math.round(11400 * f) }, { id: "com.example.browser", name: "Web Browser", secs: Math.round(7300 * f) },
     { id: "com.example.design", name: "Design Tool", secs: Math.round(3900 * f) }, { id: "com.example.mail", name: "Mail Client", secs: Math.round(1500 * f) },
@@ -163,7 +163,7 @@ export function fakeDocs(): Doc[] {
     { id: "com.example.notes", name: "Notes App", secs: Math.round(200 * f) }, { id: "com.example.term", name: "Terminal App", secs: Math.round(90 * f) },
   ] });
   screen(0, 0.55); screen(-1, 1); screen(-2, 0.8); screen(-3, 1.15); screen(-5, 0.6);
-  // And what PS GOS would send from the phone: its own record per day ("gos:" + package names).
+  // And what Master GOS would send from the phone: its own record per day ("gos:" + package names).
   const phone = (k: number, f: number) => push("screentime", null, { day: d(k), device: "gos", updatedAt: new Date().toISOString(), apps: [
     { id: "gos:com.example.reader", name: "News Reader", secs: Math.round(2700 * f) }, { id: "gos:com.example.maps", name: "City Maps", secs: Math.round(1500 * f) },
     { id: "gos:com.example.camera", name: "Camera", secs: Math.round(640 * f) }, { id: "gos:com.example.podcasts", name: "Podcasts", secs: Math.round(1900 * f) },
@@ -176,7 +176,7 @@ export function fakeDocs(): Doc[] {
   for (const h of toHours(fakePhoneTimeline(), "gos", lineAt)) push("stline", null, h);
   // Fictional repeats and streaks, so the gold numbers and repeat tags show in dev.
   const stretch = push("todo", null, { title: "Stretch for ten minutes", type: "daily", done: false, order: 3, createdAt: d(-9), source: "manual", streak: 6, bestStreak: 6,
-    // PS 1.68: mini tasks with their own streaks (the flame on each one from 2 in a row).
+    // Master 1.68: mini tasks with their own streaks (the flame on each one from 2 in a row).
     subtasks: [{ id: "st1", title: "Neck and shoulders", done: true, doneAt: d(0), streak: 7, streakTicked: true, bestStreak: 7 },
       { id: "st2", title: "Hamstrings", done: false, streak: 6, bestStreak: 11 }, { id: "st3", title: "Hips", done: false, streak: 1, bestStreak: 3 }] } satisfies Todo);
   // V1.55: an Annoying 15 min reminder on that task, every day 18:00 to 21:00 (the bell on its row).
@@ -187,7 +187,7 @@ export function fakeDocs(): Doc[] {
       snooze: 5, later: "Later", yes: "I'm up", word: "", click: true, bg: "#2a1a08", accent: "#f59e0b", sound: "alarm", vol: 0.8, edited: 1, alarm: true }] });
   push("todo", null, { title: "Water the studio plants", type: "daily", done: false, order: 4, due: t, repeat: { every: 2, unit: "day", from: d(-6) }, createdAt: d(-9), source: "manual", streak: 3 } satisfies Todo);
   push("todo", null, { title: "Back up the laptop", type: "daily", done: false, order: 5, due: d(4), repeat: { every: 1, unit: "week", from: d(-10) }, createdAt: d(-12), source: "manual", streak: 2 } satisfies Todo);
-  // PS 1.70: a Priority 1 task with its 24 hour clock running (the timer on its row, views/DayCountdown.tsx P1Timer).
+  // Master 1.70: a Priority 1 task with its 24 hour clock running (the timer on its row, views/DayCountdown.tsx P1Timer).
   push("todo", null, { title: "Send Northwind the launch checklist", type: "once", done: false, order: 0.5, p1: true, p1At: new Date(Date.now() - 20.5 * 3600_000).toISOString(), due: null, createdAt: d(-1), source: "manual" } satisfies Todo);
   push("todo", null, { title: "Write the AI agents proposal for Lumi Botanics", type: "once", done: false, order: 8, due: t, createdAt: d(-1), clientId: clientIds[e], source: "manual", claudeDoneAt: new Date().toISOString(), claudeNote: "Proposal drafted as a Google Doc, waiting for your read through" } satisfies Todo);
 
@@ -358,11 +358,19 @@ export function fakeDocs(): Doc[] {
   for (const [name, tz] of [["Zoë Ångström", "Europe/Stockholm"], ["Mateo Ruiz", "America/Vancouver"], ["Aunt Hilde", "Europe/Berlin"], ["Kenji Watanabe", "Asia/Tokyo"], ["Ruby Calloway", "America/New_York"]] as const) {
     push("tzperson", null, { name, tz, at: new Date(Date.now() - 86400000 * (10 + name.length)).toISOString() });
   }
-  return withProductivityState(out);   // PS 1.87 verify: ?prod=<account state> (dev/productivity-fake.ts)
+  // ?designs=mac:new,gos:old,ios:new: his devices and the design each shows (core/designs.ts), for the pictures of New design and of Edit.
+  const said = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("designs");
+  if (said) {
+    const words = said.split(",").map((x) => x.split(":")), seen = new Date().toISOString(), st = out.find((x) => x.kind === "settings");
+    if (st) st.data = { ...(st.data as object), designs: Object.fromEntries(words.map(([k, v]) => [k, { v, t: Date.now() }])) };
+    for (const [k] of words) if (k === "mac") push("linkdev", null, { dev: "fakemacdevice001", kind: "mac", name: "Mac", seen });
+      else push("phonedev", null, { dev: `fakephone${k}device`, phone: k, name: k === "gos" ? "Pixel 8" : "iPhone", w: k === "gos" ? 412 : 393, h: k === "gos" ? 915 : 852, seen });
+  }
+  return withProductivityState(out);   // Master 1.87 verify: ?prod=<account state> (dev/productivity-fake.ts)
 }
 
 /** A fictional day on the Mac for the screen time timeline (dev only). */
-/** The phone's line (what PS GOS counts from GrapheneOS's usage events): short looks, screen off between. */
+/** The phone's line (what Master GOS counts from GrapheneOS's usage events): short looks, screen off between. */
 export function fakePhoneTimeline() {
   const now = Date.now(), H = 3600_000, M = 60_000;
   const apps = [{ id: "gos:com.example.reader", name: "News Reader" }, { id: "gos:com.example.maps", name: "City Maps" }, { id: "gos:com.example.chat", name: "Chat App" }, { id: "gos:com.example.podcasts", name: "Podcasts" }];

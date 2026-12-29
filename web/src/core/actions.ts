@@ -2,7 +2,8 @@
 import { resumeEdit } from "./resumecontext";
 import type { Approval, AwareItem, ClientRec, CTask, DimxZone, Doc, Draft, Meeting, Payment, Reply, Pipeline, Preview, Project, ProjectPrivate, ProjectType, Settings, Suggestion, Tick, Todo, Update, WsMeta , ProjectDoc, Agenda, JournalEntry, Quote, Note, ScreenTimeApp, ScreenTimeDay, ScreenTimeDevice, StLine, TaskGroup } from "./model";
 import { DEFAULT_SETTINGS, newProject, stagesFor, uid, workingIdsOf } from "./model";
-import type { Kind } from "./model";   // PS 1.89 taps189 savedCopy
+import { pipelineAfter } from "./clientwork";
+import type { Kind } from "./model";   // Master 1.89 taps189 savedCopy
 import { timesOf } from "./fieldtimes.ts";   // taps189 fix2 (Astra M6)
 import { workingNext } from "./islandwork";
 import { OLD_SCENES, movedId, newLevelTag, newTaskRank, sortPrio, unrankedAfterMove } from "./prio";
@@ -41,6 +42,7 @@ import { cleanTzPerson, type TzPerson } from "./tzpeople";
 import { cleanTzZones, sameZones, zonesOf, type TzZones } from "./tzzones";
 import type { Zone } from "./tz";
 import { carryUnknown, cleanLayout, isDefault, pickLayout, sameLayout, type TabLayout } from "./tablayout";
+import { nothingNew } from "./editplace";
 import { carryUnknownPhone, cleanPhoneLayout, isDefaultPhone, pickPhoneLayout, samePhoneLayout, type PhoneLayout } from "./phonelayout";
 import { cleanPhoneDev, shouldBeat, type PhoneDev } from "./phonedevices";
 import * as Dev from "./devicebg";
@@ -74,8 +76,8 @@ setMerger("msender", (a, b) => mergeSender(a as MailSender, b as MailSender));
 setMerger("daylog", (a, b) => mergeDayLog(a as DayLog, b as DayLog));
 setMerger("mhist", (a, b) => { const x = cleanMonth(a), y = cleanMonth(b); return x && y ? mergeMonth(x, y) : (x || y || a); });
 setMerger("remind", (a, b) => mergeRemind(cleanRemind(a), cleanRemind(b)));
-// Time spent (PS 1.65, core/timeest.ts): the live clocks and each month's finishes merge, so two devices never undo each other.
-// PS 1.91 Vogel Intelligence: a month of recorded runs and breaks merges run by run too (core/intelsave.ts mergeTtime, tested there).
+// Time spent (Master 1.65, core/timeest.ts): the live clocks and each month's finishes merge, so two devices never undo each other.
+// Master 1.91 Master Intelligence: a month of recorded runs and breaks merges run by run too (core/intelsave.ts mergeTtime, tested there).
 setMerger("ttime", mergeTtime);
 
 // ---------- settings ----------
@@ -97,7 +99,7 @@ export function setDnd(o: DndOp): Promise<void> {
   return saveSettings({ dnd: dndApply(settings(vaultStore.get())?.data?.dnd, o) });
 }
 
-// ---------- task history (PS 1.65, core/taskhist.ts) ----------
+// ---------- task history (Master 1.65, core/taskhist.ts) ----------
 // What was added, deleted or moved to Dimension X goes on the day log of its day (the same owner only, sealed record the Reset
 // writes). One at a time, so two events fired together never undo each other. Never allowed to break the action it follows.
 let eventLane: Promise<unknown> = Promise.resolve();
@@ -128,7 +130,7 @@ export function logTaskEvent(kind: EvKind, ev: { id: string; title: string; p1?:
 /** A card the person moved into Dimension X (never the Urgent migration or a list sent from the Mac or phone). */
 export const noteDimxMove = (id: string, title: string): Promise<void> => logTaskEvent("dimx", { id, title });
 
-// PS 1.68: the settings this device changed and has not sent yet (core/cardsync.ts mergeSettings). When the server has a
+// Master 1.68: the settings this device changed and has not sent yet (core/cardsync.ts mergeSettings). When the server has a
 // newer copy, only these come from this device's copy; everything else (pages made on the Mac, a choice made on the
 // phone) stays as the server has it. Kept in localStorage too, so a change waiting from before a restart still knows.
 const DIRTY_KEY = "ps.settingsDirty";
@@ -139,7 +141,7 @@ function settingsDirty(): Set<string> | undefined {
 }
 function noteDirty(keys: string[], sentBefore: boolean, before?: Settings) {
   const d = sentBefore ? new Set<string>() : settingsDirty() ?? new Set<string>();
-  // PS 1.71: a list (pages, their order, sections, groups) as it was here before its first unsent change: the base
+  // Master 1.71: a list (pages, their order, sections, groups) as it was here before its first unsent change: the base
   // core/keepunknown.ts mergeLists merges from, so a list changed on an old copy never drops what other devices made.
   const b = sentBefore ? {} : { ...(settingsBase() ?? {}) };
   for (const k of keys) {
@@ -184,7 +186,7 @@ export function saveSettings(change: Partial<Settings> | ((current: Settings | u
   settingsLane = p.catch(() => {});
   return p;
 }
-/** PS 1.91 round 3: an extra settings record left in place (changed on another device since it was checked) is folded again
+/** Master 1.91 round 3: an extra settings record left in place (changed on another device since it was checked) is folded again
  *  once, in the same turn of the settings lane. */
 let refolding = false;
 async function saveSettingsNow(change: Partial<Settings> | ((current: Settings | undefined) => Partial<Settings> | null), expectedAccount?: string): Promise<void> {
@@ -202,27 +204,27 @@ async function saveSettingsNow(change: Partial<Settings> | ((current: Settings |
     const patch = next.crmAppearance
       ? { ...next, crmAppearance: { ...s?.data.crmAppearance, ...next.crmAppearance } }
       : next;
-    // PS 1.68: still none (the download took longer than the wait): only the change goes in, never the defaults, so it
+    // Master 1.68: still none (the download took longer than the wait): only the change goes in, never the defaults, so it
     // can never put the real record's choices back to their defaults when that arrives (core/cardsync.ts settingsWrite).
-    // PS 1.71 (core/keepunknown.ts): pages, sections, groups and fields this build cannot read stay as they are stored.
+    // Master 1.71 (core/keepunknown.ts): pages, sections, groups and fields this build cannot read stay as they are stored.
     const w = settingsWrite(s?.data, carrySettings(s?.data, patch), DEFAULT_SETTINGS, !!snap.lastSync);
     // Normal no-ops do not rewrite settings. An account-bound authenticated alarm write must actually
     // reach encrypted storage even if a failed earlier attempt already made the choice visible in memory.
     if (s && !w.changed.length && !extraSettingsIds(snap).length && expectedAccount == null) return;
     // What was sent before is on the server: the list starts again with this change (a record not sent yet keeps adding).
-    // PS 1.91 round 2 (9): folding another settings record in changes the widget connector's settings too (the revocations
+    // Master 1.91 round 2 (9): folding another settings record in changes the widget connector's settings too (the revocations
     // of both, core/select.ts settings), so they go up as this device's change and are merged, never left behind.
     const folds = extraSettingsIds(snap).length > 0 && w.data.widgetConn !== undefined && !w.changed.includes("widgetConn");
     noteDirty(folds ? [...w.changed, "widgetConn"] : w.changed, !s?.pending, s?.data);
     await put<Settings>("settings", w.data, { id: s?.id, ws: null, expectedAccount });
     for (const id of extraSettingsIds(vaultStore.get())) {
       if (expectedAccount != null && vaultStore.get().userId !== expectedAccount) throw new Error("Vault changed.");
-      // PS 1.91 round 2 (9): a record whose revoked widget keys the kept one does not carry yet is never removed (the next
+      // Master 1.91 round 2 (9): a record whose revoked widget keys the kept one does not carry yet is never removed (the next
       // save folds it again): removing it first would bring those keys back.
       const kept = settings(vaultStore.get())?.id, keptConf = vaultStore.get().docs.get(kept ?? "")?.data as Settings | undefined;
       const extra = vaultStore.get().docs.get(id)?.data as Settings | undefined;
       if (!revocationsCovered(extra?.widgetConn, keptConf?.widgetConn)) { refold = true; continue; }
-      // PS 1.91 round 3: removed only as the version just checked, here and on the server (core/vault.ts remove `seen`, the
+      // Master 1.91 round 3: removed only as the version just checked, here and on the server (core/vault.ts remove `seen`, the
       // one version conditional removal the recorder uses too): a copy another device changed meanwhile (a revocation, a
       // raised floor) stays, and is folded again below.
       try { await remove(id, expectedAccount, undefined, false, extra); }
@@ -239,7 +241,7 @@ let remindLane: Promise<unknown> = Promise.resolve();
 export function saveRemind(change: (rec: RemindRec | null) => RemindRec | null, newId?: string, expectedAccount?: string): Promise<void> {
   const run = async () => {
     if (!docs<RemindRec>("remind", null).length && !settings(vaultStore.get())) await firstDownload();
-    // PS 1.89 taps189: a phone's kept answer is saved only in the vault of the account it answers (src/phonetaps.ts).
+    // Master 1.89 taps189: a phone's kept answer is saved only in the vault of the account it answers (src/phonetaps.ts).
     if (expectedAccount != null && (vaultStore.get().status !== "unlocked" || vaultStore.get().userId !== expectedAccount)) throw new Error("Vault changed.");
     const { keep, extra, rec, stale } = pickRemind(docs<RemindRec>("remind", null));
     const next = change(rec);
@@ -257,15 +259,17 @@ export function saveRemind(change: (rec: RemindRec | null) => RemindRec | null, 
 // ---------- the Tab list's Edit mode (core/tablayout.ts) ----------
 // Its own small record (never the big settings record), written only when a place really changed.
 let layoutLane: Promise<unknown> = Promise.resolve();
+let sentLayout: TabLayout | null = null;
 export function saveTabLayout(next: TabLayout, newId?: string): Promise<void> {
   const run = async () => {
-    // PS 1.68: never before the first download, so a layout made from nothing can never take the account's place.
+    // Master 1.68: never before the first download, so a layout made from nothing can never take the account's place.
     if (!docs<TabLayout>("tablayout", null).length && !vaultStore.get().lastSync) await firstDownload();
     const data = cleanLayout(next);
     const { keep, extra } = pickLayout(docs<TabLayout>("tablayout", null));
-    if (keep && sameLayout(cleanLayout(keep.data), data)) return;
-    if (!keep && isDefault(data)) return;   // V1.55: copies, pages, sizes and settings count as changes too
-    // PS 1.68: what this build cannot show (a newer PS's panels and settings) stays in the record (core/tablayout.ts).
+    if (nothingNew(keep ? cleanLayout(keep.data) : null, sentLayout, data, sameLayout)) { sentLayout = null; return; }   // 24 Dec 2026: an Undo straight after a save is never lost
+    if (!sentLayout) if (!keep && isDefault(data)) return;   // V1.55: copies, pages, sizes and settings count as changes too
+    // Master 1.68: what this build cannot show (a newer Master's panels and settings) stays in the record (core/tablayout.ts).
+    sentLayout = data;
     await put<TabLayout>("tablayout", keep ? carryUnknown(keep.data, data) : data, { id: keep?.id ?? newId, ws: null });
     for (const d of extra) await remove(d.id);   // a second copy from a race between two Macs
   };
@@ -277,14 +281,17 @@ export function saveTabLayout(next: TabLayout, newId?: string): Promise<void> {
 // ---------- V1.56 the phone layout (core/phonelayout.ts) and the phones (core/phonedevices.ts) ----------
 // One small record per phone kind, never the Mac's tablayout or the big settings record, written only when it changed.
 let phoneLane: Promise<unknown> = Promise.resolve();
+let sentPhone: PhoneLayout | null = null;
 export function savePhoneLayout(next: PhoneLayout, newId?: string): Promise<void> {
   const run = async () => {
     const red = vaultStore.get().red;
     const data = cleanPhoneLayout(next, next.phone, red);
     const { keep, extra } = pickPhoneLayout(docs<PhoneLayout>("phonelayout", null), data.phone);
-    if (keep && samePhoneLayout(cleanPhoneLayout(keep.data, data.phone, red), data, red)) return;
-    if (!keep && isDefaultPhone(data, red)) return;
-    // PS 1.71: pages, panels and buttons this build cannot draw stay in the record (core/phonelayout.ts carryUnknownPhone).
+    const sent = sentPhone?.phone === data.phone ? sentPhone : null;
+    if (nothingNew(keep ? cleanPhoneLayout(keep.data, data.phone, red) : null, sent, data, (a, b) => samePhoneLayout(a, b, red))) { if (sent) sentPhone = null; return; }
+    if (!keep && !sent && isDefaultPhone(data, red)) return;
+    sentPhone = data;
+    // Master 1.71: pages, panels and buttons this build cannot draw stay in the record (core/phonelayout.ts carryUnknownPhone).
     await put<PhoneLayout>("phonelayout", keep ? carryUnknownPhone(keep.data, data, red) : data, { id: keep?.id ?? newId, ws: null });
     for (const d of extra) await remove(d.id);   // a second copy from two devices that each made one
   };
@@ -335,7 +342,7 @@ let zonesLane: Promise<unknown> = Promise.resolve();
 export function changeTzZones(change: (list: Zone[]) => Zone[]): Promise<void> {
   const run = async () => {
     // No list yet and nothing downloaded yet: wait for the first download, so a list saved on another
-    // device is changed rather than replaced. (The PS Tab list and /dev have their copy already.)
+    // device is changed rather than replaced. (The Master Tab list and /dev have their copy already.)
     const st = vaultStore.get();
     if (!tzZonesDoc(st) && st.userId !== "ps-overlay" && st.userId !== "dev") await firstDownload(8000);
     const snap = vaultStore.get();
@@ -417,7 +424,7 @@ export async function setReplyRemind(id: string, mins: number, at = Date.now(), 
   await put<Reply>("reply", { ...r.data, ...remindPatch(r.data, mins, at) }, { id, ws: null, expectedAccount });
 }
 
-// ---------- PS 1.89 taps189: a phone tap's parts, each saved before the tap is acknowledged (src/phonetaps.ts) ----------
+// ---------- Master 1.89 taps189: a phone tap's parts, each saved before the tap is acknowledged (src/phonetaps.ts) ----------
 /** The copy of record `id` shown now is saved: on the server, or in this device's unsent changes on disk. A copy still on
  *  its way (an earlier save of the same change not known to have reached the disk) is written again, bound to `account`:
  *  its unsent entry is replaced by the same, so nothing more is uploaded. A record that is not there: nothing to keep. */
@@ -472,7 +479,7 @@ export async function addMatchAddr(clientId: string, entry: string) {
 // ---------- projects ----------
 const HIDDEN_BY_DEFAULT = new Set(["lead", "proposal_sent"]);
 
-/** opts.id (PS 1.74): the id picked by the caller (the Mac's Tab list picks it, core/clientsop.ts). */
+/** opts.id (Master 1.74): the id picked by the caller (the Mac's Tab list picks it, core/clientsop.ts). */
 export async function addProject(ws: string, type: ProjectType, title?: string, patch: Partial<Project> = {}, opts: { id?: string } = {}): Promise<string> {
   const p = { ...newProject(type, title), ...patch };
   // Leads and unsigned proposals stay private (vault key) until the developer shows them to the client.
@@ -556,7 +563,7 @@ export async function setStage(projectId: string, i: number) {
       return { ...s, doneAt: null };
     });
     p.current = Math.max(0, Math.min(i, p.stages.length));
-    if (p.current >= p.stages.length) p.pipeline = p.type === "cro_retainer" ? "cro" : p.pipeline === "cro" ? "cro" : "live";
+    p.pipeline = pipelineAfter(p, p.stages.length, p.current);
     return p;
   });
   const d = doc<Project>(projectId);
@@ -641,9 +648,9 @@ export async function approveStage(projectId: string, ws: string, stageKey: stri
 }
 
 // ---------- to-do list ----------
-/** id (PS 1.68): an idea card that becomes a task gives the task its own id (core/dimxmove.ts). */
+/** id (Master 1.68): an idea card that becomes a task gives the task its own id (core/dimxmove.ts). */
 let todoAddLane: Promise<unknown> = Promise.resolve();
-/** `guard` (PS 1.91, the Claude widget connector, core/widgetconn.ts): checked here in the add lane, when the queued add
+/** `guard` (Master 1.91, the Claude widget connector, core/widgetconn.ts): checked here in the add lane, when the queued add
  *  really runs and again right before the encrypted write; a reason back means nothing is written (it throws that reason). */
 export function addTodo(t: Partial<Todo> & { title: string }, opts: { id?: string; expectedAccount?: string; guard?: () => string | null } = {}) {
   const run = todoAddLane.then(() => addTodoNow(t, opts));
@@ -661,7 +668,7 @@ async function addTodoNow(t: Partial<Todo> & { title: string }, opts: { id?: str
   const order = t.order ?? rank?.order ?? (list.length ? Math.max(...list.map((x) => x.data.order ?? 0)) + 1 : 0);
   if (rank?.pair) await setLevelTag(rank.pair.id, rank.pair.prioGroup, opts.expectedAccount);
   if (rank?.prioGroup) t = { ...t, prioGroup: rank.prioGroup };
-  // Time estimates (PS 1.65, core/timeest.ts): a name used before gets the usual time, marked as learned ("Usually takes about").
+  // Time estimates (Master 1.65, core/timeest.ts): a name used before gets the usual time, marked as learned ("Usually takes about").
   const usual = !t.example && t.est == null ? learnedEst(t.title) : null;
   refused();   // no await between this and the write below
   const id = await put<Todo>("todo", {
@@ -685,9 +692,9 @@ export async function setTodoOrder(ids: string[], p1?: { id: string; on: boolean
     if (!d) continue;
     const flag = p1 && p1.id === d.id && !!d.data.p1 !== p1.on;
     const rank = moved === d.id && nowUnranked !== null && !!d.data.unranked !== nowUnranked;
-    // PS 1.73: the moved task's priority level (core/prio.ts levelAfterMove); none once it is P1 or has no priority.
+    // Master 1.73: the moved task's priority level (core/prio.ts levelAfterMove); none once it is P1 or has no priority.
     let lvFor = level && level.id === d.id ? ((p1?.id === d.id && p1.on) || (moved === d.id && nowUnranked) ? null : level.prioGroup) : undefined;
-    // PS 1.92 r2: a numbered repeat dragged inside Priorities stays numbered. A drop that gives it no level (outside a box, between two
+    // Master 1.92 r2: a numbered repeat dragged inside Priorities stays numbered. A drop that gives it no level (outside a box, between two
     // other levels) makes it a level of its own, as a one-off is; only a move out of Priorities or No priority takes its number off.
     if (lvFor === null && d.data.type === "daily" && d.data.p1 !== true && d.data.prioGroup && !(p1?.id === d.id && p1.on)) lvFor = newLevelTag();
     const lv = lvFor !== undefined && (d.data.prioGroup ?? null) !== lvFor;
@@ -711,7 +718,7 @@ export async function moveTasks(m: TaskMove, make?: { group: TaskGroup; order: s
     if (!groups.some((x) => x.id === g.id)) await saveSettings({ tmGroups: [...groups, g], tmSecOrder: cleanSecOrder(make.order), ...onPage });
     m = { ...m, to: groupKey(g.id) };
   }
-  // PS 1.68: a task dragged out of the AI Inbox in Dimension X joins the section and leaves the inbox in one write.
+  // Master 1.68: a task dragged out of the AI Inbox in Dimension X joins the section and leaves the inbox in one write.
   const inbox = m.inbox ? todos(vaultStore.get()).filter((d) => m.ids.includes(d.id) && d.data.aiInbox === true) : [];
   await writeMoves(planMove(tabListsNow(), m, inbox));
 }
@@ -739,7 +746,7 @@ export async function migrateLooks() {
   if (!st || !old) return;
   await saveSettings({ tmP1Style: old.outline, ...(st.tmBg ? {} : { tmBg: old.bg }) });
 }
-/** Once per account (PS 1.67, core/islandon.ts): an island switched off goes back on, and the marker means a later Off stays off. */
+/** Once per account (Master 1.67, core/islandon.ts): an island switched off goes back on, and the marker means a later Off stays off. */
 let islandOnBusy = false;
 export async function migrateIslandOn() {
   const patch = islandOnPatch(settings(vaultStore.get())?.data);
@@ -748,7 +755,7 @@ export async function migrateIslandOn() {
   await saveSettings(patch).finally(() => { islandOnBusy = false; });
 }
 let migratingP1 = false;
-/** Clients (PS 1.73): the person's day by their day end (src/clients/clientsday.ts sets it), so the list as shown lands client tasks
+/** Clients (Master 1.73): the person's day by their day end (src/clients/clientsday.ts sets it), so the list as shown lands client tasks
  *  at the day end. Set from outside: that file reads the countdown, which reads this one. */
 let landDay: ((s: ReturnType<typeof vaultStore.get>) => string) | null = null;
 export function setLandDay(f: typeof landDay) { landDay = f; }
@@ -760,7 +767,7 @@ export async function migrateP1() {
   if (open[0] && !open.some((d) => d.data.p1)) await put<Todo>("todo", { ...open[0].data, p1: true }, { id: open[0].id, ws: null });
   await saveSettings({ p1Migrated: true }).finally(() => { migratingP1 = false; });
 }
-/** PS 1.73: one task's level tag only (the other half of a level that just became a group of two). */
+/** Master 1.73: one task's level tag only (the other half of a level that just became a group of two). */
 export async function setLevelTag(id: string, prioGroup: string | null, expectedAccount?: string) {
   const d = doc<Todo>(id);
   if (d && (d.data.prioGroup ?? null) !== prioGroup) await put<Todo>("todo", { ...d.data, prioGroup }, { id, ws: null, expectedAccount });
@@ -783,7 +790,7 @@ export async function updateTodo(id: string, patch: Partial<Todo>, onlyIf?: Part
     }
     patch = safe;
   }
-  // PS 1.90 (core/scheduled.ts tidySent): a Send to marker that no longer names the task's date goes with this edit.
+  // Master 1.90 (core/scheduled.ts tidySent): a Send to marker that no longer names the task's date goes with this edit.
   if (Object.keys(patch).length) await put<Todo>("todo", tidySent({ ...d.data, ...patch }), { id, ws: null, expectedAccount, ...(madeAt !== undefined ? { madeAt } : {}) });
 }
 
@@ -793,14 +800,14 @@ function afterTaskCompletion(run: () => Promise<void>) {
   taskCompletion = next.catch(() => {});
   return next;
 }
-/** tap (PS 1.91, core/intelrec.ts): a click in PS made this tick (the Tab list, the island, the task map), not the Task API, a
+/** tap (Master 1.91, core/intelrec.ts): a click in Master made this tick (the Tab list, the island, the task map), not the Task API, a
  *  widget, a reminder or a sync. Only such ticks can count for Next task suggestions. */
 export const toggleTodo = (id: string, tap = false) => afterTaskCompletion(() => tickTodoNow(id, undefined, tap ? { tap } : undefined));
-/** PS 1.89 taps189 (`o`): a phone tap's tick, saved only in `account`'s vault and timed when it was tapped (`at`, ms). */
+/** Master 1.89 taps189 (`o`): a phone tap's tick, saved only in `account`'s vault and timed when it was tapped (`at`, ms). */
 async function tickTodoNow(id: string, done?: boolean, o?: { account?: string; at?: number; guard?: () => string | null; tap?: boolean }) {
   const d = doc<Todo>(id);
   if (o?.account != null && (vaultStore.get().status !== "unlocked" || vaultStore.get().userId !== o.account)) throw new Error("Vault changed.");
-  // PS 1.91 (the Claude widget connector, core/widgetconn.ts): checked here, in the task lane, when the queued tick really runs,
+  // Master 1.91 (the Claude widget connector, core/widgetconn.ts): checked here, in the task lane, when the queued tick really runs,
   // with no await before the write below; a reason back means nothing is written.
   const why = o?.guard?.();
   if (why) throw new Error(why);
@@ -812,26 +819,26 @@ async function tickTodoNow(id: string, done?: boolean, o?: { account?: string; a
   // are done with it; unticking it unticks the ones it ticked.
   if (d) {
     const when = o?.at !== undefined && Number.isFinite(o.at) ? new Date(o.at).toISOString() : now();
-    // PS 1.91 r2 (review 3): the completion an untick takes back, by its own doneAt, read before the untick clears it.
+    // Master 1.91 r2 (review 3): the completion an untick takes back, by its own doneAt, read before the untick clears it.
     const undone = d.data.done ? d.data.doneAt ?? null : null;
     const p: Partial<Todo> = tickPatch(d.data, when);
-    // PS 1.91 r3 (review 1, 2): the untick's journal goes in this same todo write (the completion taken back and the untick's own
+    // Master 1.91 r3 (review 1, 2): the untick's journal goes in this same todo write (the completion taken back and the untick's own
     // event time), so a close, a lock or a busy timing lane never loses it; Time spent applies it (core/timesave.ts clockUntick).
     const prev = undone ? Date.parse(undone) : Number.NaN, at = Date.parse(when);
     // Closeout (review 1): only entries Time spent has fully settled leave the journal here, never a pending one.
     if (!p.done && Number.isFinite(prev) && prev > 0 && Number.isFinite(at)) p.tu = addUntick(d.data.tu, prev, at, untickSettledFor(id));
-    const subs = tickParentSubs(d.data.subtasks, !!p.done, when, d.data.type === "daily");   // PS 1.68: each mini task's streak too
+    const subs = tickParentSubs(d.data.subtasks, !!p.done, when, d.data.type === "daily");   // Master 1.68: each mini task's streak too
     await updateTodo(id, subs ? { ...p, subtasks: subs } : p, undefined, o?.account, o?.at);
     // Time spent (core/timesave.ts): a tick ends the task's clock and keeps what it took; an untick takes that back. Never awaited.
     if (p.done) void clockFinish(id, undefined, !!o?.tap); else void clockUntick(id);
-    if (p.done && o?.tap) humanTick(id);   // PS 1.91 Vogel Intelligence (core/intelhook.ts): only a tick made by a click here
+    if (p.done && o?.tap) humanTick(id);   // Master 1.91 Master Intelligence (core/intelhook.ts): only a tick made by a click here
   }
   // Finishing a task you were working on clears its white highlight (the others stay).
   const ids = workingIdsOf(settings(vaultStore.get())?.data || {});
   if (d && !d.data.done && ids.includes(id)) { const next = ids.filter((x) => x !== id); await saveSettings({ workingIds: next, workingOn: next[0] ?? null }, o?.account); }
 }
 /** A tick that says which way (V1.34): ticking a task already done (or unticking one already open) changes nothing,
- *  so a press sent twice, or a slow round trip from PS's Tab list, can never undo itself. */
+ *  so a press sent twice, or a slow round trip from Master's Tab list, can never undo itself. */
 export const setTodoDone = (id: string, done: boolean, o?: { account?: string; at?: number; guard?: () => string | null; tap?: boolean }) => afterTaskCompletion(() => tickTodoNow(id, done, o));
 /** Several tasks tick or untick as one list action. */
 export function setTodosDone(ids: string[], done: boolean) {
@@ -851,7 +858,7 @@ export async function clearTodos(ids: string[], on = true) {
 export async function reviveTodos(ids: string[]) {
   for (const id of ids) {
     const d = doc<Todo>(id);
-    if (!d || (d.data.type !== "once" && !d.data.clientId && !isRepeatListed(d.data))) continue;   // PS 1.83: a repeating Priority 1 task unticks too (1.92: and a numbered one)
+    if (!d || (d.data.type !== "once" && !d.data.clientId && !isRepeatListed(d.data))) continue;   // Master 1.83: a repeating Priority 1 task unticks too (1.92: and a numbered one)
     if (d.data.clearedAt) await put<Todo>("todo", { ...d.data, clearedAt: null }, { id, ws: null });
     await setTodoDone(id, false);
   }
@@ -887,7 +894,7 @@ export function subtaskOp(id: string, op: SubOp): Promise<void> {
   subLane = p.catch(() => {});
   return p;
 }
-// ---------- Dimension X: a task becomes an idea, an idea becomes a task (PS 1.68, core/dimxmove.ts) ----------
+// ---------- Dimension X: a task becomes an idea, an idea becomes a task (Master 1.68, core/dimxmove.ts) ----------
 // One lane, so two moves (or a move and its tidy) never read the same old copy. Each move writes the new place first and
 // only then takes the old one away, so nothing is ever lost; the item keeps its id both ways, so a move cut in half is
 // found and finished by tidyMoves, and a move sent twice adds nothing the second time.
@@ -942,8 +949,8 @@ async function tidyNow() {
 }
 
 /** moved: the task is leaving for Dimension X, which is one move (noted by noteDimxMove), not also a delete.
- *  PS 1.89 syncmerge (core/fieldtimes.ts): a task someone deletes by hand is a person's delete, judged by its time
- *  against an edit made on another device; a move is PS's own delete and always wins. */
+ *  Master 1.89 syncmerge (core/fieldtimes.ts): a task someone deletes by hand is a person's delete, judged by its time
+ *  against an edit made on another device; a move is Master's own delete and always wins. */
 export async function deleteTodo(id: string, o: { moved?: boolean; account?: string } = {}) {
   await todoAddLane;
   const d = doc<Todo>(id);
@@ -956,7 +963,8 @@ export async function deleteTodo(id: string, o: { moved?: boolean; account?: str
  * auto: the automatic Reset at your reset time (core/resetday.ts): each tick is filed into its own day and anything
  * ticked since today started is left alone. endKey: the countdown occurrence closed by a manual Reset.
  */
-type ResetOptions = { auto?: boolean; endKey?: string | null; closeAt?: number; retryFresh?: boolean };
+/** onChecked: told once the server check is over and the saves start (src/endday.ts times it). It decides nothing. */
+type ResetOptions = { auto?: boolean; endKey?: string | null; closeAt?: number; retryFresh?: boolean; onChecked?: () => void };
 type ResetUndo = () => Promise<void>;
 const resetOne = resetLane<ResetUndo | null, string | symbol>();
 const closeAlreadyAnswered = (ans: ReturnType<typeof cleanAns>, key: string) =>
@@ -984,12 +992,13 @@ export function resetTodos(opts: ResetOptions = {}): Promise<ResetUndo | null> {
     }
     if (navigator.onLine && (!fresh || syncStale())) {
       if (opts.auto) return null;   // the next scheduled check can try again
-      // PS 1.88 (endday): no login and none to be had now (cal401's offline open, the login refused, or a sign in tried
+      // Master 1.88 (endday): no login and none to be had now (cal401's offline open, the login refused, or a sign in tried
       // seconds ago): the download can never come, so say that, never "still syncing" (the developer's Mac on 1.87).
       const why = await signInProblem();
       checkResetAccount(account);
       throw new Error(why ?? "Your list is still syncing.");
     }
+    opts.onChecked?.();
     return resetTodosNow(opts, account);
   });
 }
@@ -1018,13 +1027,13 @@ async function resetTodosNow(opts: ResetOptions, account: string): Promise<Reset
   const recordMissed = feature("fuller-history") && historyOn(st);
   const logDays = new Map(plan.logs);
   if (recordMissed && !logDays.has(plan.missedDay)) logDays.set(plan.missedDay, []);   // a day with nothing ticked still gets its missed list
-  // PS 1.74 (core/resetsave.ts): each task is saved on its copy as it is at that moment, never the one read at the start, so a
+  // Master 1.74 (core/resetsave.ts): each task is saved on its copy as it is at that moment, never the one read at the start, so a
   // mini task ticked, added or renamed while Reset runs stays, and a task deleted meanwhile is not brought back.
   const io = {
     get: (id: string) => { checkResetAccount(account); return doc<Todo>(id)?.data; },
     put: (id: string, data: Todo) => put<Todo>("todo", data, { id, ws: null, expectedAccount: account }),
   };
-  // PS 1.89 syncmerge (review L4): the Reset's own changes count from the day boundary they belong to: the automatic one
+  // Master 1.89 syncmerge (review L4): the Reset's own changes count from the day boundary they belong to: the automatic one
   // from the reset time it caught up on, End day from its press. A phone that runs yesterday's Reset late, offline, never
   // unticks a task ticked on the Mac after the day began. Its Undo is a change made now (io above).
   const resetAt = opts.auto ? dayStartAt(plan.today, tz, atMin) : Math.min(Math.round(opts.closeAt ?? ms), ms);
@@ -1051,7 +1060,7 @@ async function resetTodosNow(opts: ResetOptions, account: string): Promise<Reset
       const a = cleanAns(cur.cdAns);
       if (endKey && !answeredYes(a, endKey)) return null;
       const cdAns = endKey ? { ...previous?.cdAns, ...(a.rem ? { rem: a.rem } : {}) } : cur.cdAns;
-      // PS 1.88 (review finding 10): the bedtime close this End day wrote goes too, so a later real End day counts.
+      // Master 1.88 (review finding 10): the bedtime close this End day wrote goes too, so a later real End day counts.
       return { ...previous, cdAns, ...(endKey ? { bedLog: bedUnclose(cur.bedLog, endKey, closeAt) } : {}) };
     }, account);
   };
@@ -1075,7 +1084,7 @@ async function resetTodosNow(opts: ResetOptions, account: string): Promise<Reset
       resetDay = coveredDay && coveredDay > plan.today ? coveredDay : plan.today;
       if (latestDay && latestDay > resetDay) resetDay = latestDay;
       const cdAns = endKey ? { ...cur?.cdAns, ...answer(latest, endKey, "yes", ms), snooze: undefined } : cur?.cdAns;
-          // PS 1.87 the bedtime check-in (core/bedcheck.ts): when this end of day was really ended, in this same save. PS 1.88: an
+          // Master 1.87 the bedtime check-in (core/bedcheck.ts): when this end of day was really ended, in this same save. Master 1.88: an
       // Undo takes this close back (bedUnclose), so the later real End day is the one that counts.
       return { lastResetAt: t, lastResetDay: resetDay, cdAns, ...(endKey ? { bedLog: bedClose(cur?.bedLog, endKey, closeAt) } : {}) };
     }, account);
@@ -1272,7 +1281,7 @@ export async function migrateClaudeAdds() {
 }
 
 /** Optional automatic reset at your reset time, midnight unless you change it (off by default, the developer prefers the
- *  button). Called every minute and when PS starts, so a device that slept through the time catches up once. */
+ *  button). Called every minute and when Master starts, so a device that slept through the time catches up once. */
 let autoResetting = false;
 export async function maybeAutoReset() {
   const snap = vaultStore.get();
@@ -1413,7 +1422,7 @@ export const reopenAgenda = (id: string) => updateAgenda(id, { endedAt: null });
 export const deleteAgenda = (id: string) => remove(id);
 
 // ---------- series map (month titles, notes per day, week and month) ----------
-// PS 1.74: one journal save at a time, on the newest copy, so a month title and a note saved back to back (or two
+// Master 1.74: one journal save at a time, on the newest copy, so a month title and a note saved back to back (or two
 // titles from the Tab list's map) never start two records for one month; a second record left over is folded in.
 let journalLane: Promise<unknown> = Promise.resolve();
 export function setJournal(key: string, patch: { title?: string | null; note?: string | null }): Promise<void> {
@@ -1432,7 +1441,7 @@ export function setJournal(key: string, patch: { title?: string | null; note?: s
   return p;
 }
 
-// ---------- screen time (PS on the Mac, PS GOS on the phone) ----------
+// ---------- screen time (Master on the Mac, Master GOS on the phone) ----------
 // Each device sends its own day's running totals every few minutes and saves only its own record
 // (one per day per device). Keep the larger count per app (totals only grow), write only when
 // something changed, one save at a time so a day never gets two records. The first save after
@@ -1499,7 +1508,7 @@ export function liveNotes() { return notes(vaultStore.get()).live; }
 
 // ---------- the task the developer is working on right now ----------
 /** Toggle Working on, explicitly Start or Stop one task, or clear them all. */
-/** by (PS 1.91, core/intelrec.ts): who chose it, "t" a click in PS (the default: the Tab list, the island, the task map, Start),
+/** by (Master 1.91, core/intelrec.ts): who chose it, "t" a click in Master (the default: the Tab list, the island, the task map, Start),
  *  "r" a routine; kept with the clock's span only while Next task suggestions is on. */
 export async function setWorkingOn(id: string | null, active?: boolean, guard?: TaskWriteGuard, by: "t" | "r" = "t", quiet = false) {
   const account = vaultStore.get().userId;
@@ -1524,18 +1533,18 @@ export async function setWorkingOn(id: string | null, active?: boolean, guard?: 
   if (id === null) await clockStopAll(account);
   else if (start === true) {
     await clockStart(id, undefined, account, guard?.check, by);
-    if (by === "t" && !quiet) humanWork(id);   // PS 1.91 (core/intelhook.ts): Working on chosen by a click here (not a routine; quiet: a suggestion's own Yes)
+    if (by === "t" && !quiet) humanWork(id);   // Master 1.91 (core/intelhook.ts): Working on chosen by a click here (not a routine; quiet: a suggestion's own Yes)
   }
   else if (start === false) await clockStop(id, account);
 }
 
-/** PS 1.91 Vogel Intelligence, a Yes on a suggestion (src/intel.ts): ONE write of the working set, `off` taken off (if it is being
+/** Master 1.91 Master Intelligence, a Yes on a suggestion (src/intel.ts): ONE write of the working set, `off` taken off (if it is being
  *  worked on) and `on` put first, with `check` run inside the write (core/intelpage.ts: the same vault generation, the gates and
  *  the same suggestion). A failed check writes nothing, so the focus stays as it was; never a moment with neither task in focus
  *  because of a stale second step. The clocks follow the one write, as Working on's do. Resolves true when written. */
 export async function swapWorkingOn(off: string | null, on: string, check: () => void, account: string): Promise<boolean> {
   let stopped = false, wrote = false;
-  const tok = unlockToken();   // PS 1.91 r1 (review 3): the vault session the Yes was made in
+  const tok = unlockToken();   // Master 1.91 r1 (review 3): the vault session the Yes was made in
   await saveSettings((current) => {
     check();
     const snapshot = vaultStore.get();
@@ -1549,7 +1558,7 @@ export async function swapWorkingOn(off: string | null, on: string, check: () =>
     return { workingIds: next, workingOn: next[0] ?? null };
   }, account);
   if (!wrote || vaultStore.get().userId !== account) return false;
-  // PS 1.91 r1 (review 3): the suggestion was checked inside the focus write above. The clock then follows the focus that was
+  // Master 1.91 r1 (review 3): the suggestion was checked inside the focus write above. The clock then follows the focus that was
   // written, guarded by the same vault session and that task still being worked on; never by the suggestion's check again (it
   // leaves out every task being worked on, so it now refuses the very task just accepted).
   const committed = () => {
@@ -1563,7 +1572,7 @@ export async function swapWorkingOn(off: string | null, on: string, check: () =>
 }
 
 // ---------- example tasks (core/examples.ts, G Squad) ----------
-// A brand new account in PS starts with a few made up tasks, a time zone person, an Urgent note and a countdown, each
+// A brand new account in Master starts with a few made up tasks, a time zone person, an Urgent note and a countdown, each
 // found again by its id (settings.examples), never by its words. Deleting removes exactly those, with Undo.
 let examplesBusy = false;
 export async function seedExamples(): Promise<void> {
@@ -1609,7 +1618,7 @@ export async function undoExamples(): Promise<void> {
 }
 
 
-// ---------- PS 1.65 a background for each device (core/devicebg.ts) ----------
+// ---------- Master 1.65 a background for each device (core/devicebg.ts) ----------
 /** This device's own record (kind, name, last seen): only when new, changed, or once a day. A name the person chose is kept. */
 export async function beatDevice(id: { dev: string; kind: Dev.DevKind; name: string }): Promise<void> {
   const mine = docs<unknown>("bgdev", null).filter((d) => Dev.cleanDevice(d.data)?.dev === id.dev);

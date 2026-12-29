@@ -1,4 +1,4 @@
-// PS 1.80 (gos-perf, the developer: the phone app "logs in a bit slow"): opening the vault decrypted every record one after
+// Master 1.80 (gos-perf, the developer: the phone app "logs in a bit slow"): opening the vault decrypted every record one after
 // another (one WebCrypto call, then wait, then the next), and every sync that changed anything decrypted the whole vault
 // again the same way. Two small pieces make that cheaper without changing what is decrypted or how:
 //  - OpenCache: what a record's sealed copy opened to, kept IN MEMORY ONLY next to the documents that already hold the

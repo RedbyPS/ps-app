@@ -8,7 +8,7 @@ type Live = {
   scroller: HTMLElement | null; base: string[]; mids: number[]; halves: number[]; step: number; from: number; to: number; onto: number | null; x: number; y: number;
 };
 
-/** How much of a row, round its middle, counts as ON it (PS 1.77): the middle half. Above or below that is between rows. */
+/** How much of a row, round its middle, counts as ON it (Master 1.77): the middle half. Above or below that is between rows. */
 export const ONTO_BAND = 0.5;
 /**
  * Where a dragged row would land. `mids` and `halves`: each row's middle and half height where it started; `centre`: the
@@ -52,7 +52,7 @@ function livePlaces(rows: (HTMLElement | undefined)[]): { mids: number[]; halves
 export type DragEnd = { id: string; next: string[]; moved: boolean; x: number; y: number; onto?: string };
 /** opts.onMove: the pointer while a row is dragged. opts.onEnd: called on every drop (even when the
  *  order did not change), instead of commit, with where the pointer was let go. opts.alone: a list
- *  of one row still drags (it can be let go somewhere else, see onEnd). opts.canOnto (PS 1.77): which rows the dragged
+ *  of one row still drags (it can be let go somewhere else, see onEnd). opts.canOnto (Master 1.77): which rows the dragged
  *  row may be let go ON (the middle of the row); that row lights up (data-drop-on) and onEnd gets it as `onto`. */
 export function useDragOrder(ids: string[], commit: (ids: string[]) => void, opts: { onDrop?: () => void; onMove?: (x: number, y: number, id: string) => void; onEnd?: (e: DragEnd) => void; alone?: boolean; canOnto?: (over: string, dragged: string) => boolean } = {}) {
   const els = useRef(new Map<string, HTMLElement>());
@@ -85,7 +85,7 @@ export function useDragOrder(ids: string[], commit: (ids: string[]) => void, opt
         document.body.classList.add("is-dragging");
       }
       e.preventDefault();
-      // PS 1.77: where the rows sit now, not only where they sat at the press. On the phone a long pressed row is a little
+      // Master 1.77: where the rows sit now, not only where they sat at the press. On the phone a long pressed row is a little
       // taller for a moment while it lifts, so the press time places were off by up to 17px (src/gos/touch.ts).
       const now = livePlaces(l.base.map((x) => els.current.get(x)));
       const mids = now?.mids ?? l.mids, halves = now?.halves ?? l.halves;

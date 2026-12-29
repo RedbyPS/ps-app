@@ -4,10 +4,10 @@
 //
 // What counts as online: a physical link (Ethernet or Wi-Fi), a router to go out through, the VPN not
 // blocking (the VPN app reconnecting or in lockdown lets nothing out), and DNS answering. The first one that
-// fails is the cause. Everything except DNS is read from what PS already watches (NWPathMonitor,
+// fails is the cause. Everything except DNS is read from what Master already watches (NWPathMonitor,
 // CoreWLAN, the routing table, the VPN app's own CLI). DNS is one lookup of a made up name under cincee.com
 // (so no cache can answer it) through macOS's own resolver: once a minute while online, every 10 s while
-// a drop is open. PS itself opens no socket for it (mDNSResponder asks, through the VPN like everything
+// a drop is open. Master itself opens no socket for it (mDNSResponder asks, through the VPN like everything
 // else), there is no new server, and nothing goes to the vault or Supabase.
 //
 // A drop counts once it is seen twice at least 8 s apart, so a Wi-Fi roam or a cable swap is not one.
@@ -16,7 +16,7 @@
 //
 // Saved on this Mac only: ~/Library/Application Support/PS/uptime.json, 0600, at most every 5 minutes
 // and at each change. Times and causes only (no network names, addresses or apps), so it is not sealed:
-// the history key changes with every PS build and would wipe it at each update. Kept 30 days or the
+// the history key changes with every Master build and would wipe it at each update. Kept 30 days or the
 // history's "Keep for", whichever is longer; at most 2000 drops.
 import Foundation
 import dnssd
@@ -89,7 +89,7 @@ final class NetUptime {
   /// Online right now: no open drop and nothing pending confirmation.
   var online: Bool { open == nil }
 
-  /// PS started (or a test copy): drops left open by a PS that stopped are closed at its last check.
+  /// Master started (or a test copy): drops left open by a Master that stopped are closed at its last check.
   func started(at now: Double) {
     if let i = drops.indices.last, drops[i].end == nil {
       drops[i].end = max(drops[i].start, seenAt > 0 ? seenAt : drops[i].start); drops[i].note = "ps-stopped"; dirty = true
@@ -178,11 +178,11 @@ final class NetUptime {
   func testFill(_ list: [Drop], seen: Double) { drops = list; seenAt = seen; goodAt = seen; upSince = list.last?.end ?? seen; dirty = true }
 }
 
-/// One DNS question through macOS's resolver (mDNSResponder asks; PS opens no socket). Any answer,
+/// One DNS question through macOS's resolver (mDNSResponder asks; Master opens no socket). Any answer,
 /// "no such name" included, means DNS works; no answer within `timeout` means it does not.
 /// `done` runs on `q` (the network monitor's queue) exactly once.
 enum DNSProbe {
-  private static let probeQ = DispatchQueue(label: "PS net dns probe", qos: .utility)
+  private static let probeQ = DispatchQueue(label: "Master net dns probe", qos: .utility)
   private final class Box {
     var ref: DNSServiceRef?; var finished = false; let done: (Bool) -> Void; let q: DispatchQueue
     init(_ q: DispatchQueue, _ done: @escaping (Bool) -> Void) { self.q = q; self.done = done }

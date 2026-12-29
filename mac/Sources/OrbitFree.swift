@@ -96,14 +96,14 @@ struct OrbFree: Equatable {
   }
   /// Tidy up: everything is the layout's again.
   mutating func exit() { custom = false; active = false; drag = nil; armed = false; bodies = [:]; clusters = []; order = []; samples = []; settleFirst = false }
-  /// A chat the layout just placed, free from now on (a new chat while the arrangement is by hand). One kept from before PS
+  /// A chat the layout just placed, free from now on (a new chat while the arrangement is by hand). One kept from before Master
   /// restarted (`kept`) goes to its kept place and back into its kept cluster; its place round the orb stays the layout's.
   mutating func add(_ id: String, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, kept: OrbFreeSaved? = nil) {
     guard custom, bodies[id] == nil else { return }
     bodies[id] = Body(x: x, y: y, w: w, h: h); order.append(id)
     if let k = kept, let p = k.place(id) { bodies[id]?.x = CGFloat(p.x); bodies[id]?.y = CGFloat(p.y); rejoin(id, k) }
   }
-  /// PS started with an arrangement kept (`OrbFreeSaved`): these chats (offsets from the circle, as the layout has them)
+  /// Master started with an arrangement kept (`OrbFreeSaved`): these chats (offsets from the circle, as the layout has them)
   /// become free, each kept one at its kept place and in its kept cluster, the rest where the layout put them. Nothing moves
   /// until `step` eases anything off a zone (the screen may have changed), then it freezes as after a drag.
   mutating func restore(_ list: [(id: String, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat)], from k: OrbFreeSaved, now: Double) {
@@ -429,9 +429,9 @@ struct OrbFree: Equatable {
   }
 }
 
-// MARK: - kept across a PS restart (the developer, 1.88 orbpersist)
+// MARK: - kept across a Master restart (the developer, 1.88 orbpersist)
 
-/// The arrangement by hand, kept on this Mac across a PS restart: UserDefaults com.cincee.ps "orbit.free", a small JSON
+/// The arrangement by hand, kept on this Mac across a Master restart: UserDefaults com.cincee.ps "orbit.free", a small JSON
 /// written only when it changes (the engine compares before it asks). Never synced, never sent anywhere. Each chat is keyed
 /// by the feed's own id for it, which a restart keeps (its Orca session, its terminal pane, or its tool and session id), and
 /// kept as its offset from the circle's centre; a cluster as its chats' ids, the one it moves by first. No name, no folder,
@@ -442,7 +442,7 @@ struct OrbFreeSaved: Codable, Equatable {
   static let version = 1
   /// At most this many chats are kept; an offset further than `far` from the circle is no place on any screen.
   static let most = 64, far = 8000.0, longestId = 300
-  /// How long after PS starts a kept chat may take to come back (the feed reads its files, Orca lists its chats, a tucked
+  /// How long after Master starts a kept chat may take to come back (the feed reads its files, Orca lists its chats, a tucked
   /// in orb waits for the island). After that a kept chat that is not running any more is gone, and so is its entry.
   static let comeBack = 20.0
 

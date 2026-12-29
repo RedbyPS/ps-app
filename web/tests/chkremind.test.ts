@@ -1,4 +1,4 @@
-// Checklist reminder (core/chkremind.ts, PS 1.65): the setting, when the pop-up may come, the Rethink counter, the Dimension X
+// Checklist reminder (core/chkremind.ts, Master 1.65): the setting, when the pop-up may come, the Rethink counter, the Dimension X
 // cards, the island pin rule and the words.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -45,7 +45,7 @@ ok("a tick inside the interval puts it off", () => {
   assert.equal(chkStep(c, facts({ now: T0 + 130 * MIN, lastTickAt: T0 + 100 * MIN })).fire, false);
   assert.equal(chkStep(c, facts({ now: T0 + 220 * MIN, lastTickAt: T0 + 100 * MIN })).fire, true);
 });
-ok("a tick long ago does not make it come at once after PS opens", () => {
+ok("a tick long ago does not make it come at once after Master opens", () => {
   const c = chkStart(T0);
   assert.equal(chkStep(c, facts({ now: T0 + MIN, lastTickAt: T0 - 9 * 60 * MIN })).fire, false);
 });
@@ -193,7 +193,7 @@ ok("the website goes to To-do before it opens a screen, and the pop-up stays off
 });
 ok("the Mac drops a held card when the person is away or a quiet spell is on", () => {
   const m = readFileSync(new URL("../../mac/Sources/Reminders.swift", import.meta.url), "utf8");
-  // PS 1.90 (ps-mac d4757c8): the checklist card's quiet gate also holds while Lullaby keeps PS alerts quiet.
+  // Master 1.90 (ps-mac d4757c8): the checklist card's quiet gate also holds while Lullaby keeps Master alerts quiet.
   assert.match(m, /let chkQuiet = RemMath\.chkQuiet\(quiet: quiet, lull: lull\)/);
   assert.match(m, /chkItem != nil, !up\.contains\(Reminders\.chkId\), chkQuiet \|\| !here/);
   assert.match(m, /onChk\?\("away"\)/);

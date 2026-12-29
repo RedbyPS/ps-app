@@ -1,29 +1,29 @@
 import Foundation
 
-// Force Touch middle click inside PS (PS 1.90, the developer 14 Dec 2026: "one clear PS setting", no separate middle click
+// Force Touch middle click inside Master (Master 1.90, the developer 14 Dec 2026: "one clear Master setting", no separate middle click
 // app or permission). The pure rules, with no macOS calls, so they are unit tested (tests/middleclick-inproc-test.sh):
-// - the PS switch (on by default for a Mac that never chose, an explicit off stays off: as since 16 Nov 2026),
+// - the Master switch (on by default for a Mac that never chose, an explicit off stays off: as since 16 Nov 2026),
 // - which running app is a conflict (never two middle clicks at once),
-// - which old "PS Middle Click" helper is PS's own to retire (exact bundle id AND its place inside a PS app),
-// - what PS Settings shows (the bridge shape in ~/Projects/ps-handover-notes/v190/middle-click-inproc/interface.md),
+// - which old "PS Middle Click" helper is Master's own to retire (exact bundle id AND its place inside a Master app),
+// - what Master Settings shows (the bridge shape in ~/Projects/ps-handover-notes/v190/middle-click-inproc/interface.md),
 // - the event types the two mouse taps listen to (never a keyboard type),
 // - the post queue that checks 1Password and Signal again at the moment of delivery.
 // MiddleClickController.swift runs the lifecycle; MiddleClick.swift wires it to macOS.
 enum MiddleClickCore {
-  /// The old helper PS shipped from V1.23 to 1.89 (PS.app/Contents/Library/LoginItems/PS Middle Click.app).
+  /// The old helper Master shipped from V1.23 to 1.89 (PS.app/Contents/Library/LoginItems/PS Middle Click.app).
   static let helperID = "com.cincee.ps.middleclick"
   static let helperTail = "/Contents/Library/LoginItems/PS Middle Click.app"
-  /// The standalone PSMiddleClicker app: while it runs PS yields (its known collision rule), never quits it.
+  /// The standalone PSMiddleClicker app: while it runs Master yields (its known collision rule), never quits it.
   static let standaloneID = "com.cincee.psmiddleclicker"
   /// The third party Middle app, known only by this path (no bundle id is guessed). Never touched.
   static let middleAppPath = "/Applications/Middle.app"
-  /// UserDefaults keys (PS's own domain, com.cincee.ps). "middleClick.on" is the same key 1.89 used, so a rollback
-  /// to an older PS keeps the person's choice.
+  /// UserDefaults keys (Master's own domain, com.cincee.ps). "middleClick.on" is the same key 1.89 used, so a rollback
+  /// to an older Master keeps the person's choice.
   static let onKey = "middleClick.on"
   static let retiredKey = "middleClick.retiredLoginItem"
   static let pressureSeenKey = "middleClick.pressureSeen"
 
-  /// PS Settings' switch. stored: what UserDefaults holds for "middleClick.on". Never chosen: on.
+  /// Master Settings' switch. stored: what UserDefaults holds for "middleClick.on". Never chosen: on.
   static func isOn(stored: Any?) -> Bool {
     if let b = stored as? Bool { return b }
     if let n = stored as? NSNumber { return n.boolValue }
@@ -50,14 +50,14 @@ enum MiddleClickCore {
 
   enum Conflict: String { case oldHelper, standalone, middleApp }
 
-  /// Is this running old helper PS's own to retire? Fails closed (PS 1.90 review): only when its bundle id is exactly
+  /// Is this running old helper Master's own to retire? Fails closed (Master 1.90 review): only when its bundle id is exactly
   /// com.cincee.ps.middleclick AND its bundle path (standardized, symlinks resolved by the caller) is exactly the
-  /// canonical embedded path of the PS that is running now, <this PS.app>/Contents/Library/LoginItems/PS Middle Click.app,
+  /// canonical embedded path of the Master that is running now, <this PS.app>/Contents/Library/LoginItems/PS Middle Click.app,
   /// even though that folder is gone after an update replaced the app in place (the real 1.89 to 1.90 case); or exactly
   /// that same place inside the previous build the updater moved aside, previousApp (UpdateJournal.previous, only
   /// when the journal says it installed THIS build: Updater.swift swapIn renames the old app, with its running helper
-  /// inside, to <stage>/previous/PS-<build>). Every other copy (another PS copy's helper, a lookalike path, no path,
-  /// the same id somewhere else) is never touched: PS shows "conflict" until it quits by itself.
+  /// inside, to <stage>/previous/Master-<build>). Every other copy (another Master copy's helper, a lookalike path, no path,
+  /// the same id somewhere else) is never touched: Master shows "conflict" until it quits by itself.
   static func owns(_ a: App, ourApp: String, previousApp: String? = nil) -> Bool {
     guard a.bundleID == helperID, let p = a.path, !p.isEmpty else { return false }
     let run = normal(p)
@@ -79,7 +79,7 @@ enum MiddleClickCore {
     return s
   }
 
-  /// What stops PS from tapping, most direct first. Any old helper still running counts, ours or not.
+  /// What stops Master from tapping, most direct first. Any old helper still running counts, ours or not.
   static func conflict(_ running: [App]) -> Conflict? {
     if running.contains(where: { $0.bundleID == helperID }) { return .oldHelper }
     if running.contains(where: { $0.bundleID == standaloneID }) { return .standalone }
@@ -87,7 +87,7 @@ enum MiddleClickCore {
     return nil
   }
 
-  // MARK: Status for PS Settings
+  // MARK: Status for Master Settings
 
   /// The tap as MiddleClickTap reports it.
   enum TapState: Equatable { case none, starting, installed, failing, error }
@@ -112,7 +112,7 @@ enum MiddleClickCore {
 
   /// psSettings.middleClick (interface.md). present is always false: there is no legacy helper inside, so an
   /// older web UI hides its card instead of showing its old helper words; engine says this is the in process one.
-  /// `pane`: the System Settings name for this macOS (TabBlockedCore.paneName, PS 1.90 follow-up for 27.3); nil keeps
+  /// `pane`: the System Settings name for this macOS (TabBlockedCore.paneName, Master 1.90 follow-up for 27.3); nil keeps
   /// the 27.0 rule below.
   static func settings(on: Bool, trusted: Bool, conflict: Conflict?, retiring: Bool, tap: TapState, macOS27: Bool, pane: String? = nil) -> [String: Any] {
     let st = status(on: on, trusted: trusted, conflict: conflict, retiring: retiring, tap: tap)
@@ -125,7 +125,7 @@ enum MiddleClickCore {
   }
 }
 
-/// The browser context a held press started in (PS 1.90 safety review): the window under the pointer, the app that
+/// The browser context a held press started in (Master 1.90 safety review): the window under the pointer, the app that
 /// owns it and the app in front at that moment. Every held, deferred or synthesized event of that press is checked
 /// against it again at the moment it would go out.
 struct MiddleClickPress: Equatable {
@@ -136,7 +136,7 @@ struct MiddleClickPress: Equatable {
   var front: Int32
   /// Who the owner process was at the press (for the release check): its bundle id and launch time.
   var ownerID: MiddleClickProcess?
-  /// Where the left down of the press went in (PS 1.90 Gate 2): a button of it let go later goes there, never to
+  /// Where the left down of the press went in (Master 1.90 Gate 2): a button of it let go later goes there, never to
   /// wherever the pointer is by then.
   var x = 0.0
   var y = 0.0
@@ -187,7 +187,7 @@ extension MiddleClickCore {
   }
 }
 
-/// One process as the system describes it now (PS: NSRunningApplication, MiddleClickWindows.liveIdentity). Each
+/// One process as the system describes it now (Master: NSRunningApplication, MiddleClickWindows.liveIdentity). Each
 /// property is read only when asked, so the bundle id can be compared before anything else is read (round 4).
 struct MiddleClickHandle {
   var bundleID: () -> String?
@@ -226,7 +226,7 @@ enum MiddleClickRole: Equatable {
   case down(Button), up(Button), other
 }
 
-/// The live input the taps may read (PS 1.90 Gate 2, finding 6): the real button state only. Passed in so the test can
+/// The live input the taps may read (Master 1.90 Gate 2, finding 6): the real button state only. Passed in so the test can
 /// make the read fail once 1Password or Signal is in front. Live: MiddleClickTap.liveInput. The pointer is never read:
 /// every synthesized event is built from the saved press location (Gate 2 round 3, finding 4).
 struct MiddleClickInput {
@@ -239,7 +239,7 @@ struct MiddleClickInput {
 enum MiddleClickStepAside: Equatable {
   /// The gate is open: give back what the press holds, as the real button now is (MiddleClickMachine.flush).
   case giveBack([MiddleClickMachine.Out])
-  /// 1Password or Signal is in front (PS 1.90 Gate 2, finding 6): the press is abandoned with no live input read at
+  /// 1Password or Signal is in front (Master 1.90 Gate 2, finding 6): the press is abandoned with no live input read at
   /// all, nothing of it goes to the session, and these buttons of it that went out are let go in the browser
   /// (MiddleClickPoster.cancel: that browser's own verified pid, at the press location).
   case cancel(release: [MiddleClickRole.Button])
@@ -250,7 +250,7 @@ enum MiddleClickStepAside: Equatable {
   /// and a worker paused before it that resumes after the gate closed reads nothing). Under the lock again the gate is
   /// read once more: closed by then, the reading is thrown away. step runs under the lock with the button state, nil
   /// meaning the gate is closed (MiddleClickMachine.stepAside). Nothing in progress: nothing is read, step never runs.
-  /// gap: runs between the check and the read, with no lock held (the test pauses the worker there; PS passes nothing).
+  /// gap: runs between the check and the read, with no lock held (the test pauses the worker there; Master passes nothing).
   static func run(lock: NSLock, gate: MiddleClickGate, closed: () -> Bool, busy: () -> Bool, read: () -> Bool,
                   gap: () -> Void = {}, step: (_ buttonDown: Bool?) -> Void) {
     lock.lock(); let go = busy(), shut = closed(); lock.unlock()
@@ -263,7 +263,7 @@ enum MiddleClickStepAside: Equatable {
   }
 }
 
-/// PS 1.90 Gate 2 round 2 (finding 5): admission to every live read (the button state, an event's fields, the
+/// Master 1.90 Gate 2 round 2 (finding 5): admission to every live read (the button state, an event's fields, the
 /// pressure conversion, the window list), serialized with 1Password or Signal coming to the front. A read is let in
 /// only while the gate is open, and none is let in once closing has begun; set(closed: true) waits for one already
 /// in. So once it returns no live read is running and none starts until the gate opens again. A read is short (one field, one
@@ -329,7 +329,7 @@ final class MiddleClickPoster<E> {
   /// of its own (the shared closed state, its own lock), so a slow identity lookup or post never holds the tap's reads
   /// or the activation observer; what was admitted before a closing can only reach the verified browser (finding 1).
   private let gate: MiddleClickGate?
-  /// Runs between the decision and the send (the test pauses there; PS passes nothing).
+  /// Runs between the decision and the send (the test pauses there; Master passes nothing).
   private let gap: () -> Void
   private let mu = NSLock()
   private var droppedCount = 0
@@ -390,7 +390,7 @@ final class MiddleClickPoster<E> {
     }
   }
 
-  /// PS 1.90 Gate 2 (finding 6): 1Password or Signal came to the front while this press was held or a middle press.
+  /// Master 1.90 Gate 2 (finding 6): 1Password or Signal came to the front while this press was held or a middle press.
   /// From now on nothing of it still queued goes out, whatever the check says at its turn (dropped like any void
   /// event). Then, in queue order, these buttons of it that went out are let go through release (the browser's own
   /// pid, at the press location); a button whose down never went out gets nothing. Never sends to the session.
@@ -411,7 +411,7 @@ final class MiddleClickPoster<E> {
   }
 
   /// Waits until everything asked for so far has gone out (or was dropped), but never longer than `timeout` seconds
-  /// (quitting PS must never hang on it). True: all out in time.
+  /// (quitting Master must never hang on it). True: all out in time.
   @discardableResult
   func drain(timeout: Double = 0.2) -> Bool {
     let done = DispatchSemaphore(value: 0)

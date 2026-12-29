@@ -1,17 +1,17 @@
-// Second Computer, the moving part (PS main window only, where the vault is open). It never decides trust:
-// device keys, pairing, signing and the job allowlist live in PS itself (ps-mac Second*.swift), which this
+// Second Computer, the moving part (Master main window only, where the vault is open). It never decides trust:
+// device keys, pairing, signing and the job allowlist live in Master itself (ps-mac Second*.swift), which this
 // file talks to over the usual bridge (protocol.md section 10). Here we only carry sealed records and blobs:
-//   - announce this Mac (sdev), hand pairing to PS's own alerts (spair);
+//   - announce this Mac (sdev), hand pairing to Master's own alerts (spair);
 //   - send notes (smsg), files in 4 MB encrypted chunks (sfile + blobs), and jobs with their code bundles (sjob);
-//   - on the secondary: hand jobs and bundles to PS, store its signed statuses (sjobst) and heartbeat (sstat);
-//   - on either Mac: land files meant for it (PS writes ~/Downloads/From PS), ack them (sack), delete the chunks;
+//   - on the secondary: hand jobs and bundles to Master, store its signed statuses (sjobst) and heartbeat (sstat);
+//   - on either Mac: land files meant for it (Master writes ~/Downloads/From PS), ack them (sack), delete the chunks;
 //   - on the primary: the CLI bridge for Claude sessions (scripts/second.ts) and housekeeping.
-//   - drag and drop (protocol v1.2, 2 Nov 2026): PS stages whatever is dropped (ps-mac SecondDrop.swift, the outbox);
+//   - drag and drop (protocol v1.2, 2 Nov 2026): Master stages whatever is dropped (ps-mac SecondDrop.swift, the outbox);
 //     this page streams it up 4 MB at a time while at most WAITING_MAX sits in the vault, and the other Mac lands each
 //     chunk as it comes (resuming after sleep or a restart), deletes it and says how far it got (sgot).
-//   - outsourcing (protocol v1.3, 2 Nov 2026): PS seals and signs research jobs and their results itself (ps-mac
+//   - outsourcing (protocol v1.3, 2 Nov 2026): Master seals and signs research jobs and their results itself (ps-mac
 //     SecondSeal.swift); this page only carries the sealed records (sojob, sores) and hands each Mac's signed hello
-//     to PS so it learns the other Mac's keys. It never sees a task or a report except what PS shows in the window.
+//     to Master so it learns the other Mac's keys. It never sees a task or a report except what Master shows in the window.
 // Egress: chunks are fetched once, only by the Mac they are for, then deleted; everything else is a small
 // record on the normal change-only pull. A private Realtime poke (migration 026) makes it quick.
 import { deleteBlob, docs, getBlob, onSecondPoke, pokeSecond, put, putBlob, remove, setSecondChannel, vaultStore } from "../core/vault";
@@ -25,7 +25,7 @@ import type { SecondOp } from "../views/Second";
 import { putPreview, takeDrop } from "./drops";
 import { EMPTY_LOCAL, mySeeks, parseEnv, SEEK_LIFE, secondView, type NativeInfo, type OffInfo, type OJobInfo, type OutItem, type SeekBody, type Progress, type SecondLocal, type SecondView } from "./view";
 
-/** What this page can do with files (v1.2), told to PS (second:hello) and, in the hello, to the other Mac. */
+/** What this page can do with files (v1.2), told to Master (second:hello) and, in the hello, to the other Mac. */
 const WCAPS = ["stream", "pack"];
 
 type Post = (m: object) => void;
@@ -35,7 +35,7 @@ const listeners = new Set<() => void>();
 function set(p: Partial<SecondLocal>) { local = { ...local, ...p }; listeners.forEach((l) => l()); }
 export const secondStore = { subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }, get: () => local };
 export function secondLocal() { return local; }
-/** The floating Tab list gets the main window's copy with the rest of the state (ps.ts). */
+/** The floating Tab list gets the main window's copy with the rest of the state (master.ts). */
 export function setSecondMirror(x: unknown) {
   if (!x || typeof x !== "object") return;
   local = { ...EMPTY_LOCAL, ...(x as SecondLocal) };
@@ -47,14 +47,14 @@ export function currentView(): SecondView {
 }
 const note = (text: string | null) => set({ note: text });
 
-// ---------- talking to PS ----------
+// ---------- talking to Master ----------
 type Waiter = { resolve: (m: Record<string, unknown>) => void; reject: (e: Error) => void; t: number };
 const waiters = new Map<string, Waiter>();
 function ask(msg: Record<string, unknown>, key: string, ms = 120_000): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const old = waiters.get(key);
     if (old) { clearTimeout(old.t); old.reject(new Error("Replaced")); }
-    const t = window.setTimeout(() => { waiters.delete(key); reject(new Error("Vogel did not answer")); }, ms);
+    const t = window.setTimeout(() => { waiters.delete(key); reject(new Error("Master did not answer")); }, ms);
     waiters.set(key, { resolve, reject, t });
     post(msg);
   });
@@ -69,16 +69,16 @@ const req = (p: string) => `${p}-${Date.now().toString(36)}-${(reqN++).toString(
 
 async function sign(body: Record<string, unknown>): Promise<Env> {
   const r = `sign-${String(body.t)}-${String(body.id)}`;
-  // The body goes as an object: PS reads msg["body"] as a dictionary and drops anything else without a word. Until
+  // The body goes as an object: Master reads msg["body"] as a dictionary and drops anything else without a word. Until
   // 1 Nov 2026 it went as text, so no hello, note, file, job or command signed here ever reached the other Mac.
   const m = await ask({ type: "second:sign", req: r, body }, r, 20_000);
   const env = m.env as Env | undefined;
-  if (!env || typeof env.body !== "string") throw new Error("Vogel would not sign that");
+  if (!env || typeof env.body !== "string") throw new Error("Master would not sign that");
   return env;
 }
 const base = (t: string, to: string, id: string = crypto.randomUUID()) => ({ v: 1 as const, t, id, from: local.me!.device, to, at: Date.now() });
 
-/** Messages from PS. True when it was one of ours. */
+/** Messages from Master. True when it was one of ours. */
 export function secondMessage(m: { type?: string; [k: string]: unknown }): boolean {
   const t = m.type ?? "";
   if (!t.startsWith("second")) return false;
@@ -113,14 +113,14 @@ export function secondMessage(m: { type?: string; [k: string]: unknown }): boole
     if (roleAsked) { clearTimeout(roleAsked.t); roleAsked = null; }
     note(typeof m.why === "string" && m.why ? m.why.slice(0, 300) : "Second Computer is off on this Mac.");
   }
-  // PS 1.69: the remote screen's menus (Dock app, window) when the direct link is not up: the same signed command as the buttons here.
+  // Master 1.69: the remote screen's menus (Dock app, window) when the direct link is not up: the same signed command as the buttons here.
   else if (t === "second:machineCmd") { const a = String(m.action); if (["lock", "sentry", "shutdown", "restart"].includes(a)) void machineCmd(a as CmdAction); }
   else if (t === "second:dropProblems") note(Array.isArray(m.list) ? (m.list as unknown[]).map(String).slice(0, 3).join(" ") : null);
   return true;
 }
 
 // ---------- this Mac in the vault ----------
-// This Mac says hello whenever PS runs and the vault is open, whatever window is up: at every start of the page
+// This Mac says hello whenever Master runs and the vault is open, whatever window is up: at every start of the page
 // (launch, sign in), after sleep, and when anything in it changes. `fresh`: the next pass re-signs it when the
 // record is over 5 minutes old, so the other Mac sees when this one was last on (V1.26; it used to say hello only
 // when something changed). Otherwise at most every 6 hours. One small record, updated in place.
@@ -170,8 +170,8 @@ async function announceOff(full: OffInfo) {
   try { await put("sdev", { off: true, ...o, at: Date.now() }, mine ? { id: mine.id } : {}); offSaid = key; void pokeSecond("stat"); } catch { /* next pass */ }
 }
 
-// 4 Nov 2026 (the M4): "This is my main Mac" did nothing at all, PS dropped it while its key was blocked. A role
-// click now always ends in something the developer can see: the new role, PS's reason, or "PS did not answer" after 8 s.
+// 4 Nov 2026 (the M4): "This is my main Mac" did nothing at all, Master dropped it while its key was blocked. A role
+// click now always ends in something the developer can see: the new role, Master's reason, or "Master did not answer" after 8 s.
 let roleAsked: { role: Role; t: number } | null = null;
 export function setRole(role: Role) {
   if (roleAsked) clearTimeout(roleAsked.t);
@@ -179,14 +179,14 @@ export function setRole(role: Role) {
     roleAsked = null;
     if (local.me?.role === role) return;
     note(local.off ? (local.off.here || `Second Computer is off on this Mac: ${local.off.why}.`)
-      : role === "secondary" ? "Vogel has not set this Mac up yet. Answer its question if one is open, or click again."
-      : "Vogel did not answer. Click again; if nothing changes, quit Vogel and open it again.");
+      : role === "secondary" ? "Master has not set this Mac up yet. Answer its question if one is open, or click again."
+      : "Master did not answer. Click again; if nothing changes, quit Master and open it again.");
   }, 8_000) };
   note(null);
   post({ type: "second:role", role });
   if (role === "secondary") set({ waitingSince: Date.now() });
 }
-/** The developer clicked Allow: PS reads its Second Computer key again, and macOS may ask once (his Mac login password, Always Allow). */
+/** The developer clicked Allow: Master reads its Second Computer key again, and macOS may ask once (his Mac login password, Always Allow). */
 export function allowKey() {
   note("If macOS asks, type your Mac login password and click Always Allow.");
   post({ type: "second:allow" });
@@ -195,10 +195,10 @@ export function allowKey() {
 export function waitForPrimary() { answered.clear(); schedule(); }
 export function askProjects() { post({ type: "second:projects" }); }
 
-// ---------- one click pairing (V1.26; PS signs and checks every step, nothing here can add trust) ----------
-// The developer clicks Pair on the main Mac: PS signs a "looking for my other Mac" record (seek), kept 24 hours. Any other
-// Mac of the developer's with PS running and signed in answers it by itself (its PS becomes the second Mac, trusts that key
-// and signs a pairok naming the seek); the main Mac's PS checks the answer against its own seek and trusts it back.
+// ---------- one click pairing (V1.26; Master signs and checks every step, nothing here can add trust) ----------
+// The developer clicks Pair on the main Mac: Master signs a "looking for my other Mac" record (seek), kept 24 hours. Any other
+// Mac of the developer's with Master running and signed in answers it by itself (its Master becomes the second Mac, trusts that key
+// and signs a pairok naming the seek); the main Mac's Master checks the answer against its own seek and trusts it back.
 export async function pair() {
   const me = local.me;
   if (!me || local.pairing) return;
@@ -230,13 +230,13 @@ async function answerSeek() {
       await put("spair", { env: m.env });
       fresh = true;   // its new role, at once
       void pokeSecond("stat");
-    } catch { /* PS said why in its log */ }
+    } catch { /* Master said why in its log */ }
     finally { set({ pairing: null }); }
     return;
   }
 }
 
-/** The main Mac's half: hand PS each answer to one of its own open seeks. */
+/** The main Mac's half: hand Master each answer to one of its own open seeks. */
 const finished = new Set<string>();
 function finishPair() {
   const me = local.me;
@@ -253,7 +253,7 @@ function finishPair() {
 }
 
 // ---------- notes ----------
-/** `held`: files PS staged for this note (v1.2, dropped on Messages); they go once the note is out. */
+/** `held`: files Master staged for this note (v1.2, dropped on Messages); they go once the note is out. */
 export async function sendMsg(text: string, attach: (Blob & { name?: string })[] = [], held: string[] = []) {
   const t = text.trim().slice(0, MSG_MAX);
   if (!t && !attach.length && !held.length) return;
@@ -319,7 +319,7 @@ export async function sendFile(file: Blob & { name?: string }, into?: { root: st
   return upload(bytes, { name: file.name || "file", mime: file.type, purpose: into ? "share" : "user", to: v.peer.device, ...(into ? { root: into.root, dir: into.dir } : {}) }, true).catch(() => null);
 }
 
-// Landing: only the Mac a file is for fetches its chunks, once, and hands them to PS in order.
+// Landing: only the Mac a file is for fetches its chunks, once, and hands them to Master in order.
 const landing = new Set<string>();
 async function landFile(d: Doc<{ env?: Env; chunks?: string[] }>) {
   const b = parseEnv<FileBody>(d.data.env);
@@ -333,7 +333,7 @@ async function landFile(d: Doc<{ env?: Env; chunks?: string[] }>) {
       const bytes = await getBlob(chunks[i], null, { cache: false });
       const key = `ack:${b.id}`;
       const msg = { type: "second:chunk", env: d.data.env, i, n: chunks.length, b64: b64(bytes) };
-      if (i < chunks.length - 1) post(msg);   // in order over the bridge; PS answers once, for the whole file
+      if (i < chunks.length - 1) post(msg);   // in order over the bridge; Master answers once, for the whole file
       else {
         const m = await ask(msg, key, 120_000);
         await put("sack", { ref: b.id, env: m.env });
@@ -341,10 +341,10 @@ async function landFile(d: Doc<{ env?: Env; chunks?: string[] }>) {
     }
     for (const c of chunks) await deleteBlob(c).catch(() => {});
     void pokeSecond("file");
-  } catch { landing.delete(b.id); }   // try again on the next pass (PS keeps the half file aside)
+  } catch { landing.delete(b.id); }   // try again on the next pass (Master keeps the half file aside)
   finally { if (show) progress(null, b.id); }
 }
-// v1.2: a Mac whose PS streams lands each chunk as soon as it is up, from where its disk left off (after sleep or a
+// v1.2: a Mac whose Master streams lands each chunk as soon as it is up, from where its disk left off (after sleep or a
 // restart), deletes it from the vault and says how far it got (sgot), so the sender may put up the next ones.
 async function landStream(d: Doc<{ env?: Env; chunks?: string[] }>) {
   const b = parseEnv<FileBody>(d.data.env);
@@ -366,7 +366,7 @@ async function landStream(d: Doc<{ env?: Env; chunks?: string[] }>) {
       const bytes = await getBlob(cur[i], null, { cache: false });
       const last = i === b.n - 1, key = last ? `ack:${b.id}` : `chunk:${b.id}:${i}`;
       const m = await ask({ type: "second:chunk", req: key, env: d.data.env, i, n: b.n, b64: b64(bytes) }, key, 120_000);
-      if (m.error) { finished = true; break; }   // PS refused it and signed why (the ack reaches the vault on its own)
+      if (m.error) { finished = true; break; }   // Master refused it and signed why (the ack reaches the vault on its own)
       if (last) { await put("sack", { ref: b.id, env: m.env }); finished = true; }
       await deleteBlob(cur[i]).catch(() => {});
       i++;
@@ -401,7 +401,7 @@ async function pump() {
     if (o.hold || pumping.has(o.id) || outDone.has(o.id)) continue;
     const a = acks.get(o.id);
     if (a) {
-      // Landed: PS drops its copy. Damaged on the way: the same bytes once more under a new id.
+      // Landed: Master drops its copy. Damaged on the way: the same bytes once more under a new id.
       outDone.add(o.id);
       post(!a.ok && /did not arrive whole/i.test(a.reason ?? "") && !o.retried ? { type: "second:outboxRetry", id: o.id } : { type: "second:outboxDone", id: o.id });
       continue;
@@ -416,7 +416,7 @@ async function pump() {
 async function pumpOne(o: OutItem): Promise<boolean> {
   const v = currentView();
   const to = o.target.kind === "get" ? o.target.to : v.peer?.device;
-  if (!to) return false;   // not paired (yet): it waits in PS
+  if (!to) return false;   // not paired (yet): it waits in Master
   const peer = v.devices.find((x) => x.device === to);
   const n = chunkCount(o.size);
   let d = docs<{ env?: Env; chunks?: string[] }>("sfile").find((x) => x.id === o.id);
@@ -456,14 +456,14 @@ async function addMonth(bytes: number) {
 }
 
 // ---------- outsourcing (v1.3): sealed jobs and results, carried only ----------
-/** PS (the main Mac) sealed and signed a job: into the vault as it is. */
+/** Master (the main Mac) sealed and signed a job: into the vault as it is. */
 async function storeOJob(m: Record<string, unknown>) {
   const env = m.env as Env | undefined, job = String(m.job ?? "");
   if (!env || typeof env.body !== "string" || !KEY.test(job)) return;
   await put("sojob", { env }, { id: job }).catch(() => {});
   void pokeSecond("job");
 }
-/** PS (the second Mac) sealed a status or the result of a job: one record per job, replaced as it goes. */
+/** Master (the second Mac) sealed a status or the result of a job: one record per job, replaced as it goes. */
 async function storeORes(m: Record<string, unknown>) {
   const env = m.env as Env | undefined, job = String(m.job ?? "");
   if (!env || typeof env.body !== "string" || !KEY.test(job)) return;
@@ -471,7 +471,7 @@ async function storeORes(m: Record<string, unknown>) {
   await put("sores", { job, env }, mine ? { id: mine.id } : {}).catch(() => {});
   void pokeSecond("job");
 }
-/** The main Mac's PS has the result safely: a signed ack, so the second Mac deletes the job's folder. */
+/** The main Mac's Master has the result safely: a signed ack, so the second Mac deletes the job's folder. */
 async function ackOJob(m: Record<string, unknown>) {
   const job = String(m.job ?? ""), to = String(m.to ?? "");
   if (!KEY.test(job) || !local.me || docs<{ ref?: string }>("sack").some((a) => a.data.ref === job)) return;
@@ -481,8 +481,8 @@ async function ackOJob(m: Record<string, unknown>) {
     void pokeSecond("job");
   } catch { /* the next result asks again */ }
 }
-/** Each paired Mac's signed hello to PS (it checks it with the paired key and learns the outsourcing keys in it);
- *  sealed jobs for this Mac and sealed results for this Mac to PS; acks of jobs this Mac ran. Each once per change. */
+/** Each paired Mac's signed hello to Master (it checks it with the paired key and learns the outsourcing keys in it);
+ *  sealed jobs for this Mac and sealed results for this Mac to Master; acks of jobs this Mac ran. Each once per change. */
 const handedO = new Map<string, string>();
 function handOutsource() {
   const me = local.me?.device;
@@ -510,15 +510,15 @@ function handOutsource() {
     if (once("oack:" + a.data.ref, a.data.env.sig)) post({ type: "second:oacked", env: a.data.env });
   }
 }
-/** The window's Research form: PS seals and sends it (the same way as a chat's `second.ts outsource`). */
+/** The window's Research form: Master seals and sends it (the same way as a chat's `second.ts outsource`). */
 export function outsource(o: { title: string; prompt: string; model?: "opus" | "sonnet"; minutes?: number }) {
   const v = currentView();
-  if (!v.peer?.outsource) { note(`${v.peer?.name ?? "The second Mac"} needs Vogel updated before it can take sealed research.`); return; }
+  if (!v.peer?.outsource) { note(`${v.peer?.name ?? "The second Mac"} needs Master updated before it can take sealed research.`); return; }
   post({ type: "second:outsource", title: o.title, prompt: o.prompt, ...(o.model ? { model: o.model } : {}), ...(o.minutes ? { minutes: o.minutes } : {}) });
   note(v.online ? "Sealed and sent. It starts in a few seconds." : `${v.peer.name} is offline: a sealed task waits only 10 minutes.`);
 }
 
-/** Finder asked for a file the developer dragged out of the window: the signed request, and its id back to PS. */
+/** Finder asked for a file the developer dragged out of the window: the signed request, and its id back to Master. */
 async function fetchTo(m: Record<string, unknown>) {
   const r = String(m.req ?? "");
   if (!/^fetch-[0-9a-f-]{36}$/.test(r)) return;
@@ -600,10 +600,10 @@ export async function cancelJob(job: string) {
   if (!v.peer) return;
   try { await submit("cancel", { job }, [], v.peer.device); note("Asked it to stop."); } catch (e) { note((e as Error).message); }
 }
-/** A result file (a patch, a zipped app) is landed by PS like any file; this asks for one again. */
+/** A result file (a patch, a zipped app) is landed by Master like any file; this asks for one again. */
 export function openDownloads() { post({ type: "second:reveal" }); }
 
-// On the secondary: jobs for this Mac go to PS (with their bundles first). PS checks everything again.
+// On the secondary: jobs for this Mac go to Master (with their bundles first). Master checks everything again.
 const handed = new Set<string>();
 async function runIncoming() {
   const me = local.me;
@@ -642,7 +642,7 @@ async function storeStat(env: Env) {
   if (!old || old.busy !== b.busy || old.power !== b.power) void pokeSecond("stat");
 }
 
-/** The secondary's PS hands over a job's result (Claude's patch, a zipped app) with the file id it already put in the status. */
+/** The secondary's Master hands over a job's result (Claude's patch, a zipped app) with the file id it already put in the status. */
 async function uploadResult(m: Record<string, unknown>) {
   const id = String(m.file ?? ""), to = String(m.to ?? ""), b64s = typeof m.b64 === "string" ? m.b64 : "";
   const purpose = m.purpose === "share" ? "share" : "result";
@@ -653,7 +653,7 @@ async function uploadResult(m: Record<string, unknown>) {
     job: typeof m.job === "string" ? m.job : undefined, get: typeof m.get === "string" ? m.get : undefined }, false).catch(() => {});
 }
 
-// The primary tells its PS about the secondary's newest status, for the CLI's state.json (PS checks the signature).
+// The primary tells its Master about the secondary's newest status, for the CLI's state.json (Master checks the signature).
 let seenStat = "";
 function tellSeen() {
   if (local.me?.role !== "primary") return;
@@ -667,7 +667,7 @@ function tellSeen() {
 }
 
 // ---------- shared folders (protocol.md section 15) ----------
-/** PS hands over this Mac's signed index of one shared folder; stored only when it changed. */
+/** Master hands over this Mac's signed index of one shared folder; stored only when it changed. */
 async function storeIdx(env: Env) {
   const b = parseEnv<IdxBody>(env);
   if (!b || b.t !== "idx" || b.from !== local.me?.device || !/^[a-z0-9-]{1,40}$/.test(b.root)) return;
@@ -677,7 +677,7 @@ async function storeIdx(env: Env) {
   await put("sidx", { device: b.from, root: b.root, env }, mine ? { id: mine.id } : {});
   void pokeSecond("idx");
 }
-/** Ask the other Mac for one of its shared files. `preview` keeps it in PS (pictures, PDFs, text) instead of Downloads. */
+/** Ask the other Mac for one of its shared files. `preview` keeps it in Master (pictures, PDFs, text) instead of Downloads. */
 export async function fetchShared(device: string, root: string, path: string, as: "download" | "preview" = "download", dragged = false) {
   if (!local.me || !local.trusted.some((t) => t.device === device)) { note("That Mac is not paired."); return null; }
   const body = { ...base("get", device), root, path, as } as GetBody;
@@ -709,7 +709,7 @@ export async function machineCmd(action: CmdAction) {
     ? `Asked it to ${action === "restart" ? "restart" : "shut down"}. It stays offline until someone logs in at it.`
     : "Sent. It acts only if it comes online within 2 minutes.");
 }
-/** Commands and file requests meant for this Mac go to PS once; PS checks the signature, the age and the path. */
+/** Commands and file requests meant for this Mac go to Master once; Master checks the signature, the age and the path. */
 const handedOther = new Set<string>();
 function handOther() {
   const me = local.me?.device;
@@ -728,7 +728,7 @@ function handOther() {
     post({ type: "second:get", env: d.data.env });
   }
 }
-/** A preview (asked for with as:"preview") is checked here and kept in PS's own storage for the window, never landed. */
+/** A preview (asked for with as:"preview") is checked here and kept in Master's own storage for the window, never landed. */
 async function keepPreview(d: Doc<{ env?: Env; chunks?: string[] }>, b: FileBody) {
   if (landing.has(b.id) || (d.data.chunks?.length ?? 0) !== b.n) return;   // a streamed preview: once it is all up
   landing.add(b.id);
@@ -752,7 +752,7 @@ async function keepPreview(d: Doc<{ env?: Env; chunks?: string[] }>, b: FileBody
 export const previewKey = (device: string, root: string, path: string) => `${device}/${root}/${path}`;
 const previewGets = () => new Set(docs<{ env?: Env }>("sget").map((d) => parseEnv<GetBody>(d.data.env)).filter((g) => g?.as === "preview").map((g) => g!.id));
 
-// ---------- the CLI on this Mac (scripts/second.ts through PS, protocol.md section 11) ----------
+// ---------- the CLI on this Mac (scripts/second.ts through Master, protocol.md section 11) ----------
 type CliReq = { id: string; type: JobType; args: Record<string, unknown>; bundles?: { project: string; head: string; base?: string }[] };
 type CliBundle = Bundled;
 const cliJobs = new Map<string, string>();   // job id -> CLI request id
@@ -852,7 +852,7 @@ function schedule() {
   timer = window.setTimeout(() => { timer = undefined; void pass(); }, 300);
 }
 async function pass() {
-  if (!active) return;   // switched off (PS 1.65, stopSecond): nothing runs, nothing is answered
+  if (!active) return;   // switched off (Master 1.65, stopSecond): nothing runs, nothing is answered
   if (running) { again = true; return; }
   running = true;
   try {
@@ -885,7 +885,7 @@ async function pass() {
   }
 }
 
-/** PS main window: start once the bridge is up (and again after it was switched off, PS 1.65). */
+/** Master main window: start once the bridge is up (and again after it was switched off, Master 1.65). */
 let active = false, hooked = false, retry: number | undefined;
 export function startSecond(p: Post) {
   post = p;
@@ -893,11 +893,11 @@ export function startSecond(p: Post) {
   active = true;
   if (!hooked) { hooked = true; vaultStore.subscribe(schedule); onSecondPoke(schedule); }
   post({ type: "second:hello", caps: ["outbox", ...WCAPS] });
-  // A lost hello (PS starting up) or a vault that opened later: ask again now and then until PS answers.
+  // A lost hello (Master starting up) or a vault that opened later: ask again now and then until Master answers.
   retry = window.setInterval(() => { if (!active || local.native) { clearInterval(retry); retry = undefined; return; } post({ type: "second:hello", caps: ["outbox", ...WCAPS] }); }, 15_000);
   schedule();
 }
-/** Second Computer switched off (PS 1.65, Settings, Second Computer): the loop stops and the panels empty. PS on the Mac
+/** Second Computer switched off (Master 1.65, Settings, Second Computer): the loop stops and the panels empty. Master on the Mac
  *  stops its own half from the same answer (ps-mac Second.setOn). Pairing and keys stay, so On again picks up there. */
 export function stopSecond() {
   if (!active) return;
@@ -939,7 +939,7 @@ export function cleanSecondOp(x: unknown): SecondOp | null {
       ? { op: "job", type: o.type as "selftest", project: str(o.project, 41), prompt: str(o.prompt, 8000), preset: str(o.preset, 20), only: str(o.only, 20), send: o.send === true,
           model: o.model === "sonnet" ? "sonnet" : o.model === "opus" ? "opus" : undefined, title: str(o.title, 80), minutes: Number.isInteger(o.minutes) ? o.minutes as number : undefined }
       : null;
-    case "pair": return { op: "pair" };   // one click: PS looks for the other Mac (V1.26)
+    case "pair": return { op: "pair" };   // one click: Master looks for the other Mac (V1.26)
     case "cancel": case "unpair": {
       const id = o.op === "cancel" ? o.job : o.device;
       if (typeof id !== "string" || id.length > 64) return null;
@@ -959,7 +959,7 @@ export function runSecondOp(o: SecondOp) {
     case "fetch": void fetchShared(o.device, o.root, o.path, o.as); break;
     case "cmd": void machineCmd(o.action); break;
     case "window": post({ type: "second:window", ...(o.tab ? { tab: o.tab } : {}) }); break;
-    case "trustPhone": {   // PS shows the six digit code (pairCode(this Mac, phone)) and asks; the phone shows the same code
+    case "trustPhone": {   // Master shows the six digit code (pairCode(this Mac, phone)) and asks; the phone shows the same code
       const p = currentView().phones.find((x) => x.device === o.device);
       if (p) post({ type: "second:trustPhone", device: p.device, pub: p.pub, name: p.name });
       break;

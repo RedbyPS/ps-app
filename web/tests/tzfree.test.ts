@@ -1,4 +1,4 @@
-// Am I free then? (core/tzfree.ts, V1.57): the window under Convert a time checked against meetings and PS tasks with
+// Am I free then? (core/tzfree.ts, V1.57): the window under Convert a time checked against meetings and Master tasks with
 // a time. Overlaps, all day events, the window running past midnight, time zones and daylight saving.
 import assert from "node:assert/strict";
 import { calendarCovers, checkFree, clashName, dueMoment, eventBlocks, lenShort, lenWords, overlaps, taskBlocks, TASK_MIN } from "../src/core/tzfree.ts";

@@ -29,7 +29,7 @@
 .tm-ctx-ed { position: fixed; z-index: 400; animation: tm-ctx-in .16s cubic-bezier(.2, .9, .3, 1) both; }
 .tm-ctx-ed .tm-row { background: color-mix(in srgb, var(--k-surface, #1C141A) 98%, transparent); box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .75); }
 @media (prefers-reduced-motion: reduce) { .tm-ctx, .tm-ctx-ed { animation: none; } }
-/* PS 1.90 Send to (views/TaskMenu.tsx, core/sendto.ts): the line sends to tomorrow; its arrow (or a right click on the line) opens the
+/* Master 1.90 Send to (views/TaskMenu.tsx, core/sendto.ts): the line sends to tomorrow; its arrow (or a right click on the line) opens the
    next seven days inline, inside the menu, so it stays in the small Tab window. */
 .tm-ctx-send { display: flex; align-items: stretch; gap: calc(4px * var(--k-dn, 1)); }
 .tm-ctx-send .tm-ctx-i { flex: 1 1 auto; min-width: 0; }

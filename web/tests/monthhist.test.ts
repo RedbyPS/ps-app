@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/monthhist.test.ts
-// Month history (PS 1.65, core/monthhist.ts): your own earnings and the leaderboards as you saw them, copied once a month.
+// Month history (Master 1.65, core/monthhist.ts): your own earnings and the leaderboards as you saw them, copied once a month.
 import assert from "node:assert/strict";
 import { cleanMonth, foldMonths, MH, mergeMonth, monthRecId, planMonths, type MonthRec } from "../src/core/monthhist.ts";
 import type { BoardKind, HeldCard } from "../src/core/squadboard.ts";

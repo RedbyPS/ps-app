@@ -1,4 +1,4 @@
-// G Squad (V1.43): a person's picture. Their own photo when they set one (PS 1.65: members[].pic, a small picture the squad
+// G Squad (V1.43): a person's picture. Their own photo when they set one (Master 1.65: members[].pic, a small picture the squad
 // sent), else their letters in a circle. Letters: the colour follows the person (the same on every Mac in the squad,
 // squad/window.ts toneOf); in the Signal style window (feature "gsquad-v3") the circles are a calm grey blue instead of a
 // rainbow (core/gsavatar.ts neutralTone). Used by the G Squad window, its chat and Members.

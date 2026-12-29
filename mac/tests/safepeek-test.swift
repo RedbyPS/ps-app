@@ -1,7 +1,7 @@
 // Offline test for Sources/SafePeekCore.swift (V1.44, the developer: "open on ANY app, even 1Password and Signal on the PUBLIC
 // release"): when the plain Tab hotkey arms, what a hold does, and that a quick tap is never sent into 1Password or
 // Signal. Asks macOS nothing, registers no hotkey, sends no key.
-// V1.58: the two accounts (Sources/BuildRules.swift): everyone except the developer opens PS over them, the developer never does, and the
+// V1.58: the two accounts (Sources/BuildRules.swift): everyone except the developer opens Master over them, the developer never does, and the
 // island follows the same split. Run: tests/safepeek-test.sh (no window, no hotkey, safe while someone uses the Mac).
 import Foundation
 
@@ -15,7 +15,7 @@ check("protected-armed", want { $0.protectedFront = true })
 check("protected-armed-right-option", want { $0.protectedFront = true; $0.triggerKey = "rightOption" })
 check("protected-armed-any-key-name", want { $0.protectedFront = true; $0.triggerKey = "somethingNew" })
 check("protected-armed-even-if-ignore-listed", want { $0.protectedFront = true; $0.frontIgnored = true })
-check("protected-armed-with-ps-active", want { $0.protectedFront = true; $0.appActive = true })
+check("protected-armed-with-master-active", want { $0.protectedFront = true; $0.appActive = true })
 // The Inputs have no "unlocked" at all: locked or signed out never disarms it (the friend's silent Tab).
 check("protected-off-when-tab-switched-off", !want { $0.protectedFront = true; $0.enabled = false })
 check("protected-off-when-kept", !want { $0.protectedFront = true; $0.kept = true })
@@ -35,7 +35,7 @@ check("held-stays-armed-even-switched-off", want { $0.held = true; $0.enabled = 
 // Secure Input stuck on in the background: armed over normal apps.
 check("secure-armed", want { $0.secureStuck = true })
 check("secure-armed-right-option", want { $0.secureStuck = true; $0.triggerKey = "rightOption" })
-check("secure-off-ps-sign-in", !want { $0.secureStuck = true; $0.appActive = true })
+check("secure-off-master-sign-in", !want { $0.secureStuck = true; $0.appActive = true })
 check("secure-off-ignore-listed", !want { $0.secureStuck = true; $0.frontIgnored = true })
 check("secure-off-switched-off", !want { $0.secureStuck = true; $0.enabled = false })
 check("secure-off-kept", !want { $0.secureStuck = true; $0.kept = true })
@@ -80,7 +80,7 @@ func wantAs(_ r: BuildRules.Rules, _ f: (inout C.Inputs) -> Void) -> Bool {
 check("red-1password-not-armed", !wantAs(red) { $0.protectedFront = true })
 check("red-not-armed-right-option", !wantAs(red) { $0.protectedFront = true; $0.triggerKey = "rightOption" })
 check("red-not-armed-with-secure-stuck", !wantAs(red) { $0.protectedFront = true; $0.secureStuck = true })
-check("red-not-armed-ps-active", !wantAs(red) { $0.protectedFront = true; $0.appActive = true })
+check("red-not-armed-master-active", !wantAs(red) { $0.protectedFront = true; $0.appActive = true })
 check("red-normal-app-unchanged", !wantAs(red) { _ in })
 check("red-secure-stuck-normal-app-still-armed", wantAs(red) { $0.secureStuck = true })
 check("red-held-never-dropped-mid-hold", wantAs(red) { $0.protectedFront = true; $0.held = true })
@@ -107,7 +107,7 @@ check("island-public-shown-normal-app", IslandRules.show(protectedFront: false, 
 check("island-never-looks-over-protected", !IslandRules.lookAtWindows(protectedFront: true))
 check("island-looks-normal-app", IslandRules.lookAtWindows(protectedFront: false))
 
-// ---------- PS 1.71: per BUILD (Profile.allows, BuildRules.now), the 2x2 ----------
+// ---------- Master 1.71: per BUILD (Profile.allows, BuildRules.now), the 2x2 ----------
 // The developer (13 Nov, again 19 Nov: "it's just turned off again"): Tab and the island over 1Password and Signal are ON in the
 // G Squad build and OFF in his own build, two rules per build, whoever is signed in. The SafePeek rules above did not
 // change; what changed is who decides tabOverProtected and islandOverProtected (BuildRules.now = fromProfile).
@@ -153,7 +153,7 @@ for (b, prof, layer, on) in builds2 {
       check("1.71-\(t)-plain-tab-\(on ? "armed" : "never")", armedKeys(inp(), [], legacy: true) == (on ? [tabK] : []))
       check("1.71-\(t)-other-hold-keys-\(on ? "armed" : "never")", armedKeys(inp(), otherKeys, legacy: false) == (on ? [f5, tabK] : []))
       check("1.71-\(t)-right-option-chosen", C.wantTab(inp { $0.triggerKey = "rightOption" }) == on)
-      // Secure Input: held by the app in front (macOS's record lags a moment: stuck), and the PS 1.70 case, the app in
+      // Secure Input: held by the app in front (macOS's record lags a moment: stuck), and the Master 1.70 case, the app in
       // front was seen holding it (secureFront still set from the app before, up to the next look). 1Password or Signal
       // in front always wins, so the build's rule decides and a hold brings the list, never the Tab blocked card.
       for (cn, f) in [("secure-stuck", { (i: inout C.Inputs) in i.secureStuck = true }),

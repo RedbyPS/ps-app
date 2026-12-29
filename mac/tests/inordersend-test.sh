@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for sending to the main page in order (Sources/InOrderSendCore.swift, PS 1.74). Fake page and clock only.
+# Unit tests for sending to the main page in order (Sources/InOrderSendCore.swift, Master 1.74). Fake page and clock only.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

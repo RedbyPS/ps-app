@@ -68,7 +68,7 @@ All in `web/src/core/featureintro.ts` (`nextIntro`), tested in `web/tests/featur
 The guide never goes away. For WhatsApp: Settings, WhatsApp settings, Link WhatsApp. Write that place into `settings` so the
 generic guide can say it.
 
-## The "where things live" tour (PS 1.65)
+## The "where things live" tour (Master 1.65)
 
 After an update the big new features are NOT introduced one card at a time. One short tour (`core/tour.ts`, drawn by
 `views/FeatureIntro.tsx` as the intro `tour-165`) starts after the same first minute of active use, and has one step per new

@@ -1,5 +1,5 @@
-// G Squad v3 (PS 1.65, feature "gsquad-v3"): the conversation list (the squad chat, group chats, direct messages).
-// The data comes from the other branch (squad/chatview.ts ChatView.convs / activeConv, see ps-dev briefs gsquad-v3-contract);
+// G Squad v3 (Master 1.65, feature "gsquad-v3"): the conversation list (the squad chat, group chats, direct messages).
+// The data comes from the other branch (squad/chatview.ts ChatView.convs / activeConv, see master-dev briefs gsquad-v3-contract);
 // until it is merged this file builds the one conversation that exists today from the squad chat, so the list works now.
 
 export type ConvKind = "squad" | "group" | "dm";

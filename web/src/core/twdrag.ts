@@ -1,4 +1,4 @@
-// PS 1.90 Timeline widgets: the drag's decisions, pure (views/TimelineWidgets.tsx draws them; tests/twdrag.test.ts proves them).
+// Master 1.90 Timeline widgets: the drag's decisions, pure (views/TimelineWidgets.tsx draws them; tests/twdrag.test.ts proves them).
 // One rule (the manager's review, 13 Dec 2026, option b): letting go COMMITS at once, in the same step (one op, the Timelines
 // panel closes, every flag is cleared); what follows is a purely visual settle that can change nothing. Before letting go, Esc,
 // the window losing focus, the Tab list closing or a cancelled pointer RESTORE everything (the page it started on, the panel back,

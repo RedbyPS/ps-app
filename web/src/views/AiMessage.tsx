@@ -5,16 +5,16 @@
 //   chat finished cards and in the AI task API's Connect your AI box.
 // - ConnectAi (Settings, AI task API): the "Send you messages" switch, the choice above, an honest line on which AIs can
 //   do it, and one Copy button: a short rule the AI saves to its own memory (CLAUDE.md, AGENTS.md) with the curl command.
-//   The key is filled in by PS on the Mac as it copies (ps-mac TaskApi.swift fillGuide): this page never has it.
+//   The key is filled in by Master on the Mac as it copies (ps-mac TaskApi.swift fillGuide): this page never has it.
 // Click only, like every setting. Its own classes start with am-.
 import { useEffect, useState } from "react";
 import { sfx } from "../ui/sfx";
 import { useVault } from "../ui/kit";
 import { settingsData } from "../core/select";
-import { saveSettings } from "../core/actions";
 import { AI_NOTES, aiNotesMode } from "../core/aimessage";
 import type { Scopes } from "../core/taskapi";
 import { copyAiConnect } from "../taskapi";
+import { taskMapActions } from "./TaskMap";
 import "./aimessage.css";
 
 export const AI_NOTES_LABEL = "When an AI chat ends";
@@ -30,7 +30,7 @@ export function AiNotesChoice() {
       <div className="am-chips" role="radiogroup" aria-label={AI_NOTES_LABEL}>
         {AI_NOTES.map((x) => (
           <button key={x.id} type="button" role="radio" aria-checked={mode === x.id} className={`am-chip${mode === x.id ? " sel" : ""}`}
-            onClick={() => { if (mode !== x.id) { sfx.click(); void saveSettings({ aiNotes: x.id }); } }}>{x.label}</button>
+            onClick={() => { if (mode !== x.id) { sfx.click(); void taskMapActions.looks({ aiNotes: x.id }); } }}>{x.label}</button>
         ))}
       </div>
     </div>

@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65): profile pictures. The page makes the picture square, 256 px at most, under 40 KB, before it is
+// G Squad v3 (Master 1.65): profile pictures. The page makes the picture square, 256 px at most, under 40 KB, before it is
 // sealed and sent (the hub never sees a big file). Rules only here; the canvas work is in views/GSquadPicture.tsx.
 export const AVATAR_PX = 256;
 export const AVATAR_MAX_BYTES = 40 * 1024;

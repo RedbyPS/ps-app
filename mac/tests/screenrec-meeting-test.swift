@@ -1,5 +1,5 @@
 import Foundation
-// Run: bash tests/screenrec-meeting-test.sh. Record Audio and Record Video beside Join (PS 1.90, Sources/ScreenRecMeetingCore.swift and the
+// Run: bash tests/screenrec-meeting-test.sh. Record Audio and Record Video beside Join (Master 1.90, Sources/ScreenRecMeetingCore.swift and the
 // brain's beginMeetingStart). Fake capture, fake permissions, fake clock: nothing records, no permission is asked, no window, no sound.
 setvbuf(stdout, nil, _IOLBF, 0)
 var n = 0, bad = 0

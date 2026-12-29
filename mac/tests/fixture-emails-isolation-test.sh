@@ -1,5 +1,5 @@
 #!/bin/bash
-# PS 1.88 Gate 2 round 2 (Astra, review procedure): tests/fixture-emails-test.sh runs release/audit.py, which looks for
+# Master 1.88 Gate 2 round 2 (Astra, review procedure): tests/fixture-emails-test.sh runs release/audit.py, which looks for
 # secret values and private notes under the home folder (Claude's configuration, the phone signing folder, the private
 # notes, the background videos) and next to itself (signing/). That test must never open any of them: its audit child
 # runs with a home, a notes file and a copy of the audit of its own. Here it runs under a made up home with canary files

@@ -1,11 +1,11 @@
-// PS 1.71: the iPhone web app's "Stay signed in" (cincee.com/todolist-mobile). The developer, 20 Nov 2026: the Home Screen app
+// Master 1.71: the iPhone web app's "Stay signed in" (cincee.com/todolist-mobile). The developer, 20 Nov 2026: the Home Screen app
 // asked for the passphrase every single time. Typing it there kept only the website's short refresh session (the auto
 // lock time, 15 minutes by default); only a phone signed in by scanning the Mac's code stayed signed in (V1.55).
 //
 // Now a passphrase sign in on that page keeps the same thing the Mac's scan gives it (the derived login password and
 // the key that opens the vault key, never the passphrase) in src/core/phonekeys.ts, and adds this phone to the Mac's
 // list (ps_devices, Remove). It ends with Lock, Remove on the Mac, a new passphrase, this switch off, or Change project.
-// On by default, like Stay signed in on PS GOS. The switch is this phone's own (localStorage), never the account's.
+// On by default, like Stay signed in on Master GOS. The switch is this phone's own (localStorage), never the account's.
 //
 // The pure parts live here (unit tested, tests/phonestay.test.ts); the vault work is in core/vault.ts (keepPhoneSignIn,
 // phoneCheck, setPhoneStay).
@@ -42,7 +42,7 @@ export function phoneVerdict(o: { listed: boolean | null; opens: boolean | null 
   if (o.listed === null && o.opens === null) return "no-answer";
   return "keep";
 }
-/** Whether the check is due: when PS app opens (forced), else at most every PHONE_CHECK_MS. */
+/** Whether the check is due: when Master app opens (forced), else at most every PHONE_CHECK_MS. */
 export function checkDue(last: number, now: number, force = false): boolean {
   return force || now - last >= PHONE_CHECK_MS;
 }

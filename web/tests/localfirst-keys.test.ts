@@ -68,7 +68,7 @@ ok("a local vault on the Mac opens after a new build is allowed, and is never re
   const kv = memKV();
   const h = shellHolder("keychain", post, 300);
   const { head } = await createLocalVault(kv, [h], "Sam");
-  sh.mode = "denied";                                   // a new PS build, not allowed yet
+  sh.mode = "denied";                                   // a new Master build, not allowed yet
   const d = await openLocalVault(kv, [h]);
   assert.equal(d.status, "denied");
   await assert.rejects(createLocalVault(kv, [h], "Sam"), /already data/);
@@ -98,7 +98,7 @@ ok("the vault engine: local mode never talks to a server and signing out never d
   assert.match(v, /if \(meta\.local\) \{ await localKv\.setMany\(\[\[kMeta\(meta\.login\), meta\], \[kRows\(meta\.login\)/, "one transaction");
   assert.match(v, /if \(!meta\?\.red \|\| meta\.local\) return;\s*rtChannel = sb\.channel/, "no realtime");
   assert.match(v, /if \(fitCh \|\| secondCh \|\| !meta \|\| meta\.local \|\| snap\.status !== "unlocked"\) return;/, "no fitness poke channel");   // V1.57: secondCh reused
-  assert.match(v, /if \(psKeepOpen \|\| localOnly\(\)\) return;/, "no auto lock in local mode");
+  assert.match(v, /if \(masterKeepOpen \|\| localOnly\(\)\) return;/, "no auto lock in local mode");
   assert.match(v, /if \(moveGate && role === "owner" && !red\) moved = await moveGate/, "the move never runs for the developer's account");
   for (const f of ["createWorkspace", "createInvite", "workspaceAccess", "revokeAccess", "destroyWorkspace", "accessLog"]) {
     const at = v.indexOf(`export async function ${f}(`);
@@ -122,7 +122,7 @@ ok("the app deletes local data in exactly one place, behind a confirm", async ()
 
 ok("Start now only where it belongs: never on the website, never where someone signed in, never over local data", async () => {
   const lf = read("src/localfirst.ts");
-  assert.match(lf, /export const LOCAL_PLATFORM: "mac" \| "phone" \| "web" \| null = isPs \? "mac" : isGos \? "phone" : isMweb \? "web" : null;/);
+  assert.match(lf, /export const LOCAL_PLATFORM: "mac" \| "phone" \| "web" \| null = isMaster \? "mac" : isGos \? "phone" : isMweb \? "web" : null;/);
   assert.match(lf, /if \(PROJECT\.custom\) return false;/);
   assert.match(lf, /if \(await lastUsername\(\)\.catch\(\(\) => ""\)\) return false;/);
   assert.match(lf, /return !\(await readHead\(localKv\)\.catch\(\(\) => undefined\)\);/);

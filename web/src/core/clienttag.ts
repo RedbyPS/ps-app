@@ -1,4 +1,4 @@
-// PS 1.77 (the developer, 23 Nov 2026): a task added in a client's panel carries that client, "so you actually know which project it's
+// Master 1.77 (the developer, 23 Nov 2026): a task added in a client's panel carries that client, "so you actually know which project it's
 // from". Wherever the task shows in his list (the Mac Tab list, the website, the phone, the Working on look) a small tag
 // with the client's name (the tab's name) sits just left of its P badge, in the tab's colour. Pure: tested in
 // tests/clients-177.test.ts; views/ClientTag.tsx draws it.

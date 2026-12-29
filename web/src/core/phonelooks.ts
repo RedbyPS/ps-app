@@ -2,7 +2,7 @@
 // of the macOS that you like and ... of the GOS or iOS version ... so you can go back to it any point, you can rename the
 // appearances as well" and a "reset to default button ... so if you fuck anything up you can reverse it".
 //
-// The store is the shared one (core/looksprofiles.ts, settings.looksSaved), kind "gos" for PS GOS and "ios" for the
+// The store is the shared one (core/looksprofiles.ts, settings.looksSaved), kind "gos" for Master GOS and "ios" for the
 // iPhone web app. What a phone look holds is the whole phone layout (core/phonelayout.ts): its pages, the panels on
 // them, the navbar and every background and look. Used the same way by the phone's own Edit mode (gos/PhoneEditMode.tsx)
 // and the Mac's phone canvas (views/PhoneEditor.tsx), through views/PhoneLooks.tsx.
@@ -27,7 +27,7 @@ export function cleanPhoneLookData(kind: PhoneKind, d: unknown, red = true): Pho
 export function applyPhoneLook(look: unknown, kind: PhoneKind, red: boolean, now: string): PhoneLayout {
   return { ...cleanPhoneLayout(look, kind, red), phone: kind, at: now };
 }
-/** Reset to default: PS's own phone layout (Plan, List, Inbox, the usual navbar at the bottom, no backgrounds). */
+/** Reset to default: Master's own phone layout (Plan, List, Inbox, the usual navbar at the bottom, no backgrounds). */
 export const phoneDefault = (kind: PhoneKind, red: boolean, now: string): PhoneLayout => ({ ...defaultPhoneLayout(kind, red), at: now });
 
 /** This phone kind's looks: yours, then the automatic ones ("Before reset", "Before switching"). Bad ones left out. */

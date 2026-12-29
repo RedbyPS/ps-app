@@ -1,8 +1,8 @@
 // The update flow (the plain parts are in UpdateCore.swift, the hand over in UpdateHandoff.swift).
-// Since 27 Oct 2026 the manifest and files come from the channel (UpdateChannel: since V1.57 the public PS repo's newest GitHub release), which
-// downloads them into PS's own mirror folder; everything below reads that folder like it read the
+// Since 27 Oct 2026 the manifest and files come from the channel (UpdateChannel: since V1.57 the public Master repo's newest GitHub release), which
+// downloads them into Master's own mirror folder; everything below reads that folder like it read the
 // synced Drive folder before.
-// PS looks at the manifest 45 s after launch, every 5 minutes (V1.54, the developer: "can you not change it to every five
+// Master looks at the manifest 45 s after launch, every 5 minutes (V1.54, the developer: "can you not change it to every five
 // minutes the update instead of every 30 minutes?"; UpdateCadence in UpdateLatest.swift: 30 s of leeway, a look
 // is skipped while another still runs, and after a failed look the wait doubles, 5, 10, 20, 30 minutes) and after the Mac wakes. When
 // something newer is there a card offers "Update now"; nothing happens until the developer clicks.
@@ -10,14 +10,14 @@
 // has to fetch them from the cloud the card says so instead of guessing a number), the signature
 // and every hash are checked, and the update goes in. A web-only update reloads the pages and is
 // done (no restart, no new sign in, no Little Snitch prompt). An app update swaps the app in one
-// step, hands the sign in to the new build and restarts PS; a build that does not start is rolled
+// step, hands the sign in to the new build and restarts Master; a build that does not start is rolled
 // back by the helper. Everything runs off the main thread except the card itself.
 // Since 31 Oct 2026 (the developer: "the same kind of update feature as I have on mobile") the update lives in the
 // Tab list's gear menu like the phone's settings: the gear gets a dot, "Update available · V1.23" opens
 // the version and its notes, Update runs Download, Verify, Install (prepare: every check, the new build
 // staged beside the old one), then "Relaunch to finish" swaps it in (finish: the same checks again, the
 // same swap, hand over and roll back). The pop-up card above is now only the quiet fallback for a Mac
-// whose Tab list page never said hello (missing or broken web files), and PS > Check for Updates.
+// whose Tab list page never said hello (missing or broken web files), and Master > Check for Updates.
 // Since V1.40 (the developer, 7 Nov 2026: "make sure it actually pops up for him, saying hey, update's available, so you
 // don't have to go into the settings to look for it") the card pops up by itself once for every new update,
 // signed in or not: the version, its approved notes, Update now and Later (a day of quiet, then once more; the
@@ -30,7 +30,7 @@ import Foundation
 final class Updater {
   static let shared = Updater()
   weak var app: App?
-  private let q = DispatchQueue(label: "PS updater", qos: .utility)
+  private let q = DispatchQueue(label: "Master updater", qos: .utility)
   private var timer: DispatchSourceTimer?
   /// The 5 minute rhythm: one look at a time, a longer wait after failures (UpdateLatest.swift).
   private let cadence = UpdateCadence()
@@ -73,9 +73,9 @@ final class Updater {
   private var staged: Staged?
   private var lastPagePush = Date.distantPast
 
-  /// The gear menu only while it can be seen: signed in and unlocked (or the developer's own PS). Signed out, the Tab list
+  /// The gear menu only while it can be seen: signed in and unlocked (or the developer's own Master). Signed out, the Tab list
   /// shows no gear, so the update card offers it instead (the developer, 7 Nov 2026: "if you're not signed in you can
-  /// update anyway"; a friend who could not sign in had to download PS again from the website).
+  /// update anyway"; a friend who could not sign in had to download Master again from the website).
   private var usePage: Bool { pageOn && !forcePanel && (app?.vaultUnlocked == true || Owner.red) }
 
   /// main.swift: the vault was opened or locked. An update the card offered moves to the gear once it can be seen.
@@ -93,7 +93,7 @@ final class Updater {
   /// Sets the menu's state (on main) and sends it to the Tab list page.
   func pageSet(_ state: String, _ extra: [String: Any] = [:], unseen: Bool = false) {
     var o: [String: Any] = ["state": state]
-    let cur = Updater.parts(PSVersion.name)
+    let cur = Updater.parts(MasterVersion.name)
     o["current"] = cur.0; if let k = cur.1 { o["currentKeyword"] = k }
     if plan != .none || staged != nil {
       let p = staged?.plan ?? plan
@@ -126,7 +126,7 @@ final class Updater {
   func fromPage(_ type: String) {
     switch type {
     case "macUpdate:get":
-      if !pageOn { psLog("PS update: the Tab list page shows updates (gear menu)") }
+      if !pageOn { masterLog("Master update: the Tab list page shows updates (gear menu)") }
       pageOn = true
       pagePush()
     case "macUpdate:check":
@@ -150,7 +150,7 @@ final class Updater {
   }
 
   var enabled: Bool { UpdatePaths.apps != nil }
-  /// "Check for updates every" is Off: PS never looks by itself (main.swift's website hint asks too).
+  /// "Check for updates every" is Off: Master never looks by itself (main.swift's website hint asks too).
   var autoOff: Bool { cadence.isOff }
 
   func start(app: App) {
@@ -167,9 +167,9 @@ final class Updater {
       NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
         self?.q.asyncAfter(deadline: .now() + 60) { self?.autoLook() }
       }
-      // `npm run release -- --app` on this Mac asks the running PS to install the new build itself
+      // `npm run release -- --app` on this Mac asks the running Master to install the new build itself
       // (build.sh), so the sign in is handed over here too. Only a build signed by the developer's certificate,
-      // newer than this one, from the request file in PS's own folder, is ever taken.
+      // newer than this one, from the request file in Master's own folder, is ever taken.
       DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.cincee.ps.installLocal"), object: nil, queue: .main) { [weak self] _ in
         self?.installLocalRequest()
       }
@@ -179,9 +179,9 @@ final class Updater {
   // MARK: after a restart: "Updated", or "went back"
 
   private func afterLaunch() {
-    DockIcon.shared.start()   // PS 1.61: once this build's update has finished, the Dock shows its icon (DockIconCore.swift)
+    DockIcon.shared.start()   // Master 1.61: once this build's update has finished, the Dock shows its icon (DockIconCore.swift)
     guard var j = UpdateJournal.read(), !j.shown else { return }
-    let mine = PSVersion.mine
+    let mine = MasterVersion.mine
     if (j.phase == "swapped" || j.phase == "healthy" || j.phase == "ok") && j.to == mine {
       j.shown = true; _ = try? j.write()
       updatedThisRun = true   // the setup offer may follow (offerSetup)
@@ -193,11 +193,11 @@ final class Updater {
           DispatchQueue.main.async {
             let signed = UpdateHandoff.conn >= 0 || UpdatePaths.test
             self?.pageSet("done", ["kind": "app"] as [String: Any], unseen: true)
-            if !Cake.shared.launchOn { Island.shared.updateDone(version: Updater.parts(PSVersion.name).0) }
+            if !Cake.shared.launchOn { Island.shared.updateDone(version: Updater.parts(MasterVersion.name).0) }
             // The card only when the Tab list page never said hello (missing or broken web files).
             DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
               guard let self, !self.usePage else { return }
-              self.showDone("\(AppName.current) updated", "Now on \(PSVersion.name). " + (signed ? "You are still signed in." : "Sign in once to finish."))
+              self.showDone("\(AppName.current) updated", "Now on \(MasterVersion.name). " + (signed ? "You are still signed in." : "Sign in once to finish."))
             }
           }
         }
@@ -207,10 +207,10 @@ final class Updater {
       j.shown = true; _ = try? j.write()
       Updater.noteRolledBack(j.to)
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-        self?.pageSet("error", ["error": "The update did not start, so \(AppName.current) went back to \(PSVersion.appName)"], unseen: true)
+        self?.pageSet("error", ["error": "The update did not start, so \(AppName.current) went back to \(MasterVersion.appName)"], unseen: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
           guard let self, !self.usePage else { return }
-          self.showError("The update did not start", "\(AppName.current) went back to \(PSVersion.appName). Nothing was lost.")
+          self.showError("The update did not start", "\(AppName.current) went back to \(MasterVersion.appName). Nothing was lost.")
         }
       }
     }
@@ -222,15 +222,15 @@ final class Updater {
   /// The main page finished loading. Healthy once the keyboard tap is up too (or cannot be: Tab
   /// turned off, or no Accessibility permission, which a roll back would not fix).
   func pageReady() {
-    guard healthWatch == nil, let j = UpdateJournal.read(), j.phase == "swapped", j.to == PSVersion.mine else { return }
+    guard healthWatch == nil, let j = UpdateJournal.read(), j.phase == "swapped", j.to == MasterVersion.mine else { return }
     var tries = 0
     healthWatch = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] t in
       tries += 1
       let w = TabWatch.shared
       guard w.tap != nil || !w.enabled || !AXIsProcessTrusted() || tries > 40 else { return }
       t.invalidate(); self?.healthWatch = nil
-      psLog("PS update: new build healthy (page loaded, keyboard tap \(w.tap != nil ? "up" : "not on"))")
-      DispatchQueue.global(qos: .utility).async { Updater.markHealthy(PSVersion.mine); UpdateHandoff.reportHealthy() }
+      masterLog("Master update: new build healthy (page loaded, keyboard tap \(w.tap != nil ? "up" : "not on"))")
+      DispatchQueue.global(qos: .utility).async { Updater.markHealthy(MasterVersion.mine); UpdateHandoff.reportHealthy() }
     }
     healthWatch?.tolerance = 0.1
   }
@@ -243,7 +243,7 @@ final class Updater {
   // MARK: builds that did not start here
 
   /// A build that was rolled back on this Mac is never offered again; a newer one waits for a
-  /// quiet period after the roll back unless the developer asks (PS > Check for Updates).
+  /// quiet period after the roll back unless the developer asks (Master > Check for Updates).
   static let quietAfterRollBack: TimeInterval = 2 * 3600
   private static var badFile: URL { UpdatePaths.work.appendingPathComponent("rolled-back.json") }
   static func rolledBack() -> (builds: Set<Int>, last: Double) {
@@ -255,7 +255,7 @@ final class Updater {
     return (b, last)
   }
   static func noteRolledBack(_ build: Int, refused: Bool = false) {
-    if refused { psLog("PS update: build \(build) refused here, never offered again") }
+    if refused { masterLog("Master update: build \(build) refused here, never offered again") }
     let r = rolledBack()
     let o: [String: Any] = ["builds": Array(r.builds.union([build])).sorted(), "last": max(r.last, Date().timeIntervalSince1970)]
     try? FileManager.default.createDirectory(at: UpdatePaths.work, withIntermediateDirectories: true)
@@ -266,7 +266,7 @@ final class Updater {
     guard case .app(let a, _) = p else { return p }
     let r = rolledBack()
     guard let worst = r.builds.max() else { return p }
-    let webOnly = UpdatePlan.decide(UpdateManifest(kind: m.kind, made: m.made, app: nil, web: m.web, name: m.name, by: m.by, channel: m.channel), myBuild: PSVersion.mine, web: PSVersion.web())
+    let webOnly = UpdatePlan.decide(UpdateManifest(kind: m.kind, made: m.made, app: nil, web: m.web, name: m.name, by: m.by, channel: m.channel), myBuild: MasterVersion.mine, web: MasterVersion.web())
     if a.build <= worst { why = "build \(a.build) did not start here before, not offered again"; return webOnly }
     if !manual && Date().timeIntervalSince1970 - r.last < quietAfterRollBack { why = "quiet after a roll back"; return webOnly }
     return p
@@ -294,7 +294,7 @@ final class Updater {
       let d = tmp.appendingPathComponent("app", isDirectory: true)
       try UpdateFiles.unzip(z, into: d)
       let c = d.appendingPathComponent("PS.app", isDirectory: true)
-      guard PSVersion.build(of: c) == a.build else { throw UpdateError("the app is not the build the note names") }
+      guard MasterVersion.build(of: c) == a.build else { throw UpdateError("the app is not the build the note names") }
       if let why = UpdateFiles.signatureProblem(c) { throw UpdateError("the new app failed the code signature check: \(why)") }
       guard UpdateFiles.quarantined(c) == 0 else { throw UpdateError("the new app still carries the quarantine flag") }
     }
@@ -303,7 +303,7 @@ final class Updater {
     let d = tmp.appendingPathComponent("web", isDirectory: true)
     try UpdateFiles.unzip(z, into: d)
     let root = (try? fm.contentsOfDirectory(atPath: d.path))?.contains("index.html") == true ? d : d.appendingPathComponent("dist-ps", isDirectory: true)
-    guard let v = PSVersion.web(at: root), v.src == web.src, v.built == web.built else { throw UpdateError("the web files are not the version the note names") }
+    guard let v = MasterVersion.web(at: root), v.src == web.src, v.built == web.built else { throw UpdateError("the web files are not the version the note names") }
   }
 
   // MARK: looking for an update
@@ -316,15 +316,15 @@ final class Updater {
       var found = UpdatePlan.none, why = ""
       var source = UpdatePaths.drive(), channelWhy = "", failed = false
       if source == nil {
-        do { source = try UpdateChannel.sync(myBuild: PSVersion.mine, web: PSVersion.web()) } catch { channelWhy = "\(error)"; failed = true }
+        do { source = try UpdateChannel.sync(myBuild: MasterVersion.mine, web: MasterVersion.web()) } catch { channelWhy = "\(error)"; failed = true }
       }
       if let dir = source {
         do {
           let raw = try Data(contentsOf: dir.appendingPathComponent("ps-update.json"))
           let m = try UpdateManifest.open(raw, publicKeys: UpdatePaths.publicKeys)
-          guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another Vogel build") }
+          guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another Master build") }
           var skipped = ""
-          let p = Updater.skipRolledBack(UpdatePlan.decide(m, myBuild: PSVersion.mine, web: PSVersion.web()), m, manual: manual, why: &skipped)
+          let p = Updater.skipRolledBack(UpdatePlan.decide(m, myBuild: MasterVersion.mine, web: MasterVersion.web()), m, manual: manual, why: &skipped)
           if !skipped.isEmpty { why = skipped }
           let k = key(p)
           // Drive syncs the note and the files separately: offer it only once the files are there.
@@ -350,7 +350,7 @@ final class Updater {
       let summary = { () -> String in switch found { case .none: return "none" + (why.isEmpty ? "" : " (\(why))"); case .web(let w): return "web \(w.built)"; case .app(let a, _): return "app \(a.build)" } }()
       let foundNote = found == .none ? nil : manifest
       DispatchQueue.main.async { [self] in
-        if summary != lastCheck { psLog("PS update: check: \(summary)") }
+        if summary != lastCheck { masterLog("Master update: check: \(summary)") }
         lastCheck = summary; lastError = why
         // While Update now runs, a release that came out meanwhile becomes the newest (prepare refuses the older one).
         if let m = foundNote, let n = newest, UpdateLatest.newer(found, than: n.plan) { newest = (found, m) }
@@ -381,9 +381,9 @@ final class Updater {
     }
   }
 
-  /// A look PS starts by itself (the timer, a wake): none while "Check for updates every" is Off.
+  /// A look Master starts by itself (the timer, a wake): none while "Check for updates every" is Off.
   private func autoLook() {
-    if !UpdatePaths.test && LowPower.shared.asleep("updates") { LowPower.shared.onWake("updates") { [weak self] in self?.q.async { self?.autoLook() } }; return }   // PS 1.65 Low power mode: one look on wake
+    if !UpdatePaths.test && LowPower.shared.asleep("updates") { LowPower.shared.onWake("updates") { [weak self] in self?.q.async { self?.autoLook() } }; return }   // Master 1.65 Low power mode: one look on wake
     guard !cadence.isOff else { return }
     checkNow(manual: false)
   }
@@ -401,7 +401,7 @@ final class Updater {
     let was = cadence.every, now = cadence.setEvery(minutes)
     if !UpdatePaths.test { UserDefaults.standard.set(now, forKey: Updater.everyKey) }
     guard now != was else { return }
-    psLog(now == UpdateCadence.off ? "PS update: automatic looks off (Check now still looks)" : "PS update: looks every \(now) minutes now")
+    masterLog(now == UpdateCadence.off ? "Master update: automatic looks off (Check now still looks)" : "Master update: looks every \(now) minutes now")
     guard !UpdatePaths.test, let t = timer, !cadence.running else { return }
     if now == UpdateCadence.off { t.schedule(deadline: .distantFuture, leeway: .seconds(5)); return }
     // Back on from Off before any look: the launch wait; otherwise the new pace counts from the last look.
@@ -437,17 +437,17 @@ final class Updater {
       nudgeState.save(Updater.nudgeFile)
       offer(plan)
     case .wait(let why):
-      if why != lastWait { lastWait = why; psLog("PS update: pop-up waits (\(why))") }
+      if why != lastWait { lastWait = why; masterLog("Master update: pop-up waits (\(why))") }
     case .quiet: break
     }
   }
 
   /// main.swift: the Tab list came up. Its page shows the update card in the list itself (V1.40, the developer: "make sure
-  /// it comes up in the PS Tab overlay"), so the floating pop-up goes instead of sitting over it.
+  /// it comes up in the Master Tab overlay"), so the floating pop-up goes instead of sitting over it.
   func listShown() {
     guard usePage, cardMode == "offer", ui?.window.isVisible == true || hiddenForProtected else { return }
     ui?.close(); hiddenForProtected = false
-    psLog("PS update: pop-up gave way to the Tab list's update card")
+    masterLog("Master update: pop-up gave way to the Tab list's update card")
   }
 
   /// Do Not Disturb or the app in front changed (main.swift): the card steps aside for 1Password or Signal and
@@ -468,7 +468,7 @@ final class Updater {
   /// From the Tab list page (main.swift): this build has the setup menu, generation `gen` (web src/setuphook.ts).
   func setupCan(_ gen: Int) {
     let g = max(0, min(gen, 999))
-    if g != setupGen { psLog("PS update: the Tab list page has a setup menu (generation \(g))") }
+    if g != setupGen { masterLog("Master update: the Tab list page has a setup menu (generation \(g))") }
     setupGen = g
     offerSetup()
   }
@@ -485,12 +485,12 @@ final class Updater {
       setupState.save(Updater.setupFile)
       hideWork?.cancel()
       let u = card()
-      u.call("setup", ["title": "Updated to \(PSVersion.name)", "sub": "A quick tour, then switch on what you like."])
+      u.call("setup", ["title": "Updated to \(MasterVersion.name)", "sub": "A quick tour, then switch on what you like."])
       cardMode = "setup"
       u.present()
-      psLog("PS update: setup offered (generation \(setupGen))")
+      masterLog("Master update: setup offered (generation \(setupGen))")
     case .wait(let why):
-      if why != lastWait { lastWait = why; psLog("PS update: setup offer waits (\(why))") }
+      if why != lastWait { lastWait = why; masterLog("Master update: setup offer waits (\(why))") }
     case .quiet: break
     }
   }
@@ -514,10 +514,10 @@ final class Updater {
     // V1.40: "Update available", the version and its approved notes (the signed note's, the same for everyone).
     u.call("offer", ["title": manifest?.name.map { "Update available · \($0)" } ?? "Update available", "sub": sub, "notes": manifest?.notes ?? [],
                      // V1.52: one block per version newer than this Mac's, newest first ("V1.51 · Healing" and its lines).
-                     "groups": (manifest?.catchUp(installed: PSVersion.name.components(separatedBy: " · ")[0]) ?? []).map { ["title": $0.title, "notes": $0.notes] as [String: Any] }] as [String: Any])
+                     "groups": (manifest?.catchUp(installed: MasterVersion.name.components(separatedBy: " · ")[0]) ?? []).map { ["title": $0.title, "notes": $0.notes] as [String: Any] }] as [String: Any])
     cardMode = "offer"
     if Protected.front { hiddenForProtected = true } else { u.present() }   // Check for Updates over them: it waits
-    psLog("PS update: card shown (\(key(p))\(manual ? ", asked" : ""))")
+    masterLog("Master update: card shown (\(key(p))\(manual ? ", asked" : ""))")
   }
 
   private func clicked(_ id: String) {
@@ -527,15 +527,15 @@ final class Updater {
       if !busy, plan != .none { nudgeState.updateNow(key: key(plan)); nudgeState.save(Updater.nudgeFile); install(plan) }
     case "later":
       // No nagging: a day of quiet, then once more; Later again and only the gear's dot is left for this update
-      // (UpdateNudge.swift). A newer one and PS > Check for Updates still show.
+      // (UpdateNudge.swift). A newer one and Master > Check for Updates still show.
       if nudgeState.key != key(plan) { nudgeState = UpdateNudge(); nudgeState.didShow(key: key(plan)) }   // the Check for Updates card
       nudgeState.later(now: Date())
       nudgeState.save(Updater.nudgeFile)
-      psLog("PS update: Later (\(key(plan)))")
+      masterLog("Master update: Later (\(key(plan)))")
       hide(after: 0)
     case "setup":   // "See what's new and set it up": the Tab list opens with the setup menu (web src/setuphook.ts)
       hide(after: 0)
-      psLog("PS update: setup menu asked for\(app == nil ? " (no app yet)" : "")")
+      masterLog("Master update: setup menu asked for\(app == nil ? " (no app yet)" : "")")
       app?.openList(then: "window.__psOpenSetup && window.__psOpenSetup('update')")
     case "notnow": hide(after: 0)
     case "ok": hide(after: 0)
@@ -589,7 +589,7 @@ final class Updater {
   /// While an install runs (the developer clicked), App Nap must not slow the copy or the card's animation.
   private var activity: NSObjectProtocol?
   private func working(_ on: Bool) {
-    if on, activity == nil { activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "PS is installing an update") }
+    if on, activity == nil { activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "Master is installing an update") }
     else if !on, let a = activity { ProcessInfo.processInfo.endActivity(a); activity = nil }
   }
 
@@ -615,12 +615,12 @@ final class Updater {
   /// Mac (a build that did not start here is still skipped). Updater queue only.
   private func freshLook() throws -> (UpdateManifest, URL, UpdatePlan) {
     var source = UpdatePaths.drive()
-    if source == nil { source = try UpdateChannel.sync(myBuild: PSVersion.mine, web: PSVersion.web(), fresh: true) }
+    if source == nil { source = try UpdateChannel.sync(myBuild: MasterVersion.mine, web: MasterVersion.web(), fresh: true) }
     guard let dir = source else { throw UpdateError("no update channel") }
     let m = try UpdateManifest.open(try Data(contentsOf: dir.appendingPathComponent("ps-update.json")), publicKeys: UpdatePaths.publicKeys)
-    guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another Vogel build") }
+    guard UpdateRoute.current.takes(m.channel) else { throw UpdateError("the update note is for another Master build") }
     var skipped = ""
-    let p = Updater.skipRolledBack(UpdatePlan.decide(m, myBuild: PSVersion.mine, web: PSVersion.web()), m, manual: true, why: &skipped)
+    let p = Updater.skipRolledBack(UpdatePlan.decide(m, myBuild: MasterVersion.mine, web: MasterVersion.web()), m, manual: true, why: &skipped)
     if let f = UpdateChannel.files(p).first(where: { UpdateChannel.size(of: dir.appendingPathComponent($0.0)) != $0.1 }) { throw UpdateError("\(f.0) is not here yet") }
     return (m, dir, p)
   }
@@ -644,16 +644,16 @@ final class Updater {
         busy = false; working(false)
         let p = UpdateLatest.choose(card: card, fresh: fresh?.2)
         if let f = fresh { manifest = f.0; driveDir = f.1 }
-        else { psLog("PS update: could not read the newest note at the click (\(why)), installing the checked \(cardKey)") }
+        else { masterLog("Master update: could not read the newest note at the click (\(why)), installing the checked \(cardKey)") }
         if p == .none {
           plan = .none; newest = nil
-          psLog("PS update: the click found nothing newer than this Mac has")
+          masterLog("Master update: the click found nothing newer than this Mac has")
           pageSet("none")
           if viaPanel || !usePage { showDone("\(AppName.current) is up to date", "You have the newest version.") }
           return
         }
-        if key(p) != cardKey { psLog("PS update: the click found a newer release (\(cardKey) to \(key(p))), installing that") }
-        else if fresh != nil { psLog("PS update: the click confirmed \(cardKey) is the newest") }
+        if key(p) != cardKey { masterLog("Master update: the click found a newer release (\(cardKey) to \(key(p))), installing that") }
+        else if fresh != nil { masterLog("Master update: the click confirmed \(cardKey) is the newest") }
         plan = p
         newest = manifest.map { (p, $0) }
         if refusedHere.contains(key(p)) { failed("the newest release did not pass its checks on this Mac before"); return }
@@ -675,12 +675,12 @@ final class Updater {
       DispatchQueue.main.async { [self] in
         busy = false
         guard let f = fresh else {
-          psLog("PS update: could not read the newest note at Relaunch (\(why)), installing the staged \(st.key)")
+          masterLog("Master update: could not read the newest note at Relaunch (\(why)), installing the staged \(st.key)")
           newest = manifest.map { (st.plan, $0) }
           finish(); return
         }
         if UpdateLatest.newer(f.2, than: st.plan) {
-          psLog("PS update: a newer release came out while \(st.key) waited (\(key(f.2))), installing that")
+          masterLog("Master update: a newer release came out while \(st.key) waited (\(key(f.2))), installing that")
           dropStaged()
           manifest = f.0; driveDir = f.1; plan = f.2; newest = (f.2, f.0)
           prepare(f.2, auto: true)
@@ -723,7 +723,7 @@ final class Updater {
     poll!.tolerance = 0.01
     RunLoop.main.add(poll!, forMode: .common)
     progress(dl, nil, phase: "read", frac: 0, detail: "0 of \(mb(total)) MB", step: "downloading")
-    psLog("PS update: \(auto ? "install" : "prepare") started (\(key(p)))")
+    masterLog("Master update: \(auto ? "install" : "prepare") started (\(key(p)))")
     let stage = stageRoot(), work = UpdatePaths.work, k = key(p)
     // Each step stays on screen long enough to be read (the files are local, so it can be very quick).
     let slow = !auto
@@ -755,7 +755,7 @@ final class Updater {
         let webDir = stage.appendingPathComponent("web", isDirectory: true)
         try UpdateFiles.unzip(webZip, into: webDir)
         let webRoot = (try? fm.contentsOfDirectory(atPath: webDir.path))?.contains("index.html") == true ? webDir : webDir.appendingPathComponent("dist-ps", isDirectory: true)
-        guard let v = PSVersion.web(at: webRoot), v.src == web.src, v.built == web.built else { throw UpdateError("the web files are not the version the note names") }
+        guard let v = MasterVersion.web(at: webRoot), v.src == web.src, v.built == web.built else { throw UpdateError("the web files are not the version the note names") }
         var newApp: URL?
         if let a = appInfo, let appZip {
           let appDir = stage.appendingPathComponent("app", isDirectory: true)
@@ -767,8 +767,8 @@ final class Updater {
         // V1.51: never older than the newest release (a release may have come out while this downloaded).
         if let n = newest {
           if let why = UpdateLatest.staleProblem(installing: p, newest: n.plan) { throw UpdateError(why) }
-          if let why = UpdateLatest.packageProblem(appBuild: newApp.flatMap { PSVersion.build(of: $0) }, appVersion: newApp.flatMap { PSVersion.short(of: $0)?.0 },
-                                                   webVersion: PSVersion.webName(at: webRoot)?.0, newest: n.manifest, plan: p) { throw UpdateError(why) }
+          if let why = UpdateLatest.packageProblem(appBuild: newApp.flatMap { MasterVersion.build(of: $0) }, appVersion: newApp.flatMap { MasterVersion.short(of: $0)?.0 },
+                                                   webVersion: MasterVersion.webName(at: webRoot)?.0, newest: n.manifest, plan: p) { throw UpdateError(why) }
         }
         // Let the check be seen (it is very quick), then install.
         Updater.atLeast(slow ? 1.2 : 0.9, since: t1)
@@ -787,7 +787,7 @@ final class Updater {
         DispatchQueue.main.async {
           self.staged = Staged(plan: p, key: k, webDir: webDir, webRoot: webRoot, app: newApp)
           self.busy = false; self.working(false)
-          psLog("PS update: \(k) ready, waiting for Relaunch to finish")
+          masterLog("Master update: \(k) ready, waiting for Relaunch to finish")
           self.pageSet("ready")
         }
       } catch {
@@ -801,7 +801,7 @@ final class Updater {
   private func stoppedOrRetry(_ why: String, plan p: UpdatePlan, auto: Bool, retried: Bool) {
     if UpdateLatest.isStale(why), !retried {
       stopPoll(); busy = false; working(false)
-      psLog("PS update: refused: \(why); fetching the newest")
+      masterLog("Master update: refused: \(why); fetching the newest")
       plan = p   // installLatest reads the note again and moves on from here
       installLatest(auto: auto, retried: true)
       return
@@ -815,7 +815,7 @@ final class Updater {
 
   /// Every check an app must pass before it may go in (prepare, and again in finish).
   static func checkApp(_ app: URL, build: Int) throws {
-    guard PSVersion.build(of: app) == build else { throw UpdateError("the app is not the build the note names") }
+    guard MasterVersion.build(of: app) == build else { throw UpdateError("the app is not the build the note names") }
     if let why = UpdateFiles.signatureProblem(app) { throw UpdateError("the new app failed the code signature check: \(why)") }
     guard UpdateFiles.quarantined(app) == 0 else { throw UpdateError("the new app still carries the quarantine flag") }
   }
@@ -848,7 +848,7 @@ final class Updater {
     }
     let stage = stageRoot()
     runAppInstall(newApp: newApp, webFrom: st.webRoot, target: target, stage: stage, to: { a.build }, check: { [self] in
-      guard let v = PSVersion.web(at: st.webRoot), v.src == w.src, v.built == w.built else { throw UpdateError("the web files changed while they waited") }
+      guard let v = MasterVersion.web(at: st.webRoot), v.src == w.src, v.built == w.built else { throw UpdateError("the web files changed while they waited") }
       if let n = newest, let why = UpdateLatest.staleProblem(installing: st.plan, newest: n.plan) { throw UpdateError(why) }
       try Updater.checkApp(newApp, build: a.build)
     }, afterWeb: {})
@@ -857,7 +857,7 @@ final class Updater {
   /// The update waits: a page could not prove its changes are saved. Everything was put back; it stays staged and ready.
   private func deferred(_ st: Staged) {
     busy = false; working(false); lastInstallEnd = Date()
-    psLog("PS update: \(st.key) waits, a page could not prove its changes are saved (Relaunch to finish tries again)")
+    masterLog("Master update: \(st.key) waits, a page could not prove its changes are saved (Relaunch to finish tries again)")
     pageSet("ready")
     if viaPanel || !usePage { hide(after: 0) }
     Toast.shared.show(title: SaveFirstWords.couldNotSave)
@@ -868,21 +868,21 @@ final class Updater {
     q.async { [self] in
       do {
         guard case .web(let web) = st.plan else { throw UpdateError("nothing to install") }
-        guard let v = PSVersion.web(at: st.webRoot), v.src == web.src, v.built == web.built else { throw UpdateError("the web files changed while they waited") }
+        guard let v = MasterVersion.web(at: st.webRoot), v.src == web.src, v.built == web.built else { throw UpdateError("the web files changed while they waited") }
         if let n = newest, let why = UpdateLatest.staleProblem(installing: st.plan, newest: n.plan) { throw UpdateError(why) }
         try UpdateFiles.installWeb(from: st.webRoot, to: UpdatePaths.web)
         try? FileManager.default.removeItem(at: st.webDir)
         Thread.sleep(forTimeInterval: 0.5)
         DispatchQueue.main.async {
-          psLog("PS update: web files \(web.built) installed")
+          masterLog("Master update: web files \(web.built) installed")
           self.app?.checkLocalUpdate()          // reloads the pages as soon as that is safe
           self.busy = false; self.staged = nil; self.plan = .none; self.newest = nil; self.working(false); self.lastInstallEnd = Date()
           self.pageSet("done", ["kind": "web"], unseen: true)   // the Tab list's card says "Updated to" once
           if let app = self.app, !Cake.shared.afterWebUpdate(app: app), Cake.shared.kind == nil {
-            Island.shared.updateDone(version: Updater.parts(PSVersion.name).0)
+            Island.shared.updateDone(version: Updater.parts(MasterVersion.name).0)
           }
           self.updatedThisRun = true   // the reloaded page may bring a setup menu (setup:can)
-          if self.viaPanel || !self.usePage { self.showDone("\(AppName.current) updated", "Now on \(PSVersion.name). No restart needed.") }
+          if self.viaPanel || !self.usePage { self.showDone("\(AppName.current) updated", "Now on \(MasterVersion.name). No restart needed.") }
         }
       } catch {
         DispatchQueue.main.async { self.staged = nil; self.stoppedOrRetry("\(error)", plan: st.plan, auto: true, retried: retried) }
@@ -919,7 +919,7 @@ final class Updater {
   private func runAppInstall(newApp: URL, webFrom: URL, target: URL, stage: URL, to: @escaping () -> Int, check: @escaping () throws -> Void, afterWeb: @escaping () -> Void) {
     installing = true
     let chain = UpdateGuardChain(guardStep: { [weak self] name, done in
-      guard let app = self?.app else { psLog("PS update: no app to ask the pages (\(name)), the update waits"); return done(false) }
+      guard let app = self?.app else { masterLog("Master update: no app to ask the pages (\(name)), the update waits"); return done(false) }
       app.updateGuard(name, done)
     }, onWork: { [q] job in q.async(execute: job) }, onMain: { DispatchQueue.main.async(execute: $0) })
     chain.run([
@@ -938,20 +938,20 @@ final class Updater {
   /// The swap (updater queue): one atomic rename; the old build is kept under `previous` so undoing can put it back.
   private func swapStep(_ newApp: URL, target: URL, stage: URL, to: Int) throws {
     let fm = FileManager.default
-    let from = PSVersion.mine
-    let previous = stage.appendingPathComponent("previous/PS-\(from)", isDirectory: true)
-    let failed = stage.appendingPathComponent("failed/PS-\(to)", isDirectory: true)
+    let from = MasterVersion.mine
+    let previous = stage.appendingPathComponent("previous/Master-\(from)", isDirectory: true)
+    let failed = stage.appendingPathComponent("failed/Master-\(to)", isDirectory: true)
     try? fm.removeItem(at: stage.appendingPathComponent("previous"))     // only the newest previous build is kept
     try fm.createDirectory(at: previous.deletingLastPathComponent(), withIntermediateDirectories: true)
     try UpdateFiles.swap(newApp, target)                // newApp's folder now holds the old build
     undo.swapped = (newApp, previous, target)
     try fm.moveItem(at: newApp, to: previous)
     helperStep = HelperStep(from: from, to: to, target: target, previous: previous, failed: failed)
-    psLog("PS update: app swapped (\(from) to \(to)), the restart asks the pages once more before the helper starts")
+    masterLog("Master update: app swapped (\(from) to \(to)), the restart asks the pages once more before the helper starts")
   }
 
   /// After the swap (main thread): the restart. The quit request it makes is granted .update: it must still prove a
-  /// fresh round bound to this install, and only then is the helper started (launchHelper) and PS torn down.
+  /// fresh round bound to this install, and only then is the helper started (launchHelper) and Master torn down.
   private func restart() {
     progress("Restarting \(AppName.current)", "Back in a moment", phase: "busy", frac: 1, detail: "", step: "relaunching")
     if UpdatePaths.test && testHold { launchHelper { _ in }; return }   // the test copy waits for the helper instead
@@ -973,7 +973,7 @@ final class Updater {
         // The helper is the OLD build's binary, which can still read nothing new: it only passes on what we hand it.
         let h = Process()
         h.executableURL = hs.previous.appendingPathComponent("Contents/MacOS/PS")
-        // The helper waits for this PS to quit first (a test copy that stays to check the result: 0).
+        // The helper waits for this Master to quit first (a test copy that stays to check the result: 0).
         h.arguments = ["--ps-update-helper", UpdatePaths.journal.path, UpdatePaths.test && testHold ? "0" : String(getpid())]
         let pipe = Pipe()
         h.standardInput = pipe
@@ -990,10 +990,10 @@ final class Updater {
         if let why = UpdateHandoffCheck.problem(helperRunning: h.isRunning, journalBack: FileManager.default.contents(atPath: UpdatePaths.journal.path), written: written) {
           throw UpdateError(why)
         }
-        psLog("PS update: helper \(h.processIdentifier) takes over (\(hs.from) to \(hs.to))")
+        masterLog("Master update: helper \(h.processIdentifier) takes over (\(hs.from) to \(hs.to))")
         DispatchQueue.main.async { done(true) }   // the quit decides; the local caller hears "ok" only from handoffCommitted
       } catch {
-        psLog("PS update: the helper could not start: \(error)")
+        masterLog("Master update: the helper could not start: \(error)")
         DispatchQueue.main.async { done(false) }
       }
     }
@@ -1023,7 +1023,7 @@ final class Updater {
         let r = onRefused, e = onError
         onRefused = nil; onError = nil; onHandoff = nil
         // Closeout: a partial put back is never "Nothing was changed": the shipping refusal line alone (details in the log).
-        if let problem { psLog("PS update: refused, NOT all put back: \(problem)"); e?(SaveFirstWords.couldNotSave, true) } else { r?() }
+        if let problem { masterLog("Master update: refused, NOT all put back: \(problem)"); e?(SaveFirstWords.couldNotSave, true) } else { r?() }
       }
     }
   }
@@ -1037,7 +1037,7 @@ final class Updater {
         app?.endUpdateGuard()
         let e = onError
         onRefused = nil; onError = nil; onHandoff = nil
-        if let problem { psLog("PS update: \(why); NOT all put back: \(problem)") }
+        if let problem { masterLog("Master update: \(why); NOT all put back: \(problem)") }
         e?(why, problem != nil)   // the step's own error text; partial: without "Nothing was changed."
       }
     }
@@ -1074,7 +1074,7 @@ final class Updater {
         guard let b = u.webBackup else { return }
         try UpdateWebUndo.restore(backup: b, dest: UpdatePaths.web)
       }))
-    psLog("PS update: put back after a refusal or error (\(plan.count) steps)\(problems.isEmpty ? "" : ", NOT all back: " + problems.joined(separator: "; "))")
+    masterLog("Master update: put back after a refusal or error (\(plan.count) steps)\(problems.isEmpty ? "" : ", NOT all back: " + problems.joined(separator: "; "))")
     return problems.isEmpty ? nil : problems.joined(separator: "; ")
   }
 
@@ -1099,7 +1099,7 @@ final class Updater {
     busy = false; lastInstallEnd = Date(); newest = nil
     working(false)
     lastError = why
-    psLog("PS update: stopped\(partial ? " (not all put back)" : ""): \(why)")
+    masterLog("Master update: stopped\(partial ? " (not all put back)" : ""): \(why)")
     if UpdateStopWords.pageMayShowError(partial: partial) {
       let said = "\(why.prefix(1).uppercased())\(why.dropFirst())"
       pageSet("error", ["error": said], unseen: !(app?.shown ?? false))
@@ -1138,7 +1138,7 @@ final class Updater {
       answer(false, "a page could not prove its changes are saved")
       guard let self else { return }
       self.busy = false; self.working(false)
-      psLog("PS update: this Mac's build waits, a page could not prove its changes are saved")
+      masterLog("Master update: this Mac's build waits, a page could not prove its changes are saved")
       self.pageSet("idle")
       if self.viaPanel { self.hide(after: 0) }
       Toast.shared.show(title: SaveFirstWords.couldNotSave)
@@ -1147,7 +1147,7 @@ final class Updater {
     // Round 3: "ok" only after the final handoff (the restart's round passed, the helper started, the journal checked).
     onHandoff = { answer(true, "build \(build) handed over") }
     runAppInstall(newApp: copy, webFrom: web, target: target, stage: stage, to: { build }, check: {
-      guard let b = PSVersion.build(of: src), b > PSVersion.mine else { throw UpdateError("that build is not newer than this one") }
+      guard let b = MasterVersion.build(of: src), b > MasterVersion.mine else { throw UpdateError("that build is not newer than this one") }
       if let why = UpdateFiles.signatureProblem(src) { throw UpdateError("the new build failed the code signature check: \(why)") }
       try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
       try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)

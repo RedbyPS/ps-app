@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/panellook.test.ts
-// PS 1.80 panel colours, panel videos, crop and trim, and "Apply the same to my phone" (src/core/panellook.ts).
+// Master 1.80 panel colours, panel videos, crop and trim, and "Apply the same to my phone" (src/core/panellook.ts).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const P = await import("../src/core/panellook.ts");
@@ -121,8 +121,8 @@ ok("the patch cleaner: null resets, junk is dropped, a phone clip keeps no crop"
   assert.deepEqual(P.cleanPanelPatch({ tmBgClipPhone: { "video:a1": { s: 0, e: 2, crop: { x: 0.1 } } } }), { tmBgClipPhone: { "video:a1": { s: 0, e: 2 } } });
 });
 
-ok("wired in: ps.ts cleanLooks, the model, Settings, the Tab list; no dashes", () => {
-  assert.match(src("ps.ts"), /Object\.assign\(o, cleanPanelPatch\(p\)\)/);
+ok("wired in: master.ts cleanLooks, the model, Settings, the Tab list; no dashes", () => {
+  assert.match(src("master.ts"), /Object\.assign\(o, cleanPanelPatch\(p\)\)/);
   for (const k of ["tmPanelLook", "tmPanelLookPhone", "tmBgClip", "tmBgClipPhone"]) assert.match(src("core/model.ts"), new RegExp(`${k}\\?:`));
   assert.match(src("views/TaskMap.tsx"), /<PanelLooksLayer /);
   assert.match(src("views/SettingsGroups.tsx"), /"panel-colours":/);

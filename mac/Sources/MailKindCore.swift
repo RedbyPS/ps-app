@@ -1,4 +1,4 @@
-// PS 1.89: did a person write this email, or a machine? The rules only: no model, no Keychain, no network, no window, no
+// Master 1.89: did a person write this email, or a machine? The rules only: no model, no Keychain, no network, no window, no
 // clock. tests/mailkind-test.sh runs every path with stubbed models. MailKind.swift is the part that touches the real
 // world (Apple's on device model, the person's connected Claude or Codex, the bridge to the page).
 //
@@ -75,7 +75,7 @@ enum MailKindEngine {
   static let maxWaiting = 60
 }
 
-// MARK: - the cloud check, locked down (PS 1.89 review H1)
+// MARK: - the cloud check, locked down (Master 1.89 review H1)
 //
 // What a cloud model gets for one email: a single message with the instructions and the three allowed fields (the sender,
 // the subject up to 200 characters, the opening up to 600; MailKindPrompt.cloudPrompt). No tool of any kind, no MCP server,
@@ -111,7 +111,7 @@ enum MailKindCloud {
   ///  --no-session-persistence: nothing saved, it cannot be resumed;
   ///  --disable-slash-commands: no skills or commands;
   ///  --no-chrome: Claude in Chrome off.
-  /// Not --bare, though it is the most minimal: it refuses the person's login (it takes only an API key), and with a key PS
+  /// Not --bare, though it is the most minimal: it refuses the person's login (it takes only an API key), and with a key Master
   /// calls the API itself, which is tighter still. An older `claude` that does not know a flag stops with an error: the check
   /// then falls to Apple Intelligence and the rules, never to a looser command. The email goes in on stdin, never on the
   /// command line (where other programs could read it).
@@ -274,7 +274,7 @@ enum MailKindRunner {
     func step(_ i: Int) {
       guard i < steps.count else { done(item.rules, .rules); return }
       let s = steps[i]
-      AssistRunner.attempt(s.provider, AssistRequest(id: item.id, text: "", settings: []), prompt: s.prompt, timeout: s.timeout, cancel: cancel,
+      AssistRunner.attempt(s.provider, AssistRequest(id: item.id), prompt: s.prompt, timeout: s.timeout, cancel: cancel,
                            decode: { MailKindPrompt.parse($0) }) { res in
         switch res {
         case .success(let kind): done(kind, s.by)

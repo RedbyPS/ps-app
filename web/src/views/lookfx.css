@@ -1,4 +1,4 @@
-/* PS 1.87 the island's and the Routines widget's effects and colour picker (views/LookFx.tsx). The layer fills its
+/* Master 1.87 the island's and the Routines widget's effects and colour picker (views/LookFx.tsx). The layer fills its
    parent, which clips it to its own shape (overflow hidden and its border radius): nothing ever draws outside it. */
 .lfx { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: inherit; contain: strict; }
 .lfx .tm-rain { z-index: 0; }

@@ -1,12 +1,12 @@
 import Foundation
 
-// When the mouse taps cannot be made, or macOS keeps pausing them (PS 1.90, in process). Pure, unit tested in
+// When the mouse taps cannot be made, or macOS keeps pausing them (Master 1.90, in process). Pure, unit tested in
 // tests/middleclick-inproc-test.sh. Vendored from the engine's Recovery.swift (~/Projects/middle-click at 167969a)
-// with one rule changed on purpose: the helper started a fresh copy of ITSELF after 30 s of failing; inside PS that
-// would mean relaunching PS, which a mouse tap problem must never do. So instead:
+// with one rule changed on purpose: the helper started a fresh copy of ITSELF after 30 s of failing; inside Master that
+// would mean relaunching Master, which a mouse tap problem must never do. So instead:
 // - One log line when the failing starts, then one every 5 minutes while it goes on. Never one per try.
-// - Tries back off: 2 s, 4 s, 8 s ... at most 60 s apart. After 30 s of failing in a row (screen unlocked) PS Settings
-//   says "error". After 40 failed tries in a row PS stops trying by itself (gave up) until something changes: the
+// - Tries back off: 2 s, 4 s, 8 s ... at most 60 s apart. After 30 s of failing in a row (screen unlocked) Master Settings
+//   says "error". After 40 failed tries in a row Master stops trying by itself (gave up) until something changes: the
 //   switch, the permission coming back, the Mac waking or the screen unlocking (reset()).
 // - While the screen is locked or this login is not the one on screen, taps may not be made at all: those tries do
 //   not count, and the 30 s start again once it is back.
@@ -71,7 +71,7 @@ struct MiddleClickTapRecovery {
     return min(MiddleClickTapRecovery.firstRetry * pow(2, Double(n - 1)), MiddleClickTapRecovery.retryMax)
   }
 
-  /// PS Settings says "error": failing for 30 s in a row, given up, or stood down.
+  /// Master Settings says "error": failing for 30 s in a row, given up, or stood down.
   func error(at now: Double) -> Bool {
     if gaveUp || stoodDown { return true }
     guard let s = failingSince else { return false }
@@ -112,7 +112,7 @@ struct MiddleClickTapRecovery {
 /// V1.65 (SecureInputPause) only waited while IsSecureEventInputEnabled() said yes. On macOS 27 it
 /// almost never does for another app's secure input (1 time in about 400 pauses on 18 and 19 Nov), so
 /// the helper went on making new taps every 5 s, each one paused at once (deaf) for as long as it
-/// lasted: 12 minutes after PS 1.67 started on 19 Nov at 01:01.
+/// lasted: 12 minutes after Master 1.67 started on 19 Nov at 01:01.
 ///
 /// Now it does not need to see secure input at all:
 /// - A pause only switches the taps back on. They are made again once, after 10 s with no pause.

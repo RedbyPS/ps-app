@@ -1,10 +1,10 @@
-// The "Install PS" screen (the developer, 27 Oct 2026): opening PS straight from PS.dmg on a Mac shows this
-// instead of PS itself. It copies PS to Applications (one atomic step, signature checked), unpacks
-// The developer's backgrounds (the silent copies PS makes, shipped next to the app in the DMG so the second
+// The "Install Master" screen (the developer, 27 Oct 2026): opening Master straight from PS.dmg on a Mac shows this
+// instead of Master itself. It copies Master to Applications (one atomic step, signature checked), unpacks
+// The developer's backgrounds (the silent copies Master makes, shipped next to the app in the DMG so the second
 // Mac never has to make them again), installs the web files, walks through the permissions with
-// the names macOS 27 uses, then opens the installed PS and ejects the DMG.
-// PS opened from anywhere else outside Applications (Downloads, the desktop) shows the same screen as
-// "Move PS to Applications" (the developer, 31 Oct 2026): PS updates itself only from /Applications. Once the
+// the names macOS 27 uses, then opens the installed Master and ejects the DMG.
+// Master opened from anywhere else outside Applications (Downloads, the desktop) shows the same screen as
+// "Move Master to Applications" (the developer, 31 Oct 2026): Master updates itself only from /Applications. Once the
 // copy there is open, the one it was opened from goes to the Trash.
 // Nothing here goes online. Test copies install into folders they are given, never /Applications.
 import AppKit
@@ -13,20 +13,20 @@ import ApplicationServices
 final class Installer {
   static let shared = Installer()
   private(set) var ui: UpdateUI?
-  private let q = DispatchQueue(label: "PS installer", qos: .userInitiated)
+  private let q = DispatchQueue(label: "Master installer", qos: .userInitiated)
   private var permTimer: Timer?
   private(set) var log: [String] = []
   /// Test copies: the permission answers come from here instead of macOS.
   var fakePerms: [String: Bool]?
 
-  // System Settings pane names on this macOS (Privacy & Security), and how to open each one. PS 1.90 follow-up: the
+  // System Settings pane names on this macOS (Privacy & Security), and how to open each one. Master 1.90 follow-up: the
   // same rule as the Tab card (TabBlockedCore), so older macOS shows Accessibility and Screen Recording as Settings does.
   static var axPane: String { TabBlockedCore.paneName(ProcessInfo.processInfo.operatingSystemVersion) }
   static var audioPane: String { TabBlockedCore.audioPaneName(macOSMajor: ProcessInfo.processInfo.operatingSystemVersion.majorVersion) }
   static let axURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
   static let audioURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture"
 
-  /// PS was opened from the DMG (or from Gatekeeper's temporary copy of it): install instead of run.
+  /// Master was opened from the DMG (or from Gatekeeper's temporary copy of it): install instead of run.
   /// Opened from any other place outside Applications: offer to move it there.
   static func shouldRun() -> Bool {
     let env = ProcessInfo.processInfo.environment
@@ -42,11 +42,11 @@ final class Installer {
     return readOnly || path.hasPrefix("/Volumes/")
   }
   /// A copy that may be moved: never a build (ps-mac/build/PS.app, the M1's job builds) and never
-  /// PS's own update work (rolled back builds, the stage next to Applications).
+  /// Master's own update work (rolled back builds, the stage next to Applications).
   static func movable(_ path: String) -> Bool {
     !((path as NSString).deletingLastPathComponent.hasSuffix("/build") || path.contains("/Library/Application Support/PS/") || path.contains("/.PS-update/"))
   }
-  /// The copy PS was opened from, where it really sits (not Gatekeeper's temporary copy).
+  /// The copy Master was opened from, where it really sits (not Gatekeeper's temporary copy).
   static func originalApp() -> URL { originalFolder().appendingPathComponent(Bundle.main.bundleURL.lastPathComponent, isDirectory: true) }
   /// Moving rather than installing from a disk image: the original is not on a disk image.
   static let moving: Bool = {
@@ -76,7 +76,7 @@ final class Installer {
   static func payload() -> URL? {
     let near = originalFolder().appendingPathComponent(".ps-payload", isDirectory: true)
     if FileManager.default.fileExists(atPath: near.path) { return near }
-    // Last resort: any mounted volume called PS with the payload on it.
+    // Last resort: any mounted volume called Master with the payload on it.
     for v in (try? FileManager.default.contentsOfDirectory(atPath: "/Volumes")) ?? [] {
       let p = URL(fileURLWithPath: "/Volumes").appendingPathComponent(v).appendingPathComponent(".ps-payload", isDirectory: true)
       if FileManager.default.fileExists(atPath: p.path) { return p }
@@ -91,16 +91,16 @@ final class Installer {
     u.onClick = { [weak self] id in self?.clicked(id) }
     ui = u
     if Installer.moving { u.call("moving") }
-    // Local first (V1.44): a Mac that never used PS is asked where the list lives (the same settings domain as the
+    // Local first (V1.44): a Mac that never used Master is asked where the list lives (the same settings domain as the
     // installed copy, so its answer is there when it opens). A Mac with a project, a sign in or an answer is not.
     u.call("askStore", ProjectStore.choiceOpen)
     prefillName()
     u.present()
-    // Closing the install window quits (nothing else of PS runs from the DMG).
+    // Closing the install window quits (nothing else of Master runs from the DMG).
     if !UpdatePaths.test {
       NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: u.window, queue: .main) { _ in NSApp.terminate(nil) }
     }
-    psLog("PS install: screen shown (\(Installer.moving ? "move" : "disk image")), PS opened from \(Bundle.main.bundlePath)")
+    masterLog("Master install: screen shown (\(Installer.moving ? "move" : "disk image")), Master opened from \(Bundle.main.bundlePath)")
   }
 
   func clicked(_ id: String) {
@@ -111,7 +111,7 @@ final class Installer {
     case "finish": finish()
     case "open:ax":
       if fakePerms == nil {
-        // macOS adds PS to the list with its own prompt, and the pane opens on it.
+        // macOS adds Master to the list with its own prompt, and the pane opens on it.
         _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         NSWorkspace.shared.open(URL(string: Installer.axURL)!)
       }
@@ -126,15 +126,13 @@ final class Installer {
   }
 
   // MARK: the name (V1.36, the developer 6 Nov 2026: "when installing give the option to rename the app")
-  // The welcome page has a name field. It starts with the name PS already has on this Mac ("PS app" unless the
-  // person picked another), else "PS app". The copy goes in as "<name>.app" (a PS.app already there stays PS.app
-  // when the name is left as "PS app"); a PS already there under another name is
-  // replaced and moved out of Applications into PS's own update folder (never deleted), so there is one PS.
-  // 1.91 (Vogel): the field starts with "Vogel" (also over PS.app, "PS app.app" and "To Do List - by Cincee.app",
-  // which read as Vogel). Left as Vogel over one of those, the copy goes into that same folder; a fresh install
-  // lands as "Vogel.app"; a name the person typed is kept as typed.
+  // The welcome page has a name field. It starts with the name the app already has on this Mac ("Master" unless the
+  // person picked another). The copy goes in as "<name>.app"; the app already there under another name is replaced and
+  // moved out of Applications into its own update folder (never deleted), so there is one. A folder with one of the names
+  // earlier versions made (AppName.legacyDefaults) reads as Master: left as Master, the copy goes into that same folder,
+  // so the path does not change. A fresh install lands as "Master.app"; a name the person typed is kept as typed.
 
-  /// The PS already in Applications (any name), found when the screen opens (off the main thread).
+  /// The Master already in Applications (any name), found when the screen opens (off the main thread).
   private var existing: URL?
   private var running = false
   private(set) var installedAt: URL?
@@ -157,7 +155,7 @@ final class Installer {
   }
 
   /// The Install (or Move) click: the typed name checked first (plain words on the welcome page when it cannot be
-  /// used), then the copy. A name taken by anything that is not PS is refused; nothing is ever replaced but PS.
+  /// used), then the copy. A name taken by anything that is not Master is refused; nothing is ever replaced but Master.
   private func run() {
     guard let apps = UpdatePaths.apps, !running else { return }
     let name = AppName.tidy((ui?.clicked["name"] as? String) ?? chosenName)
@@ -195,11 +193,11 @@ final class Installer {
     installedAt = target
     let orig = Installer.moving ? Installer.originalApp().standardizedFileURL.path : ""
     q.async { [self] in
-      // PS there under another name (looked for again now, the click may beat the first look): it is replaced.
+      // Master there under another name (looked for again now, the click may beat the first look): it is replaced.
       let before = AppName.allInstalled(in: apps).filter { !AppName.sameItem($0.path, target.path) && $0.standardizedFileURL.path != orig }
-      psLog("PS install: installing as \(target.lastPathComponent)\(before.isEmpty ? "" : " (replacing \(before.map(\.lastPathComponent).joined(separator: ", ")))")")
+      masterLog("Master install: installing as \(target.lastPathComponent)\(before.isEmpty ? "" : " (replacing \(before.map(\.lastPathComponent).joined(separator: ", ")))")")
       do {
-        // 1. Copy PS to Applications (a running PS from there is asked to quit first).
+        // 1. Copy Master to Applications (a running Master from there is asked to quit first).
         if !UpdatePaths.test {
           let paths = [target.path] + before.map { $0.standardizedFileURL.path }
           let running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.cincee.ps")
@@ -223,7 +221,7 @@ final class Installer {
           DispatchQueue.main.async { self.step("sCopy", "now", min(f, 0.99), "\(mb(Int64(f * Double(total)))) of \(mb(total)) MB") }
           Thread.sleep(forTimeInterval: 0.08)
         }
-        guard p.terminationStatus == 0 else { throw UpdateError("could not copy Vogel") }
+        guard p.terminationStatus == 0 else { throw UpdateError("could not copy Master") }
         try UpdateFiles.stripQuarantine(copy)
         if let why = UpdateFiles.signatureProblem(copy) { throw UpdateError("the copy failed the code signature check: \(why)") }
         let hadOne = FileManager.default.fileExists(atPath: target.path)
@@ -234,16 +232,16 @@ final class Installer {
           try? FileManager.default.createDirectory(at: prev, withIntermediateDirectories: true)
           try? FileManager.default.moveItem(at: copy, to: prev.appendingPathComponent("PS-installed-before"))
         }
-        // The PS that was there under another name leaves Applications (kept in the update folder, never deleted).
+        // The Master that was there under another name leaves Applications (kept in the update folder, never deleted).
         for (i, old) in before.enumerated() where AppName.ownBundle(old.path, apps: apps.path) {
           let prev = stage.deletingLastPathComponent().appendingPathComponent("previous", isDirectory: true)
           try? FileManager.default.createDirectory(at: prev, withIntermediateDirectories: true)
           let aside = prev.appendingPathComponent("PS-renamed-before-\(Int(Date().timeIntervalSince1970))-\(i)")
-          do { try FileManager.default.moveItem(at: old, to: aside); psLog("PS install: the PS that was there under another name was moved out of Applications") }
-          catch { psLog("PS install: could not move the other PS out of Applications: \(error.localizedDescription)") }
+          do { try FileManager.default.moveItem(at: old, to: aside); masterLog("Master install: the Master that was there under another name was moved out of Applications") }
+          catch { masterLog("Master install: could not move the other Master out of Applications: \(error.localizedDescription)") }
         }
         try? FileManager.default.removeItem(at: stage)
-        psLog("PS install: PS copied to \(target.path)")
+        masterLog("Master install: Master copied to \(target.path)")
         DispatchQueue.main.async { self.step("sCopy", "done", 1, "In Applications") ; self.step("sBg", "now", 0, "") }
         Thread.sleep(forTimeInterval: 0.35)
 
@@ -273,8 +271,8 @@ final class Installer {
           try? UpdateFiles.stripQuarantine(to)
         }
         let bundled = target.appendingPathComponent("Contents/Resources/web", isDirectory: true)
-        if let b = PSVersion.web(at: bundled), (PSVersion.web()?.built ?? "") < b.built { try UpdateFiles.installWeb(from: bundled, to: UpdatePaths.web) }
-        psLog("PS install: \(n) backgrounds unpacked")
+        if let b = MasterVersion.web(at: bundled), (MasterVersion.web()?.built ?? "") < b.built { try UpdateFiles.installWeb(from: bundled, to: UpdatePaths.web) }
+        masterLog("Master install: \(n) backgrounds unpacked")
         DispatchQueue.main.async {
           self.step("sBg", "done", 1, n == 0 ? "Ready" : "\(n) video\(n == 1 ? "" : "s") ready")
           self.step("sPerm", "now")
@@ -282,7 +280,7 @@ final class Installer {
         }
       } catch {
         DispatchQueue.main.async {
-          psLog("PS install: stopped: \(error)")
+          masterLog("Master install: stopped: \(error)")
           SetupIsland.shared.installerStopped()
           self.step("sCopy", "now", nil, "Stopped: \(error). Nothing was changed.")
         }
@@ -297,7 +295,7 @@ final class Installer {
 
   private func permissions() {
     ui?.call("page", "pPerms")
-    // 1.91: the name macOS lists the installed copy as (PS app.app keeps "PS app"), for the hint after the app's name.
+    // 1.91: the name macOS lists the installed copy as (Master app.app keeps "Master app"), for the hint after the app's name.
     ui?.call("listed", AppName.listName(of: installedAt ?? Bundle.main.bundleURL))
     SetupIsland.shared.installerPage("perms")
     refreshPerms()
@@ -322,7 +320,7 @@ final class Installer {
     if let s = ui?.clicked["store"] as? String, ["local", "sync"].contains(s), ProjectStore.choiceOpen {
       ProjectStore.setupStore = s
       log.append("store:\(s)")
-      psLog("PS install: list lives \(s == "local" ? "on this Mac" : "in their own Supabase")")
+      masterLog("Master install: list lives \(s == "local" ? "on this Mac" : "in their own Supabase")")
     }
     step("sPerm", "done"); step("sOpen", "now")
     ui?.call("page", "pDone")
@@ -330,7 +328,7 @@ final class Installer {
     guard let target = installedAt ?? UpdatePaths.target else { return }
     let volume = Installer.originalFolder().path
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-      psLog("PS install: opening \(target.path)")
+      masterLog("Master install: opening \(target.path)")
       if UpdatePaths.test {
         // A test copy starts the installed copy as a hidden child that only says it started.
         let p = Process(); p.executableURL = target.appendingPathComponent("Contents/MacOS/PS")
@@ -351,7 +349,7 @@ final class Installer {
     }
   }
 
-  /// Moving: the copy PS was opened from goes to the Trash (never deleted) once the one in
+  /// Moving: the copy Master was opened from goes to the Trash (never deleted) once the one in
   /// Applications is open. Never the installed copy, never a disk image. A test copy puts it in its
   /// own folder instead of the Trash.
   func trashOriginal(_ target: URL) {
@@ -367,18 +365,18 @@ final class Installer {
         try FileManager.default.trashItem(at: orig, resultingItemURL: nil)
       }
       log.append("trashed")
-      psLog("PS install: moved, the old copy went to the Trash")
-    } catch { psLog("PS install: could not put the old copy in the Trash: \(error.localizedDescription)") }
+      masterLog("Master install: moved, the old copy went to the Trash")
+    } catch { masterLog("Master install: could not put the old copy in the Trash: \(error.localizedDescription)") }
   }
 
-  /// The installed PS ejects the DMG it was installed from (it cannot while the DMG copy runs).
+  /// The installed Master ejects the DMG it was installed from (it cannot while the DMG copy runs).
   static func ejectIfAsked() {
     let a = CommandLine.arguments
     guard let i = a.firstIndex(of: "--ps-eject"), a.count > i + 1, a[i + 1].hasPrefix("/Volumes/") else { return }
     let vol = URL(fileURLWithPath: a[i + 1])
     DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) {
-      do { try NSWorkspace.shared.unmountAndEjectDevice(at: vol); psLog("PS install: ejected \(vol.path)") }
-      catch { psLog("PS install: could not eject \(vol.path): \(error.localizedDescription)") }
+      do { try NSWorkspace.shared.unmountAndEjectDevice(at: vol); masterLog("Master install: ejected \(vol.path)") }
+      catch { masterLog("Master install: could not eject \(vol.path): \(error.localizedDescription)") }
     }
   }
 

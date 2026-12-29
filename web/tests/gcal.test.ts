@@ -61,7 +61,7 @@ ok("no zone, or a strange one, leaves ctz out (Google uses the calendar's own)",
   assert.equal(q(gcalLink({ start: 0, tz: "x&authuser=evil" })).get("ctz"), null);
   assert.equal(q(gcalLink({ start: 0, tz: TB })).get("ctz"), TB);
 });
-ok("authuser only when PS knows the account", () => {
+ok("authuser only when Master knows the account", () => {
   assert.equal(q(gcalLink({ start: 0 })).get("authuser"), null);
   assert.equal(q(gcalLink({ start: 0, authuser: null })).get("authuser"), null);
   assert.equal(q(gcalLink({ start: 0, authuser: " " })).get("authuser"), null);

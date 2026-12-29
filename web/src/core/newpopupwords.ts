@@ -1,6 +1,6 @@
 // The words of the three "new in this version" pop-ups (V1.56). Every word a person reads in them is HERE and only
 // here, so the developer can approve and edit the exact text in one place. Plain, short, no em or en dashes.
-// {app} is the person's own name for the app ("PS app" unless they renamed it).
+// {app} is the person's own name for the app ("Master app" unless they renamed it).
 //
 // The one line risk note of the Auto approve pop-up is Settings' own line (APPROVE_LINE in core/autoapprove.ts), shown
 // word for word, so Settings and the pop-up can never disagree. The AI prompt the open source pop-up copies is

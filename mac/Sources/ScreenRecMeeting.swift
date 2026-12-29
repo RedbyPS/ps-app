@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Record Audio and Record Video beside Join (PS 1.90): the island's meeting row (Island.swift meetRow) and the opened meeting panel
+// Record Audio and Record Video beside Join (Master 1.90): the island's meeting row (Island.swift meetRow) and the opened meeting panel
 // (IslandTimers.swift meetBig). The rules and words are in ScreenRecMeetingCore.swift; this file reads the real values once per click
 // and reuses the recorder's own path: SRIslandBrain.beginMeetingStart, the existing count in, startAfterCountIn, SRController.start.
 //

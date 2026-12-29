@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/publicpage.test.ts
-// PS 1.89: the public pages' release.json is written again at every release (the website's What's new had stopped at
+// Master 1.89: the public pages' release.json is written again at every release (the website's What's new had stopped at
 // V1.67). Two parts: the website's own gate in scripts/ps-public.mjs (only words the developer approved himself reach the pages),
 // run on a copy in a throwaway folder with made up notes, and scripts/public-page.mjs (the checked G Squad downloads,
 // the one file deploy) with a made up release, a test key and no network. Nothing real is read, mounted or deployed.
@@ -17,7 +17,7 @@ const read = (f: string) => readFileSync(new URL("../" + f, import.meta.url), "u
 const code = (version: string, notes: string[]) => createHash("sha256").update(JSON.stringify({ version, notes, ru: [] })).digest("hex").slice(0, 12);
 
 // ---------- the website's gate (scripts/ps-public.mjs) ----------
-const dir = mkdtempSync(join(tmpdir(), "ps-publicpage-test-"));
+const dir = mkdtempSync(join(tmpdir(), "master-publicpage-test-"));
 try {
   mkdirSync(join(dir, "scripts")); mkdirSync(join(dir, "ps-layer")); mkdirSync(join(dir, "out"));
   copyFileSync(new URL("../scripts/ps-public.mjs", import.meta.url), join(dir, "scripts/ps-public.mjs"));
@@ -258,7 +258,7 @@ const fakeNetlify = (start: Record<string, string>) => {
   return net;
 };
 
-const tree = mkdtempSync(join(tmpdir(), "ps-publicpage-tree-"));
+const tree = mkdtempSync(join(tmpdir(), "master-publicpage-tree-"));
 try {
   const oldVersion = '{"src":"aaaa1111","built":"2026-02-03T04:00:00.000Z"}\n', oldRelease = '{"version":"1.67"}\n';
   mkdirSync(join(tree, "dist/client/ps"), { recursive: true });
@@ -394,7 +394,7 @@ await ok("release.sh writes the pages after the shared release is verified, neve
   assert.ok(sh.indexOf("step deploy netlify deploy") < pageStep);
   assert.match(sh, /PAGE_RC=0/); assert.match(sh, /if \[ "\$PAGE_RC" -ne 0 \]; then exit "\$PAGE_RC"; fi/);
   assert.match(sh, /Send them again: node scripts\/public-page\.mjs \$VER_NOW/);
-  // PS 1.90: the step runs only with PS_PUBLIC_PAGE=approved (default off), and nothing else calls the page script
+  // Master 1.90: the step runs only with PS_PUBLIC_PAGE=approved (default off), and nothing else calls the page script
   const gate = sh.indexOf('if [ "${PS_PUBLIC_PAGE:-}" = approved ]; then');
   assert.ok(gate > shared && gate < pageStep && sh.indexOf("fi", pageStep) > pageStep, "page step inside the approved gate");
   assert.equal(sh.split("node scripts/public-page.mjs \"$VER_NOW\"").length - 1, 1);
@@ -425,7 +425,7 @@ await ok("The developer's own approvals on record match the recorded words, and 
 await ok("no long dashes in the new files", () => {
   for (const f of ["scripts/public-page.mjs", "ps-layer/site-approvals.json", "tests/publicpage.test.ts"]) assert.ok(!/[\u2013\u2014]/.test(read(f)), f);
   // ps-public.mjs keeps its two older checks that spell the dashes out; the lines added for 1.89 do not
-  const added = read("scripts/ps-public.mjs").split("\n").filter((l) => /site|gsquad|PS 1\.89/i.test(l));
+  const added = read("scripts/ps-public.mjs").split("\n").filter((l) => /site|gsquad|Master 1\.89/i.test(l));
   assert.ok(added.length > 20 && !added.some((l) => /[\u2013\u2014]/.test(l)));
 });
 

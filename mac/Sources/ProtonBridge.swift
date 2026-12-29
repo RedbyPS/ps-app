@@ -1,11 +1,11 @@
-// Proton Mail through Proton Mail Bridge (PS 1.65), the Mac's half. The logic (the loopback guard, the pinned certificate,
+// Proton Mail through Proton Mail Bridge (Master 1.65), the Mac's half. The logic (the loopback guard, the pinned certificate,
 // IMAP and SMTP) is ProtonBridgeCore.swift and is tested there. This file holds what touches the system:
 //  - The link (the Bridge address, ports, the username Bridge shows and its Bridge password, plus the pinned certificate's
 //    fingerprint) lives in this Mac's Keychain only (this device, never synced), handed to the next build on an update
-//    (UpdateHandoff.swift). The password is typed into a small PS window (a secure field), never into a web page, and
+//    (UpdateHandoff.swift). The password is typed into a small Master window (a secure field), never into a web page, and
 //    never in a log, the vault, the page's storage or any network call. The only network ever used is 127.0.0.1 (or ::1).
-//  - A check of the INBOX once a minute while PS is running and a link exists (a longer wait while Bridge is down, none at all
-//    while the password or certificate is wrong). Nothing runs while PS is closed. Reading is read only (EXAMINE, BODY.PEEK).
+//  - A check of the INBOX once a minute while Master is running and a link exists (a longer wait while Bridge is down, none at all
+//    while the password or certificate is wrong). Nothing runs while Master is closed. Reading is read only (EXAMINE, BODY.PEEK).
 //  - The unread mail goes to the pages as plain rows ({type:"proton:rows"}); the page picks the clients' mail from them.
 //    Replies go out only when the page sends {type:"proton:reply"} after the person's own click on Send.
 // Test copies (PS_SELFTEST) never touch the Keychain or any socket. Keychain and socket work never runs on the main thread.
@@ -31,7 +31,7 @@ enum ProtonKeychain {
     q[kSecValueData as String] = d
     q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS Proton Bridge link (this Mac only)"
+    q[kSecAttrLabel as String] = "Master Proton Bridge link (this Mac only)"
     return KeychainQuiet.run { SecItemAdd(q as CFDictionary, nil) } == errSecSuccess
   }
   static func delete() { KeychainQuiet.run { _ = SecItemDelete(base as CFDictionary) } }
@@ -135,14 +135,14 @@ final class ProtonBridge: NSObject {
       let r = try ProtonImap.unread(try LoopbackTransport(host: cfg.host, port: cfg.port), config: cfg)
       cfg.fingerprint = cfg.fingerprint ?? r.pinned
       let ok = ProtonKeychain.write(cfg)
-      psLog("PS proton: linked (Keychain \(ok ? "saved" : "said no"), \(r.rows.count) unread)")
+      masterLog("Master proton: linked (Keychain \(ok ? "saved" : "said no"), \(r.rows.count) unread)")
       guard ok else { linking = "keychain"; publish(); return }
       config = cfg; rows = r.rows; failure = nil; failures = 0; lastOk = nowMs(); linking = nil
       generation += 1
       publish()
       schedule(after: ProtonSchedule.next(after: nil, failures: 0))
     } catch let e as ProtonError {
-      psLog("PS proton: link failed (\(e.code))")
+      masterLog("Master proton: link failed (\(e.code))")
       linking = e.code; publish()
     } catch { linking = "protocol"; publish() }
   }
@@ -151,7 +151,7 @@ final class ProtonBridge: NSObject {
       if !test { ProtonKeychain.delete() }
       config = nil; loaded = true; rows = []; failure = nil; failures = 0; linking = nil; generation += 1
       dismissed = ProtonDismissed(); saveDismissed()
-      psLog("PS proton: unlinked, the Keychain item removed")
+      masterLog("Master proton: unlinked, the Keychain item removed")
       publish()
     }
   }
@@ -163,7 +163,7 @@ final class ProtonBridge: NSObject {
       c.fingerprint = nil
       if !test { ProtonKeychain.write(c) }
       config = c; failure = nil; failures = 0; generation += 1
-      psLog("PS proton: the person accepted Bridge's new certificate")
+      masterLog("Master proton: the person accepted Bridge's new certificate")
       publish(); checkNow()
     }
   }
@@ -180,7 +180,7 @@ final class ProtonBridge: NSObject {
   }
   /// One check, on q. Never two at once.
   private func checkNow() {
-    if LowPower.shared.asleep("proton") { if !lpHooked { lpHooked = true; LowPower.shared.onWake("proton") { [weak self] in self?.q.async { self?.checkNow() } } }; return }   // PS 1.65 Low power mode: one check on wake
+    if LowPower.shared.asleep("proton") { if !lpHooked { lpHooked = true; LowPower.shared.onWake("proton") { [weak self] in self?.q.async { self?.checkNow() } } }; return }   // Master 1.65 Low power mode: one check on wake
     guard !test, let c = config, !checking else { return }
     guard featureOn, Features.on("client-emails") else { publish(); schedule(after: 300); return }   // switched off: nothing runs, look again later in case it is switched on
     if case .certChanged? = failure { return }
@@ -195,7 +195,7 @@ final class ProtonBridge: NSObject {
       rows = r.rows; failure = nil; failures = 0; lastOk = nowMs()
     } catch let e as ProtonError {
       failure = e; failures += 1
-      psLog("PS proton: check failed (\(e.code))")
+      masterLog("Master proton: check failed (\(e.code))")
     } catch { failure = .protocolError("x"); failures += 1 }
     checking = false
     publish()
@@ -223,10 +223,10 @@ final class ProtonBridge: NSObject {
       replying.insert(key); defer { replying.remove(key) }
       do {
         _ = try ProtonSmtp.send(try LoopbackTransport(host: c.host, port: c.smtpPort), config: c, reply: r)
-        psLog("PS proton: a reply went through Bridge")
+        masterLog("Master proton: a reply went through Bridge")
         tell(["type": "proton:sent", "key": key, "ok": true]); done(nil)
       } catch let e as ProtonError {
-        psLog("PS proton: a reply did not go (\(e.code))")
+        masterLog("Master proton: a reply did not go (\(e.code))")
         if case .certChanged = e { failure = e; publish() }
         tell(["type": "proton:sent", "key": key, "ok": false, "error": e.code]); done(e.code)
       } catch { tell(["type": "proton:sent", "key": key, "ok": false, "error": "protocol"]); done("protocol") }
@@ -246,7 +246,7 @@ final class ProtonBridge: NSObject {
     return s
   }
   private var cachedStatus: [String: Any] = ["linked": false]
-  /// Main thread copy for PS > Settings (main.swift sendSettings proton).
+  /// Main thread copy for Master > Settings (main.swift sendSettings proton).
   func settingsJSON() -> [String: Any] { cachedStatus }
 
   private func publish() {
@@ -274,7 +274,7 @@ final class ProtonBridge: NSObject {
   }
 }
 
-/// A small PS window where the Bridge password is typed (a secure field: never shown, never in a page). Esc closes it.
+/// A small Master window where the Bridge password is typed (a secure field: never shown, never in a page). Esc closes it.
 final class ProtonPasswordWindow: NSObject, NSWindowDelegate {
   static let shared = ProtonPasswordWindow()
   private var win: NSWindow?
@@ -288,7 +288,7 @@ final class ProtonPasswordWindow: NSObject, NSWindowDelegate {
       let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 190), styleMask: [.titled, .closable], backing: .buffered, defer: false)
       w.title = "Proton Bridge password"; w.isReleasedWhenClosed = false; w.delegate = self
       let v = NSView(frame: w.contentView!.bounds)
-      let label = NSTextField(wrappingLabelWithString: "Type the password Proton Mail Bridge shows for your account. It is not your Proton login password. Vogel keeps it in this Mac's Keychain and never shows it again.")
+      let label = NSTextField(wrappingLabelWithString: "Type the password Proton Mail Bridge shows for your account. It is not your Proton login password. Master keeps it in this Mac's Keychain and never shows it again.")
       label.frame = NSRect(x: 20, y: 100, width: 420, height: 70)
       let f = NSSecureTextField(frame: NSRect(x: 20, y: 64, width: 420, height: 24))
       f.placeholderString = "Bridge password"

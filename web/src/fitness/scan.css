@@ -1,4 +1,4 @@
-/* PS Fitness, Gym scan (V1.59). Colours from the Fitness look tokens (--f-*), motion is transform and opacity only,
+/* Master Fitness, Gym scan (V1.59). Colours from the Fitness look tokens (--f-*), motion is transform and opacity only,
    reduced motion turns every animation off. Prefix sc-. */
 .fg .sc { display: flex; flex-direction: column; gap: calc(12px * var(--k-dn, 1)); min-height: 100%; }
 .fg .sc-in { display: flex; flex-direction: column; gap: calc(12px * var(--k-dn, 1)); animation: sc-in .38s var(--f-ease, cubic-bezier(.2, .8, .2, 1)) both; }
@@ -124,7 +124,7 @@
 .fg .sc-frame { top: 20%; height: 52%; }
 @media (prefers-reduced-motion: reduce) { .sc-field-go { transition: none; } }
 
-/* PS 1.80, the iPhone web app: a soft white flash as the label is taken, and Take a photo when the camera cannot open */
+/* Master 1.80, the iPhone web app: a soft white flash as the label is taken, and Take a photo when the camera cannot open */
 .fg .sc-flash { position: absolute; inset: 0; background: #FFFFFF; pointer-events: none; animation: sc-flash .42s ease-out both; }
 .fg .sc-photo { display: flex; align-items: center; justify-content: center; gap: 10px; animation: sc-card .44s var(--f-spring, cubic-bezier(.3, 1.4, .5, 1)) both; }
 .fg .sc-photo-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }

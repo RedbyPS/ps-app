@@ -1,10 +1,10 @@
-// The page's side of the recordings list and the cloud settings (PS 1.60, pull request 12c). The Mac sends three kinds of message through
+// The page's side of the recordings list and the cloud settings (Master 1.60, pull request 12c). The Mac sends three kinds of message through
 // window.__psScreenRec (src/screenrec.ts forwards them here): the list ("screenrecLib"), the cloud state ("screenrecCloud") and the
 // delete question ("screenrecAsk"). Every click goes back as {type: "screenrec", op: "rec..." | "cloud..."}.
 // Sync: this Mac's rows go to the encrypted vault as small "srec" records (core/recordings.ts syncPlan: only rows that changed, never the
 // media), so the phone and the website can show the same list. Nothing is sent while the vault is locked or screen recording is off.
 import { useSyncExternalStore } from "react";
-import { psPost, PS } from "./ps";
+import { masterPost, MASTER_MAC } from "./master";
 import { docs, put, remove, isLocal } from "./core/vault";
 import { vaultStore } from "./core/vault";
 import { randomBytes } from "./core/crypto";
@@ -32,16 +32,16 @@ export const useCloud = () => useSyncExternalStore(subscribe, () => cloud);
 export const useAsk = () => useSyncExternalStore(subscribe, () => ask);
 export const clearAsk = () => { ask = null; emit(); };
 
-export function recSend(op: string, extra: Record<string, unknown> = {}): void { if (PS) psPost({ type: "screenrec", op, ...extra }); }
+export function recSend(op: string, extra: Record<string, unknown> = {}): void { if (MASTER_MAC) masterPost({ type: "screenrec", op, ...extra }); }
 let asked = false;
-/** Ask the Mac for the list and the cloud state, once (in PS only, and the Mac answers nothing while screen recording is off). */
-export function askRecordings(): void { if (PS && !asked) { asked = true; recSend("recList"); recSend("cloudGet"); } }
+/** Ask the Mac for the list and the cloud state, once (in Master only, and the Mac answers nothing while screen recording is off). */
+export function askRecordings(): void { if (MASTER_MAC && !asked) { asked = true; recSend("recList"); recSend("cloudGet"); } }
 
 // The key for sealed uploads: made once in the vault (kind "srkey"), then the whole ring goes to the Mac, which keeps it in memory only.
 // Sent again whenever the Mac says it has none (it restarted) or the ring changed. Nothing is sent while the vault is locked.
 let keying = false, keysSig = "";
 async function syncKeys(wantNew: boolean): Promise<void> {
-  if (!PS || keying || vaultStore.get().status !== "unlocked") return;
+  if (!MASTER_MAC || keying || vaultStore.get().status !== "unlocked") return;
   keying = true;
   try {
     const plan = keyPlan(docs("srkey", null).map((d) => d.data), wantNew);
@@ -57,13 +57,13 @@ async function syncKeys(wantNew: boolean): Promise<void> {
   } catch { /* the vault is busy or offline: the next cloud message tries again */ }
   finally { keying = false; }
 }
-// The build mode itself, not ps.ts's PS: this module can load before ps.ts finishes (dev server, 17 Nov 2026).
+// The build mode itself, not master.ts's Master: this module can load before master.ts finishes (dev server, 17 Nov 2026).
 if (import.meta.env.MODE === "ps") vaultStore.subscribe(() => { if (cloud?.enabled && (cloud.encrypt || cloud.needKey)) void syncKeys(false); });
 
 type Lib = { device: string | null; rows: RecRow[] };
 let syncing = false, again: Lib | null = null;
 async function syncToVault(l: Lib): Promise<void> {
-  if (!PS) return;
+  if (!MASTER_MAC) return;
   if (syncing) { again = l; return; }
   syncing = true;
   try {

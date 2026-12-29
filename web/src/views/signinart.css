@@ -1,4 +1,4 @@
-/* The sign in picture (PS 1.70, views/SignInArt.tsx). Only transform and opacity animate. */
+/* The sign in picture (Master 1.70, views/SignInArt.tsx). Only transform and opacity animate. */
 .si-art { position: relative; width: 100%; max-width: 340px; margin: 0 auto; pointer-events: none; user-select: none;
   animation: si-art-rise .95s cubic-bezier(.16, 1, .3, 1) both; }
 @keyframes si-art-rise { from { opacity: 0; transform: translate3d(0, 22px, 0) scale(.955); } }
@@ -64,16 +64,16 @@
 @keyframes si-art-fade { from { opacity: 0; } }
 
 /* ---------- where it sits ---------- */
-/* The Mac's Sign in window (PsSignIn.tsx): the picture on top, the app icon resting on its lower edge, the words and
+/* The Mac's Sign in window (MasterSignIn.tsx): the picture on top, the app icon resting on its lower edge, the words and
    fields under it, each rising in a beat after the picture. */
-.ps-si.has-art { padding-top: 40px; }
-.ps-si.has-art .ps-si-head .ps-si-icon { width: 64px; height: 64px; margin: -56px 0 0; position: relative; z-index: 2; }
-.ps-si.has-art .ps-si-head, .ps-si.has-art > :not(.si-art):not(.ps-si-head) { animation: si-art-after .7s cubic-bezier(.16, 1, .3, 1) .18s both; }
-.ps-si.has-art > :not(.si-art):not(.ps-si-head) { animation-delay: .28s; }
+.master-si.has-art { padding-top: 40px; }
+.master-si.has-art .master-si-head .master-si-icon { width: 64px; height: 64px; margin: -56px 0 0; position: relative; z-index: 2; }
+.master-si.has-art .master-si-head, .master-si.has-art > :not(.si-art):not(.master-si-head) { animation: si-art-after .7s cubic-bezier(.16, 1, .3, 1) .18s both; }
+.master-si.has-art > :not(.si-art):not(.master-si-head) { animation-delay: .28s; }
 @keyframes si-art-after { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
-@media (prefers-reduced-motion: reduce) { .ps-si.has-art .ps-si-head, .ps-si.has-art > :not(.si-art):not(.ps-si-head) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .master-si.has-art .master-si-head, .master-si.has-art > :not(.si-art):not(.master-si-head) { animation: none; } }
 
-/* PS GOS (the lock card) and the iPhone web app (the hero): the picture first, full width of the card. */
+/* Master GOS (the lock card) and the iPhone web app (the hero): the picture first, full width of the card. */
 .lock-card > .si-art, .psm-hero > .si-art { max-width: 420px; margin-bottom: 4px; }
 /* The iPhone web app: its round mark rests on the picture's lower edge, like the Mac's icon. */
 .psm-hero > .si-art + .psm-mark { margin-top: -44px; position: relative; z-index: 2; }

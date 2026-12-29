@@ -1,4 +1,4 @@
-// "Scan the code on your Mac" on the phone's sign in screen (V1.55): the iPhone web app and PS GOS. The scanner reads
+// "Scan the code on your Mac" on the phone's sign in screen (V1.55): the iPhone web app and Master GOS. The scanner reads
 // the Mac's code (src/mobile/Scan.tsx); a code with a sign in offer runs the pairing (src/mobile/Pair.tsx) and, after
 // Allow on the Mac, signs in with no typing (core/vault.ts unlockFromMac). Typing the passphrase stays right there.
 import { useState } from "react";
@@ -22,11 +22,11 @@ export function ScanSignIn({ className = "psm-link" }: { className?: string }) {
   function found(l: Linked, account: AccountHint, offer: Offer | null) {
     setErr("");
     if (!same(l.url, PROJECT.url)) {
-      // PS GOS always uses its own project. The web app takes the new project and starts again on it (Connect's way).
-      if (GOS) { setStep("off"); setErr("That code is for another Vogel project."); return; }
+      // Master GOS always uses its own project. The web app takes the new project and starts again on it (Connect's way).
+      if (GOS) { setStep("off"); setErr("That code is for another Master project."); return; }
       if (!offer) { try { saveLinked(l); saveAccountHint(l.url, account); } catch { /* storage off */ } location.replace(appBase(location.pathname)); return; }
     }
-    if (!offer) { setStep("off"); setErr("That code only links your phone. On your Mac, update Vogel and show the code again to sign in from there."); return; }
+    if (!offer) { setStep("off"); setErr("That code only links your phone. On your Mac, update Master and show the code again to sign in from there."); return; }
     setStep({ l, account, offer });
   }
   async function paired(p: LinkPayload) {

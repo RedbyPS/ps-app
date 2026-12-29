@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for G Squad messages on the island (Sources/SquadIslandCore.swift, PS 1.63). Pure values only: no window opens, no
+# Unit tests for G Squad messages on the island (Sources/SquadIslandCore.swift, Master 1.63). Pure values only: no window opens, no
 # sound plays, nothing is sent. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

@@ -54,7 +54,7 @@ enum BubbleFit {
     }
   }
   static let wLeftWord = "left", wInWord = "in"
-  /// PS 1.66: the meeting's right click menu (the bubble, and its row in the open island): this meeting only goes away.
+  /// Master 1.66: the meeting's right click menu (the bubble, and its row in the open island): this meeting only goes away.
   static let wHide = "Hide this meeting"
 
   /// The widest TimersCore.shortLeft can show from `ms` down to zero. Digits are monospaced, so the width only depends
@@ -142,7 +142,7 @@ enum StandAsk {
   /// __psOpenSettings takes the tab since V1.59; an older page opens its usual Settings).
   static let settingsJS = "(window.__psOpenSettings && window.__psOpenSettings('standup'))"
   /// Ask now? Only during a real stand-up (never Try it now), while the person has never seen it (the page says so with
-  /// stand.ask), the island is on screen, and it has not been asked since PS started (the page's answer may still be
+  /// stand.ask), the island is on screen, and it has not been asked since Master started (the page's answer may still be
   /// on its way).
   static func due(_ t: TimersIn, middle: TMiddle, onScreen: Bool, askedThisRun: Bool) -> Bool {
     guard let s = t.stand, s.ask, !s.test, !askedThisRun, onScreen, case .stand(let at, _) = middle else { return false }

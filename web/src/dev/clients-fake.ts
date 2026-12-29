@@ -1,4 +1,4 @@
-// DEV ONLY (/dev-clients): the Clients workspace (PS 1.73) with FICTIONAL clients, the same made up names as the approved demo
+// DEV ONLY (/dev-clients): the Clients workspace (Master 1.73) with FICTIONAL clients, the same made up names as the approved demo
 // (Halden & Rye, Solberg Skin, Kettle Moon Teas, Northpine Outdoor). Never imported in production builds.
 // ?cal=0: Google Calendar not linked (no Next call line at all).
 import type { CalendarSnap, ClientRec, Doc, Kind, Project, ProjectPrivate, Todo } from "../core/model";

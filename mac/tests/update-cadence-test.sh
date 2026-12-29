@@ -4,7 +4,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
 cp "$HERE/tests/update-cadence-test.swift" "$OUT/main.swift"   # top level code must be in main.swift
-swiftc -Onone -target arm64-apple-macos13 "$HERE/Sources/UpdateCore.swift" "$HERE/Sources/UpdateLatest.swift" "$HERE/Sources/AppName.swift" "$HERE/Sources/Protected.swift" "$OUT/main.swift" -o "$OUT/update-cadence-test"
+swiftc -Onone -target arm64-apple-macos13 "$HERE/Sources/UpdateCore.swift" "$HERE/Sources/UpdateLatest.swift" "$HERE/Sources/UpdateUndo.swift" "$HERE/Sources/AppName.swift" "$HERE/Sources/Protected.swift" "$OUT/main.swift" -o "$OUT/update-cadence-test"
 "$OUT/update-cadence-test"
 # The updater really uses it: no fixed 30 minute repeat left, every look goes through the cadence, one shot timer re-armed after each look.
 U="$HERE/Sources/Updater.swift"

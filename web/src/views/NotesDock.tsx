@@ -206,7 +206,7 @@ export function Editor({ d, onBack, onTrash, onRestore, onPurge }: { d: Doc<Note
       if (html !== n.html) void noteOps.save(d.id, { html });
     }, 500);
   };
-  // PS 1.74 (core/savenow.ts): a body save still waiting runs at once when PS updates, reloads, quits or the page hides.
+  // Master 1.74 (core/savenow.ts): a body save still waiting runs at once when Master updates, reloads, quits or the page hides.
   useEffect(() => holdEdit(() => {
     if (!timer.current || !body.current) return;
     window.clearTimeout(timer.current); timer.current = undefined;

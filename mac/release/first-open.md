@@ -1,4 +1,4 @@
-# Opening PS the first time (macOS 27.2)
+# Opening Master the first time (macOS 27.2)
 
 DRAFT for the download page cincee.com/ps-app-mac. Public copy: it goes live only after the developer
 approves these exact words. (Checked against macOS 27.2: the strings below are what 27.2 shows.
@@ -7,21 +7,21 @@ asks once.)
 
 ---
 
-**Opening PS the first time**
+**Opening Master the first time**
 
-PS is signed by Cincee, not through Apple's App Store, so your Mac asks you to confirm it once.
+Master is signed by Cincee, not through Apple's App Store, so your Mac asks you to confirm it once.
 
-1. Open **PS.dmg** from your Downloads, then double-click **PS**.
-2. Your Mac says **"PS" Not Opened**. Click **Done**. (Not Move to Trash.)
+1. Open **PS.dmg** from your Downloads, then double-click **Master**.
+2. Your Mac says **"Master" Not Opened**. Click **Done**. (Not Move to Trash.)
 3. Open **System Settings**, then **Privacy & Security**. Scroll down to **Security**. Next to
-   **"PS" was blocked to protect your Mac**, click **Open Anyway**.
-4. Enter your Mac password or use Touch ID. Your Mac asks once more, **Open "PS"?**: click **Open Anyway**.
-5. The **Install PS** screen opens. Click **Install PS**. It copies PS to your Applications folder
-   and shows you the one setting PS needs: **Device Control and Data Access**, so PS can open your list when you
+   **"Master" was blocked to protect your Mac**, click **Open Anyway**.
+4. Enter your Mac password or use Touch ID. Your Mac asks once more, **Open "Master"?**: click **Open Anyway**.
+5. The **Install Master** screen opens. Click **Install Master**. It copies Master to your Applications folder
+   and shows you the one setting Master needs: **Device Control and Data Access**, so Master can open your list when you
    hold Tab. The volume mixer also asks for **Screen & System Audio Recording**; that one is
    optional.
 
-You only do this once. After that PS opens like any other app and updates itself.
+You only do this once. After that Master opens like any other app and updates itself.
 
 ---
 
@@ -33,5 +33,5 @@ Notes for whoever puts this on the page (not public copy):
 - Only an Apple Developer ID plus notarization removes the question entirely (the developer's call, paid).
 - Right-click > Open no longer skips this on macOS 15 and later; the Open Anyway button is the
   only way, and it shows for about an hour after step 2.
-- If the Install PS screen says macOS did not let PS replace itself during a later update, the
-  fix is System Settings > Privacy & Security > App Management, PS on. The updater says so itself.
+- If the Install Master screen says macOS did not let Master replace itself during a later update, the
+  fix is System Settings > Privacy & Security > App Management, Master on. The updater says so itself.

@@ -1,4 +1,4 @@
-// PS: the developer's To-do page as a Mac app, plus a see-through task map that floats over every app
+// Master: the developer's To-do page as a Mac app, plus a see-through task map that floats over every app
 // while Tab is held. The page itself is the Cincee Vault web code (~/Projects/ps/web,
 // built with `--mode ps`), served from disk inside this app. Nothing here stores or sends data:
 // the web code unlocks the vault, encrypts and syncs with Supabase exactly as the website does.
@@ -11,7 +11,7 @@ let WEBSITE_VERSION = URL(string: "https://cincee.com/client/version.json")!
 let HOLD_SECONDS = 0.18
 /// The / and . keys for the slash chord: physical ANSI key codes (the same keys on the developer's layout).
 let SLASH_KEY: Int64 = 44, DOT_KEY: Int64 = 47
-let MAGIC: Int64 = 0x5053_5441_4221 // marks the Tab presses PS sends on, so the tap lets them through
+let MAGIC: Int64 = 0x5053_5441_4221 // marks the Tab presses Master sends on, so the tap lets them through
 
 // Same rules as the website's Content-Security-Policy (scripts only from the app itself,
 // network only to the vault's Supabase project: the developer's, or the one this Mac was linked to, Project.swift),
@@ -20,7 +20,7 @@ var CSP: String { pageCSP("'self' " + ProjectStore.connectSources(ProjectStore.u
 
 /// A self test copy: it never goes online (the developer's Little Snitch saw test builds connect, 20 Oct 2026).
 let IS_TEST_COPY = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
-/// The page policy for test copies: everything only from PS's own local address, no other site at all.
+/// The page policy for test copies: everything only from Master's own local address, no other site at all.
 let TEST_CSP = pageCSP("'self'")
 /// And a WebKit rule list that blocks every web and socket request in test copies (made at launch).
 var testBlockList: WKContentRuleList?
@@ -115,7 +115,7 @@ final class ClickThroughWebView: SecondDropWebView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-// Sends every mouse move to the overlay page even though PS is not the active app, so the
+// Sends every mouse move to the overlay page even though Master is not the active app, so the
 // list scrolls when the pointer nears the top or bottom edge while Tab is held.
 final class MouseFeed: NSView {
   weak var target: NSView?
@@ -125,7 +125,7 @@ final class MouseFeed: NSView {
     super.updateTrackingAreas()
   }
   // Never hand the event to the web view itself: when it is not tracking it passes the event
-  // back up to this view, which looped forever and crashed PS. Instead the pointer position
+  // back up to this view, which looped forever and crashed Master. Instead the pointer position
   // goes straight to the page as a mousemove at that point (what the edge scroll listens to).
   static let feed = "(function(x,y){var t=document.elementFromPoint(x,y)||document.body,o=window.__psHov;"
     + "if(o!==t){if(o&&o.isConnected)o.dispatchEvent(new MouseEvent('mouseout',{bubbles:true,clientX:x,clientY:y,relatedTarget:t}));"
@@ -156,7 +156,7 @@ final class MouseFeed: NSView {
     pending = true
     // Also mouseover/mouseout when the element under the pointer changes: pop-ups that open on
     // hover (Timelines, time zones, Suggested, screen time, the gear) listen for those, and the
-    // page gets nothing else while PS is not the front app (eg Keep overlay over a video).
+    // page gets nothing else while Master is not the front app (eg Keep overlay over a video).
     // While the list is the key window the real events already do this, so only the move goes.
     let js = (window?.isKeyWindow ?? false) ? MouseFeed.moveOnly : MouseFeed.feed
     web.evaluateJavaScript(js + "(\(x),\(y))") { [weak self] _, _ in self?.pending = false; self?.flush() }
@@ -190,25 +190,25 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var overlay: WKWebView!
   var lastState: String?
   var vaultUnlocked = false { didSet { if oldValue != vaultUnlocked { SafePeek.shared.refresh(); keepAwake(vaultUnlocked); Second.shared.setUnlocked(vaultUnlocked); Updater.shared.lockChanged()
-      if !vaultUnlocked { TimelineReminder.shared.fromPage(["drop": true]); TimelineDesk.shared.fromPage(["cards": [Any]()]) }   // PS 1.90: nothing shows once the vault locks
-      if !vaultUnlocked { IntelCard.shared.vaultClosed() }   // PS 1.91 Vogel Intelligence: a card or evidence view goes at once, no answer
+      if !vaultUnlocked { TimelineReminder.shared.fromPage(["drop": true]); TimelineDesk.shared.fromPage(["cards": [Any]()]) }   // Master 1.90: nothing shows once the vault locks
+      if !vaultUnlocked { IntelCard.shared.vaultClosed() }   // Master 1.91 Master Intelligence: a card or evidence view goes at once, no answer
     } } }
   private var awaitingMeetingLock = false
   private var meetingBridgeClosing = false
   private var meetingBridgeUnlocked: Bool { vaultUnlocked && !awaitingMeetingLock && !meetingBridgeClosing }
-  /// While the vault is open PS tells macOS it is doing work the user asked for, so App Nap never
+  /// While the vault is open Master tells macOS it is doing work the user asked for, so App Nap never
   /// freezes the hidden main page (Telegram tasks and Claude's packages sat for hours, 17 Oct).
   /// It does not stop the Mac from sleeping.
   var syncActivity: NSObjectProtocol?
   func keepAwake(_ on: Bool) {
     if on, syncActivity == nil {
-      syncActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep], reason: "PS keeps your vault in sync")
+      syncActivity = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep], reason: "Master keeps your vault in sync")
     } else if !on, let a = syncActivity {
       ProcessInfo.processInfo.endActivity(a); syncActivity = nil
     }
   }
   var tabMenuItem: NSMenuItem?
-  /// The last app in front that was not PS: the keyboard goes back to it when the pop-up or Sign in goes.
+  /// The last app in front that was not Master: the keyboard goes back to it when the pop-up or Sign in goes.
   var lastOtherApp: NSRunningApplication?
   /// Until then a launch with Remember me says "Opening your vault" instead of "signed out" (NoWindow.swift).
   var openingUntil = Date().addingTimeInterval(20)
@@ -224,7 +224,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var signInHeight: CGFloat?        // the Sign in page's own height (NoWindow.swift setSignInHeight)
   var selfTest: Bool { ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil }
   lazy var secondWin = SecondWindow(app: self)
-  lazy var replyWin = ReplyWindow(app: self)   // Reply from PS (V1.44): the compose window, the pill and the queue
+  lazy var replyWin = ReplyWindow(app: self)   // Reply from Master (V1.44): the compose window, the pill and the queue
   var loadedIndex = ""
   var overlayIndex = ""            // the build the overlay page runs
   // 1.93 Grace (SaveFirstCore.swift): a reload goes only once every page it would replace proved its changes saved.
@@ -243,17 +243,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// Each holds it on its own ("quit", "update"): one letting go never opens it under the other.
   private var quitHolds = Set<String>()
   var quitHold: Bool { !quitHolds.isEmpty }
-  var mainWaitsForWeb = false      // PS 1.88 Gate 2 finding 13: loadMain waits for the launch's web copy
+  var mainWaitsForWeb = false      // Master 1.88 Gate 2 finding 13: loadMain waits for the launch's web copy
   var updateSeen: Date?            // when a newer build was first noticed on disk
   var updateWait = ""              // why the last auto reload waited (logged once per reason)
-  var lastKeyAt = Date.distantPast // the last key typed in PS's own windows (time only)
+  var lastKeyAt = Date.distantPast // the last key typed in Master's own windows (time only)
   var updateTimer: Timer?
   let files = AppFiles()
 
   func config(main isMain: Bool = false) -> WKWebViewConfiguration {
     let c = WKWebViewConfiguration()
     // The main page is hidden almost all the time (closing the window only hides it). WebKit would
-    // then slow its timers and Realtime to a crawl; PS needs it to keep listening for new tasks.
+    // then slow its timers and Realtime to a crawl; Master needs it to keep listening for new tasks.
     if isMain, #available(macOS 14.0, *) { c.preferences.inactiveSchedulingPolicy = .none }
     c.setURLSchemeHandler(files, forURLScheme: "ps")
     if IS_TEST_COPY {
@@ -283,7 +283,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       // Block every http, https and socket request (made before any page exists, waited for here).
       let rules = #"[{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},{"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}},{"trigger":{"url-filter":"^ftp://"},"action":{"type":"block"}}]"#
       var waiting = true
-      WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "ps-selftest-offline", encodedContentRuleList: rules) { list, err in
+      WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "master-selftest-offline", encodedContentRuleList: rules) { list, err in
         testBlockList = list
         if list == nil { print("SELFTEST: could not make the offline rule list: \(err?.localizedDescription ?? "?")"); exit(4) }
         waiting = false
@@ -299,8 +299,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Protected.start()      // golden rule first: before anything watches the keyboard or the apps
     MacOSWatch.atLaunch(app: self)   // V1.47: the macOS version, and a check after every macOS update (MacOSWatch.swift)
     NoReload.install()     // no "Reload" in any WebKit right click menu (Sources/NoReload.swift, V1.34)
-    if !selfTest { TorchLight.restoreLeftover() }   // a brightness the torch left raised when PS last quit (Torch.swift)
-    Carry.shared.launched()   // PS 1.88 carry187: when this Mac first ran 1.88 (Carry.swift; a test copy keeps nothing)
+    if !selfTest { TorchLight.restoreLeftover() }   // a brightness the torch left raised when Master last quit (Torch.swift)
+    Carry.shared.launched()   // Master 1.88 carry187: when this Mac first ran 1.88 (Carry.swift; a test copy keeps nothing)
     MouseFeed.selfTest = selfTest
     // Screen fit (V1.40): a self test copy keeps the page at zoom 1 (every area clicks by page coordinates) except in
     // its own area; the live app re-fits when a screen is plugged in, unplugged, rearranged or changes resolution.
@@ -319,8 +319,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     main = WKWebView(frame: .zero, configuration: config(main: true))
     main.uiDelegate = self
     main.navigationDelegate = self
-    // V1.23 (the developer, 31 Oct 2026: "do away with the actual PS app application screen ... I only want it to
-    // be the tab overlay now"): the main page is PS's engine (vault, sync, cards, island, reminders) and
+    // V1.23 (the developer, 31 Oct 2026: "do away with the actual Master app application screen ... I only want it to
+    // be the tab overlay now"): the main page is Master's engine (vault, sync, cards, island, reminders) and
     // runs hidden, never shown and never unloaded. Its window only ever appears as the small Sign in
     // window, when the developer asks to sign in (the pop-up, or the Tab list while signed out).
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: App.signInSize.width, height: App.signInSize.height),
@@ -356,11 +356,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // Keychain never on main. The page hears the answer again in case it loaded first (locked: the Touch ID screen).
     if !selfTest { DispatchQueue.global(qos: .userInitiated).async { [weak self] in Remember.refresh(); TouchLock.refresh(); DispatchQueue.main.async { self?.sendRememberStatus() } } }
     TabWatch.shared.app = self
+    MoneyBar.shared.start(test: selfTest)   // the converter at the search bar: off until its switch is on
     TabWatch.shared.loadStays()   // Tab keeps the list open: this Mac's choice, or the default for who signed in last
     SafePeek.shared.app = self
     DND.shared.onChange.append { Toast.shared.dndChanged(); Reminders.shared.dndChanged(); Updater.shared.conditionsChanged() }   // Do Not Disturb: held cards come up when it ends
     // V1.58: who is signed in decides the 1Password and Signal rules (BuildRules.swift), so a change re-applies them.
-    Owner.onChange = { [weak self] in LocalCalendar.shared.ownerChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Island.shared.rulesChanged(); self?.sendSettings() }
+    Owner.onChange = { [weak self] in LocalCalendar.shared.ownerChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Island.shared.rulesChanged(); SiteRules.shared.ownerChanged(); self?.sendSettings() }
     Protected.onChange = { [weak self] in
       if Protected.front {
         self?.cancelSpotlightForProtectedApp()
@@ -370,9 +371,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       SaveFirstAlert.shared.protectedChanged()   // 1.93 Grace: the quit question hides at once over 1Password or Signal
       Posture.shared.place(); self?.replyWin.protectedChanged(); TabWatch.shared.protectedChanged(); SafePeek.shared.refresh(); Reminders.shared.check(); Toast.shared.protectedChanged(); Island.shared.protectedChanged(); Popup.shared.protectedChanged(); Updater.shared.conditionsChanged(); Soundboard.shared.protectedChanged(); HelperAlert.shared.protectedChanged(); Cake.shared.protectedChanged(); TabBlocked.shared.protectedChanged(); MeetingReminders.shared.contextChanged()
       Orbit.shared.protectedChanged(); OrbitHistory.shared.protectedChanged()   // the Dynamic Orb and its History panel step aside at once (Orbit.swift)
-      TimelineReminder.shared.protectedChanged(); TimelineDesk.shared.refresh()   // PS 1.90 Timeline widgets: never over 1Password or Signal
-      IntelCard.shared.gateChanged()   // PS 1.91 Vogel Intelligence: never over 1Password or Signal (gone at once, "dropped")
-      AudioEditHub.shared.gateChanged()   // PS 1.90: an audio editor still waiting to be drawn is cancelled when a protected app comes to the front
+      TimelineReminder.shared.protectedChanged(); TimelineDesk.shared.refresh()   // Master 1.90 Timeline widgets: never over 1Password or Signal
+      SiteRules.shared.protectedChanged()   // 2.00 website rules: gone at once
+      AreYouSure.shared.protectedChanged()   // and so is the older question
+      IntelCard.shared.gateChanged()   // Master 1.91 Master Intelligence: never over 1Password or Signal (gone at once, "dropped")
+      MoneyBar.shared.protectedChanged()   // 2.00 the converter: its sheet is gone at once, not with its next look
+      DayCardWindow.shared.protectedChanged(listUp: self?.shown == true)   // 2.00: "End day now?" never comes out or stays over them
+      SetupIsland.shared.protectedChanged()   // 2.00: Happy New Year, What's new and the other small moments, gone at once
+      AudioEditHub.shared.gateChanged()   // Master 1.90: an audio editor still waiting to be drawn is cancelled when a protected app comes to the front
     }
     // The Dynamic Orb (Sources/Orbit.swift): the circle with a branch to every running AI chat. Gone while Sleep, Lullaby or
     // Sentry cover the screen; it hears those come and go through the three lines further down.
@@ -384,9 +390,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     KeyLayout.onChange = { [weak self] in self?.sendSettings(); self?.sendTabState(force: true) }   // V1.47: key labels follow the layout
     TabWatch.shared.loadShortcuts()   // V1.47 Tab overlay shortcuts: the saved list, or the old settings as the list
     SafePeek.shared.start()   // hold Tab over Signal, through one macOS hotkey (never the tap)
-    TabBlocked.shared.start(app: self)   // PS 1.70: the Tab blocked card (TabBlocked.swift)
+    TabBlocked.shared.start(app: self)   // Master 1.70: the Tab blocked card (TabBlocked.swift)
     // Re-check the Accessibility permission and the keyboard tap every 3 seconds: installs the tap
-    // as soon as the developer switches PS on (no relaunch) and re-enables it if macOS turned it off.
+    // as soon as the developer switches Master on (no relaunch) and re-enables it if macOS turned it off.
     // Tolerances (27 Oct 2026, macOS 27.2 energy check): macOS may bundle these wake ups with others.
     Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
       TabWatch.shared.check()
@@ -394,25 +400,25 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if self?.selfTest == false, !Protected.front { self?.refreshSpotlightShortcut() }
     }.tolerance = 0.5
     logTabStatus("launch")
-    // While macOS has not allowed PS yet, write the full state every 30 seconds.
+    // While macOS has not allowed Master yet, write the full state every 30 seconds.
     Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in if !AXIsProcessTrusted() { self?.logTabStatus("waiting") } }.tolerance = 5
     AutoReboot.shared.onChange = { [weak self] in self?.sendSettings() }
     // Set up and Open it again open Login Items in System Settings: the Tab list floats above every
     // window, so it is put away first or the page opened underneath it (1 Nov).
     AutoReboot.shared.beforeSystemSettings = { [weak self] in if self?.shown == true { self?.hideOverlay(force: true, giveBack: false) } }
-    // PS 1.88 Lullaby (LullSystem.swift): before AutoReboot.start, so a sleep PS was in when it quit is picked up first
+    // Master 1.88 Lullaby (LullSystem.swift): before AutoReboot.start, so a sleep Master was in when it quit is picked up first
     // (its longer restart timer is part of what AutoReboot sends the helper).
     LullSystem.shared.deliver = { [weak self] j in self?.sendToMain(j) }
     SleepScreen.shared.lullKeepsOn = { LullSystem.shared.aiKeepsOn }
     SleepSentry.shared.lullDecides = { LullSystem.shared.decides }
     LullSystem.shared.start()
     AutoReboot.shared.start()
-    Travel.shared.start()   // PS 1.80: after AutoReboot, whose push lays Travel mode's timer over the person's own
-    RestartNotice.shared.psUnlocked = { [weak self] in self?.vaultUnlocked == true }   // PS 1.89: its timer control works only where Security's does
-    RestartNotice.shared.start()   // PS 1.89: "PS restarted your Mac", once, after the helper's own timer restarted it (RestartNotice.swift)
+    Travel.shared.start()   // Master 1.80: after AutoReboot, whose push lays Travel mode's timer over the person's own
+    RestartNotice.shared.masterUnlocked = { [weak self] in self?.vaultUnlocked == true }   // Master 1.89: its timer control works only where Security's does
+    RestartNotice.shared.start()   // Master 1.89: "Master restarted your Mac", once, after the helper's own timer restarted it (RestartNotice.swift)
     // V1.49: the restart helper pop up, whenever the helper is not active and auto reboot or Sentry's restart needs it (HelperAlert.swift).
     HelperAlert.shared.start()
-    // Screen time (PS > Settings; never chosen: on for everyone but the developer, ScreenTime.swift): totals go to the page, which saves them encrypted.
+    // Screen time (Master > Settings; never chosen: on for everyone but the developer, ScreenTime.swift): totals go to the page, which saves them encrypted.
     ScreenTime.shared.onSend = { [weak self] json in if self?.vaultUnlocked == true { self?.sendToMain(json) } }
     ScreenTime.shared.start()
     // AFK timer (Sources/Afk.swift): finished breaks go to the main window, which saves them in the vault.
@@ -421,7 +427,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // The Tab list's volume mixer (Sources/Mixer.swift): its state goes to the overlay page only, while the pop-up is open.
     Mixer.shared.deliver = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psMixer && window.__psMixer(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
     Mixer.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
-    // Screen recorder (Sources/ScreenRec.swift, ScreenRecCore.swift, PS 1.60): OFF until the person says yes. This only builds the
+    // Screen recorder (Sources/ScreenRec.swift, ScreenRecCore.swift, Master 1.60): OFF until the person says yes. This only builds the
     // controller from the saved choices: no capture runs and no macOS permission is asked. Its state goes to both pages.
     ScreenRec.shared.deliver = { [weak self] j in
       for w in [self?.overlay, self?.main] { w?.callAsyncJavaScript("window.__psScreenRec && window.__psScreenRec(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
@@ -443,20 +449,20 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       guard let self, !self.selfTest else { return }
       for view in [self.main, self.overlay] { view?.setAllMediaPlaybackSuspended(quiet, completionHandler: nil) }
     }
-    // V1.41: Esc left Sleep mode without Touch ID, so PS locks. Tab is refused at once (vaultUnlocked off here too),
+    // V1.41: Esc left Sleep mode without Touch ID, so Master locks. Tab is refused at once (vaultUnlocked off here too),
     // even if the main page is slow to say it locked; Touch ID or the password opens the list again.
     SleepScreen.shared.onEscaped = { [weak self] in
       guard let self else { return }
-      self.lockPS(popup: false)
+      self.lockMaster(popup: false)
       if !self.selfTest { self.vaultUnlocked = false }
     }
     // V1.52: the AI Sentry mode button on the sleep screen puts Sentry mode's protection under it (SleepSentry.swift).
     SleepScreen.shared.guardian = SleepSentry.shared
     // Sentry mode (Sources/Sentry.swift, V1.48): its state goes to both pages; the Tab list goes away while it engages.
     Sentry.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) }; Orbit.shared.contextChanged() }
-    RemoteScreen.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }   // PS 1.69: the Tab list's Remote screen switch
+    RemoteScreen.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }   // Master 1.69: the Tab list's Remote screen switch
     Sentry.shared.onOpen = { [weak self] in self?.hideOverlay(force: true, giveBack: false); Reminders.shared.check() }   // V1.55: reminder cards step aside at once
-    // PS 1.80 Travel mode (Sources/Travel.swift): its state to both pages; the Tab list steps aside for its scenes and sheets.
+    // Master 1.80 Travel mode (Sources/Travel.swift): its state to both pages; the Tab list steps aside for its scenes and sheets.
     Travel.shared.deliver = { [weak self] js in for w in [self?.overlay, self?.main] { w?.evaluateJavaScript(js, completionHandler: nil) } }
     Travel.shared.beforeAuth = { [weak self] in self?.hideOverlay(force: true, giveBack: false) }
     SleepScreen.shared.onWoke = { [weak self] in
@@ -467,9 +473,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       self.keepOpen()
     }
     // Switch to AirPods Max when they connect (Sources/AutoRoute.swift): Core Audio listeners, own queue.
-    // The developer's own (Owner.swift): on anyone else's PS it never starts.
+    // The developer's own (Owner.swift): on anyone else's Master it never starts.
     Owner.whenRed { AutoRoute.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"]) }
-    // Audio priority (Sources/AudioPriority.swift, PS 1.65, replaces Headphones mode): every account, its two ordered
+    // Audio priority (Sources/AudioPriority.swift, Master 1.65, replaces Headphones mode): every account, its two ordered
     // lists are in the volume mixer, its switch in Settings. Core Audio listeners, own queue.
     AudioPriority.shared.deliver = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psAudioPrio && window.__psAudioPrio(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
     AudioPriority.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
@@ -477,13 +483,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Afk.shared.onStatus = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psAfk && window.__psAfk(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
     Afk.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
     // AirPods controls card (Sources/MediaGuard.swift): reads mediaremoted's log, read only, off the main thread, and only
-    // while its switch is on (off until chosen). Every account since V1.40 (the developer: only Numerology and the PS rules stay his).
+    // while its switch is on (off until chosen). Every account since V1.40 (the developer: only Numerology and the Master rules stay his).
     MediaGuard.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
     // "Are you sure" mode (Sources/AreYouSure.swift): a pause card before YouTube or Netflix.
     AreYouSure.shared.onSettings = { [weak self] in self?.sendSettings() }
     AreYouSure.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
-    // Force Touch middle click (Sources/MiddleClick.swift): in this process since 1.90, under PS's own Accessibility
-    // permission; on start it retires PS's own old "PS Middle Click" helper (MiddleClickController.swift).
+    // 2.00: website rules (Sources/SiteRules.swift), ten free minutes, then the island. Not in the build: it does nothing.
+    SiteRules.shared.onSettings = { [weak self] in self?.sendSettings() }
+    SiteRules.shared.start()
+    // Force Touch middle click (Sources/MiddleClick.swift): in this process since 1.90, under Master's own Accessibility
+    // permission; on start it retires Master's own old "PS Middle Click" helper (MiddleClickController.swift).
     MiddleClick.shared.onChange = { [weak self] in self?.sendSettings() }
     MiddleClick.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
     // AI chat finished cards (Sources/AiDone.swift, V1.53): a card when a Claude Code, Codex, Gemini CLI or Cursor chat
@@ -494,11 +503,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       self?.sendToMain(json)
     }
     AiDone.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
-    // The Dynamic Orb's feed (Sources/OrbitFeed.swift, PS 1.88): which AI chats run on this Mac and their state, names
+    // The Dynamic Orb's feed (Sources/OrbitFeed.swift, Master 1.88): which AI chats run on this Mac and their state, names
     // only, local only. Its switch is in Settings, Mac ({type:"orbit:set"}); the page gets {type:"orbit:state"}.
     OrbitFeed.shared.onState = { [weak self] in self?.sendOrbitState() }
     OrbitFeed.shared.start()
-    OrbChoice.shared.start()   // PS 1.90: the Dynamic Orb on once, then one card asks Keep it on or Turn it off (OrbChoice.swift)
+    OrbChoice.shared.start()   // Master 1.90: the Dynamic Orb on once, then one card asks Keep it on or Turn it off (OrbChoice.swift)
     // Auto approve (Sources/AutoApprove.swift): answers AI tools' permission prompts in AI mode, Sleep mode or always,
     // as the person chose in Settings, Sentry mode (all off by default). Questions always wait. Everyone's.
     AutoApprove.shared.onChange = { [weak self] in self?.sendSettings() }
@@ -506,7 +515,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // The Annoying 15 min reminders (Sources/Reminders.swift, V1.46): the cards of every reminder in Settings >
     // Annoying 15 min reminder (web views/RemindSettings.tsx). Everyone's. The built in daily reminder
     // is gone since 1.60.
-    Posture.shared.onMessage = { [weak self] json in self?.sendCardAction(json) }   // PS 1.65: the Posture reminder's idle time and answers go to the page (Sources/Posture.swift)
+    Posture.shared.onMessage = { [weak self] json in self?.sendCardAction(json) }   // Master 1.65: the Posture reminder's idle time and answers go to the page (Sources/Posture.swift)
     Reminders.shared.onSettings = { [weak self] in self?.sendSettings() }
     Reminders.shared.onAnswer = { [weak self] json in self?.sendCardAction(json) }
     // V1.55 Open task on a reminder card: the Tab list opens (pinned, like a tap of Tab) and the task glows. The id was
@@ -515,7 +524,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       guard id.range(of: RemMath.taskPattern, options: .regularExpression) != nil else { return }
       self?.openList(then: "window.__psOpenTask && window.__psOpenTask('\(id)')")
     }
-    // PS 1.65 Checklist reminder: a choice on its card. Rethink and I forgot open the Tab list on their screen; the page (engine) is told
+    // Master 1.65 Checklist reminder: a choice on its card. Rethink and I forgot open the Tab list on their screen; the page (engine) is told
     // which one it was either way, so it starts counting again.
     Reminders.shared.onChk = { [weak self] outcome in
       guard RemMath.chkOutcomes.contains(outcome) else { return }   // "away" too: a card dropped before it came up (RemMath.swift)
@@ -529,7 +538,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // videos themselves come from his vault through the main window (bg:put, bg:list, bg:read).
     Backgrounds.shared.deliver = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psBg && window.__psBg(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
     Backgrounds.shared.toMain = { [weak self] j in self?.sendToMain(j) }
-    LocalCalendar.shared.toMain = { [weak self] j in self?.sendToMain(j) }   // the Meetings panel from this Mac's Calendar (not the developer's PS)
+    LocalCalendar.shared.toMain = { [weak self] j in self?.sendToMain(j) }   // the Meetings panel from this Mac's Calendar (not the developer's Master)
     MeetingReminders.shared.toPage = { [weak self] payload, expires in self?.sendMeetingSignal(payload, expires: expires) }
     MeetingReminders.shared.beforePicker = { [weak self] in self?.hideOverlay(force: true, giveBack: false) }
     MeetingReminders.shared.onPreferences = { [weak self] state in
@@ -554,7 +563,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Soundboard.shared.start()
     // Second Computer's questions float above the Tab list, and the list is put away first (SecondConfirm.swift).
     SecondConfirm.shared.beforeShow = { [weak self] in if self?.shown == true { self?.hideOverlay(force: true, giveBack: false) } }
-    // Second Computer (PS 1.65): everyone's, behind its switch (Settings, Second Computer; feature "second-computer", off
+    // Second Computer (Master 1.65): everyone's, behind its switch (Settings, Second Computer; feature "second-computer", off
     // until switched on, on for the developer through his layer). It starts or stops with the page's answer; nobody with it
     // off sees it or its Keychain question. The developer's alone V1.42 to V1.64 (Owner.whenRed).
     Second.shared.setOn(Second.switchedOn)
@@ -565,25 +574,25 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // machine block of the stat body (locked, timer, helper) comes from AutoReboot and is resent when it changes.
     Second.shared.cmdRunner = { a, id, from, at, done in RemoteCommand.shared.run(action: a, id: id, from: from, at: at, done: done) }
     Second.shared.machine = { AutoReboot.shared.machine() }
-    RemoteScreen.shared.start()   // PS 1.69: the second Mac's screen, seen and controlled from the main Mac (RemoteScreen.swift)
+    RemoteScreen.shared.start()   // Master 1.69: the second Mac's screen, seen and controlled from the main Mac (RemoteScreen.swift)
     AutoReboot.shared.observe { Second.shared.machineChanged() }
     NetMonitor.shared.deliver = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psNet && window.__psNet(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
     // Minecraft mode (Sources/Minecraft.swift): the offline translator; answers go to the Tab list page only.
     MinecraftMode.shared.deliver = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psMc && window.__psMc(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
     if MINECRAFT_ENABLED { MinecraftMode.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"]) }   // off: no translator (MinecraftSwitch.swift)
     NetMonitor.shared.alarmPopup = { t, b in Toast.shared.show(title: t, body: b) }
-    // PS 1.65 Activity monitor (Sources/ActivityMonitor.swift): its numbers go to the Tab list page only, only while it is open.
+    // Master 1.65 Activity monitor (Sources/ActivityMonitor.swift): its numbers go to the Tab list page only, only while it is open.
     if ActivityMonitor.runtimeEnabled {
       ActivityMonitor.shared.deliver = { [weak self] j in self?.overlay?.callAsyncJavaScript("window.__psActivity && window.__psActivity(JSON.parse(m))", arguments: ["m": j], in: nil, in: .page, completionHandler: nil) }
     }
     NetMonitor.shared.start(testDir: ProcessInfo.processInfo.environment["PS_SELFTEST"])
     Owner.whenRed { NetMonitor.shared.ownerKnown() }   // the VPN leak watch is the developer's own
-    // PS no longer shows a lag symbol or reads anything from another app (the developer, 4 Nov 2026: "These are two
+    // Master no longer shows a lag symbol or reads anything from another app (the developer, 4 Nov 2026: "These are two
     // different applications"). The two settings the old lag symbol kept are dropped once, unread.
     for k in ["lag.peaks", "lag.dot"] where UserDefaults.standard.object(forKey: k) != nil { UserDefaults.standard.removeObject(forKey: k) }
     // V1.55: cards under the Dynamic Island that come up while the Tab list is up stay behind it (island clearance).
     Toast.shared.listWindow = { [weak self] in self?.shown == true ? self?.panel : nil }
-    // PS 1.73 swipe leak: a sideways swipe on a card while the list is up moves the list's page (SwipeLeak.swift).
+    // Master 1.73 swipe leak: a sideways swipe on a card while the list is up moves the list's page (SwipeLeak.swift).
     if !selfTest { Toast.handToList = { [weak self] e in self?.handToList(e) } }
     // Card buttons go to the page (the end of day question that used this first is gone since 2 Nov 2026).
     Toast.shared.onAction = { [weak self] id, action in
@@ -591,7 +600,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if id.hasPrefix("ma:") { MediaGuard.shared.action(id, action); return }   // the AirPods controls card is handled here, not by the page
       if id.hasPrefix("ar:") { AutoRoute.shared.action(id, action); return }   // the honest "sound still on the speakers" card's Play through AirPods Max
       if id.hasPrefix("rr:") { RemoteCommand.shared.cardAction(id, action); return }   // Cancel on a remote restart countdown
-      if id.hasPrefix("sk:") { Second.shared.keyAction(id, action); return }   // Allow PS to use its Second Computer key
+      if id.hasPrefix("sk:") { Second.shared.keyAction(id, action); return }   // Allow Master to use its Second Computer key
       if id.hasPrefix("rh:") { AutoReboot.shared.cardAction(id, action); return }   // the restart helper was switched off by an update: open System Settings
       if id.hasPrefix("bg:") { Backgrounds.shared.cardAction(id, action); return }   // a background video problem: Copy error code
       // V1.60 a WhatsApp card's Reply: the Tab list comes up and opens the reply box on that chat (never sends, the person's own Send does).
@@ -612,7 +621,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Toast.shared.onSquadReply = { [weak self] id, text in
       if let json = SquadMessageCore.replyJSON(id: id, text: text) { self?.sendCardAction(json) }
     }
-    // Reply from PS (V1.44): the sign ins and the queue live here (MailSend.swift); only the developer's Send or schedule sends.
+    // Reply from Master (V1.44): the sign ins and the queue live here (MailSend.swift); only the developer's Send or schedule sends.
     MailSend.shared.app = self
     MailSend.shared.onChange = { [weak self] in
       self?.sendSettings(); self?.replyWin.status(); self?.replyWin.queue()
@@ -628,25 +637,28 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // Add Telegram Bot (V1.47): the bot key in the Keychain and the relay for the main page's reader (TelegramBot.swift).
     TelegramBot.shared.app = self
     TelegramBot.shared.start()
-    // Proton Mail through Proton Bridge (PS 1.65): the link in the Keychain, a check of the inbox once a minute while PS runs (ProtonBridge.swift).
+    // Proton Mail through Proton Bridge (Master 1.65): the link in the Keychain, a check of the inbox once a minute while Master runs (ProtonBridge.swift).
     ProtonBridge.shared.app = self
     ProtonBridge.shared.start()
     // AI task API: a local API on 127.0.0.1 for AI tools on this Mac, off until switched on (TaskApi.swift).
     TaskApi.shared.app = self
     TaskApi.shared.start()
-    // PS 1.91 Claude widget connector: the relay and this Mac's socket, off until switched on (WidgetConn.swift).
+    // Master 1.91 Claude widget connector: the relay and this Mac's socket, off until switched on (WidgetConn.swift).
     WidgetConn.shared.app = self
     WidgetConn.shared.start()
     DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in   // replies still waiting from before a restart: the pill shows them
       if MailSend.shared.rows.contains(where: { ($0["state"] as? String) == "queued" }) { self?.replyWin.showPill() }
     }
-    // The island moved or put back (G Squad): PS > Settings shows where it is.
+    // The island moved or put back (G Squad): Master > Settings shows where it is.
     Island.shared.onMoved = { [weak self] in self?.sendSettings() }
     // V1.58 the island's right click menu: away and back (Settings shows it), and Settings opens the Tab list with the
     // island settings window (web views/IslandSettings.tsx; the usual Settings if that page is older).
     Island.shared.onAway = { [weak self] in self?.sendSettings() }
     Island.shared.onSettings = { [weak self] in self?.openList(then: Island.openSettingsJS) }
-    // PS 1.88: Set up on the Sleep chooser's helper warning opens the Tab list on Security (LullIsland.swift).
+    // Master: End my day early in that menu, and Yes on End day now? with rules to check. Both open the Tab list on the question.
+    Island.shared.onEndDay = { [weak self] in _ = self?.openEndDay(nil) }
+    DayCardWindow.shared.onRules = { [weak self] key in self?.openEndDay(key) ?? false }
+    // Master 1.88: Set up on the Sleep chooser's helper warning opens the Tab list on Security (LullIsland.swift).
     LullIsland.shared.onSetup = { [weak self] in self?.openList(then: LullIsland.securityJS) }
     // V1.59: See settings on the first stand-up's question: the Tab list, Settings open on Stand-up reminders.
     IslandTimers.shared.onStandSettings = { [weak self] in self?.openList(then: StandAsk.settingsJS) }
@@ -658,7 +670,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             let json = String(data: d, encoding: .utf8) else { return }
       self?.sendToMain(json)
     }
-    // PS 1.61: the island's envelope or reply arrow brings the Tab list up (kept up, like the menu's Open) on the email
+    // Master 1.61: the island's envelope or reply arrow brings the Tab list up (kept up, like the menu's Open) on the email
     // panel with the newest email open (IslandMailOpen.swift). Esc or Tab closes it as always.
     Island.shared.onOpenMail = { [weak self] via in
       guard let self, self.vaultUnlocked, let j = IslandMailOpen.json(via: via) else { return }
@@ -666,22 +678,23 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       DispatchQueue.main.asyncAfter(deadline: .now() + IslandMailOpen.delay) { [weak self] in self?.sendToOverlay(j) }
     }
 
-    // A newer build installed on disk: PS reloads itself as soon as that is safe (see
+    // A newer build installed on disk: Master reloads itself as soon as that is safe (see
     // checkLocalUpdate); until then the refresh button lights up.
-    // Only the time of the last key in PS's own windows is kept, never which key.
+    // Only the time of the last key in Master's own windows is kept, never which key.
     NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in if !Protected.front { self?.lastKeyAt = Date() }; return e }
-    // V1.41 Esc always backs out, also with the keyboard tap off (macOS Secure Input): PS's own windows only.
+    // V1.41 Esc always backs out, also with the keyboard tap off (macOS Secure Input): Master's own windows only.
     NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in if Protected.front { return e }; return (self?.localEsc(e) == true) ? nil : e }
-    // PS 1.65 Low power mode (LowPower.swift): the page's answer, macOS Low Power Mode to the page, and the Mac's own feeds.
+    // Master 1.65 Low power mode (LowPower.swift): the page's answer, macOS Low Power Mode to the page, and the Mac's own feeds.
     LowPower.shared.start { [weak self] j in self?.sendToMain(j) }
-    TimelineReminder.shared.start { [weak self] j in self?.sendToMain(j) }   // PS 1.90 Timeline widgets: asks for the lists on wake, clock and zone changes
-    // PS 1.91 Vogel Intelligence (IntelCard.swift): answers go to the main page in order; intelGym opens the Tab list's Gym.
+    NewYear.shared.watch()   // 1 January at midnight, on the island (NewYear.swift)
+    TimelineReminder.shared.start { [weak self] j in self?.sendToMain(j) }   // Master 1.90 Timeline widgets: asks for the lists on wake, clock and zone changes
+    // Master 1.91 Master Intelligence (IntelCard.swift): answers go to the main page in order; intelGym opens the Tab list's Gym.
     IntelCard.shared.start(post: { [weak self] j in self?.sendCardAction(j) },
                            openGym: { [weak self] in self?.openList(then: IntelCore.gymJS) },
                            unlocked: { [weak self] in self?.vaultUnlocked == true })
     updateTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in if !LowPower.shared.asleep("updates") { self?.checkLocalUpdate() } }
     updateTimer?.tolerance = 3
-    // Every 20 s PS itself asks the page for a sync (inbox included), so a task the developer texts lands
+    // Every 20 s Master itself asks the page for a sync (inbox included), so a task the developer texts lands
     // within seconds even if the page's own timers or Realtime socket stalled.
     // Low power mode: still change only, every 4 minutes instead (LowPowerCore.syncEvery).
     var lastPull = Date.distantPast
@@ -702,7 +715,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             self.sendToMain(#"{"type":"wake"}"#)
           }
         }
-        psLog("PS sync: Mac woke, reconnecting")
+        masterLog("Master sync: Mac woke, reconnecting")
       }
     }
     if !selfTest {   // a test copy never goes online
@@ -724,18 +737,18 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       SafePeek.shared.foregroundChanged(activatedPID: front?.processIdentifier)
       TabBlocked.shared.evaluate()
     }
-    // PS counts as "in front" for Tab only while its Sign in window is up (Tab moves between the boxes
-    // there). With no window, PS being the active app (a Dock click) never stops Tab showing the list.
+    // Master counts as "in front" for Tab only while its Sign in window is up (Tab moves between the boxes
+    // there). With no window, Master being the active app (a Dock click) never stops Tab showing the list.
     NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.syncAppActive() }
     NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.syncAppActive() }
-    // No window to bring forward: the "PS is active" pop-up says PS is running, without taking the keyboard.
+    // No window to bring forward: the "Master is active" pop-up says Master is running, without taking the keyboard.
     setUpPopup()
-    // Secure Input stuck on (V1.41, SecureInput.swift): no key reaches PS, so the card says why and how to fix it.
+    // Secure Input stuck on (V1.41, SecureInput.swift): no key reaches Master, so the card says why and how to fix it.
     SecureInputWatch.shared.onChange = { note in Popup.shared.update { $0.secureNote = note } }   // the card comes up by itself
     SecureInputWatch.shared.onEnded = { TabWatch.shared.afterSecureInput() }
     SecureInputWatch.shared.onStuck = { SafePeek.shared.secureStuck = $0 }   // V1.44: hold Tab works while it is stuck
     SecureInputWatch.shared.onFront = { SafePeek.shared.secureFrontPID = $0; TabBlocked.shared.evaluate() }
-    SecureInputWatch.shared.onRead = { SafePeek.shared.secureRead(holders: $0); TabBlocked.shared.evaluate() }   // PS 1.90
+    SecureInputWatch.shared.onRead = { SafePeek.shared.secureRead(holders: $0); TabBlocked.shared.evaluate() }   // Master 1.90
     TabWatch.shared.onDeaf = { deaf in Popup.shared.update { $0.deaf = deaf } }   // the tap hears nothing (V1.41)
     SecureInputWatch.shared.start()
     // At launch (also the relaunch after an update) it stays quiet while Do Not Disturb holds system notices.
@@ -749,19 +762,19 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if let dir = ProcessInfo.processInfo.environment["PS_SELFTEST"] { SelfTest.run(self, dir) }
   }
 
-  // Tells the page whether the Tab watcher is on, so PS only says "PS is open" to the website
+  // Tells the page whether the Tab watcher is on, so Master only says "Master is open" to the website
   // when it can really show the overlay.
   var lastTabJSON = ""
   func sendTabState(force: Bool = false) {
     let w = TabWatch.shared
     let on = w.tap != nil && w.enabled
-    // PS 1.90 follow-up: and the System Settings name for this macOS (the web banner said the macOS 27 one everywhere).
+    // Master 1.90 follow-up: and the System Settings name for this macOS (the web banner said the macOS 27 one everywhere).
     let json = #"{"type":"tab","enabled":\#(w.enabled),"trusted":\#(AXIsProcessTrusted()),"on":\#(on),"pane":"\#(TabBlockedCore.paneName(ProcessInfo.processInfo.operatingSystemVersion))"}"#
     tabMenuItem?.state = w.enabled ? .on : .off
     tabMenuItem?.title = w.enabled ? "Tab Overlay: On" : "Tab Overlay: Off"
     guard force || json != lastTabJSON else { return }
     lastTabJSON = json
-    psLog("PS tab: \(json)")
+    masterLog("Master tab: \(json)")
     sendToMain(json); sendToOverlay(json)
     // V1.47: the first shortcut in the Tab overlay shortcuts list ("Hold Tab", "Hold P and press O"), Tab as before.
     let first = w.shortcutList.first.map { OpenKeysCore.describe($0, label: KeyLayout.label) } ?? "Tab"
@@ -778,7 +791,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // Protected.testCalm) and the real front app is one of them (it wrote Signal's id into ps.log on 11 Dec 2026).
     let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     let front = Protected.front || Protected.matches(id) ? "(protected)" : id ?? "?"
-    psLog("PS tab: \(why) trusted=\(AXIsProcessTrusted() ? 1 : 0) tap=\(w.tap == nil ? "nil" : "ok") enabled=\(w.enabled ? 1 : 0) vaultUnlocked=\(vaultUnlocked ? 1 : 0) key=\(w.triggerKey) front=\(front) tapOn=\(w.tap.map { CGEvent.tapIsEnabled(tap: $0) ? 1 : 0 } ?? 0) signalPeek=\(SafePeek.shared.armed ? 1 : 0) app=\(Bundle.main.bundlePath)")
+    masterLog("Master tab: \(why) trusted=\(AXIsProcessTrusted() ? 1 : 0) tap=\(w.tap == nil ? "nil" : "ok") enabled=\(w.enabled ? 1 : 0) vaultUnlocked=\(vaultUnlocked ? 1 : 0) key=\(w.triggerKey) front=\(front) tapOn=\(w.tap.map { CGEvent.tapIsEnabled(tap: $0) ? 1 : 0 } ?? 0) signalPeek=\(SafePeek.shared.armed ? 1 : 0) app=\(Bundle.main.bundlePath)")
   }
 
   // "Fix permission" (banner button, the developer's click only): clears THIS app's own Accessibility entry
@@ -790,9 +803,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     let out = Pipe(); p.standardOutput = out; p.standardError = out
     // Run off the main thread (a waiting process must never hold the main thread, or the Mac's keys).
     DispatchQueue.global(qos: .userInitiated).async {
-      do { try p.run(); p.waitUntilExit() } catch { psLog("PS tab: tccutil failed to start: \(error)") }
+      do { try p.run(); p.waitUntilExit() } catch { masterLog("Master tab: tccutil failed to start: \(error)") }
       let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-      psLog("PS tab: fix permission, tccutil exit=\(p.terminationStatus) \(text.trimmingCharacters(in: .whitespacesAndNewlines))")
+      masterLog("Master tab: fix permission, tccutil exit=\(p.terminationStatus) \(text.trimmingCharacters(in: .whitespacesAndNewlines))")
     }
     let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
     _ = AXIsProcessTrustedWithOptions(opts)
@@ -812,7 +825,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
   func sendRememberStatus() {
     rememberKnown = true
-    // locked: Lock was pressed with Remember me on; Touch ID (or the Mac password) opens PS again.
+    // locked: Lock was pressed with Remember me on; Touch ID (or the Mac password) opens Master again.
     let json = #"{"type":"rememberStatus","exists":\#(Remember.cachedExists),"locked":\#(TouchLock.cachedLocked)}"#
     sendToMain(json); sendToOverlay(json)
     updatePopup()
@@ -836,11 +849,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       DispatchQueue.global(qos: .userInitiated).async { [weak self] in
         let d = Remember.read()
         DispatchQueue.main.async {
-          psLog("PS remember: ready, keychain read=\(d == nil ? "failed" : "ok")")
+          masterLog("Master remember: ready, keychain read=\(d == nil ? "failed" : "ok")")
           self?.sendRemembered(d)
         }
       }
-    } else { psLog("PS remember: ready, exists=\(Remember.cachedExists ? 1 : 0) unlocked=\(vaultUnlocked ? 1 : 0)") }
+    } else { masterLog("Master remember: ready, exists=\(Remember.cachedExists ? 1 : 0) unlocked=\(vaultUnlocked ? 1 : 0)") }
   }
   func sendRemembered(_ data: Data?) {
     guard let data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
@@ -890,7 +903,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
     return ["custom": w.customList != nil, "list": items, "labels": Dictionary(uniqueKeysWithValues: labels.map { (String($0.key), $0.value) }),
             "layout": KeyLayout.layoutName(), "taken": Array(SafePeek.shared.comboTaken).sorted(),
-            "legacyProtected": w.customList == nil,   // never changed: plain Tab opens PS over 1Password and Signal
+            "legacyProtected": w.customList == nil,   // never changed: plain Tab opens Master over 1Password and Signal
             "overProtected": BuildRules.now.tabOverProtected]   // V1.58: false on the developer's account (never over them)
   }
   func setShortcuts(_ raw: Any?) {
@@ -901,7 +914,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
     TabWatch.shared.setCustom(list, save: true)
     logTabStatus("shortcuts changed (\(list.count))")
-    // A combo another app already holds is only known once PS tries it: say so at once.
+    // A combo another app already holds is only known once Master tries it: say so at once.
     DispatchQueue.main.async { [weak self] in self?.sendSettings(); self?.sendTabState(force: true) }
   }
   private var recordTimer: Timer?
@@ -921,8 +934,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
   }
 
-  // PS > Settings (Mac only, kept in this Mac's PS settings, never in the vault).
-  /// PS 1.60, What's new from the island. The page asks (start) before it opens the panel and says it is done (start false).
+  // Master > Settings (Mac only, kept in this Mac's Master settings, never in the vault).
+  /// Master 1.60, What's new from the island. The page asks (start) before it opens the panel and says it is done (start false).
   /// The shared island queue decides when it is the panel's turn (never over a reminder or the update card); the answer
   /// to the page is {state:"queued"} or {state:"go", rect}, rect nil when the island cannot do it and the panel opens
   /// as it always did. Closing it shrinks it back into the island and lets the next card come.
@@ -952,7 +965,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
   }
 
-  /// PS 1.60, a "Did you know?" feature intro from the island (web/src/views/FeatureIntro.tsx; the list and the clock rules are in
+  /// Master 1.60, a "Did you know?" feature intro from the island (web/src/views/FeatureIntro.tsx; the list and the clock rules are in
   /// web/src/core/featureintro.ts). The page decides when one is due and asks here (start). The Mac answers {state:"blocked", why}
   /// (Sentry mode, Sleep mode, screen sharing, a full screen app, the feature off: the page asks again at the next free moment),
   /// {state:"queued"} (another card is on the island: the shared queue, never one over another), or {state:"go", rect} when it is the
@@ -998,7 +1011,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { $0.deletingPathExtension().lastPathComponent } ?? id
     }
     d["triggerKey"] = w.triggerKey
-    if let h = Host.current().localizedName, !h.isEmpty { d["hostName"] = String(h.prefix(60)) }   // PS 1.65: this Mac's own name for the device list (Settings, Looks)
+    if let h = Host.current().localizedName, !h.isEmpty { d["hostName"] = String(h.prefix(60)) }   // Master 1.65: this Mac's own name for the device list (Settings, Looks)
     d["shortcuts"] = shortcutsJSON()
     let k = KeyLayout.slashKeys()
     d["slashChord"] = w.slashOn
@@ -1009,10 +1022,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     d["launchScene"] = Cake.shared.launchOn
     if let snow = Cake.shared.snowstormWeather { d["snowstormWeather"] = ["release": snow.release, "choice": snow.choice.rawValue] }
     d["helperRemind"] = HelperAlert.shared.remind   // Security > Remind me to set up the restart helper (HelperAlert.swift)
-    d["tabBlocked"] = TabBlocked.shared.on   // PS 1.70: Keyboard and Tab > Tell me when Tab is blocked (TabBlocked.swift)
+    d["tabBlocked"] = TabBlocked.shared.on   // Master 1.70: Keyboard and Tab > Tell me when Tab is blocked (TabBlocked.swift)
     d["afk"] = Afk.shared.settingsJSON()
     d["mediaGuard"] = MediaGuard.shared.settingsJSON()
     d["ays"] = AreYouSure.shared.settingsJSON()
+    if let s = SiteRules.shared.settingsJSON() { d["siteRules"] = s }   // 2.00: website rules (SiteRules.swift); missing: this build has none
     d["rem"] = Reminders.shared.settingsJSON()   // the Annoying 15 min reminders
     d["middleClick"] = MiddleClick.shared.settingsJSON()
     d["aiDone"] = AiDone.shared.settingsJSON()        // Notifications > AI chat finished cards: which tools are on (AiDone.swift)
@@ -1021,7 +1035,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     d["islandMoved"] = Island.shared.moved            // Mac settings > Dynamic Island: moved off the top centre (G Squad)
     // V1.58: away from its right click menu, until when (ms): the island settings say so and offer Show it now.
     d["islandAway"] = Island.shared.away.map { ["kind": $0.kind.rawValue, "until": ($0.until * 1000).rounded()] as [String: Any] } ?? NSNull()
-    d["mailSend"] = MailSend.shared.settingsJSON()    // Reply from PS: which accounts can send, never a token or a key
+    d["mailSend"] = MailSend.shared.settingsJSON()    // Reply from Master: which accounts can send, never a token or a key
     d["proton"] = ProtonBridge.shared.settingsJSON()   // Proton Mail through Bridge: linked or not, the problem if any, never the password
     d["tgBot"] = TelegramBot.shared.settingsJSON()    // Add Telegram Bot: a key kept here or not and the reader's status, never the key
     d["taskApi"] = TaskApi.shared.settingsJSON()      // AI task API: on, listening, the switches, the key's last 4 characters, never the key
@@ -1039,7 +1053,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
   func loadMain() {
     if ProjectSetup.shared.holding { return }   // no page until this Mac knows its Supabase project (ProjectSetup.swift)
-    // PS 1.88 Gate 2 finding 13: the launch's web copy first (it runs off the main thread); then this load, once.
+    // Master 1.88 Gate 2 finding 13: the launch's web copy first (it runs off the main thread); then this load, once.
     if LaunchWeb.shared.pending {
       if !mainWaitsForWeb { mainWaitsForWeb = true; LaunchWeb.shared.whenReady { [weak self] in self?.mainWaitsForWeb = false; self?.loadMain() } }
       return
@@ -1051,14 +1065,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   }
 
   func checkLocalUpdate() {
-    guard !LaunchWeb.shared.pending else { return }   // PS 1.88 Gate 2 finding 13: the launch's copy is still going in
+    guard !LaunchWeb.shared.pending else { return }   // Master 1.88 Gate 2 finding 13: the launch's copy is still going in
     let now = readText(webRoot().appendingPathComponent("index.html"))
     guard !now.isEmpty, now != loadedIndex else { updateSeen = nil; return }
     if updateSeen == nil { updateSeen = Date() }
     main.evaluateJavaScript("window.__psUpdateReady = true", completionHandler: nil)
     window.subtitle = "New version ready: click the refresh button"
     // The overlay holds no state of its own, so it can simply reload (once per build), after saving what it was typing
-    // (PS 1.74, SaveFirstCore.swift: a box left open in the Tab list). 1.93 Grace: only once it proved that saved (its
+    // (Master 1.74, SaveFirstCore.swift: a box left open in the Tab list). 1.93 Grace: only once it proved that saved (its
     // writes reached the main page); the build counts as loaded only when it really reloads. Refused: it waits.
     if !shown && !kept && !quitHold && now != overlayIndex && overlayRetry.may(Date().timeIntervalSince1970),
        let token = saveGate.tryAcquire(.overlayReload) {   // another round running: tried again next tick
@@ -1067,7 +1081,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         defer { self.saveGate.release(token) }
         guard v == .go else {   // unknown or no: it waits (savePagesFirst thawed its own freeze)
           self.overlayRetry.refused(Date().timeIntervalSince1970)
-          psLog("PS update: the Tab list page waits for the newer web build (not proven saved)")
+          masterLog("Master update: the Tab list page waits for the newer web build (not proven saved)")
           return
         }
         guard !self.shown && !self.kept && !self.quitHold, now == readText(webRoot().appendingPathComponent("index.html")) else {
@@ -1083,11 +1097,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
   /// Why an auto reload must wait right now, or nil when it is safe. The developer (17 Oct): new features
   /// must run without clicking refresh, but never while the Tab list is up, while he is typing in
-  /// PS, or when the reload could not sign him straight back in.
+  /// Master, or when the reload could not sign him straight back in.
   static func reloadBlocker(listUp: Bool, remembered: Bool, active: Bool, sinceKey: TimeInterval) -> String? {
     if listUp { return "Tab list showing" }
     if !remembered { return "no Remember me" }
-    if active && sinceKey < 30 { return "typing in PS" }
+    if active && sinceKey < 30 { return "typing in Master" }
     return nil
   }
 
@@ -1095,7 +1109,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   /// After the reload the page says "ready" and the Remember me keys sign it in silently.
   func autoReload() {
     func wait(_ why: String) {
-      if why != updateWait { updateWait = why; psLog("PS update: newer web build, waiting (\(why))") }
+      if why != updateWait { updateWait = why; masterLog("Master update: newer web build, waiting (\(why))") }
     }
     if selfTest { return wait("self test") }
     if saveGate.busy || quitHold { return }   // a destructive round is running; this tick changes nothing
@@ -1120,7 +1134,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
                                      active: NSApp.isActive, sinceKey: Date().timeIntervalSince(self.lastKeyAt)) { return wait(why) }
       let now = readText(webRoot().appendingPathComponent("index.html"))
       guard !now.isEmpty, now != self.loadedIndex, !self.quitHold, let token = self.saveGate.tryAcquire(.autoReload) else { return }
-      // PS 1.74 (SaveFirstCore.swift): both pages save what is typed and on its way first, then reload. 1.93 Grace: only
+      // Master 1.74 (SaveFirstCore.swift): both pages save what is typed and on its way first, then reload. 1.93 Grace: only
       // when both proved it (SaveFirstCore.decide). Refused: no question, no reload, the build is not marked loaded, and
       // the update tick tries again after SaveFirstCore.reloadRetry.
       self.savePagesFirst(owner: token) { [weak self] v, _ in
@@ -1135,7 +1149,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
                                        active: NSApp.isActive, sinceKey: Date().timeIntervalSince(self.lastKeyAt)) { self.thawPages(owner: token); return wait(why) }
         guard now == readText(webRoot().appendingPathComponent("index.html")), !self.quitHold else { return self.thawPages(owner: token) }
         self.autoRetry.clear()
-        psLog("PS update: auto reload to the newer web build (waited \(Int(Date().timeIntervalSince(self.updateSeen ?? Date())))s)")
+        masterLog("Master update: auto reload to the newer web build (waited \(Int(Date().timeIntervalSince(self.updateSeen ?? Date())))s)")
         self.updateWait = ""; self.updateSeen = nil
         if self.window.subtitle.hasPrefix("New version") { self.window.subtitle = "" }
         let both = now != self.overlayIndex
@@ -1148,7 +1162,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
   }
 
-  /// PS 1.74 (SaveFirstCore.swift, web core/savenow.ts): the pages save the box being typed in, any save still waiting and
+  /// Master 1.74 (SaveFirstCore.swift, web core/savenow.ts): the pages save the box being typed in, any save still waiting and
   /// any save on its way to storage. 1.93 Grace round 2: one full round (SaveFirstRun) over every surface that holds a
   /// page (the Tab list, the Reply window, the Second Computer window, then the main page): freeze, save, check. `then`
   /// runs once, on the main thread, with the verdict and (on go) the binding. Nothing is hidden or reset here. A refusal
@@ -1175,7 +1189,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         let lines = run?.answers.sorted { $0.key < $1.key }.map { "\($0.key) save \($0.value.save.reply) freeze \($0.value.freeze.reply) check \($0.value.check.reply)\($0.value.covered ? "" : " uncovered")" } ?? []
         run = nil   // the timers below find nothing left to do
         if v == .ask {
-          psLog("PS save first: not proven saved\(bound == nil ? "" : " (bound)"): \(lines.joined(separator: ", "))")
+          masterLog("Master save first: not proven saved\(bound == nil ? "" : " (bound)"): \(lines.joined(separator: ", "))")
           self?.thawPages(owner: owner, Array(webs.keys))
         }
         then(v, b)
@@ -1193,7 +1207,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     r.start()
   }
 
-  /// Every surface that holds one of PS's pages now (a window never opened, or a page not loaded, has nothing to save).
+  /// Every surface that holds one of Master's pages now (a window never opened, or a page not loaded, has nothing to save).
   func surfaces(_ only: [String] = SaveFirstCore.order) -> [String: WKWebView] {
     var webs: [String: WKWebView] = [:]
     for name in SaveFirstCore.order where only.contains(name) {
@@ -1221,7 +1235,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     return stay
   }
 
-  // Does the website run newer code than PS? Both builds write version.json from the same source.
+  // Does the website run newer code than Master? Both builds write version.json from the same source.
   /// Native requests give up within seconds (18 Oct 2026: one sat 180 s on a stalled VPN path).
   static let quick: URLSession = {
     let c = URLSessionConfiguration.ephemeral
@@ -1230,7 +1244,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     c.waitsForConnectivity = false
     return URLSession(configuration: c)
   }()
-  /// Only for the developer's own account (Owner.red): the hint is for him, and nobody else's PS looks at cincee.com for it.
+  /// Only for the developer's own account (Owner.red): the hint is for him, and nobody else's Master looks at cincee.com for it.
   /// Not while "Check for updates every" is Off (no automatic looks at all).
   func checkWebsite() {
     guard Owner.red, !Updater.shared.autoOff else {
@@ -1246,7 +1260,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             let rs = remote["src"] as? String, let ls = local["src"] as? String,
             let rb = remote["built"] as? String, let lb = local["built"] as? String else { return }
       DispatchQueue.main.async {
-        if rs != ls && rb > lb && Owner.red { self.window.subtitle = "The website has newer changes. Ask Claude to update Vogel." }
+        if rs != ls && rb > lb && Owner.red { self.window.subtitle = "The website has newer changes. Ask Claude to update Master." }
         else if self.window.subtitle.hasPrefix("The website") { self.window.subtitle = "" }
       }
     }.resume()
@@ -1287,7 +1301,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     overlay = ClickThroughWebView(frame: blur.bounds, configuration: config())
     overlay.autoresizingMask = [.width, .height]
     PageSwipe.install(overlay)   // V1.55: tells the Tab list when the fingers touch and lift (PageSwipe.swift)
-    // Files dropped on the Second panel go to the other Mac (SecondDrop.swift): only while Second Computer is on (PS 1.65).
+    // Files dropped on the Second panel go to the other Mac (SecondDrop.swift): only while Second Computer is on (Master 1.65).
     (overlay as? SecondDropWebView)?.takeSecondDrops()
     (overlay as? SecondDropWebView)?.takeAlarmDrops()   // V1.47: audio files dropped on the alarm playlist (everyone)
     // V1.47: files and folders dropped on the Tab list while the Soundboard is open go to it (Soundboard.swift). Everyone's.
@@ -1307,7 +1321,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     overlay.uiDelegate = self
     blur.addSubview(overlay)
     blur.target = overlay
-    // PS 1.88 Gate 2 finding 13: the first load waits for the launch's web copy (off the main thread); at once without one.
+    // Master 1.88 Gate 2 finding 13: the first load waits for the launch's web copy (off the main thread); at once without one.
     LaunchWeb.shared.whenReady { [weak self] in
       guard let self else { return }
       self.overlayIndex = readText(webRoot().appendingPathComponent("index.html"))
@@ -1335,7 +1349,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if oldValue != shown {
         SafePeek.shared.refresh()
         IslandGhostBar.shared.overlayShown(shown)
-        TimelineDesk.shared.tabList(shown)   // PS 1.90: the map card is the one you see while the list is up (no double)
+        TimelineDesk.shared.tabList(shown)   // Master 1.90: the map card is the one you see while the list is up (no double)
         if shown {
           Updater.shared.listShown()
           if !selfTest, !Protected.front { restartSpotlightProbe() }
@@ -1347,33 +1361,33 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   func showOverlay(takeKeyboard: Bool = true) {
     guard !spotlightYielding, !TabWatch.shared.isSpotlightPassing,
           !Protected.front || BuildRules.now.tabOverProtected else { return }
-    if quitHold { TabWatch.shared.noteOnce("PS tab: the list stays hidden while PS quits or restarts for an update"); return }   // 1.93 Grace
-    glideHold.stop()   // PS 1.73: back up during a held glide: the hold is over, the list takes every event again
-    if Sentry.shared.isUp { TabWatch.shared.noteOnce("PS tab: the list stays hidden while Sentry mode is engaged"); return }   // Sentry.swift (V1.48)
-    if SleepScreen.shared.isUp { TabWatch.shared.noteOnce("PS tab: the list stays hidden while Sleep mode is up (Wake up first)"); return }   // Sleep mode is up (SleepScreen.swift)
+    if quitHold { TabWatch.shared.noteOnce("Master tab: the list stays hidden while Master quits or restarts for an update"); return }   // 1.93 Grace
+    glideHold.stop()   // Master 1.73: back up during a held glide: the hold is over, the list takes every event again
+    if Sentry.shared.isUp { TabWatch.shared.noteOnce("Master tab: the list stays hidden while Sentry mode is engaged"); return }   // Sentry.swift (V1.48)
+    if SleepScreen.shared.isUp { TabWatch.shared.noteOnce("Master tab: the list stays hidden while Sleep mode is up (Wake up first)"); return }   // Sleep mode is up (SleepScreen.swift)
     let mouse = NSEvent.mouseLocation
     let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
     if let f = screen?.frame { panel.setFrame(f, display: false) }
     // Screen fit (V1.40, ScreenFit.swift): the page zoom for this screen, and the page told about it (size, menu bar
     // or notch for --safe-top, the Dock, the backing scale).
     if let screen { ScreenFit.apply(overlay, ScreenFit.Info(screen)) }
-    overlay.evaluateJavaScript("document.documentElement.classList.remove('as-leaving','as-leaving-soft')", completionHandler: nil)   // PS 1.87: Connect's way out
+    overlay.evaluateJavaScript("document.documentElement.classList.remove('as-leaving','as-leaving-soft')", completionHandler: nil)   // Master 1.87: Connect's way out
     pushState(opening: true)
     pushIsland(opening: true)   // V1.53: the buttons already clear of the island as the list appears, no slide
     sendToMain(#"{"type":"sync"}"#)
-    Popup.shared.hide(giveBack: false)   // the list is up: the "PS app is active" card has done its job
-    TabBlocked.shared.listShown()        // PS 1.70: so has the Tab blocked card
-    RestartNotice.shared.tabShown()      // PS 1.89: the first Tab list after a restart PS made (RestartNotice.swift)
+    Popup.shared.hide(giveBack: false)   // the list is up: the "Master app is active" card has done its job
+    TabBlocked.shared.listShown()        // Master 1.70: so has the Tab blocked card
+    RestartNotice.shared.tabShown()      // Master 1.89: the first Tab list after a restart Master made (RestartNotice.swift)
     Toast.shared.reveal(true)            // holding Tab shows the meeting cards hidden during a meeting
     shown = true
     if vaultUnlocked { SetupIsland.shared.listShown() }   // V1.58 setup island: "Hold Tab to see your list" done
     panel.ignoresMouseEvents = selfTest   // a self test copy never catches the developer's clicks
     clickThrough = selfTest
     panel.orderFrontRegardless()
-    // Key, without activating PS: the page then gets real hover (tasks light up, time zones open,
+    // Key, without activating Master: the page then gets real hover (tasks light up, time zones open,
     // hover ticks) straight away instead of only after a click. Focus goes back to your app on hide.
     // Over 1Password or Signal the list never takes the keyboard: it stays theirs (hover comes from
-    // MouseFeed instead), so nothing typed there can ever land in PS.
+    // MouseFeed instead), so nothing typed there can ever land in Master.
     if takeKeyboard { focusOverlay() }
     NSAnimationContext.runAnimationGroup { $0.duration = 0.07; panel.animator().alphaValue = selfTest ? 0 : 1 }
   }
@@ -1538,10 +1552,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     hitRects = list.compactMap { $0.count == 4 ? NSRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) : nil }
     updateClickThrough()
   }
-  /// PS 1.73 swipe leak: the glide still running when Tab was let go (SwipeLeak.swift).
+  /// Master 1.73 swipe leak: the glide still running when Tab was let go (SwipeLeak.swift).
   let glideHold = GlideHold()
-  /// PS 1.73 swipe leak: one scroll event from a card window, handed to this list's page while the list is up (the
-  /// card route in SwipeLeakCore.swift chose the list). Inside PS only: the event goes through the list's own window,
+  /// Master 1.73 swipe leak: one scroll event from a card window, handed to this list's page while the list is up (the
+  /// card route in SwipeLeakCore.swift chose the list). Inside Master only: the event goes through the list's own window,
   /// never to the system. The page swipe's phases and the glide watch hear it like the list's own events.
   func handToList(_ e: NSEvent) {
     guard shown, !spotlightYielding, !selfTest, let cg = e.cgEvent?.copy() else { return }
@@ -1593,7 +1607,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   }
   /// Tab+1: the overlay page opens its Add task window (it then asks for the keyboard itself).
   func openAddTask() {
-    psLog("PS tab: Tab+1, add task")
+    masterLog("Master tab: Tab+1, add task")
     overlay.evaluateJavaScript("window.__psAddTask && window.__psAddTask()", completionHandler: nil)
   }
   /// Dimension X (the big planning screen inside the list) is open: the first Esc closes only it.
@@ -1605,10 +1619,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var testLog: [String] = []
   /// Self test: the full text of the list's reorder and drop messages (to check Priority 1 is set).
   var testRaw: [String] = []
-  /// Esc from the keyboard tap, PS's own key monitor (the tap off) or the Signal hotkey. V1.41 (the developer, 8 Nov 2026: "No
-  /// matter what screen you're on, no matter what's going on in the PS app, make sure the escape button always works
-  /// to back you out of the PS app, no matter what."), the rules in web src/core/escape.ts:
-  ///  - Sleep mode up: it leaves at once (no Touch ID) and PS locks (SleepScreen.escape).
+  /// Esc from the keyboard tap, Master's own key monitor (the tap off) or the Signal hotkey. V1.41 (the developer, 8 Nov 2026: "No
+  /// matter what screen you're on, no matter what's going on in the Master app, make sure the escape button always works
+  /// to back you out of the Master app, no matter what."), the rules in web src/core/escape.ts:
+  ///  - Sleep mode up: it leaves at once (no Touch ID) and Master locks (SleepScreen.escape).
   ///  - The list up: the page closes its top screen or pop-up (window.__psEscape) and the list stays; with nothing
   ///    open the list goes and the keyboard goes back to the app you were in.
   ///  - The page busy or broken (no answer in EscRules.pageWait) or Esc pressed 3 times quickly: the list goes anyway.
@@ -1616,17 +1630,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if SleepScreen.shared.isUp { SleepScreen.shared.escape(); return }
     if Sentry.shared.isUp { Sentry.shared.escape(); return }   // V1.48: Esc locks the Mac at once (Sentry.swift)
     if HelperAlert.shared.escape() { return }   // V1.49: the restart helper pop up closes (until the next check)
-    if TabBlocked.shared.escape() { return }   // PS 1.70: the Tab blocked card closes
+    if TabBlocked.shared.escape() { return }   // Master 1.70: the Tab blocked card closes
     if Soundboard.shared.escape() { return }   // V1.47: a timed Soundboard play ringing stops first
-    if Toast.shared.escapeStack() { return }   // PS 1.65: a notification list a click is keeping open closes
-    if RSLinkPanel.upNow { RSLinkPanel.shared.close(); return }   // PS 1.69: the pairing link screen closes (RemoteScreenLink.swift)
-    if AssistLink.shared.escape() { return }   // PS 1.87: the island's Connect card goes back into the island (AssistLink.swift)
+    if Toast.shared.escapeStack() { return }   // Master 1.65: a notification list a click is keeping open closes
+    if RSLinkPanel.upNow { RSLinkPanel.shared.close(); return }   // Master 1.69: the pairing link screen closes (RemoteScreenLink.swift)
+    if AssistLink.shared.escape() { return }   // Master 1.87: the island's Connect card goes back into the island (AssistLink.swift)
     guard shown else { escapeOut(); return }
     let now = CACurrentMediaTime()
     escTimes = escTimes.filter { now - $0 < EscRules.burst } + [now]
     if escTimes.count >= EscRules.burstCount {
       escTimes = []
-      psLog("PS esc: pressed \(EscRules.burstCount) times, the list goes")
+      masterLog("Master esc: pressed \(EscRules.burstCount) times, the list goes")
       escapeOut(); return
     }
     escSeq += 1
@@ -1636,7 +1650,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       guard let self, !settled, seq == self.escSeq else { return }
       settled = true
       if stepped && self.shown { return }      // the page keeps dimxOpen right with its own "dimx" messages
-      if let why { psLog("PS esc: \(why), the list goes") }
+      if let why { masterLog("Master esc: \(why), the list goes") }
       self.escapeOut()
     }
     let js = "if (window.__psEscape) return await window.__psEscape(); return !!(window.__psDimxClose && window.__psDimxClose());"
@@ -1647,24 +1661,25 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   }
   private var escTimes: [CFTimeInterval] = []
   private var escSeq = 0
-  /// V1.41: Esc inside one of PS's own windows that the keyboard tap did not take first (the tap is off while macOS
-  /// Secure Input is on, or it failed). Only PS's own windows reach this monitor, so no key typed in another app
-  /// (1Password and Signal included) is ever seen here. True: the Esc was PS's and is used up.
+  /// V1.41: Esc inside one of Master's own windows that the keyboard tap did not take first (the tap is off while macOS
+  /// Secure Input is on, or it failed). Only Master's own windows reach this monitor, so no key typed in another app
+  /// (1Password and Signal included) is ever seen here. True: the Esc was Master's and is used up.
   func localEsc(_ e: NSEvent) -> Bool {
     guard e.type == .keyDown, e.keyCode == 53 else { return false }
     if e.window === panel && TabWatch.shared.isSpotlightPassing { return false }
     if SleepScreen.shared.isUp { SleepScreen.shared.escape(); return true }
     if Sentry.shared.isUp { Sentry.shared.escape(); return true }   // V1.48 Sentry mode: Esc locks the Mac at once
     if HelperAlert.shared.escape() { return true }   // V1.49: the restart helper pop up
-    if TabBlocked.shared.escape() { return true }   // PS 1.70: the Tab blocked card
+    if TabBlocked.shared.escape() { return true }   // Master 1.70: the Tab blocked card
     if Soundboard.shared.escape() { return true }   // V1.47: a timed Soundboard play ringing
-    if Toast.shared.escapeStack() { return true }   // PS 1.65: a notification list a click is keeping open closes
-    if AssistLink.shared.escape() { return true }   // PS 1.87: the island's Connect card
+    if Toast.shared.escapeStack() { return true }   // Master 1.65: a notification list a click is keeping open closes
+    if AssistLink.shared.escape() { return true }   // Master 1.87: the island's Connect card
     guard let w = e.window ?? NSApp.keyWindow else { return false }
     switch EscRules.native(for: w, panel: panel, signIn: window) {
     case .list: escKey()
     case .own: return false                         // the window answers Esc itself (Torch, Second Computer questions)
     case .ays: AreYouSure.shared.escape()
+    case .site: SiteRulesCard.shared.escape()
     case .reminder: Reminders.shared.escape(w)
     case .posture: Posture.shared.escape()
     case .card: Toast.shared.escape()
@@ -1695,18 +1710,32 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   }
   /// The padlock's lock (Lock button, and Esc out of Sleep mode since V1.41): the page locks the vault, the remembered
   /// keys become the locked Keychain item, so the next Tab hold asks for Touch ID or the Mac password.
-  func lockPS(popup: Bool) {
+  func lockMaster(popup: Bool) {
     lockMeetingBridge()
     sendToMain(#"{"type":"lock"}"#); hideOverlay(force: true)
     DispatchQueue.global(qos: .userInitiated).async { TouchLock.lock(); DispatchQueue.main.async { self.sendRememberStatus(); if popup && !self.selfTest { self.showPopup() } } }   // the pop-up says it is locked
   }
-  /// The failsafe: Esc (or clicking PS in the Dock) always puts the list away, Keep and Hover mode off.
+  /// The failsafe: Esc (or clicking Master in the Dock) always puts the list away, Keep and Hover mode off.
   func escapeOut() {
     overlay.evaluateJavaScript("window.__psUnkeep && window.__psUnkeep()", completionHandler: nil)
     hideOverlay(force: true)
   }
 
-  /// PS 1.87 Connect Claude or Codex (AssistLink.swift). From the Tab list's task (away): the list animates out by itself (its page
+  /// Master: the Tab list up, pinned, on End day's question (the rules when there are any), for the end of day `key` (nil: the one ahead).
+  /// The page is asked as the list comes up, not after it, so the question is the first thing there. Never over 1Password or Signal.
+  func openEndDay(_ key: String?) -> Bool {
+    guard DayCore.mayOpenEnd(unlocked: vaultUnlocked, protectedFront: Protected.front) else { return false }
+    let from = CACurrentMediaTime()
+    openList()
+    guard shown else { return false }   // Sentry mode, the Sleep mode screen or an update holds the list
+    TabWatch.shared.pinned = true       // it may have been up only while Tab was held
+    overlay.callAsyncJavaScript("window.__psEndDay && window.__psEndDay(k)", arguments: ["k": key as Any? ?? NSNull()], in: nil, in: .page) { _ in
+      masterLog("Master end day: the question was up \(Int((CACurrentMediaTime() - from) * 1000)) ms after the click")
+    }
+    return true
+  }
+
+  /// Master 1.87 Connect Claude or Codex (AssistLink.swift). From the Tab list's task (away): the list animates out by itself (its page
   /// lifts it a little while the window fades, web src/core/assistlink.ts), then the island grows into the key card,
   /// which takes the keyboard straight from the list. From Settings' Link button: the card comes out over the list and hands the
   /// keyboard back to it. Never over 1Password, Signal, Private hold or a locked screen: then nothing moves at all.
@@ -1742,7 +1771,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
   }
 
-  /// giveBack: hand the keyboard back to the app the developer was in (not when a PS window or question comes next).
+  /// giveBack: hand the keyboard back to the app the developer was in (not when a Master window or question comes next).
   func hideOverlay(force: Bool = false, giveBack: Bool = true) {
     if kept && !force { return }          // kept up: only the Keep overlay tick (or locking) closes it
     let giveBack = giveBack && !spotlightHandoff.watching && !TabWatch.shared.isSpotlightPassing
@@ -1762,7 +1791,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     Toast.shared.reveal(false)
     guard shown else { return }
     shown = false
-    // PS 1.73 swipe leak: Tab let go while a sideways swipe or its glide runs. The list still goes invisible at once,
+    DayCardWindow.shared.listHidden()   // Master: a rule check left unfinished: its card is back
+    // Master 1.73 swipe leak: Tab let go while a sideways swipe or its glide runs. The list still goes invisible at once,
     // but it keeps catching that gesture's scroll until it ends (at most 1.2 s), so the rest of the glide never lands
     // on a notification or the app behind (SwipeLeakCore.swift). No gesture running: click through at once, as before.
     if !selfTest, !spotlightYielding, let hold = SwipeLeak.glide.holdOnHide(SwipeLeak.now) {
@@ -1779,7 +1809,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     NSAnimationContext.runAnimationGroup({ $0.duration = 0.06; panel.animator().alphaValue = 0 }) { [weak self] in
       guard let self, !self.shown else { return }
       if self.panel.isKeyWindow { self.panel.resignKey() }
-      if !self.glideHold.active { self.tuck() }   // PS 1.73: a held glide tucks the window when its hold ends
+      if !self.glideHold.active { self.tuck() }   // Master 1.73: a held glide tucks the window when its hold ends
       // Hand the keyboard straight back to the app you were in (the list took it to get hover).
       if giveBack, !self.selfTest, !self.spotlightYielding, !TabWatch.shared.isSpotlightPassing,
          !AssistLink.shared.holdsKeyboard, let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
@@ -1830,7 +1860,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     // tried again (it may still run, and a second try could run it twice). Each answer counts once.
     var answered = false
     let finish = { (ok: Bool) in if answered { return }; answered = true; done(ok) }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { if !answered { psLog("PS: an answer to the main page got no reply in 10 s, let go") }; finish(true) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 10) { if !answered { masterLog("Master: an answer to the main page got no reply in 10 s, let go") }; finish(true) }
     web.callAsyncJavaScript("if (!window.__ps) return false; window.__ps.apply(JSON.parse(m)); return true", arguments: ["m": json], in: nil, in: .page) { r in
       DispatchQueue.main.async { if case .success(let v) = r, (v as? Bool) == true { finish(true) } else { finish(false) } }
     }
@@ -1872,31 +1902,31 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if type.hasPrefix("torch:") && !MINECRAFT_ENABLED { return }   // Minecraft mode is off (MinecraftSwitch.swift): no torch
     if (fromMain || fromOverlay) && TorchLight.shared.handle(type, msg, from: message.webView) { return }   // torch:* (Torch.swift)
     if (fromMain || fromOverlay) && message.frameInfo.isMainFrame && type.hasPrefix("assist:") {
-      if type == "assist:linkClose" { _ = AssistLink.shared.escape(); return }   // PS 1.88: the assistant was switched Off
+      if type == "assist:linkClose" { _ = AssistLink.shared.escape(); return }   // Master 1.88: an older page whose assistant was switched Off
       if type == "assist:link" || type == "assist:setupDecision" {
         guard vaultUnlocked, !selfTest else { return }
-        if type == "assist:link" && !AssistLinkRules.pageSaysOn(msg) { return }   // PS 1.88 (review finding 7): the Off switch
+        if type == "assist:link" && !AssistLinkRules.pageSaysOn(msg) { return }   // Master 1.88 (review finding 7): the Off switch
         if type == "assist:link" { connectLink(msg, fromOverlay: fromOverlay) } else if let later = msg["later"] as? Bool { AssistService.shared.setupDecision(later: later) }
         return
       }
       if type == "assist:meeting" && (!fromMain || !vaultUnlocked || Protected.front || PrivateHold.shared.on) { return }
       if AssistService.shared.handle(type, msg, from: message.webView) { return }
     }
-    // PS 1.89 human or automated (MailKind.swift): the main page's check of one new email, only with the vault open. The
+    // Master 1.89 human or automated (MailKind.swift): the main page's check of one new email, only with the vault open. The
     // answer goes back to that page alone. Nothing shows and nothing takes focus.
     if type == MailKindWire.check { if fromMain && vaultUnlocked { MailKindService.shared.handle(type, msg) { [weak self] json in self?.sendToMain(json) } }; return }
-    if (fromMain || fromOverlay) && type.hasPrefix("voice:") && VoiceCapture.shared.handle(type, msg, from: message.webView) { return }   // PS 1.65 voice capture (VoiceCapture.swift)
+    if (fromMain || fromOverlay) && type.hasPrefix("voice:") && VoiceCapture.shared.handle(type, msg, from: message.webView) { return }   // Master 1.65 voice capture (VoiceCapture.swift)
     if (fromMain || fromOverlay) && SleepSound.shared.handle(type, msg) { return }
     if (fromMain || fromOverlay) && AlarmListStore.shared.handle(type, msg) { return }   // V1.47 alarm playlists
     if (fromMain || fromOverlay) && type.hasPrefix("rem:") && Reminders.shared.handle(type, msg) { return }    // reminders: own sounds, Test (Reminders.swift)    // V1.44 alarm sound: own sound, Test (SleepSound.swift)
-    if fromMain && type.hasPrefix("posture:") && Posture.shared.handle(type, msg) { return }    // the Posture reminder: sensor on or off, show, hide (Sources/Posture.swift, PS 1.65)
+    if fromMain && type.hasPrefix("posture:") && Posture.shared.handle(type, msg) { return }    // the Posture reminder: sensor on or off, show, hide (Sources/Posture.swift, Master 1.65)
     // The authenticated alarm writer ACK can only come from the actual main page, not another view treated as main.
     if type == "sleep:account" {
       if message.webView === main {
         if message.frameInfo.isMainFrame {
           LocalCalendar.shared.accountChanged(msg["account"])
           WelcomeBack.shared.accountChanged(msg["account"] as? String)
-          IntelCard.shared.accountNow(msg["account"] as? String)   // PS 1.91: another account takes any suggestion card away
+          IntelCard.shared.accountNow(msg["account"] as? String)   // Master 1.91: another account takes any suggestion card away
         }
         SleepScreen.shared.accountNow(msg["account"])
       }
@@ -1916,13 +1946,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       return
     }
     if (fromMain || fromOverlay) && SleepScreen.shared.handle(type, msg) { return }   // sleep:* Sleep mode (SleepScreen.swift, V1.40)
-    if (fromMain || fromOverlay) && LullSystem.shared.handle(type, msg, fromMain: fromMain) { return }   // lull:apply Lullaby (LullSystem.swift, PS 1.88)
+    if (fromMain || fromOverlay) && LullSystem.shared.handle(type, msg, fromMain: fromMain) { return }   // lull:apply Lullaby (LullSystem.swift, Master 1.88)
     if (fromMain || fromOverlay) && Sentry.shared.handle(type, msg) { return }   // sentry:* Sentry mode (Sentry.swift, V1.48)
-    if (fromMain || fromOverlay) && Travel.shared.handle(type, msg) { return }   // travel:* Travel mode (Travel.swift, PS 1.80)
-    if (fromMain || fromOverlay) && ProtonBridge.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // proton:* Proton Mail through Bridge (ProtonBridge.swift, PS 1.65)
+    if (fromMain || fromOverlay) && Travel.shared.handle(type, msg) { return }   // travel:* Travel mode (Travel.swift, Master 1.80)
+    if (fromMain || fromOverlay) && ProtonBridge.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // proton:* Proton Mail through Bridge (ProtonBridge.swift, Master 1.65)
     if (fromMain || fromOverlay) && TelegramBot.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // tg:* Add Telegram Bot (TelegramBot.swift, V1.47)
     if (fromMain || fromOverlay) && TaskApi.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // api:* AI task API (TaskApi.swift)
-    if (fromMain || fromOverlay) && WidgetConn.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // widget:* Claude widget connector (WidgetConn.swift, PS 1.91)
+    if (fromMain || fromOverlay) && WidgetConn.shared.handle(type, msg, fromMain: fromMain, fromOverlay: fromOverlay) { return }   // widget:* Claude widget connector (WidgetConn.swift, Master 1.91)
     if (fromMain || fromOverlay) && type.hasPrefix("sb:") && Soundboard.shared.handle(type, msg, from: message.webView) { return }   // V1.47 Soundboard (Soundboard.swift)
     if fromMain && Features.handle(type, msg) { return }   // V1.61: the page's feature answers (Features.swift), so Features.on follows the page
     switch type {
@@ -1934,9 +1964,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       MeetingReminders.shared.remoteDismiss(msg)
     case "meetingKeywordsSaved", "routineSaved", "productivitySaved":
       if message.webView === main && message.frameInfo.isMainFrame && vaultUnlocked && text.utf8.count <= 160 { sendToOverlay(text) }
-    // PS 1.88 carry187 (Carry.swift), the developer's private build only: the main page, unlocked and signed in, asks once for a 1.87 backup in Downloads; the
+    // Master 1.88 carry187 (Carry.swift), the developer's private build only: the main page, unlocked and signed in, asks once for a 1.87 backup in Downloads; the
     // Tab list gets it. The page says when that file was imported in full: it goes to the Trash.
-    // PS 1.89 keep189 (Astra r5 7): the unlock that asked (sid) travels through the whole offer. The Tab list takes it only
+    // Master 1.89 keep189 (Astra r5 7): the unlock that asked (sid) travels through the whole offer. The Tab list takes it only
     // while its own copy is of that same unlock (web core/carry.ts acceptCarry), and the file counts as offered
     // only when the main page, still in that unlock, says the import screen opened with it ("carry:opened"). A lock,
     // another account or a reload before that changes nothing here: the file is offered again at the next unlock.
@@ -1971,6 +2001,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       case .toMain?: sendToMain(text)
       case .toOverlay?: sendToOverlay(text)
       case nil: break
+      }
+    case "capacity:device":   // Master capacity: this Mac's free space on the app's own volume, read only (CapacityDeviceCore.swift)
+      if let to = CapacityDeviceCore.route(type: type, fromOverlay: fromOverlay, fromMain: message.webView === main, unlocked: vaultUnlocked,
+                                           selfTest: selfTest, bytes: text.utf8.count, mainFrame: message.frameInfo.isMainFrame) {
+        CapacityDevice.shared.request { [weak self] json in
+          guard let self, self.vaultUnlocked, !self.selfTest else { return }   // locked while it was read: no answer
+          if to == .toOverlay { self.sendToOverlay(json) } else { self.sendToMain(json) }
+        }
       }
     case "state" where fromMain && !(selfTest && testHoldState):
       lastState = msg["payload"] as? String
@@ -2008,7 +2046,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         }
       } else { openRemembered() }
     case "log" where fromMain || fromOverlay:   // a short status line from the page (never data)
-      if let t = msg["text"] as? String { psLog("PS page: " + String(t.prefix(200))) }
+      if let t = msg["text"] as? String { masterLog("Master page: " + String(t.prefix(200))) }
     case "remember:save" where fromMain:
       if !selfTest, let u = msg["username"] as? String, let a = msg["auth"] as? String, let k = msg["kek"] as? String,
          let d = try? JSONSerialization.data(withJSONObject: ["username": u, "auth": a, "kek": k]) {
@@ -2026,7 +2064,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       guard fromMain || fromOverlay else { break }
       lockMeetingBridge()
       Nuke.run(self)
-    // "rules:show" (the end of day card's rule check) left with that card on 2 Nov 2026: PS never asks to end the day.
+    // "rules:show" (the end of day card's rule check) left with that card on 2 Nov 2026: Master never asks to end the day.
     case "signin:show" where fromOverlay:     // the Tab list while locked or signed out: Sign in / Use my passphrase
       hideOverlay(force: true)
       showSignIn()
@@ -2034,11 +2072,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let h = msg["h"] as? Double { setSignInHeight(CGFloat(h)) }
     case "signin:done" where fromMain:        // the page is past its sign in (and any new recovery key): the window can go
       finishSignIn()
-    case "psStatus" where fromMain:           // the pop-up's status: synced, next meeting (src/psstatus.ts)
+    case "psStatus" where fromMain:           // the pop-up's status: synced, next meeting (src/masterstatus.ts)
       if let st = msg["state"] as? [String: Any] { Popup.shared.update { $0.take(st) }; if selfTest { testStatusSeen += 1 } }
     case "lock:mac":                          // Lock button (main window, overlay): Touch ID opens it again
       guard fromMain || fromOverlay else { break }
-      lockPS(popup: fromOverlay)
+      lockMaster(popup: fromOverlay)
     case "touchid:unlock" where fromMain || fromOverlay:
       touchUnlock()
     case "tab:set":
@@ -2063,24 +2101,27 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       recordShortcut(msg["on"] as? Bool ?? false)
     case "psSettings:tabStays" where fromMain || fromOverlay:     // Tab keeps the list open, Mac settings (click only)
       if let on = msg["on"] as? Bool { TabWatch.shared.setStays(on); logTabStatus("Tab keeps the list open \(on ? "on" : "off")"); sendSettings() }
-    case "psSettings:slash" where fromMain || fromOverlay:        // hold / and press . , PS > Settings (click only)
+    case "psSettings:slash" where fromMain || fromOverlay:        // hold / and press . , Master > Settings (click only)
       if let on = msg["on"] as? Bool { TabWatch.shared.mu.lock(); TabWatch.shared.slashOn = on; TabWatch.shared.mu.unlock(); logTabStatus("slash chord \(on ? "on" : "off")"); sendSettings() }
-    case "afk" where fromMain || fromOverlay:                  // PS > Settings > AFK timer (Sources/Afk.swift)
+    case "afk" where fromMain || fromOverlay:                  // Master > Settings > AFK timer (Sources/Afk.swift)
       Afk.shared.handle(msg)
     case "afk" where fromOverlay:               // the Tab list's gear: AFK timer On or Off, nothing else from there
       if let on = msg["on"] as? Bool { Afk.shared.handle(["on": on]) }
-    case "ays" where fromMain || fromOverlay:                  // PS > Settings > Are you sure (Sources/AreYouSure.swift)
+    case "ays" where fromMain || fromOverlay:                  // Master > Settings > Are you sure (Sources/AreYouSure.swift)
       AreYouSure.shared.handle(msg)
+    case "siteRules" where fromMain || fromOverlay:            // 2.00: Settings, Website rules (Sources/SiteRules.swift)
+      SiteRules.shared.handle(msg)
     case "aysMeeting" where fromMain:           // a calendar meeting with attendees or a Meet link is on (or over)
       AreYouSure.shared.setMeeting(msg["on"] as? Bool ?? false)
+      SiteRules.shared.setMeeting(msg["on"] as? Bool ?? false)
       Reminders.shared.setMeeting(msg["on"] as? Bool ?? false)
     case "afkMeetings" where fromMain:          // calendar meeting windows: no AFK card in them, and they are not away (Sources/MeetingTime.swift)
-      if MeetingTime.shared.set(msg["windows"]) { psLog("PS afk: meeting times updated (\((msg["windows"] as? [Any])?.count ?? 0))") }
+      if MeetingTime.shared.set(msg["windows"]) { masterLog("Master afk: meeting times updated (\((msg["windows"] as? [Any])?.count ?? 0))") }
     case "rem:plan" where fromMain:                            // the Annoying 15 min reminders' plan (Sources/Reminders.swift)
       Reminders.shared.setPlan(msg["plan"])
-    case "mediaGuard" where fromMain || fromOverlay:           // PS > Settings > AirPods controls card (Sources/MediaGuard.swift)
+    case "mediaGuard" where fromMain || fromOverlay:           // Master > Settings > AirPods controls card (Sources/MediaGuard.swift)
       MediaGuard.shared.handle(msg); sendSettings()
-    case "middleClick" where fromMain || fromOverlay:          // PS > Settings > Force Touch middle click (Sources/MiddleClick.swift)
+    case "middleClick" where fromMain || fromOverlay:          // Master > Settings > Force Touch middle click (Sources/MiddleClick.swift)
       MiddleClick.shared.handle(msg); sendSettings()
     case "aiDone:set" where fromMain || fromOverlay:           // Settings > AI chat finished cards, a click on On or Off (Sources/AiDone.swift)
       AiDone.shared.handle(msg)
@@ -2094,7 +2135,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let keys = msg["keys"] as? [String] { AiDone.shared.taken(Array(keys.prefix(100))) }
     case "psSettings:helperRemind" where fromMain || fromOverlay:   // Security > Remind me to set up the restart helper (HelperAlert.swift)
       if let on = msg["on"] as? Bool { HelperAlert.shared.setRemind(on); sendSettings() }
-    case "psSettings:tabBlocked" where fromMain || fromOverlay:   // PS 1.70: Keyboard and Tab > Tell me when Tab is blocked (TabBlocked.swift)
+    case "psSettings:tabBlocked" where fromMain || fromOverlay:   // Master 1.70: Keyboard and Tab > Tell me when Tab is blocked (TabBlocked.swift)
       if let on = msg["on"] as? Bool { TabBlocked.shared.setOn(on); sendSettings() }
     case "psSettings:launchScene" where fromMain || fromOverlay:
       if let on = msg["on"] as? Bool { Cake.shared.launchOn = on; sendSettings() }
@@ -2105,9 +2146,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       }
     case "psSettings:replayHatch" where fromMain || fromOverlay:   // Settings, About and updates
       Cake.shared.replayBoot(app: self)
-    case "psSettings:replayReveal" where fromMain || fromOverlay:   // PS Cake: Settings > About and updates > Replay the logo reveal (Cake.swift)
+    case "psSettings:replayReveal" where fromMain || fromOverlay:   // Master Cake: Settings > About and updates > Replay the logo reveal (Cake.swift)
       Cake.shared.replayReveal()
-    case "psSettings:screenTime" where fromMain || fromOverlay:   // the switch in PS > Settings, or Turn on in the screen time pop-up
+    case "psSettings:screenTime" where fromMain || fromOverlay:   // the switch in Master > Settings, or Turn on in the screen time pop-up
       if let on = msg["on"] as? Bool { ScreenTime.shared.enabled = on; sendSettings() }
     case "screentime:send" where fromMain:          // the page asks for the latest totals (opening the card)
       ScreenTime.shared.send()
@@ -2196,7 +2237,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       Afk.shared.showFromBadge()
     case "bg:get" where fromOverlay:          // the Tab list page asks for the developer's background videos
       Backgrounds.shared.resend()
-    case "second:pick" where fromOverlay:     // the Second panel's Send files: PS's Open panel (the developer's click)
+    case "second:pick" where fromOverlay:     // the Second panel's Send files: Master's Open panel (the developer's click)
       if let t = msg["target"] as? [String: Any] { Second.shared.pick(t) }
     case _ where fromMain && type.hasPrefix("second:"):   // Second Computer (Sources/Second.swift): native signs, checks and runs
       Second.shared.handle(type, msg)
@@ -2232,7 +2273,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         guard let d = try? JSONSerialization.data(withJSONObject: a), let j = String(data: d, encoding: .utf8) else { return }
         DispatchQueue.main.async { self?.sendCardAction(j) }
       }
-    case "bg:choose" where fromOverlay:       // More settings, Background, Add video: PS's Open panel (the developer's click)
+    case "bg:choose" where fromOverlay:       // More settings, Background, Add video: Master's Open panel (the developer's click)
       Backgrounds.shared.pick()
     case "bg:list" where fromMain, "bg:put" where fromMain, "bg:read" where fromMain, "bg:adopt" where fromMain, "bg:status" where fromMain, "bg:progress" where fromMain:
       Backgrounds.shared.handle(type, msg)    // the vault's videos (Backgrounds.swift); files only, never keys
@@ -2244,6 +2285,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       ActivityMonitor.shared.handle(msg, overlay: panel)
     // Fitness (2 Nov 2026) is a screen inside the Tab list: no window of its own any more. It opens like
     // Dimension X ("dimx" below), and its saves go to the main page through "looks".
+    case "endDay:fresh" where fromOverlay || fromMain:   // Master: the rule page opened to end the day: the latest list, once (src/master.ts)
+      if vaultUnlocked { sendToMain(#"{"type":"endDay:fresh"}"#) }
     case "dimx" where fromOverlay:            // Dimension X opened or closed inside the list
       let on = msg["open"] as? Bool ?? false
       dimxOpen = on && shown
@@ -2252,7 +2295,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       // 1Password or Signal: the golden rule, the list never takes their keyboard). Not while a
       // screen is pinned: then letting go of Tab or / always hides everything. Never while the list
       // is hidden (a pinned screen reopening itself after a restart must not take the keyboard).
-      // PS 1.65: `quiet` (a choice notice) keeps the list up without taking the keyboard; Esc still reaches it (escape above).
+      // Master 1.65: `quiet` (a choice notice) keeps the list up without taking the keyboard; Esc still reaches it (escape above).
       let quiet = msg["quiet"] as? Bool == true
       if on && shown { if !screenPinned { TabWatch.shared.pinned = true }; if !quiet { focusOverlay() } }
       if selfTest { print("DIMX FLAG:", on ? "open" : "closed") }
@@ -2267,19 +2310,19 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "mic:get" where fromOverlay || fromMain:   // the microphone picker in Settings
       sendMic()
     case "mic:set" where fromOverlay || fromMain:   // The developer picked a microphone: make it the Mac's default
-      if let uid = msg["uid"] as? String { AudioPriority.shared.notePick(.mics, uid); Mic.setDefault(uid: uid) { ok in psLog("PS mic: set default input ok=\(ok)") } }
+      if let uid = msg["uid"] as? String { AudioPriority.shared.notePick(.mics, uid); Mic.setDefault(uid: uid) { ok in masterLog("Master mic: set default input ok=\(ok)") } }
       else { sendMic() }                         // setDefault reads the microphones again and answers the page itself
     case "thunder" where fromOverlay:           // the lightning backgrounds' thunder: only while the list is showing
       if shown, let name = msg["name"] as? String { Sfx.shared.thunder(name, volume: msg["vol"] as? Double ?? 0) }
     case "sfx" where fromOverlay || fromMain:   // the Tab list's hover and click sounds
       // V1.57: a card's own sound (card:true: mail, meetings, the gym card, squad messages) is skipped in private mode.
       if (msg["card"] as? Bool) == true && !PrivateCore.cardSound(privateOn: PrivateHold.shared.on) { break }
-      // PS 1.87: a task's tick sound goes through TickSound (1Password or Signal in front, the same tick twice; TickSound.swift).
+      // Master 1.87: a task's tick sound goes through TickSound (1Password or Signal in front, the same tick twice; TickSound.swift).
       // An untick or Undo on the page: its next tick is a new one (Gate 2, 9 Dec 2026: a quick re-tick was silent).
       if let k = msg["untick"] as? String, !k.isEmpty { TickSound.shared.taskUnticked(String(k.prefix(200))); break }
       if let name = msg["name"] as? String, TickSoundCore.names.contains(name) { TickSound.shared.fromPage(name: name, volume: msg["vol"] as? Double ?? 0.4, key: msg["tick"] as? String) }
       else if let name = msg["name"] as? String { Sfx.shared.play(name, volume: msg["vol"] as? Double ?? 0.4) }
-    // Reply from PS (V1.44, ReplyWindow.swift, MailSend.swift, web src/replyengine.ts).
+    // Reply from Master (V1.44, ReplyWindow.swift, MailSend.swift, web src/replyengine.ts).
     case "reply:open" where fromMain:           // a card's Reply: the compose window for that email
       if let ctx = msg["ctx"], let prefs = msg["prefs"] { replyWin.lastPrefs = prefs; replyWin.open(ctx: ctx, prefs: prefs) }
     // V1.59 Reply in the email panel (web src/replyengine.ts handOver): the developer's own reply from the email panel's
@@ -2289,8 +2332,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "reply:prefs" where fromMain:          // signatures and saved responses changed
       if let p = msg["prefs"] { replyWin.lastPrefs = p; replyWin.prefs(p) }
     case "reply:cannot" where fromMain:
-      Toast.shared.show(title: "Vogel cannot reply to this one here", body: ReplyCannot.line(via: msg["via"] as? String))
-    case "reply:connect" where fromMain || fromOverlay:   // Settings, Reply from PS: Connect (Gmail) or Add key (Instantly)
+      Toast.shared.show(title: "Master cannot reply to this one here", body: ReplyCannot.line(via: msg["via"] as? String))
+    case "reply:connect" where fromMain || fromOverlay:   // Settings, Reply from Master: Connect (Gmail) or Add key (Instantly)
       if fromOverlay && shown { hideOverlay(force: true, giveBack: false) }   // the browser or the key window must not open under the list
       replyWin.connect(msg)
     case "reply:forget" where fromMain || fromOverlay:
@@ -2300,41 +2343,41 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       replyWin.showQueue()
     case "cardShow" where fromMain:             // a card with buttons ("Shall I end my day now?")
       if let c = msg["card"] as? [String: Any] { Toast.shared.showCard(c) }
-    case "sqresult" where fromMain:             // PS 1.63: the page's answer to a G Squad reply sent from the island (src/squad/chatengine.ts noteAction)
+    case "sqresult" where fromMain:             // Master 1.63: the page's answer to a G Squad reply sent from the island (src/squad/chatengine.ts noteAction)
       if let id = msg["id"] as? String { SquadIsland.shared.result(id: String(id.prefix(40)), ok: (msg["ok"] as? Bool) == true, why: (msg["why"] as? String).map { String($0.prefix(60)) }) }
-    case "dayCard" where fromMain:              // PS 1.70 the day countdown: End day now? or a time left reminder out of the island (DayCountdown.swift)
+    case "dayCard" where fromMain:              // Master 1.70 the day countdown: End day now? or a time left reminder out of the island (DayCountdown.swift)
       DayCardWindow.shared.fromPage(msg["card"])
-    case "bedCheck" where fromMain:             // PS 1.87 the bedtime check-in on the third snooze of End day now? (BedCheck.swift, src/bedcheck.ts)
-      let bs = BedSession.parse(msg)   // PS 1.88: the page session and its drop (BedSessionCore.swift)
+    case "bedCheck" where fromMain:             // Master 1.87 the bedtime check-in on the third snooze of End day now? (BedCheck.swift, src/bedcheck.ts)
+      let bs = BedSession.parse(msg)   // Master 1.88: the page session and its drop (BedSessionCore.swift)
       if !BedCheck.shared.testHold { BedCheck.shared.fromPage(msg["card"], sid: bs.sid, drop: bs.drop) }
     case "intelCard" where message.webView === main && message.frameInfo.isMainFrame,
          "intelCancel" where message.webView === main && message.frameInfo.isMainFrame,
          "intelDone" where message.webView === main && message.frameInfo.isMainFrame,
-         "intelGym" where message.webView === main && message.frameInfo.isMainFrame:   // PS 1.91 Vogel Intelligence, bridge v1 (IntelCard.swift, src/intel.ts)
+         "intelGym" where message.webView === main && message.frameInfo.isMainFrame:   // Master 1.91 Master Intelligence, bridge v1 (IntelCard.swift, src/intel.ts)
       IntelCard.shared.fromPage(msg)
-    case "tlw:next" where fromMain:             // PS 1.90 Timeline widgets: the Island reminders (TimelineReminder.swift, src/tlwatch.ts)
+    case "tlw:next" where fromMain:             // Master 1.90 Timeline widgets: the Island reminders (TimelineReminder.swift, src/tlwatch.ts)
       TimelineReminder.shared.fromPage(msg)
-    case "tlw:desk" where fromMain:             // PS 1.90 Timeline widgets: Keep on desktop cards (TimelineDesk.swift)
+    case "tlw:desk" where fromMain:             // Master 1.90 Timeline widgets: Keep on desktop cards (TimelineDesk.swift)
       TimelineDesk.shared.fromPage(msg)
-    case "lull:open" where fromMain || fromOverlay, "lull:woke" where fromMain || fromOverlay, "lull:close" where fromMain || fromOverlay:   // PS 1.88 Lullaby: the Sleep chooser and the wake card out of the island (LullIsland.swift, src/core/lullaby.ts; Sleep is pressed in the Tab list)
+    case "lull:open" where fromMain || fromOverlay, "lull:woke" where fromMain || fromOverlay, "lull:close" where fromMain || fromOverlay:   // Master 1.88 Lullaby: the Sleep chooser and the wake card out of the island (LullIsland.swift, src/core/lullaby.ts; Sleep is pressed in the Tab list)
       _ = LullIsland.shared.handle(type, msg)
     case "cardHide" where fromMain:
       if let id = msg["id"] as? String { Toast.shared.hideCard(id) }
     case "dnd" where fromMain:                  // Do Not Disturb: what is muted right now (src/dnd.ts, DND.swift)
       if let st = msg["state"] as? [String: Any] { DND.shared.fromPage(st) }
-    case "lowpower" where fromMain:             // PS 1.65 Low power mode: the page's answer (src/lowpower.ts, LowPower.swift)
+    case "lowpower" where fromMain:             // Master 1.65 Low power mode: the page's answer (src/lowpower.ts, LowPower.swift)
       LowPower.shared.fromPage(msg)
     case "lowpower:get" where fromMain:         // and macOS Low Power Mode right now
       LowPower.shared.tellOs()
     case "welcomeSourceReady" where message.webView === main && message.frameInfo.isMainFrame && meetingBridgeUnlocked:
       WelcomeBack.shared.sourceReady(msg["id"] as? String)
     case "island" where message.webView === main && message.frameInfo.isMainFrame:               // the Dynamic Island's state (src/island.ts, Island.swift)
-      if let st = msg["state"] as? [String: Any] { TickSound.shared.fromIsland(st); Island.shared.fromPage(st); SetupIsland.shared.islandState(st); AssistIsland.shared.islandState(st); Afk.shared.islandState(st) }
+      if let st = msg["state"] as? [String: Any] { TickSound.shared.fromIsland(st); Island.shared.fromPage(st); SetupIsland.shared.islandState(st); Afk.shared.islandState(st) }
     case "setupIsland" where fromMain || fromOverlay:   // the setup menu opened or closed (views/Welcome.tsx, SetupIsland.swift)
       SetupIsland.shared.menu(open: msg["menu"] as? Bool ?? false)
-    case "island:intro" where fromOverlay:               // PS 1.60: a "Did you know?" intro asks to come out of the island (views/FeatureIntro.tsx)
+    case "island:intro" where fromOverlay:               // Master 1.60: a "Did you know?" intro asks to come out of the island (views/FeatureIntro.tsx)
       introFromIsland(start: (msg["start"] as? Bool) ?? true, id: (msg["id"] as? String) ?? "")
-    case "island:whatsnew" where fromOverlay:            // PS 1.60: the What's new panel asks to come out of the island (views/WhatsNew.tsx)
+    case "island:whatsnew" where fromOverlay:            // Master 1.60: the What's new panel asks to come out of the island (views/WhatsNew.tsx)
       whatsNewFromIsland(start: (msg["start"] as? Bool) ?? true)
     case "island:windowMoment" where fromOverlay:
       guard shown, Features.on("island-moments"), !Protected.front, let panel,
@@ -2348,12 +2391,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       Island.shared.setEditing(msg["on"] as? Bool ?? false)
     case "island:reset" where fromMain || fromOverlay:   // Mac settings or Edit mode: back to the top centre
       Island.shared.resetPos()
-      IslandGhostBar.shared.islandReset()                 // PS 1.80: its grey bar goes home too (also while it is off)
-    case "island:turnOn" where fromMain || fromOverlay:  // PS 1.80 Settings, Turn on: as the grey bar's menu (IslandGhostBar.swift)
+      IslandGhostBar.shared.islandReset()                 // Master 1.80: its grey bar goes home too (also while it is off)
+    case "island:turnOn" where fromMain || fromOverlay:  // Master 1.80 Settings, Turn on: as the grey bar's menu (IslandGhostBar.swift)
       IslandGhostBar.shared.turnOn()
-    case "island:bar" where fromMain || fromOverlay:     // PS 1.80 Settings: when the grey bar shows, saved by the main window
+    case "island:bar" where fromMain || fromOverlay:     // Master 1.80 Settings: when the grey bar shows, saved by the main window
       if let v = msg["show"] as? String, IslandGhostBarCore.Show(rawValue: v) != nil { Island.shared.onAction?("islandBar", v) }
-    case "islandProgressTest" where fromMain:   // PS 1.77 Settings, Dynamic Island, Progress check-ins, Show me (src/island.ts, IslandProgress.swift)
+    case "islandProgressTest" where fromMain:   // Master 1.77 Settings, Dynamic Island, Progress check-ins, Show me (src/island.ts, IslandProgress.swift)
       IslandProgress.shared.test(look: (msg["look"] as? String) ?? "ring", title: msg["title"] as? String)
     case "island:show" where fromMain || fromOverlay:    // V1.58 Show it now: back from its right click menu's away at once
       Island.shared.showNow()
@@ -2361,7 +2404,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       if let c = msg["card"] as? [String: Any] { Toast.shared.showMeet(c) }
     case "sentryPrefs" where fromMain:          // Sentry mode's restart if not unlocked, for the restart helper pop up (src/sentryprefs.ts, V1.49)
       if let h = (msg["restartH"] as? NSNumber)?.intValue { HelperAlert.shared.setSentryRestart(h) }
-    case "screenPrefs" where fromMain:          // the remote screen's Picture, Delay numbers and Hold key (src/screenprefs.ts, PS 1.69)
+    case "moneyPrefs" where fromMain:           // the converter's currencies in their order (src/moneyprefs.ts)
+      MoneyBar.shared.setMine(msg["mine"])
+    case "screenPrefs" where fromMain:          // the remote screen's Picture, Delay numbers and Hold key (src/screenprefs.ts, Master 1.69)
       RemoteScreen.shared.setPrefs(msg)
     case "screenRelay:signal" where fromMain, "screenRelay:creds" where fromMain:
       RemoteScreen.shared.receiveRelay(msg)
@@ -2369,11 +2414,18 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       guard !Protected.front else { break }
       hideOverlay(force: true, giveBack: false)
       RemoteScreen.shared.connect()
-    case "screen:toggle" where fromMain || fromOverlay:   // the Tab list's Remote screen switch (views/ScreenSwitch.tsx, PS 1.69)
+    case "screen:toggle" where fromMain || fromOverlay:   // the Tab list's Remote screen switch (views/ScreenSwitch.tsx, Master 1.69)
       hideOverlay(force: true, giveBack: false)
       RemoteScreen.shared.toggle()
     case "screen:get" where fromMain || fromOverlay:
       RemoteScreen.shared.sendState()
+    case MacDesignCore.type:                    // 2.00: which of the two Mac designs (web src/master/mac/on.ts, MacDesignCore.swift)
+      if let on = MacDesign.shared.heard(msg, ownPage: message.webView === main || fromOverlay, mainFrame: message.frameInfo.isMainFrame) {
+        let word = MacDesignCore.json(on)
+        if fromOverlay { sendToMain(word) } else { sendToOverlay(word) }
+        secondWin.send(word)
+        Island.shared.designChanged(on); Toast.shared.designChanged(on); NotesCard.shared.designChanged(on)
+      }
     case "noteLook" where fromMain:             // the cards' colours per kind and the Other alerts sound (src/notelook.ts, V1.36)
       if let l = msg["look"] as? [String: Any] { Toast.shared.setLook(l) }
     case "meetPrivacy" where fromMain:          // a calendar meeting started or ended: hide or show card details
@@ -2386,7 +2438,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     case "psSettings:get" where fromMain || fromOverlay:
       AutoReboot.shared.refreshFileVault()
       sendSettings()
-    // Auto reboot (AutoReboot.swift, Helper/rebootd.swift). Only PS's own pages (main window or Tab list).
+    // Auto reboot (AutoReboot.swift, Helper/rebootd.swift). Only Master's own pages (main window or Tab list).
     case "reboot:set" where fromMain || fromOverlay:
       if let n = msg["minutes"] as? Int, AutoReboot.minuteRange.contains(n) { AutoReboot.shared.minutes = n }
       else if let h = msg["hours"] as? Int, (1...72).contains(h) { AutoReboot.shared.minutes = h * 60 }   // an older page
@@ -2409,32 +2461,32 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   // MARK: window
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
-    // Closing the Sign in window hides it; PS keeps running (the engine page never unloads). Quit with Cmd+Q.
+    // Closing the Sign in window hides it; Master keeps running (the engine page never unloads). Quit with Cmd+Q.
     hideEngineWindow()
     return false
   }
 
-  /// Clicking PS in the Dock: the "PS is active" pop-up (V1.23, there is no main window to bring back).
+  /// Clicking Master in the Dock: the "Master is active" pop-up (V1.23, there is no main window to bring back).
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-    if shown { escapeOut() }     // a second way out of a stuck or kept list: click PS in the Dock
+    if shown { escapeOut() }     // a second way out of a stuck or kept list: click Master in the Dock
     if selfTest { return true }  // a test copy never takes focus
     if window.isVisible { window.makeKeyAndOrderFront(nil); return true }   // signing in: that window, as it was
     showPopup()
     return false
   }
 
-  /// A recording is finished before PS quits, restarts for an update or reboots (the last seconds and the mic tail are kept, the file is closed).
+  /// A recording is finished before Master quits, restarts for an update or reboots (the last seconds and the mic tail are kept, the file is closed).
   /// Waits for the file at most 6 seconds, then goes on anyway.
   /// 1.93 Grace (SaveFirstCore.swift): first every surface must prove its changes are saved (save, freeze, check), before
   /// anything is hidden or torn down. Not proven: ONE reply, false, every surface thawed, and the question
-  /// (SaveFirstAlert); Keep Vogel open leaves everything running. Quit anyway is a new quit granted .discard. An app
+  /// (SaveFirstAlert); Keep Master open leaves everything running. Quit anyway is a new quit granted .discard. An app
   /// update's restart is granted .update: it still needs a fresh round bound to the update, then the helper starts; a
   /// refusal puts the update back (Updater.quitVetoed). Exactly one AppKit reply per request.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    // An app install between its steps (Updater.installing): only its own restart may quit, or PS could go with the new
+    // An app install between its steps (Updater.installing): only its own restart may quit, or Master could go with the new
     // app swapped in and no helper. The install ends by itself (each step is bounded), restarting or putting back.
     if Updater.shared.installing && quitDesk.grant != .update {
-      psLog("PS quit: an update is installing, this quit is cancelled (the update restarts PS or puts everything back)")
+      masterLog("Master quit: an update is installing, this quit is cancelled (the update restarts Master or puts everything back)")
       return .terminateCancel
     }
     // Always after this returns (AppKit waits for the reply only once it has .terminateLater).
@@ -2442,13 +2494,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     let tear: (SaveFirstQuit, Bool) -> Void = { [weak self] q, saveToo in
       q.onTeardown = {
         SaveFirstAlert.shared.close()
-        self?.holdForQuit(true, "quit")   // only now, after the go: the Tab list stays closed while PS goes
+        self?.holdForQuit(true, "quit")   // only now, after the go: the Tab list stays closed while Master goes
         self?.tearDownForQuit(saveToo: saveToo) { q.tornDown() }
       }
     }
     switch start {
     case .cancel:   // a second quit while one still decides or tears down (AppKit may ask again from its wait)
-      psLog("PS quit: asked again while a quit is under way, this one is cancelled")
+      masterLog("Master quit: asked again while a quit is under way, this one is cancelled")
       return .terminateCancel
     case .decide(let q):
       tear(q, false)
@@ -2463,7 +2515,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         }
       }
       // Round 3: one destructive round at a time. The quit waits for the gate (a reload's round ends within seconds), then
-      // runs its round with the gate's token; it keeps the gate after a go (PS goes) and gives it back after a refusal.
+      // runs its round with the gate's token; it keeps the gate after a go (Master goes) and gives it back after a refusal.
       let waitId = saveGate.acquire(.quit) { [weak self] token in
         guard let self else { return }
         guard q.step == .deciding else { self.saveGate.release(token); return }   // the safety net already answered
@@ -2482,7 +2534,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         q.decisionTimedOut()
       }
     case .discard(let q):
-      psLog("PS quit: Quit anyway, no question")
+      masterLog("Master quit: Quit anyway, no question")
       tear(q, true)
       q.decided(.go)
     case .update(let q):
@@ -2505,15 +2557,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     return .terminateLater
   }
 
-  /// PS 1.74's quit work, only once the quit is decided: the meeting bridge and reminders close, the alarm audio and a
-  /// screen recording finish (each at most 6 seconds, then PS goes anyway). Quit anyway (nothing was asked) still lets
+  /// Master 1.74's quit work, only once the quit is decided: the meeting bridge and reminders close, the alarm audio and a
+  /// screen recording finish (each at most 6 seconds, then Master goes anyway). Quit anyway (nothing was asked) still lets
   /// the pages save what they can alongside, as before.
   private func tearDownForQuit(saveToo: Bool, _ done: @escaping () -> Void) {
     let all = SaveFirstAll(["pages", "recording", "alarm-audio"]) { DispatchQueue.main.async { done() } }
     meetingBridgeClosing = true
     MeetingReminders.shared.clear()
     AlarmOutputLease.shared.finishOnExit { all.finished("alarm-audio") }
-    // Quit anyway: a best effort save, only when no other round holds the gate (it keeps the gate: PS goes).
+    // Quit anyway: a best effort save, only when no other round holds the gate (it keeps the gate: Master goes).
     if saveToo, let token = saveGate.tryAcquire(.quit) { savePagesFirst(owner: token) { _, _ in all.finished("pages") } } else { all.finished("pages") }
     if !ScreenRec.shared.finishForQuit({ DispatchQueue.main.async { all.finished("recording") } }) { all.finished("recording") }
     DispatchQueue.main.asyncAfter(deadline: .now() + 6) { all.giveUp() }
@@ -2532,11 +2584,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   func updateGuard(_ step: String, _ done: @escaping (Bool) -> Void) {
     if updateToken == nil { updateToken = saveGate.tryAcquire(.update) }
     guard let token = updateToken, saveGate.holds(token) else {
-      psLog("PS update: refused \(step): another check is running"); return done(false)
+      masterLog("Master update: refused \(step): another check is running"); return done(false)
     }
     savePagesFirst(owner: token, bound: updateBinding) { [weak self] v, b in
       guard let self else { return done(false) }
-      guard v == .go else { psLog("PS update: refused \(step): a page could not prove its changes are saved"); return done(false) }
+      guard v == .go else { masterLog("Master update: refused \(step): a page could not prove its changes are saved"); return done(false) }
       if self.updateBinding == nil { self.updateBinding = b }
       self.holdForQuit(true, "update")
       done(true)
@@ -2581,13 +2633,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     let save = NSSavePanel()
     save.nameFieldStringValue = suggestedFilename
     save.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-    // No main window to hang a sheet on (V1.23): a free standing Save panel, PS in front only while it is up.
+    // No main window to hang a sheet on (V1.23): a free standing Save panel, Master in front only while it is up.
     if window.isVisible { save.beginSheetModal(for: window) { r in completionHandler(r == .OK ? save.url : nil) }; return }
     NSApp.activate(ignoringOtherApps: true)
     save.begin { [weak self] r in completionHandler(r == .OK ? save.url : nil); self?.giveFocusBack() }
   }
 
-  // A file chooser (local first, V1.44: Import a backup in Settings). PS's own Open panel, the Tab list steps aside first
+  // A file chooser (local first, V1.44: Import a backup in Settings). Master's own Open panel, the Tab list steps aside first
   // like Add video does; nothing is read here, the page reads the one file picked.
   func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
     if IS_TEST_COPY { completionHandler(nil); return }
@@ -2641,7 +2693,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
     let access = item("Tab Overlay Permission...", #selector(openAccessibility), "")
     access.target = self
-    let n = AppName.current   // the menu names the app as it is called on this Mac (V1.36); V1.49: Info.plist says PS app too, so macOS's bold name matches
+    let n = AppName.current   // the menu names the app as it is called on this Mac (V1.36); V1.49: Info.plist says Master app too, so macOS's bold name matches
     let show = item("Show \(n)", #selector(showMain), "0")
     show.target = self
     let list = item("Open Tab List", #selector(openListMenu), "l", [.command, .shift])
@@ -2667,14 +2719,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     NSApp.mainMenu = bar
   }
 
-  /// "Show PS" (Cmd+0): the pop-up, or the Sign in window while it is up. The big window is gone (V1.23).
+  /// "Show Master" (Cmd+0): the pop-up, or the Sign in window while it is up. The big window is gone (V1.23).
   @objc func showMain() {
     if window.isVisible { if !selfTest { window.makeKeyAndOrderFront(nil) }; return }
     showPopup()
   }
   @objc func openListMenu() { openList() }
   @objc func openSettingsMenu() { openList(then: App.openSettingsJS) }
-  // PS 1.74 (SaveFirstCore.swift): View > Reload (Cmd+R) saves the box being typed in and any waiting save first, like the
+  // Master 1.74 (SaveFirstCore.swift): View > Reload (Cmd+R) saves the box being typed in and any waiting save first, like the
   // reload for a new web build. A second Cmd+R while it saves does nothing. 1.93 Grace: both pages are asked (the Tab
   // list's writes travel to the main page that reloads), and a page that did not prove it saved refuses the reload with
   // the line that already ships (SaveFirstWords.couldNotSave); nothing reloads.
@@ -2686,7 +2738,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       defer { self.saveGate.release(token) }
       guard v == .go, !self.quitHold else {
         if v == .go { self.thawPages(owner: token) }
-        psLog("PS reload: refused, a page could not prove its changes are saved")
+        masterLog("Master reload: refused, a page could not prove its changes are saved")
         Toast.shared.show(title: SaveFirstWords.couldNotSave)
         return
       }
@@ -2697,10 +2749,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   }
   @objc func checkUpdates() { Updater.shared.checkNow(manual: true) }
   @objc func openProjectSetup() { ProjectSetup.shared.show(mode: ProjectSetup.shared.holding ? .first : .change) }
-  /// About PS shows the version the developer knows (V1.02), not the internal build number.
+  /// About Master shows the version the developer knows (V1.02), not the internal build number.
   @objc func showAbout() {
     NSApp.activate(ignoringOtherApps: true)
-    NSApp.orderFrontStandardAboutPanel(options: [.applicationName: AppName.current, .applicationVersion: PSVersion.name, .version: ""])
+    NSApp.orderFrontStandardAboutPanel(options: [.applicationName: AppName.current, .applicationVersion: MasterVersion.name, .version: ""])
   }
   @objc func openAccessibility() { TabWatch.shared.askPermission(force: true) }
   @objc func toggleTab() { setTab(!TabWatch.shared.enabled) }
@@ -2720,7 +2772,7 @@ struct OncePerMinute {
 
 // A quick tap of Tab still reaches the app you are in (sent on as soon as you let go, or as soon
 // as you press another key). Holding it for HOLD_SECONDS shows the task map until you let go.
-// Inside PS itself the web page handles Tab (tap to pin, hold to peek), so PS stays out of it.
+// Inside Master itself the web page handles Tab (tap to pin, hold to peek), so Master stays out of it.
 final class TabWatch {
   static let shared = TabWatch()
   weak var app: App?
@@ -2803,7 +2855,7 @@ final class TabWatch {
     mu.unlock()
     SafePeek.shared.refresh()
   }
-  /// Hold / and press . : the list, like holding Tab (the developer, 20 Oct 2026). PS > Settings, on by default.
+  /// Hold / and press . : the list, like holding Tab (the developer, 20 Oct 2026). Master > Settings, on by default.
   /// A test copy only flips it in memory (it shares the developer's preferences file).
   var slashOn: Bool = UserDefaults.standard.object(forKey: "slashChord") as? Bool ?? true {
     didSet { if ProcessInfo.processInfo.environment["PS_SELFTEST"] == nil { UserDefaults.standard.set(slashOn, forKey: "slashChord") } }
@@ -2846,7 +2898,7 @@ final class TabWatch {
   var onDeaf: ((Bool) -> Void)?
   var retry: Timer?
   // The tap runs on its OWN thread (18 Oct 2026: the developer's Mac froze for 3 minutes; a tap on the main
-  // run loop makes every key on the Mac wait for PS). Its state is guarded by this lock; the main
+  // run loop makes every key on the Mac wait for Master). Its state is guarded by this lock; the main
   // thread only holds it for a moment.
   let mu = NSLock()
   private let postQ = DispatchQueue(label: "ps.tap.post", qos: .userInteractive)
@@ -2855,7 +2907,7 @@ final class TabWatch {
   private let ignoreQ = DispatchQueue(label: "ps.tab.ignored", qos: .utility)
   private var ignoreLog = OncePerMinute()   // ignoreQ only
   static func ignoredWhy(mods: Bool, appActive: Bool, unlocked: Bool) -> String? {
-    if appActive { return "PS window in front" }
+    if appActive { return "Master window in front" }
     if !unlocked { return "not signed in yet" }
     if mods { return "modifiers held" }
     return nil
@@ -2863,11 +2915,11 @@ final class TabWatch {
   /// One log line, at most once a minute per line (any thread; written off the tap thread).
   func noteOnce(_ line: String) {
     let now = Date()
-    ignoreQ.async { [self] in if ignoreLog.allow(line, now) { psLog(line) } }
+    ignoreQ.async { [self] in if ignoreLog.allow(line, now) { masterLog(line) } }
   }
   func noteIgnored(_ why: String) {
     let now = Date()
-    ignoreQ.async { [self] in if ignoreLog.allow(why, now) { psLog("PS tab: Tab hold ignored, \(why)") } }
+    ignoreQ.async { [self] in if ignoreLog.allow(why, now) { masterLog("Master tab: Tab hold ignored, \(why)") } }
   }
   /// The main thread's heartbeat (every 0.25 s). Over 1 s old: the main thread is stuck, so the
   /// tap passes every key straight through until it is back (the watchdog), except keys a hold already took.
@@ -2878,18 +2930,18 @@ final class TabWatch {
   var frontID: String?
   func heartbeat() {
     beat = CACurrentMediaTime()
-    if stalled { stalled = false; psLog("PS tab: main thread back, keys handled again") }
+    if stalled { stalled = false; masterLog("Master tab: main thread back, keys handled again") }
   }
   var enabled: Bool {
     get { UserDefaults.standard.bool(forKey: "tabEnabled") }
     set { UserDefaults.standard.set(newValue, forKey: "tabEnabled") }
   }
-  /// "tab" (hold Tab, default) or "rightOption" (hold the right Option key), PS > Settings.
+  /// "tab" (hold Tab, default) or "rightOption" (hold the right Option key), Master > Settings.
   var triggerKey: String {
     get { UserDefaults.standard.string(forKey: "triggerKey") ?? "tab" }
     set { UserDefaults.standard.set(newValue, forKey: "triggerKey") }
   }
-  /// Apps where PS leaves the key alone (eg games that hold Tab for the scoreboard).
+  /// Apps where Master leaves the key alone (eg games that hold Tab for the scoreboard).
   var ignoredApps: [String] {
     get { UserDefaults.standard.stringArray(forKey: "ignoredApps") ?? [] }
     set { UserDefaults.standard.set(newValue, forKey: "ignoredApps") }
@@ -2906,13 +2958,13 @@ final class TabWatch {
     // V1.41: the permission taken away (an update, a restart, Fix permission) leaves a tap that hears nothing;
     // when it is back, a fresh tap is installed by itself.
     if !trusted {
-      if !lostTrust { lostTrust = true; psLog("PS tab: macOS took away the Accessibility permission, no key reaches PS until it is back") }
+      if !lostTrust { lostTrust = true; masterLog("Master tab: macOS took away the Accessibility permission, no key reaches Master until it is back") }
       return
     }
-    if lostTrust { lostTrust = false; psLog("PS tab: Accessibility permission is back, installing a fresh keyboard tap"); reinstall(); return }
+    if lostTrust { lostTrust = false; masterLog("Master tab: Accessibility permission is back, installing a fresh keyboard tap"); reinstall(); return }
     guard let tap else { return }
     if Protected.front { protectedEndedAt = CACurrentMediaTime(); return }
-    if !CGEvent.tapIsEnabled(tap: tap) { CGEvent.tapEnable(tap: tap, enable: true); psLog("PS tab: tap re-enabled (macOS had switched it off)") }
+    if !CGEvent.tapIsEnabled(tap: tap) { CGEvent.tapEnable(tap: tap, enable: true); masterLog("Master tab: tap re-enabled (macOS had switched it off)") }
     deafCheck()
   }
 
@@ -2923,7 +2975,7 @@ final class TabWatch {
     let now = CACurrentMediaTime()
     mu.lock(); let tapAgo = now - lastTapKey; mu.unlock()
     if tapAgo < 4 {
-      if deafRetried || deafTold { psLog("PS tab: keys reach the keyboard tap again") }
+      if deafRetried || deafTold { masterLog("Master tab: keys reach the keyboard tap again") }
       deafRetried = false
       if deafTold { deafTold = false; onDeaf?(false) }
       return
@@ -2935,11 +2987,11 @@ final class TabWatch {
     guard TabHealth.deaf(systemKeyAgo: sysAgo, tapKeyAgo: tapAgo, settledFor: settled, onConsole: console, secureInput: SecureInputWatch.isOn()) else { return }
     if !deafRetried {
       deafRetried = true
-      psLog("PS tab: the keyboard tap got no keys for \(Int(tapAgo)) s while you typed, installing a fresh one")
+      masterLog("Master tab: the keyboard tap got no keys for \(Int(tapAgo)) s while you typed, installing a fresh one")
       reinstall()
     } else if !deafTold {
       deafTold = true
-      psLog("PS tab: a fresh keyboard tap gets no keys either: macOS is not passing keys to PS (its Accessibility entry needs switching off and on)")
+      masterLog("Master tab: a fresh keyboard tap gets no keys either: macOS is not passing keys to Master (its Accessibility entry needs switching off and on)")
       onDeaf?(true)
     }
   }
@@ -2973,7 +3025,7 @@ final class TabWatch {
     return CGEvent.tapIsEnabled(tap: tap) ? "re-enabled" : "could not be re-enabled"
   }
 
-  /// Golden rule: while 1Password or Signal is in front the tap is OFF, so macOS hands PS none of
+  /// Golden rule: while 1Password or Signal is in front the tap is OFF, so macOS hands Master none of
   /// the keys typed there (not even to glance at and pass on). A Tab press that was waiting is
   /// dropped, never sent into them.
   func protectedChanged() {
@@ -3013,7 +3065,7 @@ final class TabWatch {
     if force {
       NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     } else {
-      // macOS shows its own "PS would like to control this computer" prompt with a button to Settings.
+      // macOS shows its own "Master would like to control this computer" prompt with a button to Settings.
       let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
       _ = AXIsProcessTrustedWithOptions(opts)
     }
@@ -3024,7 +3076,7 @@ final class TabWatch {
     if ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil { return }
     if !AXIsProcessTrusted() {
       if ProcessInfo.processInfo.environment["PS_SELFTEST"] == nil { askPermission(force: false) }
-      // Start as soon as the developer switches PS on in System Settings, no restart needed.
+      // Start as soon as the developer switches Master on in System Settings, no restart needed.
       retry = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
         if AXIsProcessTrusted() { t.invalidate(); self?.install() }
       }
@@ -3041,8 +3093,8 @@ final class TabWatch {
       let me = Unmanaged<TabWatch>.fromOpaque(ref!).takeUnretainedValue()
       return me.handle(type, event)
     }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-    guard let tap else { noteOnce("PS tab: could not create the keyboard tap (trusted=\(AXIsProcessTrusted() ? 1 : 0)), trying again every 3 s"); return }
-    psLog("PS tab: keyboard tap installed")
+    guard let tap else { noteOnce("Master tab: could not create the keyboard tap (trusted=\(AXIsProcessTrusted() ? 1 : 0)), trying again every 3 s"); return }
+    masterLog("Master tab: keyboard tap installed")
     installedAt = CACurrentMediaTime()   // the last key time is NOT reset: a fresh tap that hears nothing must still count as deaf
     let src = CFMachPortCreateRunLoopSource(nil, tap, 0)
     // Its own thread and run loop: a busy main thread can never hold up a key on the Mac.
@@ -3052,7 +3104,7 @@ final class TabWatch {
       CFRunLoopAddSource(loop, src, .commonModes)
       CFRunLoopRun()
     }
-    t.name = "PS keyboard tap"
+    t.name = "Master keyboard tap"
     t.qualityOfService = .userInteractive
     t.start()
     CGEvent.tapEnable(tap: tap, enable: !Protected.front)
@@ -3064,7 +3116,7 @@ final class TabWatch {
   func handle(_ type: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
       if let tap, !Protected.front { CGEvent.tapEnable(tap: tap, enable: true) }
-      noteOnce("PS tab: macOS switched the keyboard tap off (\(type == .tapDisabledByTimeout ? "timeout" : "user input check")), switched it back on")
+      noteOnce("Master tab: macOS switched the keyboard tap off (\(type == .tapDisabledByTimeout ? "timeout" : "user input check")), switched it back on")
       return Unmanaged.passUnretained(e)
     }
     if Protected.front { return Unmanaged.passUnretained(e) }
@@ -3074,13 +3126,14 @@ final class TabWatch {
       }
       return Unmanaged.passUnretained(e)
     }
-    if CACurrentMediaTime() - beat > 1.0 { return mainStuck(e) }
+    if CACurrentMediaTime() - beat > 1.0 { MoneyBar.passed(); return mainStuck(e) }
+    if MoneyBar.takes(type, e) { return nil }   // the converter at the search bar (MoneyBar.swift): only while its sheet is up
     mu.lock(); defer { mu.unlock() }
     return handleLocked(type, e)
   }
   /// The watchdog: main has not answered for over a second. A Tab that was waiting goes out at once
   /// with this key and every other key passes. Keys a hold already took (Tab holding the list, a swallowed
-  /// add key) stay PS's until they go up, and letting go hides the list as usual once main is back.
+  /// add key) stay Master's until they go up, and letting go hides the list as usual once main is back.
   func mainStuck(_ e: CGEvent) -> Unmanaged<CGEvent>? {
     mu.lock()
     if spotlightPassing {
@@ -3088,7 +3141,7 @@ final class TabWatch {
       mu.unlock()
       return result
     }
-    RSHoldTap.shared.reset()   // PS 1.69: a held remote screen key goes out too
+    RSHoldTap.shared.reset()   // Master 1.69: a held remote screen key goes out too
     lastTapKey = CACurrentMediaTime()
     let waiting = state == .pending ? held : nil
     if HeldKeys.stalled(state) != state {
@@ -3108,11 +3161,11 @@ final class TabWatch {
     return result
   }
   private func noteStall() {
-    if !stalled { stalled = true; psLog("PS tab: main thread busy for over 1 s, every key passes straight through") }
+    if !stalled { stalled = true; masterLog("Master tab: main thread busy for over 1 s, every key passes straight through") }
   }
   private func handleLocked(_ type: CGEventType, _ e: CGEvent) -> Unmanaged<CGEvent>? {
     if type == .keyDown { lastTapKey = CACurrentMediaTime() }   // Tab health: when, never which key
-    // Golden rule: with 1Password or Signal in front, PS does nothing at all with any key (the tap
+    // Golden rule: with 1Password or Signal in front, Master does nothing at all with any key (the tap
     // is switched off then; this line only covers a key already on its way when they came forward).
     if Protected.front { return Unmanaged.passUnretained(e) }
     if spotlightPassing { return spotlightInput(type, e) }
@@ -3138,7 +3191,7 @@ final class TabWatch {
     // The Dynamic Orb (contract O8): THAT a key went down while a chat app is in front, never which key (OrbitFeed.swift,
     // OrbitKeys.down checks 1Password and Signal first and reads nothing of the event).
     if type == .keyDown { OrbitKeys.down() }
-    // PS 1.90: the recording orb panel closes on Esc through this tap, its only key path (it has no key monitor of its own). The
+    // Master 1.90: the recording orb panel closes on Esc through this tap, its only key path (it has no key monitor of its own). The
     // Esc is not taken: the app in front (or the Tab list's rule below) still gets it. The tap is off while 1Password or Signal is in front.
     if state == .idle && type == .keyDown && SROrbPanel.upNow && e.getIntegerValueField(.keyboardEventKeycode) == 53 { SROrbPanel.escFromTap() }
     // FAILSAFE (the developer, 16 Oct): whenever the list is up and Tab is not held, Esc closes it,
@@ -3149,7 +3202,7 @@ final class TabWatch {
       DispatchQueue.main.async { self.app?.escKey() }
       return nil
     }
-    // PS 1.69: the remote screen's hold key (default §, RemoteScreenHold.swift), before the Tab list's own rules: it works with
+    // Master 1.69: the remote screen's hold key (default §, RemoteScreenHold.swift), before the Tab list's own rules: it works with
     // the list kept up or switched off too, and only while the Tab hold is idle.
     switch RSHoldTap.shared.tap(type, e, tabIdle: state == .idle) { case .pass: return Unmanaged.passUnretained(e); case .swallow: return nil; case .notMine: break }
     // Kept up over another app: every other key is the app's (Tab included).
@@ -3242,9 +3295,9 @@ final class TabWatch {
           state = .swallowUp
           return nil
         }
-        // Shift+Tab and shortcuts pass straight through, PS's own window handles Tab itself, and
+        // Shift+Tab and shortcuts pass straight through, Master's own window handles Tab itself, and
         // while the vault is locked Tab is left alone (the website's own overlay works then).
-        // Signed out: PS leaves Tab alone (the website's own Tab list works then).
+        // Signed out: Master leaves Tab alone (the website's own Tab list works then).
         // Locked with Touch ID: holding Tab asks for it (hold Tab again once it is open).
         if mods.isEmpty && !appActive && app?.vaultUnlocked != true && TouchLock.cachedLocked && !TouchLock.isAsking {
           state = .pending
@@ -3254,10 +3307,10 @@ final class TabWatch {
             guard let self, self.state == .pending else { return false }
             self.state = .swallowUp
             return true
-          }, { [weak self] in self?.noteOnce("PS tab: Tab held while PS is locked, asking for Touch ID"); self?.app?.touchUnlock() })
+          }, { [weak self] in self?.noteOnce("Master tab: Tab held while Master is locked, asking for Touch ID"); self?.app?.touchUnlock() })
           return nil
         }
-        // Signed out (no Touch ID lock): holding Tab shows the pop-up with Sign in, since PS has no
+        // Signed out (no Touch ID lock): holding Tab shows the pop-up with Sign in, since Master has no
         // window to sign in from any more (V1.23). A quick tap is still a normal Tab.
         if mods.isEmpty && !appActive && app?.vaultUnlocked != true && !TouchLock.cachedLocked {
           state = .pending
@@ -3267,7 +3320,7 @@ final class TabWatch {
             guard let self, self.state == .pending else { return false }
             self.state = .swallowUp
             return true
-          }, { [weak self] in self?.noteOnce("PS tab: Tab held while PS is signed out or still opening, showing the pop-up"); self?.app?.showPopup() })
+          }, { [weak self] in self?.noteOnce("Master tab: Tab held while Master is signed out or still opening, showing the pop-up"); self?.app?.showPopup() })
           return nil
         }
         if !mods.isEmpty || appActive || app?.vaultUnlocked != true {
@@ -3434,7 +3487,7 @@ final class TabWatch {
       return .pass
     case .swallowUp:
       // Spotlight took over while this first key was down (passToSpotlight) and closed before it went up:
-      // its repeats and key up are still PS's, and letting go ends the hold so the next Tab hold starts.
+      // its repeats and key up are still Master's, and letting go ends the hold so the next Tab hold starts.
       guard code == chordKey else { return .notMine }
       var keys = HeldKeys(state: state, holdKey: chordKey)
       let out = keys.key(down: down, code: code, repeating: rep)
@@ -3489,6 +3542,16 @@ final class TabWatch {
   }
 
   // Send held key presses on after this callback returns, marked so the tap ignores them.
+  /// The converter took a Return that turned out not to be its own: Spotlight gets it after all, down and up. It goes to that one process and
+  /// never to whatever has the keyboard, so it cannot send a message somewhere else.
+  func giveBack(_ e: CGEvent?, to bundleID: String) {
+    guard let e, let up = e.copy() else { return }
+    up.type = .keyUp
+    postQ.async {
+      guard !Protected.closure.value, let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier else { return }
+      for ev in [e, up] { ev.setIntegerValueField(.eventSourceUserData, value: MAGIC); ev.postToPid(pid) }
+    }
+  }
   func repost(_ events: [CGEvent?]) {
     let list = events.compactMap { $0 }
     held = nil
@@ -3512,7 +3575,7 @@ enum SelfTest {
   static var lastAdd: [String: Any]? = nil
   static func run(_ a: App, _ dir: String) {
     setvbuf(stdout, nil, _IONBF, 0)   // every line reaches the log at once, even if the test is stopped
-    // PS_SELFTEST_ONLY=middleclick: no helper inside this PS, the in process marker, and the status logic. Native
+    // PS_SELFTEST_ONLY=middleclick: no helper inside this Master, the in process marker, and the status logic. Native
     // only, no window is shown and no tap is started (Sources/MiddleClick.swift).
     if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "middleclick" {
       print(MiddleClick.selfCheck()); print("DONE"); exit(0)
@@ -3547,7 +3610,7 @@ enum SelfTest {
         print("UNARMED CHECK:", r.helperState == "test" && r.helper.isEmpty ? "ok (test copy: helper never touched)" : "FAIL helper \(r.helperState)", "fileVault=\(r.fileVault)")
         print(MiddleClick.selfCheck())   // Force Touch middle click, in process (Sources/MiddleClick.swift)
         if MINECRAFT_ENABLED { print(PowerWatch.selfCheck()) }   // Minecraft mode's power out stopwatch, fake power source (Sources/PowerWatch.swift)
-        // Auto reload on a new web build: only when the list is down, the developer is not typing in PS, and
+        // Auto reload on a new web build: only when the list is down, the developer is not typing in Master, and
         // Remember me can sign him straight back in.
         let rb = App.reloadBlocker
         let reloadChecks = [
@@ -3559,7 +3622,7 @@ enum SelfTest {
         var once = OncePerMinute(); let t0 = Date()
         let why = TabWatch.ignoredWhy
         let tabChecks = [
-          ("ps-front", why(true, true, true) == "PS window in front"), ("signed-out", why(false, false, false) == "not signed in yet"),
+          ("ps-front", why(true, true, true) == "Master window in front"), ("signed-out", why(false, false, false) == "not signed in yet"),
           ("modifiers", why(true, false, true) == "modifiers held"), ("plain-tab-not-ignored", why(false, false, true) == nil),
           ("first-line", once.allow("a", t0)), ("same-reason-quiet", !once.allow("a", t0.addingTimeInterval(59))),
           ("other-reason-own-line", once.allow("b", t0.addingTimeInterval(1))), ("after-a-minute", once.allow("a", t0.addingTimeInterval(61)))]
@@ -3573,7 +3636,7 @@ enum SelfTest {
           ("live-app-refused", Nuke.target(test: true, env: ["PS_SELFTEST": "/Applications", "PS_SELFTEST_NUKE_TARGET": "/Applications/PS.app"], bundle: "/Applications/PS.app") == nil),
           ("outside-folder-refused", Nuke.target(test: true, env: ["PS_SELFTEST": home, "PS_SELFTEST_NUKE_TARGET": "/tmp/PS.app"], bundle: "x") == nil),
           ("escape-refused", Nuke.target(test: true, env: ["PS_SELFTEST": home, "PS_SELFTEST_NUKE_TARGET": home + "/../PS.app"], bundle: "x") == nil),
-          ("not-ps-app-refused", Nuke.target(test: true, env: ["PS_SELFTEST": home, "PS_SELFTEST_NUKE_TARGET": home + "/Other.app"], bundle: "x") == nil),
+          ("not-master-app-refused", Nuke.target(test: true, env: ["PS_SELFTEST": home, "PS_SELFTEST_NUKE_TARGET": home + "/Other.app"], bundle: "x") == nil),
           ("dummy-in-folder-ok", Nuke.target(test: true, env: ["PS_SELFTEST": home, "PS_SELFTEST_NUKE_TARGET": probe], bundle: "x") != nil),
           ("dotdot-escape-refused", Nuke.target(test: true, env: ["PS_SELFTEST": home + "/nukecheck", "PS_SELFTEST_NUKE_TARGET": home + "/nukecheck/PS.app/../../nukecheck/PS.app/.."], bundle: "x") == nil),
           ("live-own-bundle", !FileManager.default.fileExists(atPath: "/Applications/PS.app") || Nuke.target(test: false, env: [:], bundle: "/Applications/PS.app")?.path == "/Applications/PS.app"),
@@ -3588,7 +3651,7 @@ enum SelfTest {
         let p1todo: (String) -> [String: Any] = { id in   // t3 joins the P1 group
           var d = todo(id, "Send Northwind Silk the homepage draft", "once", false, String(today)); var data = d["data"] as! [String: Any]; data["p1"] = true; d["data"] = data; return d }
         // "red": the fictional account counts as the developer's (his own panels), like Owner.red in a test copy
-        // (PS_SELFTEST_RED=0 makes it a stranger's). Live PS gets it from the vault's own answer only.
+        // (PS_SELFTEST_RED=0 makes it a stranger's). Live Master gets it from the vault's own answer only.
         let state: [String: Any] = ["type": "state", "unlocked": true, "red": Owner.red, "lastSync": NSNull(), "docs": [
           todo("t1", "Gym", "daily", true, nil), todo("t2", "Psychology lesson", "daily", false, nil),
           p1todo("t3"),
@@ -3653,6 +3716,15 @@ enum SelfTest {
           if let r = feeds["irep"] { docs.append(["id": "irep1", "ws": NSNull(), "kind": "irep", "author": NSNull(), "updatedAt": NSNull(), "data": r]) }
           withStats["docs"] = docs
         }
+        // The panels area: a synced account, so its layout is in and the new design hides what it replaces, as in the app he uses.
+        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "panels" {
+          let iso = ISO8601DateFormatter().string(from: Date())
+          withStats["lastSync"] = iso
+          // The first visit's welcome is behind him, or it lies over everything.
+          if var docs = withStats["docs"] as? [[String: Any]], let i = docs.firstIndex(where: { $0["kind"] as? String == "settings" }) {
+            var d = docs[i]["data"] as? [String: Any] ?? [:]; d["welcomeDone"] = iso; docs[i]["data"] = d; withStats["docs"] = docs
+          }
+        }
         a.lastState = String(data: try! JSONSerialization.data(withJSONObject: withStats), encoding: .utf8)
         a.showOverlay()
         // PS_SELFTEST_ONLY=jitter: just the per look pixel check (quick to repeat).
@@ -3663,14 +3735,14 @@ enum SelfTest {
           }
           return
         }
-        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "lullaby" {   // PS 1.88 the Sleep chooser and the wake card out of the island (LullSelfTest.swift)
+        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "lullaby" {   // Master 1.88 the Sleep chooser and the wake card out of the island (LullSelfTest.swift)
           DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             a.overlay.evaluateJavaScript("document.querySelector('.nt-min') && document.querySelector('.nt-min').click()", completionHandler: nil)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { a.vaultUnlocked = true; LullIsland.selfTest(dir, page: a.overlay, hideList: { a.hideOverlay(force: true) }) { print(ScreenGuard.report()); print(NetGuard.report()); print("DONE"); exit(0) } }
           }
           return
         }
-        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "orbit" {   // PS 1.88 the Dynamic Orb, live, with fixture chats (OrbitSelfTest.swift)
+        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "orbit" {   // Master 1.88 the Dynamic Orb, live, with fixture chats (OrbitSelfTest.swift)
           DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             a.overlay.evaluateJavaScript("document.querySelector('.nt-min') && document.querySelector('.nt-min').click()", completionHandler: nil)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { a.hideOverlay(force: true); SelfTest.orbitCheck(a, dir) { print(ScreenGuard.report()); print(NetGuard.report()); print("DONE"); exit(0) } }
@@ -3731,7 +3803,7 @@ enum SelfTest {
           }
           return
         }
-        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "productivity" {   // PS 1.87 the four productivity features (ProductivitySelfTest.swift); PS_SELFTEST_RED=0 too
+        if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "productivity" {   // Master 1.87 the four productivity features (ProductivitySelfTest.swift); PS_SELFTEST_RED=0 too
           DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             a.overlay.evaluateJavaScript("document.querySelector('.nt-min') && document.querySelector('.nt-min').click()", completionHandler: nil)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { productivityCheck(a, dir) { print(ScreenGuard.report()); print(NetGuard.report()); print("DONE"); exit(0) } }
@@ -3745,7 +3817,7 @@ enum SelfTest {
           }
           return
         }
-        // PS_SELFTEST_ONLY=screentime: screen time on someone else's PS (ScreenTimeSelfTest.swift). Run with PS_SELFTEST_RED=0 and =1.
+        // PS_SELFTEST_ONLY=screentime: screen time on someone else's Master (ScreenTimeSelfTest.swift). Run with PS_SELFTEST_RED=0 and =1.
         if ProcessInfo.processInfo.environment["PS_SELFTEST_ONLY"] == "screentime" {
           DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             a.overlay.evaluateJavaScript("document.querySelector('.nt-min') && document.querySelector('.nt-min').click()", completionHandler: nil)
@@ -4075,7 +4147,7 @@ enum SelfTest {
       }
     }
   }
-  // The hidden main page must answer PS at once: PS's own 20 s "pull" nudge is what keeps Telegram
+  // The hidden main page must answer Master at once: Master's own 20 s "pull" nudge is what keeps Telegram
   // tasks and Claude's packages flowing, so every nudge (one every 2 s here, for 30 s, window
   // hidden) must run in the page within half a second. The page's own timer ticks are shown too
   // (WebKit still slows hidden page timers somewhat; informational only).
@@ -4237,7 +4309,7 @@ enum SelfTest {
   /// clears once opened (the seen mark goes back through the main window, here the test state).
   /// Mini tasks (the developer, 24 Oct 2026): open a task's mini list with a click, add three, tick one and
   /// Undo, edit, delete and Undo, reorder, all done (a glow, never an automatic tick), the task's own
-  /// tick and its Undo, the P1 outline taking an open list in, and kept after a reload. The task's own tick and Reset run in PS's main window,
+  /// tick and its Undo, the P1 outline taking an open list in, and kept after a reload. The task's own tick and Reset run in Master's main window,
   /// so their effect on mini tasks is proved by the unit test (tests/subtasks.test.ts).
   static func miniTasks(_ a: App, _ dir: String, _ done: @escaping () -> Void) {
     let keep = a.lastState
@@ -4623,7 +4695,7 @@ enum SelfTest {
     }
   }
   /// The developer's own background videos (the developer, 20 Oct 2026), with a 4 s synthetic clip made here (never his
-  /// Drive): PS makes a silent copy, the tile appears, the video plays only while the list shows and
+  /// Drive): Master makes a silent copy, the tile appears, the video plays only while the list shows and
   /// lets go when hidden, the rows do not change, CPU while playing, and the glass slider at minimum.
   static func bgVideo(_ a: App, _ dir: String, _ done: @escaping () -> Void) {
     let src = URL(fileURLWithPath: dir).appendingPathComponent("bgsrc", isDirectory: true)
@@ -4716,7 +4788,7 @@ enum SelfTest {
     }
     }
   }
-  /// The rule book (the developer, 28 Oct 2026): the white PS button right of Dimension X, WORSHIP full screen,
+  /// The rule book (the developer, 28 Oct 2026): the white Master button right of Dimension X, WORSHIP full screen,
   /// writing rules (add, edit, move, delete, undo), the end of day rule check from the moon, a stray
   /// click, a scroll and an early let go on Failed doing nothing, all Complied ending the day.
   /// nuke: then holds Failed with real mouse events. Nuke.swift signs the test copy out (memory only,
@@ -4746,7 +4818,7 @@ enum SelfTest {
     """
     let step1 = head + """
     const btn = document.querySelector('.rb-btn'), dx = document.querySelector('.dx-x');
-    R.button = !!btn && btn.textContent === 'PS' && !!btn.closest('.tm-xrow');
+    R.button = !!btn && btn.textContent === 'Master' && !!btn.closest('.tm-xrow');
     R.rightOfDimensionX = !!btn && !!dx && btn.getBoundingClientRect().left >= dx.getBoundingClientRect().right - 1;
     const bs = btn ? getComputedStyle(btn) : {};
     R.white = bs.color === 'rgb(255, 255, 255)'; R.glow = /255, 255, 255/.test(bs.boxShadow || '');
@@ -4877,7 +4949,7 @@ enum SelfTest {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
           if let u = ev(.leftMouseUp) { a.panel.sendEvent(u) }
           // Still here 4 s later: the real hold did not reach the page.
-          DispatchQueue.main.asyncAfter(deadline: .now() + 4) { print("NUKE: FAIL the real hold did not remove PS"); done() }
+          DispatchQueue.main.asyncAfter(deadline: .now() + 4) { print("NUKE: FAIL the real hold did not remove Master"); done() }
         }
       }
     }
@@ -5340,13 +5412,13 @@ enum SelfTest {
   }
   // The glass slider never moves anything (row, headline and section label stay put at every value),
   // every panel stays readable at the minimum (a bright test pattern behind), and Hover mode lights
-  // each panel when the mouse is over it (PS's own click-through check plus the mouse it passes on).
+  // each panel when the mouse is over it (Master's own click-through check plus the mouse it passes on).
   static func panels(_ a: App, _ dir: String, _ done: @escaping () -> Void) {
     let slide = """
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const rng = document.querySelector('.tm-glass-range');
     const setv = (v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(rng, String(v)); rng.dispatchEvent(new Event('input', { bubbles: true })); };
-    const at = () => [document.querySelector('.tm-row'), document.querySelector('.tm-head .tm-title'), document.querySelector('.tm-sec-h'), document.querySelector('.tm-meet')].map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ':' + Math.round(r.top); }).join(' ');
+    const at = () => [document.querySelector('.tm-row'), document.querySelector('.tm-head .tm-title'), document.querySelector('.tm-sec-h'), document.querySelector('.tm-meet')].filter(Boolean).map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.left) + ':' + Math.round(r.top); }).join(' ');
     const seen = {};
     for (const v of [100, 60, 46, 44, 30, 0]) { setv(v); await sleep(160); seen[v] = at(); }
     const first = seen[100];
@@ -5364,9 +5436,13 @@ enum SelfTest {
             snap(a.overlay, "\(dir)/hover-mode-idle.png") {
               // The last three open their own window when rested on (by design), so they go last and
               // that window is closed again after each check.
-              let names = [("tasks", ".tm-sec"), ("headline", ".tm-head"), ("meetings", ".tm-meet:not(.tm-mail)"), ("client-emails", ".tm-mail"),
+              let old = [("tasks", ".tm-sec"), ("headline", ".tm-head"), ("meetings", ".tm-meet:not(.tm-mail)"), ("client-emails", ".tm-mail"),
                            ("urgent", ".tm-aware"), ("time-zones", ".tm-ckdock"), ("timelines", ".tm-tl"), ("top-right", ".tm-tr"), ("undo", ".tm-undo"),
                            ("dimension-x", ".dx-dock"), ("campaigns", ".cs-dock"), ("new-tasks", ".nt-slot.show")]
+              // The new design (2.00) has its own parts: each must light up AND take the mouse (it once fell through to the app behind).
+              let new = [("tasks", ".tm-sec"), ("top", ".mm-top"), ("menu", ".mm-rail"), ("menu-button", ".mm-rail .mm-tab")]   // the foot lies below the window here
+              a.overlay.evaluateJavaScript("'mm' in document.documentElement.dataset") { isNew, _ in
+              let names = (isNew as? Bool) == true ? new : old
               let closeOpened = "setTimeout(function(){ if (document.querySelector('.dx-win, .cs-win')) { window.__psDimxClose && window.__psDimxClose(); } var m=document.querySelector('.nt-min'); if (m) m.click(); }, 700)"
               var results: [String] = []
               let H = a.panel.frame.height, W = a.panel.frame.width
@@ -5409,7 +5485,7 @@ enum SelfTest {
                       let after = { () -> Void in
                         if ["dimension-x", "campaigns", "new-tasks"].contains(name) {
                           a.overlay.evaluateJavaScript(closeOpened, completionHandler: nil)
-                          // Wait until the window has really closed (PS holds every click while one is open).
+                          // Wait until the window has really closed (Master holds every click while one is open).
                           func settled(_ n: Int) { if (a.dimxOpen || !empties.contains { pt in !a.hitRects.contains { $0.contains(pt) } }) && n < 25 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { settled(n + 1) } } else { step(i + 1) } }
                           DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { settled(0) }
                         } else { step(i + 1) }
@@ -5423,6 +5499,7 @@ enum SelfTest {
                 }
               }
               step(0)
+              }
             }
           }
         }
@@ -5482,7 +5559,7 @@ enum SelfTest {
                           return r
                         }
                         let tw = chordKeys(48, 13), ss = chordKeys(SLASH_KEY, 49)
-                        // Space with Tab held, or W with / held, stay theirs (only the chords above are PS's).
+                        // Space with Tab held, or W with / held, stay theirs (only the chords above are Master's).
                         w.state = .showing; w.chordKey = 48; w.fromChord = false
                         let spaceTab = w.handle(.keyDown, CGEvent(keyboardEventSource: nil, virtualKey: 49, keyDown: true)!) != nil
                         w.state = .idle; w.chordKey = keepChord
@@ -5513,7 +5590,7 @@ enum SelfTest {
   }
   // Static check for every Priority 1 look: three pictures 150 ms apart; count the pixels that
   // change in task text OUTSIDE the outline (P2 row, the Every day row), in the Urgent panel, and
-  // (for comparison) inside the outline. Outside must stay at 0. Also the CPU of PS's web pages.
+  // (for comparison) inside the outline. Outside must stay at 0. Also the CPU of Master's web pages.
   static func pixels(_ img: NSImage?) -> (data: [UInt8], w: Int, h: Int, bpr: Int, spp: Int)? {
     guard let img, let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
     let rep = NSBitmapImageRep(cgImage: cg)
@@ -5774,7 +5851,7 @@ enum SelfTest {
     let was = (a.vaultUnlocked, w.appActive, w.frontID)
     a.vaultUnlocked = true; w.appActive = false; w.frontID = nil   // the case where Tab is normally held back (whatever app the developer has in front)
     // No modifiers: a made up key takes the real keyboard's modifiers, and one held on the developer's keyboard during the run
-    // made PS rightly leave Tab alone ("Tab hold ignored, modifiers held"), failing main-back-tab-held (1 Nov 2026).
+    // made Master rightly leave Tab alone ("Tab hold ignored, modifiers held"), failing main-back-tab-held (1 Nov 2026).
     let key = { (code: CGKeyCode) -> CGEvent in let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true)!; e.flags = []; return e }
     DispatchQueue.global(qos: .userInteractive).async {
       let held = w.handle(.keyDown, key(48)) == nil
@@ -5840,7 +5917,7 @@ enum SelfTest {
   static func safePeek(_ a: App, _ done: @escaping () -> Void) {
     let p = SafePeek.shared, w = TabWatch.shared
     let wasUnlocked = a.vaultUnlocked, wasHold = a.testHoldState, wasStays = w.staysChoice
-    // V1.58: two accounts (BuildRules.swift). Everything up to redPart is the public / G Squad account (Tab opens PS
+    // V1.58: two accounts (BuildRules.swift). Everything up to redPart is the public / G Squad account (Tab opens Master
     // over 1Password and Signal); redPart is the developer's (it never does). The real owner answer is never changed.
     let wasAccount = BuildRules.testAccount
     BuildRules.testAccount = false
@@ -5926,7 +6003,7 @@ enum SelfTest {
         }
       }
     }
-    /// V1.58, the developer's account: PS never opens over 1Password or Signal (no hold key, no Esc, no combo), whatever else
+    /// V1.58, the developer's account: Master never opens over 1Password or Signal (no hold key, no Esc, no combo), whatever else
     /// is going on, and a list left up goes away when one of them comes to the front. The tap stays off there as before.
     func redPart() {
       BuildRules.testAccount = true
@@ -6018,31 +6095,31 @@ enum SelfTest {
   }
 }
 
-// Second Computer's Keychain items: before anything else can reach them, only a PS with Second Computer switched on may
-// (SecondCrypto.swift SecondKeychain.gate; it is closed until this line; PS 1.65, the developer's alone V1.44 to V1.64). A PS with
+// Second Computer's Keychain items: before anything else can reach them, only a Master with Second Computer switched on may
+// (SecondCrypto.swift SecondKeychain.gate; it is closed until this line; Master 1.65, the developer's alone V1.44 to V1.64). A Master with
 // it off never reads, writes or hands over one, so the Keychain never asks about Second Computer.
 SecondKeychain.gate = { Second.switchedOn }
 
-// Sentry mode's guard (Sentry.swift SentryGuard, V1.48): PS's own binary started as `--ps-sentry-guard`; it waits for its
-// PS to exit and locks the Mac if Sentry mode was still engaged. It never gets past this line.
+// Sentry mode's guard (Sentry.swift SentryGuard, V1.48): Master's own binary started as `--ps-sentry-guard`; it waits for its
+// Master to exit and locks the Mac if Sentry mode was still engaged. It never gets past this line.
 SentryGuard.runIfAsked()
 
 // The installer and updater come first: the update helper and test children stop here
-// (UpdateHandoff.swift), and PS opened from the DMG shows "Install PS" instead (Installer.swift).
+// (UpdateHandoff.swift), and Master opened from the DMG shows "Install Master" instead (Installer.swift).
 UpdateBoot.early()
 let INSTALL_MODE = Installer.shouldRun()
-// Sentry mode was engaged when PS last stopped (a crash, a kill, a quit): lock the Mac first thing (Sentry.swift).
-// PS 1.88 Gate 2 finding 13: before the web copy below, so storage never delays it.
+// Sentry mode was engaged when Master last stopped (a crash, a kill, a quit): lock the Mac first thing (Sentry.swift).
+// Master 1.88 Gate 2 finding 13: before the web copy below, so storage never delays it.
 if !INSTALL_MODE { Sentry.recoverAtLaunch() }
-// PS 1.87 Gate 2 (9 Dec 2026): a PS.app replaced by hand (the DMG's app dragged over the installed one) never runs the installer,
+// Master 1.87 Gate 2 (9 Dec 2026): a PS.app replaced by hand (the DMG's app dragged over the installed one) never runs the installer,
 // so its newer bundled web files would wait behind the older ones in Application Support and the new app would show the old
 // pages. The installer's own rule (Installer.swift): the bundled files go in only when they were built later, so a newer web only
 // update that came after this app is kept. Test copies never get here (UpdatePaths.test).
-// PS 1.88 Gate 2 finding 13: the copy runs on a background queue (UpdateCore.swift LaunchWeb); the launch goes on, and only the
+// Master 1.88 Gate 2 finding 13: the copy runs on a background queue (UpdateCore.swift LaunchWeb); the launch goes on, and only the
 // web views' first load waits for it (App.loadMain, App.setupOverlay).
 if !INSTALL_MODE && !UpdatePaths.test, let res = Bundle.main.resourceURL {
   let bundled = res.appendingPathComponent("web", isDirectory: true)
-  LaunchWeb.shared.start { if let line = LaunchWeb.copyIfNewer(bundled: bundled, to: UpdatePaths.web) { psLog(line) } }
+  LaunchWeb.shared.start { if let line = LaunchWeb.copyIfNewer(bundled: bundled, to: UpdatePaths.web) { masterLog(line) } }
 }
 
 // Only one self test copy at a time on this Mac, whichever session starts it (20 Oct 2026).

@@ -1,6 +1,6 @@
 // The remote screen's state as the Mac tells it (ps-mac RemoteScreen.sendState): window.__psRemoteScreen({on, live, open, state}).
-// Used by the Tab list's Remote screen switch (views/ScreenSwitch.tsx). PS on a Mac only; elsewhere it stays off.
-import { PS, psPost } from "../ps";
+// Used by the Tab list's Remote screen switch (views/ScreenSwitch.tsx). Master on a Mac only; elsewhere it stays off.
+import { MASTER_MAC, masterPost } from "../master";
 
 export type ScreenState = { on: boolean; live: boolean; open: boolean; state: string };
 let st: ScreenState = { on: false, live: false, open: false, state: "off" };
@@ -11,7 +11,7 @@ export const screenStore = {
   get: (): ScreenState => st,
   subscribe(f: () => void): () => void {
     subs.add(f);
-    if (PS && !asked) { asked = true; psPost({ type: "screen:get" }); }   // the first reader asks the Mac once
+    if (MASTER_MAC && !asked) { asked = true; masterPost({ type: "screen:get" }); }   // the first reader asks the Mac once
     return () => { subs.delete(f); };
   },
 };

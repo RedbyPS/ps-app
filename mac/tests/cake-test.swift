@@ -47,13 +47,13 @@ ok("Sandstorm and Snowstorm stay selected across ordinary launches",
      CakeCore.pick(last: CakeScene.sandstorm.rawValue, roll: Double(roll) / 40, releaseName: "Sandstorm") == .sandstorm
        && CakeCore.pick(last: CakeScene.snowstorm.rawValue, roll: Double(roll) / 40, releaseName: "snowstorm") == .snowstorm
    })
-let snowy = SnowstormWeather.afterScene(nil, release: "PS 2.01")
-let kept = snowy.answered(release: "PS 2.01", choice: .keep)
-let off = kept.answered(release: "PS 2.01", choice: .off)
+let snowy = SnowstormWeather.afterScene(nil, release: "Master 2.01")
+let kept = snowy.answered(release: "Master 2.01", choice: .keep)
+let off = kept.answered(release: "Master 2.01", choice: .off)
 ok("the Snowstorm effect offers snow once and can be kept or turned off",
    snowy.choice == .offer && kept.choice == .keep && off.choice == .off)
 ok("an old popup cannot change the current Snowstorm, and a replay cannot enable snow again",
-   kept.answered(release: "PS 2.00", choice: .off) == kept && SnowstormWeather.afterScene(off, release: "PS 2.01") == off)
+   kept.answered(release: "Master 2.00", choice: .off) == kept && SnowstormWeather.afterScene(off, release: "Master 2.01") == off)
 
 // 2. fixed speed: each scene's own length, the same every time
 ok("Night drive is 6.0 s", CakeCore.seconds(.nightDrive) == 6.0)
@@ -87,15 +87,15 @@ ok("the headline follows the release instead of staying fixed", CakeCore.headlin
    CakeCore.headline("V1.79 · Solstice") == "Solstice")
 ok("the maker does not appear in the headline", CakeCore.headline("V1.74 by Jan · Aurora") == "Aurora")
 ok("a two-word release name keeps the space", CakeCore.headline("V1.82 · On Cue") == "On Cue")
-ok("PS 1.91: a word may end in one full stop (Dr. Vogel), nothing else new", CakeCore.headline("V1.91 · Dr. Vogel") == "Dr. Vogel"
-   && ["Dr.. Vogel", ".Vogel", "Dr . Vogel", "Dr.Vogel.", "Dr. Vogel!"].allSatisfy { CakeCore.headline("V1.91 · \($0)") == "PS" })
-ok("malformed release names fall back to the app initials", ["On  Cue", "On\tCue", "On Cue\n", "A Very Long Release Name"].allSatisfy { CakeCore.headline("V1.82 · " + $0) == "PS" })
-ok("unnamed builds use the app initials", CakeCore.headline("V1.79") == "PS" && CakeCore.headline("V1.79 · <script>") == "PS")
-ok("the version line reads the running version", CakeCore.versionLine("V1.73 · Something") == "PS 1.73" && CakeCore.versionLine("1.80") == "PS 1.80")
-ok("no version known: just PS", CakeCore.versionLine("") == "PS")
+ok("Master 1.91: a word may end in one full stop (Dr. Vogel), nothing else new", CakeCore.headline("V1.91 · Dr. Vogel") == "Dr. Vogel"
+   && ["Dr.. Master", ".Master", "Dr . Master", "Dr.Master.", "Dr. Vogel!"].allSatisfy { CakeCore.headline("V1.91 · \($0)") == "Master" })
+ok("malformed release names fall back to the app initials", ["On  Cue", "On\tCue", "On Cue\n", "A Very Long Release Name"].allSatisfy { CakeCore.headline("V1.82 · " + $0) == "Master" })
+ok("unnamed builds use the app initials", CakeCore.headline("V1.79") == "Master" && CakeCore.headline("V1.79 · <script>") == "Master")
+ok("the version line reads the running version", CakeCore.versionLine("V1.73 · Something") == "Master 1.73" && CakeCore.versionLine("1.80") == "Master 1.80")
+ok("no version known: just Master", CakeCore.versionLine("") == "Master")
 ok("the notch shape at the top edge, a pill lower down", CakeCore.notchShaped(["x": 757, "y": 0, "w": 196, "h": 34]) && !CakeCore.notchShaped(["x": 40, "y": 900, "w": 270, "h": 30]) && CakeCore.notchShaped(nil))
 
-// 7. PS 1.90 Nebula: one scene for every boot of 1.90, other releases exactly as before
+// 7. Master 1.90 Nebula: one scene for every boot of 1.90, other releases exactly as before
 // The 1.89 rule, frozen here, so every other release can be compared with it value for value.
 func pick189(last: Int?, roll: Double, afterUpdate: Bool, releaseName: String) -> CakeScene {
   let launchThemes: [CakeScene] = [.liquid, .sandstorm, .snowstorm]
@@ -108,7 +108,7 @@ func pick189(last: Int?, roll: Double, afterUpdate: Bool, releaseName: String) -
   let r = roll.isFinite ? min(max(roll, 0), 0.999_999) : 0
   return all[Int(r * Double(all.count))]
 }
-// What PSVersion.name gives on each build path (UpdateCore.swift show()): the private and the G Squad shared release
+// What MasterVersion.name gives on each build path (UpdateCore.swift show()): the private and the G Squad shared release
 // ("V1.90 · Nebula"), a build whose keyword came from the numerology list or is missing, a friend's layer, a bare number.
 let nebulaNames = ["V1.90 · Nebula", "V1.90 · nebula", "V1.90 · NEBULA", "V1.90", "V1.90 · Fulfilment", "V1.90 · Legacy",
                    "V1.90 by Jan · Nebula", "V1.90 by the G Squad · Nebula", "V1.90 by Jan", "1.90", "V1.90 · <bad>",
@@ -127,26 +127,28 @@ ok("1.90 Nebula: every metadata variant, last scene, roll and start or update pi
    nebulaMisses.isEmpty)
 if !nebulaMisses.isEmpty { print(nebulaMisses.prefix(5).joined(separator: "\n")) }
 ok("1.90 Nebula never picks a legacy scene from history", CakeScene.allCases.allSatisfy { last in
-  CakeCore.pick(last: last.rawValue, roll: 0.5, afterUpdate: false, releaseName: "PS", version: "1.90") == .nebula
-    && CakeCore.pick(last: last.rawValue, roll: 0.5, afterUpdate: true, releaseName: "PS", version: "1.90") == .nebula })
+  CakeCore.pick(last: last.rawValue, roll: 0.5, afterUpdate: false, releaseName: "Master", version: "1.90") == .nebula
+    && CakeCore.pick(last: last.rawValue, roll: 0.5, afterUpdate: true, releaseName: "Master", version: "1.90") == .nebula })
 ok("a known version other than 1.90 named Nebula is not Nebula (2.00, 1.91, 1.89)", [("2.00", false), ("1.91", true), ("1.89", false)].allSatisfy { v, u in
   (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: "Nebula", version: v) != .nebula } })
-ok("version 1.90 with an empty or another name is Nebula", ["", "PS", "Stardust", "Liquid", "Snowstorm", "Fulfilment"].allSatisfy {
+ok("version 1.90 with an empty or another name is Nebula", ["", "Master", "Stardust", "Liquid", "Snowstorm", "Fulfilment"].allSatisfy {
   CakeCore.pick(last: nil, roll: 0.3, releaseName: $0, version: "1.90") == .nebula && CakeCore.pick(last: 7, roll: 0.9, afterUpdate: true, releaseName: $0, version: "1.90") == .nebula })
 ok("no valid version: the name Nebula picks it (fallback only)", ["", "1.9", "1.900", "190", "1.9a", "abc", "271530"].allSatisfy { v in
   [false, true].allSatisfy { u in CakeCore.pick(last: 1, roll: 0.5, afterUpdate: u, releaseName: "nebula", version: v) == .nebula } })
 ok("no valid version and no Nebula name: the usual rotation", ["", "1.9", "1.900"].allSatisfy { v in
-  CakeCore.pick(last: 1, roll: 0.5, releaseName: "PS", version: v) == pick189(last: 1, roll: 0.5, afterUpdate: false, releaseName: "PS") })
+  CakeCore.pick(last: 1, roll: 0.5, releaseName: "Master", version: v) == pick189(last: 1, roll: 0.5, afterUpdate: false, releaseName: "Master") })
 ok("only exactly 1.90 counts as the version", !CakeCore.isNebula(releaseName: "", version: "1.9") && !CakeCore.isNebula(releaseName: "", version: "1.900")
    && !CakeCore.isNebula(releaseName: "", version: "11.90") && !CakeCore.isNebula(releaseName: "", version: "1.09") && CakeCore.isNebula(releaseName: "", version: "1.90"))
 ok("the version reads 1.90 from every 1.90 name", ["V1.90 · Nebula", "V1.90 by Jan · Nebula", "V1.90", "1.90"].allSatisfy { HatchCore.versionText($0) == "1.90" })
 var otherDiffs: [String] = []
-// PS 1.92: from 1.91 on the Vogel scene is chosen by the version (section 8); every name below 1.91 or with no valid
+// Master 1.92: from 1.91 on the Master scene is chosen by the version (section 8); every name below 1.91 or with no valid
 // version still picks exactly as 1.89 did. Worked out here on its own, not with CakeCore's code.
-func vogelVersion(_ v: String) -> Bool {
+func masterVersion(_ v: String) -> Bool {
   guard v.range(of: #"\A[0-9]+\.[0-9]{2}\z"#, options: .regularExpression) != nil, let d = Double(v) else { return false }
   return d >= 1.91
 }
+// The Master release: from 1.94 on the snow scene plays wherever Master did (section 9), worked out here on its own too.
+func byVersion(_ v: String) -> CakeScene? { masterVersion(v) ? (Double(v)! >= 1.94 ? .snow : .master) : nil }
 let otherNames = ["V1.89 · Stardust", "V1.85 · Liquid", "V1.86 · Sandstorm", "V1.91 · Snowstorm", "V1.88 · Orbit", "V1.87 · Hush",
                   "V2.00 · Time To Scale", "V2.00", "V1.91", "V1.19", "V19.0", "V1.900", "V11.90 · Glow", "V1.09 · Completion",
                   "1 Dec 10:00", "build 7", "", "V1.91 · Hatch", "V1.92 · Stardust",
@@ -156,18 +158,18 @@ for name in otherNames {
   for last in lasts { for roll in rolls { for afterUpdate in [false, true] {
     let release = CakeCore.headline(name), version = HatchCore.versionText(name)
     let now = CakeCore.pick(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: release, version: version)
-    let before = vogelVersion(version) ? CakeScene.vogel : pick189(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: release)
+    let before = byVersion(version) ?? pick189(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: release)
     if now != before { otherDiffs.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(now.name) was \(before.name)") }
   } } }
 }
-ok("every other release picks exactly as 1.89 did, or Vogel from 1.91 on (\(otherNames.count * lasts.count * rolls.count * 2) cases)", otherDiffs.isEmpty)
+ok("every other release picks exactly as 1.89 did, or Master from 1.91 and Snow from 1.94 on (\(otherNames.count * lasts.count * rolls.count * 2) cases)", otherDiffs.isEmpty)
 if !otherDiffs.isEmpty { print(otherDiffs.prefix(5).joined(separator: "\n")) }
 ok("the old call without a version still behaves as 1.89", (0..<30).allSatisfy { i in
   [false, true].allSatisfy { u in CakeCore.pick(last: 2, roll: Double(i) / 30, afterUpdate: u) == pick189(last: 2, roll: Double(i) / 30, afterUpdate: u, releaseName: "") } })
 ok("Nebula is in neither rotation", (0..<300).allSatisfy { i in
   [false, true].allSatisfy { u in CakeCore.pick(last: nil, roll: Double(i) / 300, afterUpdate: u, releaseName: "Stardust", version: "1.89") != .nebula } })
-ok("Nebula leaves the last played keys alone; every other scene is remembered (but 1.91 Vogel, section 8)",
-   !CakeCore.remembers(.nebula) && CakeScene.allCases.filter { $0 != .nebula && $0 != .vogel }.allSatisfy(CakeCore.remembers))
+ok("Nebula leaves the last played keys alone; every other scene is remembered (but Master and Snow, sections 8 and 9)",
+   !CakeCore.remembers(.nebula) && CakeScene.allCases.filter { ![.nebula, .master, .snow, .newYear].contains($0) }.allSatisfy(CakeCore.remembers))
 ok("an old saved last scene of Nebula (10) leaves a rotating release all three", Set((0..<30).map { CakeCore.pick(last: 10, roll: Double($0) / 30, releaseName: "Glow", version: "1.89") }) == [.nightDrive, .harborLights, .citySwarm])
 ok("Nebula's name and number", CakeScene.nebula.name == "Nebula" && CakeScene.nebula.rawValue == 10 && CakeScene(rawValue: 10) == .nebula)
 ok("Nebula is silent: it is not an update scene, the only scenes allowed to ask for a sound", !CakeScene.nebula.isUpdate
@@ -180,9 +182,9 @@ ok("every other scene keeps its own length whatever the entry", CakeScene.allCas
   [false, true].allSatisfy { u in [false, true].allSatisfy { q in CakeCore.seconds(s, afterUpdate: u, quiet: q) == CakeCore.seconds(s) } } })
 ok("Nebula's safety end leaves room for the fuller sequence, the whole hold and the fade",
    CakeCore.maxSeconds(.boot(.nebula)) >= CakeCore.nebulaUpdateSeconds + CakeCore.holdMax + CakeCore.fadeSeconds)
-ok("quiet: Reduce Motion, the Mac's Low Power Mode or PS's own Low Power",
-   !CakeCore.quiet(reduceMotion: false, macLowPower: false, psLowPower: false) && CakeCore.quiet(reduceMotion: true, macLowPower: false, psLowPower: false)
-     && CakeCore.quiet(reduceMotion: false, macLowPower: true, psLowPower: false) && CakeCore.quiet(reduceMotion: false, macLowPower: false, psLowPower: true))
+ok("quiet: Reduce Motion, the Mac's Low Power Mode or Master's own Low Power",
+   !CakeCore.quiet(reduceMotion: false, macLowPower: false, masterLowPower: false) && CakeCore.quiet(reduceMotion: true, macLowPower: false, masterLowPower: false)
+     && CakeCore.quiet(reduceMotion: false, macLowPower: true, masterLowPower: false) && CakeCore.quiet(reduceMotion: false, macLowPower: false, masterLowPower: true))
 ok("Nebula skips with Esc or a click like every scene", CakeCore.skippable(.boot(.nebula)))
 ok("Nebula still ends through the same readiness rule (hold until ready, at most holdMax)",
    CakeCore.ending(signedIn: true, islandKnown: false, signedOut: false, locked: false, held: 2) == .hold
@@ -206,75 +208,91 @@ ok("an orb on another display, not drawn, or with no size gives the page nothing
      && CakeCore.OrbLook.none.page(screen: mainScreen) == nil
      && CakeCore.OrbLook(docked: false, centre: CGPoint(x: 10, y: 10), diameter: 0).page(screen: mainScreen) == nil)
 
-// 8. PS 1.91 Dr. Vogel: one scene for the release named Dr. Vogel, every other release exactly as before
-let vogelNames = ["V1.91 · Dr. Vogel", "V1.91 · dr. vogel", "V1.91 · DR. VOGEL", "V1.91 by Jan · Dr. Vogel",
-                  "V1.91 by the G Squad · Dr. Vogel", "V2.00 · Dr. Vogel", "Dr. Vogel"]
-var vogelMisses: [String] = []
-for name in vogelNames where name != "Dr. Vogel" {
+// 8. Master 1.91 Dr. Vogel: one scene for the release named Dr. Vogel, every other release exactly as before
+let masterNames = ["V1.91 · Dr. Vogel", "V1.91 · dr. vogel", "V1.91 · DR. VOGEL", "V1.91 by Jan · Dr. Vogel",
+                  "V1.91 by the G Squad · Dr. Vogel", "V1.93 · Dr. Vogel", "Dr. Vogel"]
+var masterMisses: [String] = []
+for name in masterNames where name != "Dr. Vogel" {
   for last in lasts { for roll in rolls { for afterUpdate in [false, true] {
     let s = CakeCore.pick(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: CakeCore.headline(name), version: HatchCore.versionText(name))
-    if s != .vogel { vogelMisses.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(s.name)") }
+    if s != .master { masterMisses.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(s.name)") }
   } } }
 }
-ok("1.91 Dr. Vogel: every maker, case, last scene, roll and start or update picks Vogel (\((vogelNames.count - 1) * lasts.count * rolls.count * 2) cases)", vogelMisses.isEmpty)
-if !vogelMisses.isEmpty { print(vogelMisses.prefix(5).joined(separator: "\n")) }
+ok("1.91 Dr. Vogel: every maker, case, last scene, roll and start or update picks Master (\((masterNames.count - 1) * lasts.count * rolls.count * 2) cases)", masterMisses.isEmpty)
+if !masterMisses.isEmpty { print(masterMisses.prefix(5).joined(separator: "\n")) }
 ok("the headline reads Dr. Vogel from the running version's metadata", CakeCore.headline("V1.91 · Dr. Vogel") == "Dr. Vogel"
    && CakeCore.headline("V1.91 by Jan · Dr. Vogel") == "Dr. Vogel" && HatchCore.versionText("V1.91 · Dr. Vogel") == "1.91")
-ok("no valid version: only the name Dr. Vogel picks it (not Vogel, Dr Vogel, Dr. Vogels)", ["Vogel", "Dr Vogel", "Dr. Vogels", "Dr. Vogel.", "PS", ""].allSatisfy { r in
-  ["", "1.9", "1.900", "191", "abc"].allSatisfy { v in [false, true].allSatisfy { u in (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: r, version: v) != .vogel } } } }
-   && ["", "1.9", "1.900"].allSatisfy { v in CakeCore.pick(last: nil, roll: 0.5, releaseName: "dr. vogel", version: v) == .vogel })
-// 8b. PS 1.92 Click and Repeat (coordinator, option B): from 1.91 on the version decides, whatever the release is called.
+ok("no valid version: only the name Dr. Vogel picks it (not Master, Dr Master, Dr. Vogels)", ["Master", "Dr Master", "Dr. Vogels", "Dr. Vogel.", "Master", ""].allSatisfy { r in
+  ["", "1.9", "1.900", "191", "abc"].allSatisfy { v in [false, true].allSatisfy { u in (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: r, version: v) != .master } } } }
+   && ["", "1.9", "1.900"].allSatisfy { v in CakeCore.pick(last: nil, roll: 0.5, releaseName: "dr. vogel", version: v) == .master })
+// 8b. Master 1.92 Click and Repeat (coordinator, option B): from 1.91 on the version decides, whatever the release is called.
 let laterNames = ["V1.92 · Click and Repeat", "V1.92 by Jan · Click and Repeat", "V1.92 by the G Squad · Click and Repeat", "V1.92",
                   "V1.91 · Hatch", "V1.93 · Stardust", "V2.00 · Time To Scale", "V2.00", "V11.90 · Glow", "V1.91 · Nebula", "V1.92 · Snowstorm"]
 var laterMisses: [String] = []
 for name in laterNames {
   for last in lasts { for roll in rolls { for afterUpdate in [false, true] {
     let s = CakeCore.pick(last: last, roll: roll, afterUpdate: afterUpdate, releaseName: CakeCore.headline(name), version: HatchCore.versionText(name))
-    if s != .vogel { laterMisses.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(s.name)") }
+    if s != byVersion(HatchCore.versionText(name)) { laterMisses.append("\(name) last \(String(describing: last)) roll \(roll) update \(afterUpdate): \(s.name)") }
   } } }
 }
-ok("1.91 and later: every name, maker, last scene, roll and start or update picks Vogel (\(laterNames.count * lasts.count * rolls.count * 2) cases)", laterMisses.isEmpty)
+ok("1.91 and later: every name, maker, last scene, roll and start or update picks Master, or Snow from 1.94 (\(laterNames.count * lasts.count * rolls.count * 2) cases)", laterMisses.isEmpty)
 if !laterMisses.isEmpty { print(laterMisses.prefix(5).joined(separator: "\n")) }
-ok("1.92 shows its own name and number in the Vogel scene", CakeCore.headline("V1.92 · Click and Repeat") == "Click and Repeat"
+ok("1.92 shows its own name and number in the Master scene", CakeCore.headline("V1.92 · Click and Repeat") == "Click and Repeat"
    && HatchCore.versionText("V1.92 · Click and Repeat") == "1.92" && CakeCore.headline("V1.92 by Jan · Click and Repeat") == "Click and Repeat")
-ok("before 1.91 never Vogel, even named Dr. Vogel (1.89, 1.85, 1.09, 0.99)", ["1.89", "1.85", "1.09", "0.99", "00.91"].allSatisfy { v in
-  [false, true].allSatisfy { u in (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: "Dr. Vogel", version: v) != .vogel } } })
-ok("isVogel by the version: 1.91, 1.92, 1.99, 2.00, 01.91, 10.00 yes; 1.90, 1.89, 0.91 no", ["1.91", "1.92", "1.99", "2.00", "01.91", "10.00", "99999.00", "123456789012345678901234.00"].allSatisfy { CakeCore.isVogel(releaseName: "", version: $0) }
-   && !["1.90", "1.89", "0.91", "00.99", "1.00"].contains { CakeCore.isVogel(releaseName: "Dr. Vogel", version: $0) })
+ok("before 1.91 never Master, even named Dr. Vogel (1.89, 1.85, 1.09, 0.99)", ["1.89", "1.85", "1.09", "0.99", "00.91"].allSatisfy { v in
+  [false, true].allSatisfy { u in (0..<30).allSatisfy { i in CakeCore.pick(last: nil, roll: Double(i) / 30, afterUpdate: u, releaseName: "Dr. Vogel", version: v) != .master } } })
+ok("isMaster by the version: 1.91, 1.92, 1.99, 2.00, 01.91, 10.00 yes; 1.90, 1.89, 0.91 no", ["1.91", "1.92", "1.99", "2.00", "01.91", "10.00", "99999.00", "123456789012345678901234.00"].allSatisfy { CakeCore.isMaster(releaseName: "", version: $0) }
+   && !["1.90", "1.89", "0.91", "00.99", "1.00"].contains { CakeCore.isMaster(releaseName: "Dr. Vogel", version: $0) })
 ok("1.90 stays Nebula even if it were named Dr. Vogel", CakeCore.pick(last: nil, roll: 0.5, releaseName: CakeCore.headline("V1.90 · Dr. Vogel"), version: "1.90") == .nebula)
 // Older releases keep their scenes: every name the 1.90 tests checked against the frozen 1.89 rule still matches it.
-ok("no older release name picks Vogel (before 1.91, 1.90, or no valid version)", (otherNames.filter { !vogelVersion(HatchCore.versionText($0)) } + nebulaNames).allSatisfy { name in
-  [false, true].allSatisfy { u in CakeCore.pick(last: nil, roll: 0.4, afterUpdate: u, releaseName: CakeCore.headline(name), version: HatchCore.versionText(name)) != .vogel } })
+ok("no older release name picks Master (before 1.91, 1.90, or no valid version)", (otherNames.filter { !masterVersion(HatchCore.versionText($0)) } + nebulaNames).allSatisfy { name in
+  [false, true].allSatisfy { u in CakeCore.pick(last: nil, roll: 0.4, afterUpdate: u, releaseName: CakeCore.headline(name), version: HatchCore.versionText(name)) != .master } })
 ok("Nebula still plays for every 1.90 name", nebulaNames.allSatisfy { CakeCore.pick(last: 3, roll: 0.2, releaseName: CakeCore.headline($0), version: HatchCore.versionText($0)) == .nebula })
-ok("Vogel's name and number, silent, out of both rotations", CakeScene.vogel.rawValue == 11 && CakeScene(rawValue: 11) == .vogel && CakeScene.vogel.name == "Vogel"
-   && !CakeScene.vogel.isUpdate && !CakeCore.remembers(.vogel))
-ok("an old saved last scene of Vogel (11) leaves a rotating release all three", Set((0..<30).map { CakeCore.pick(last: 11, roll: Double($0) / 30, releaseName: "Glow", version: "1.89") }) == [.nightDrive, .harborLights, .citySwarm])
+ok("Master's name and number, silent, out of both rotations", CakeScene.master.rawValue == 11 && CakeScene(rawValue: 11) == .master && CakeScene.master.name == "Master"
+   && !CakeScene.master.isUpdate && !CakeCore.remembers(.master))
+ok("an old saved last scene of Master (11) leaves a rotating release all three", Set((0..<30).map { CakeCore.pick(last: 11, roll: Double($0) / 30, releaseName: "Glow", version: "1.89") }) == [.nightDrive, .harborLights, .citySwarm])
 // The preview's timing (flight.js: 625, 1530, 285, 120, 1400, 240 ms)
-ok("Vogel flaps 625 ms, is off the screen at 1530 ms (the page asks then)", CakeCore.vogelFlapSeconds == 0.625 && CakeCore.vogelOffscreenSeconds == 1.53
-   && CakeCore.seconds(.vogel) == 1.53 && [false, true].allSatisfy { u in [false, true].allSatisfy { q in CakeCore.seconds(.vogel, afterUpdate: u, quiet: q) == 1.53 } })
-ok("the pink lifts in 285 ms, the sweep starts 120 ms later and lasts 1400 ms, the quiet fade 240 ms", CakeCore.vogelLiftSeconds == 0.285
-   && CakeCore.vogelReturnDelay == 0.12 && CakeCore.vogelSweepSeconds == 1.4 && CakeCore.vogelQuietLiftSeconds == 0.24)
-// Readiness ordering: never a reveal before PS is ready, never before the bird is off the screen
-ok("not ready: no reveal at all (the bird keeps waiting off screen)", CakeCore.vogelReveal(ready: nil, quiet: false) == nil && CakeCore.vogelReveal(ready: nil, quiet: true) == nil
-   && CakeCore.vogelReveal(ready: .nan, quiet: false) == nil && CakeCore.vogelReveal(ready: .infinity, quiet: false) == nil)
-ok("ready before the bird is off the screen: the reveal waits for 1.53 s", [0, 0.2, 0.9, 1.52].allSatisfy { CakeCore.vogelReveal(ready: $0, quiet: false) == 1.53 })
-ok("ready later: the reveal is the moment PS is ready", [1.53, 1.71, 4, 19.9].allSatisfy { CakeCore.vogelReveal(ready: $0, quiet: false) == $0 })
-ok("quiet: the reveal is the moment PS is ready, no flight to wait for", CakeCore.vogelReveal(ready: 0.05, quiet: true) == 0.05 && CakeCore.vogelReveal(ready: -1, quiet: true) == 0)
-ok("Vogel ends through the same readiness rule (signed in and the island told, signed out, at most holdMax)",
+ok("Master flaps 625 ms, is off the screen at 1530 ms (the page asks then)", CakeCore.masterFlapSeconds == 0.625 && CakeCore.masterOffscreenSeconds == 1.53
+   && CakeCore.seconds(.master) == 1.53 && [false, true].allSatisfy { u in [false, true].allSatisfy { q in CakeCore.seconds(.master, afterUpdate: u, quiet: q) == 1.53 } })
+ok("the pink lifts in 285 ms, the sweep starts 120 ms later and lasts 1400 ms, the quiet fade 240 ms", CakeCore.masterLiftSeconds == 0.285
+   && CakeCore.masterReturnDelay == 0.12 && CakeCore.masterSweepSeconds == 1.4 && CakeCore.masterQuietLiftSeconds == 0.24)
+// Readiness ordering: never a reveal before Master is ready, never before the bird is off the screen
+ok("not ready: no reveal at all (the bird keeps waiting off screen)", CakeCore.masterReveal(ready: nil, quiet: false) == nil && CakeCore.masterReveal(ready: nil, quiet: true) == nil
+   && CakeCore.masterReveal(ready: .nan, quiet: false) == nil && CakeCore.masterReveal(ready: .infinity, quiet: false) == nil)
+ok("ready before the bird is off the screen: the reveal waits for 1.53 s", [0, 0.2, 0.9, 1.52].allSatisfy { CakeCore.masterReveal(ready: $0, quiet: false) == 1.53 })
+ok("ready later: the reveal is the moment Master is ready", [1.53, 1.71, 4, 19.9].allSatisfy { CakeCore.masterReveal(ready: $0, quiet: false) == $0 })
+ok("quiet: the reveal is the moment Master is ready, no flight to wait for", CakeCore.masterReveal(ready: 0.05, quiet: true) == 0.05 && CakeCore.masterReveal(ready: -1, quiet: true) == 0)
+ok("Master ends through the same readiness rule (signed in and the island told, signed out, at most holdMax)",
    CakeCore.ending(signedIn: true, islandKnown: true, signedOut: false, locked: false, held: 1.6) == .island
      && CakeCore.ending(signedIn: true, islandKnown: false, signedOut: false, locked: false, held: 5) == .hold
      && CakeCore.ending(signedIn: false, islandKnown: false, signedOut: true, locked: false, held: 1.6) == .signIn
      && CakeCore.ending(signedIn: false, islandKnown: false, signedOut: false, locked: false, held: CakeCore.holdMax) == .island)
 // The short fallback: an unavailable or slow page never leaves the launch screen up
-ok("the page must draw its first frame within 3 s (nothing is on screen before it)", CakeCore.vogelWait(.loading, quiet: false) == 3 && CakeCore.vogelWait(.loading, quiet: true) == 3)
-ok("then it must ask if PS is ready within 2 s of the bird leaving (quiet: 2 s)", abs(CakeCore.vogelWait(.flying, quiet: false) - 3.53) < 1e-9 && CakeCore.vogelWait(.flying, quiet: true) == 2)
-ok("after the reveal it must be gone within its own tail and 2 s", abs(CakeCore.vogelWait(.landed, quiet: false) - (0.12 + 1.4 + 1.84 + 2)) < 1e-9
-   && abs(CakeCore.vogelWait(.landed, quiet: true) - (0.24 + 1.84 + 2)) < 1e-9)
-ok("every step's wait is short (under 6 s), the PS hold bounded by holdMax", [CakeCore.VogelStep.loading, .flying, .landed].allSatisfy { s in
-  [false, true].allSatisfy { CakeCore.vogelWait(s, quiet: $0) < 6 } } && CakeCore.holdMax == 20)
-ok("the safety end still covers the longest hold and the whole tail", CakeCore.maxSeconds(.boot(.vogel)) > CakeCore.holdMax + CakeCore.vogelTail(quiet: false)
-   && CakeCore.maxSeconds(.boot(.vogel)) > CakeCore.holdMax + CakeCore.vogelTail(quiet: true))
-ok("Vogel skips with Esc or a click like every scene", CakeCore.skippable(.boot(.vogel)))
+ok("the page must draw its first frame within 3 s (nothing is on screen before it)", CakeCore.masterWait(.loading, quiet: false) == 3 && CakeCore.masterWait(.loading, quiet: true) == 3)
+ok("then it must ask if Master is ready within 2 s of the bird leaving (quiet: 2 s)", abs(CakeCore.masterWait(.flying, quiet: false) - 3.53) < 1e-9 && CakeCore.masterWait(.flying, quiet: true) == 2)
+ok("after the reveal it must be gone within its own tail and 2 s", abs(CakeCore.masterWait(.landed, quiet: false) - (0.12 + 1.4 + 1.84 + 2)) < 1e-9
+   && abs(CakeCore.masterWait(.landed, quiet: true) - (0.24 + 1.84 + 2)) < 1e-9)
+ok("every step's wait is short (under 6 s), the Master hold bounded by holdMax", [CakeCore.MasterStep.loading, .flying, .landed].allSatisfy { s in
+  [false, true].allSatisfy { CakeCore.masterWait(s, quiet: $0) < 6 } } && CakeCore.holdMax == 20)
+ok("the safety end still covers the longest hold and the whole tail", CakeCore.maxSeconds(.boot(.master)) > CakeCore.holdMax + CakeCore.masterTail(quiet: false)
+   && CakeCore.maxSeconds(.boot(.master)) > CakeCore.holdMax + CakeCore.masterTail(quiet: true))
+ok("Master skips with Esc or a click like every scene", CakeCore.skippable(.boot(.master)))
+
+// 9. The Master release: the snow scene, in Master's place and by Master's rule
+ok("Snow from 1.94 on, by the version alone (1.94, 1.99, 2.00, 01.94, 10.00, 11.90)", ["1.94", "1.99", "2.00", "01.94", "10.00", "11.90", "99999.00"].allSatisfy { v in
+  CakeCore.isSnow(version: v) && ["Dr. Vogel", "Nebula", "Snowstorm", "Master", ""].allSatisfy { r in [false, true].allSatisfy { u in CakeCore.pick(last: 1, roll: 0.3, afterUpdate: u, releaseName: r, version: v) == .snow } } })
+ok("never before it or without a valid version (1.90 to 1.93, 0.94, none)", ["1.90", "1.91", "1.92", "1.93", "01.93", "0.94", "1.9", "1.940", "", "abc"].allSatisfy { !CakeCore.isSnow(version: $0) })
+ok("Snow's name and number, no update scene, out of both rotations", CakeScene.snow.rawValue == 12 && CakeScene.snow.name == "Snow" && !CakeScene.snow.isUpdate && !CakeCore.remembers(.snow))
+ok("the New Year scene is never picked here: it only takes the snow's place in Cake.swift", CakeScene.newYear.rawValue == 13 && !CakeScene.newYear.isUpdate && !CakeCore.remembers(.newYear) && CakeCore.seconds(.newYear) == CakeCore.snowCoverSeconds
+   && (0..<40).allSatisfy { i in ["", "New Year", "Master"].allSatisfy { r in ["1.93", "1.94", "2.00", ""].allSatisfy { v in [false, true].allSatisfy { u in CakeCore.pick(last: nil, roll: Double(i) / 40, afterUpdate: u, releaseName: r, version: v) != .newYear } } } })
+ok("the whole snow scene is shorter than the Master scene", CakeCore.seconds(.snow) == CakeCore.snowCoverSeconds && CakeCore.snowCoverSeconds == 2.3 /* The developer, 23 Dec 2026 */ && CakeCore.snowCoverSeconds + CakeCore.snowClearSeconds < CakeCore.masterOffscreenSeconds + CakeCore.masterTail(quiet: false))
+ok("Reduce Motion gets the still picture, Low Power the light one", CakeCore.snowMotion(reduceMotion: true, macLowPower: true, masterLowPower: true) == .still
+   && CakeCore.snowMotion(reduceMotion: false, macLowPower: true, masterLowPower: false) == .light && CakeCore.snowMotion(reduceMotion: false, macLowPower: false, masterLowPower: true) == .light
+   && CakeCore.snowMotion(reduceMotion: false, macLowPower: false, masterLowPower: false) == .full)
+ok("every step's wait covers the scene and is short", [CakeCore.SnowMotion.full, .light, .still].allSatisfy { m in
+  CakeCore.snowWait(.loading, motion: m) == 3 && CakeCore.snowWait(.flying, motion: m) <= 4.31 && CakeCore.snowWait(.landed, motion: m) <= 3.31 }
+   && CakeCore.snowWait(.flying, motion: .full) > CakeCore.snowCoverSeconds && CakeCore.snowWait(.landed, motion: .full) > CakeCore.snowClearSeconds)
+ok("the safety end covers the longest hold and the gust; Esc or a click skips it", CakeCore.maxSeconds(.boot(.snow)) > CakeCore.snowCoverSeconds + CakeCore.holdMax + CakeCore.snowClearSeconds && CakeCore.skippable(.boot(.snow)))
 
 print("\n\(n - bad)/\(n) passed")
 exit(bad == 0 ? 0 : 1)

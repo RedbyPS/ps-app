@@ -1,15 +1,15 @@
-// A background for each device (PS 1.65, feature "device-backgrounds", the developer 16 Nov 2026: "in Settings, Looks, click a
+// A background for each device (Master 1.65, feature "device-backgrounds", the developer 16 Nov 2026: "in Settings, Looks, click a
 // background and tick which of your devices use it: this Mac, another Mac, the phone. Each device then shows its own").
 //
 // Two small pieces, both pure here (tests/devicebg.test.ts), drawn by views/DeviceBg.tsx:
-//  1. THE DEVICES. Each device that opens PS signed in keeps one tiny encrypted vault record about itself (kind "bgdev"):
+//  1. THE DEVICES. Each device that opens Master signed in keeps one tiny encrypted vault record about itself (kind "bgdev"):
 //     a random id kept on that device, what kind it is (Mac, phone, browser), a name, and when it was last seen. It is
 //     written only when something changed or once a day (change only: nothing polls). A device not seen for 90 days is
 //     no longer listed. A person can rename a device; their name is kept and never overwritten by the default.
 //  2. THE PICKS. settings.tmBgDev: device id -> { b: background id or null, t: when }. A device with no entry (or one that
 //     is no longer valid, for example a video that was deleted) shows what it always showed: the shared background
 //     (settings.tmBg, or on a phone its own phone background, core/bgcrop.ts). So nothing changes until somebody ticks
-//     a device, an older PS that does not know the field keeps working (it keeps showing tmBg and keeps the field when it
+//     a device, an older Master that does not know the field keeps working (it keeps showing tmBg and keeps the field when it
 //     saves), and a removed or renamed device breaks nothing: its entry is simply never read.
 //     b null is a "forgotten" mark (a removed pick) so two devices merge entry by entry and a removal sticks; marks go
 //     after 30 days. At most 12 entries are kept, the newest first, so the setting stays under 1 KB.

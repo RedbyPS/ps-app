@@ -1,4 +1,4 @@
-/* PS 1.88 Lullaby: the chooser and "You slept for X" (views/Lullaby.tsx). Only transform and opacity animate, on the card
+/* Master 1.88 Lullaby: the chooser and "You slept for X" (views/Lullaby.tsx). Only transform and opacity animate, on the card
    itself; the layer under it never moves, so the page around the card stays still. */
 .lull-layer {
   position: fixed; inset: 0; z-index: 140; display: grid; place-items: center; padding: 16px;

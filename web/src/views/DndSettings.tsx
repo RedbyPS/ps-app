@@ -3,7 +3,7 @@
 // on and off, and add different focus modes, so you can create a new focus mode, like a Do Not Disturb profile.").
 // Opened by the cog on the moon, or a long press on the moon (views/Dnd.tsx). Two pages in one card:
 //  - the list: every focus mode (the one the moon turns on is ticked, the one on now says On), New focus mode, the
-//    switches of the moon's mode, the Are you sure link (PS on a Mac), and what is never touched.
+//    switches of the moon's mode, the Are you sure link (Master on a Mac), and what is never touched.
 //  - one mode: name, icon, how long a press lasts, its switches, people who always get through (the developer's account:
 //    only his account gets email cards), a schedule, Turns on with Sleep mode, Delete.
 // Everything is one action on the newest settings (core/dnd.ts dndApply), so it syncs like the moon itself.
@@ -21,6 +21,7 @@ import { isRedAccount } from "../core/account";
 import { CLOCK_WORDS, clockPrefs } from "../core/islandclock";
 import { FocusIcon, ICON_NAMES } from "./FocusIcon";
 import { openSecurity } from "./Security";
+import { useMasterSettings } from "../master";
 import { DndIslandSwitch } from "./DndMoon";
 import { taskMapActions } from "./TaskMap";
 import { haptic } from "../gos/bridge";
@@ -28,7 +29,7 @@ import { sfx } from "../ui/sfx";
 import "./dnd.css";
 
 const PHONE = import.meta.env.MODE === "gos";
-const PS = import.meta.env.MODE === "ps";
+const MASTER_MAC = import.meta.env.MODE === "ps";
 const tap = () => { if (PHONE) haptic("press"); else sfx.click(); };
 
 const LENGTHS: { v: FocusLength; label: string }[] = [
@@ -92,6 +93,7 @@ function ListPage({ st, s, homeTz, run, open, made, onClose }: Props & { run: (o
   const now = activeMode(d);
   const moon = moonMode(d);
   const kinds = dndKindsFor(isRedAccount(s), PHONE);
+  const rules = !!useMasterSettings()?.siteRules;   // 2.00: the Mac app has the website rules where "Are you sure" was
   const add = () => {
     if (modes.length >= MAX_MODES) return;
     const id = newModeId();
@@ -139,27 +141,27 @@ function ListPage({ st, s, homeTz, run, open, made, onClose }: Props & { run: (o
       </div>
       <span className="dnd-h">Muted in {on && now ? now.name : moon.name}</span>
       <Switches m={on && now ? now : moon} kinds={kinds} run={run} />
-      {PS && !PHONE && <DndIslandSwitch st={st} />}{/* PS 1.80 the moon on the island (views/DndMoon.tsx) */}
-      {PS && !PHONE && <HoldCheckIns st={st} />}{/* PS 1.80 island check-ins come through DND unless held here */}
-      {PS && !PHONE && (
+      {MASTER_MAC && !PHONE && <DndIslandSwitch st={st} />}{/* Master 1.80 the moon on the island (views/DndMoon.tsx) */}
+      {MASTER_MAC && !PHONE && <HoldCheckIns st={st} />}{/* Master 1.80 island check-ins come through DND unless held here */}
+      {MASTER_MAC && !PHONE && (
         <button type="button" className="dnd-row dnd-link" onClick={() => { tap(); openSecurity(true); onClose(); }}
-          data-tip="Are you sure" data-tip-line="Opens Security, where YouTube and Netflix ask first">
-          <span className="dnd-l">Are you sure<em>A countdown before YouTube or Netflix. Set it in Security</em></span>
+          data-tip={rules ? "Website rules" : "Are you sure"} data-tip-line={rules ? "Opens Security, where they are set" : "Opens Security, where YouTube and Netflix ask first"}>
+          <span className="dnd-l">{rules ? <>Website rules<em>Free minutes on YouTube or Netflix. Set them in Security</em></> : <>Are you sure<em>A countdown before YouTube or Netflix. Set it in Security</em></>}</span>
           <span className="dnd-chev" aria-hidden="true">›</span>
         </button>
       )}
-      <p className="dnd-note">Muted cards wait and come up when it ends. VPN alarms, meeting notes and gym alarms always come through. Vogel never changes your Mac's or phone's own Focus, and never looks at 1Password or Signal.</p>
+      <p className="dnd-note">Muted cards wait and come up when it ends. VPN alarms, meeting notes and gym alarms always come through. Master never changes your Mac's or phone's own Focus, and never looks at 1Password or Signal.</p>
     </>
   );
 }
 
-/** PS 1.80 (the developer, 1 Dec 2026): island check-ins come through Do Not Disturb by default (calmly, no sound). This one switch, for every
+/** Master 1.80 (the developer, 1 Dec 2026): island check-ins come through Do Not Disturb by default (calmly, no sound). This one switch, for every
  *  focus mode, holds them while Do Not Disturb is on. Stored in settings.islandClock.dndHold (core/islandclock.ts; unknown fields
  *  in that key are carried by clockWrite). Meetings and private mode hold them anyway. */
 function HoldCheckIns({ st }: { st: Partial<Settings> }) {
   const hold = clockPrefs(st.islandClock).dndHold;
   // Through the Tab list's own save (taskMapActions.looks): on a Mac this screen opens in the Tab list, which holds no keys and
-  // may not write settings itself. The main page checks the change and stores it over the key's other fields (src/ps.ts
+  // may not write settings itself. The main page checks the change and stores it over the key's other fields (src/master.ts
   // cleanLooks: clockChange, then clockWrite), as the island timer's own settings do.
   const flip = () => { tap(); void taskMapActions.looks({ islandClock: { dndHold: !hold } }); };
   return (

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Is this tag a shared release the G Squad build should make? (PS V1.58, the design, sections 4 and 5)
+// Is this tag a shared release the G Squad build should make? (Master V1.58, the design, sections 4 and 5)
 //
 //   node release-claim.mjs <git checkout of main, with tags> <tag> [<commit the tag must point at>]
 //

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/bedcheck.test.ts
-// PS 1.87 bedtime check-in (src/core/bedcheck.ts): the late streak and the average lateness (no bedtime, midnight crossing, time
+// Master 1.87 bedtime check-in (src/core/bedcheck.ts): the late streak and the average lateness (no bedtime, midnight crossing, time
 // zones, daylight saving, gaps, fewer than 3 evenings, an early close, a bedtime moved), the snoozes counted per evening and when
 // they start again, the older stamps (the day log's Reset stamp) and the automatic Reset, merging two devices, the type yes gate,
 // and where it is wired in (one save each, nothing changed by the buttons, the removed V1.28 prompt stays removed).
@@ -209,7 +209,7 @@ ok("the V1.28 removal holds: no \"Shall I end my day now?\" prompt in the new co
   assert.match(read("../src/bedcheck.ts"), /snoozesOf\(st\.bedLog, key\) < BED\.snoozes/);
   assert.equal(B.BED.snoozes, 3); assert.equal(B.BED.need, 3);
 });
-// ---------- PS 1.88 (review finding 10): Undo of End day takes back its bedtime close ----------
+// ---------- Master 1.88 (review finding 10): Undo of End day takes back its bedtime close ----------
 ok("End day on time, Undo, an hour more work, End day for real: the night counts as late", () => {
   const key = iso(at(9, "23:00")), onTime = at(9, "23:00") + 2 * M, real = onTime + 60 * M;
   let log = B.bedSnooze(B.bedSnooze({}, key), key);
@@ -246,7 +246,7 @@ ok("wired in: the Undo of End day saves the take back with the restored answer",
   assert.match(ac, /const closeAt = Math\.round\(opts\.closeAt \?\? ms\);/);
 });
 
-// ---------- PS 1.88 (review finding 3): the card belongs to one unlock of one owner ----------
+// ---------- Master 1.88 (review finding 3): the card belongs to one unlock of one owner ----------
 const card = (key: string): B.BedCard => ({ key, title: "t", line: "13 minutes past your bedtime on average, the last 3 nights", know: "k", bed: "b", type: "y", hint: "yes", nights: 3, avgMin: 13 });
 let mints = 0;
 const mint = () => `s${++mints}`;

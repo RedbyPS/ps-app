@@ -1,4 +1,4 @@
-/* Pomodoro (V1.58, views/Pomodoro.tsx). A small screen over the Tab list, built from the PS look's own colours (--k-*).
+/* Pomodoro (V1.58, views/Pomodoro.tsx). A small screen over the Tab list, built from the Master look's own colours (--k-*).
    Work is the accent, a short break green, a long break blue. Animations move only transform, opacity and the ring. */
 .pm-layer { position: fixed; inset: 0; z-index: 65; display: grid; place-items: center; pointer-events: none; }
 .pm-layer.docked { z-index: 96; }

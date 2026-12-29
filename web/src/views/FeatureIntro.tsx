@@ -1,4 +1,4 @@
-// Feature intros (PS 1.60): the one piece that draws every "Did you know?" from the island. What it says and when it may show is in
+// Feature intros (Master 1.60): the one piece that draws every "Did you know?" from the island. What it says and when it may show is in
 // core/featureintro.ts (the list INTROS and the rules). The next intro is a new entry there (docs/feature-intros.md): no new animation
 // code here. Only two small tables below know the pictures and guides by name (MARKS, GUIDES) and one more knows how to tell the person
 // already did it (DONE_PROBES).
@@ -13,11 +13,10 @@
 import { CD_FEATURE } from "../core/daycount";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { PS, onPsSettings, psPost, psSettingsNow, useOverlayShown } from "../ps";
+import { MASTER_MAC, onMasterSettings, masterPost, masterSettingsNow, useOverlayShown } from "../master";
 import { askScreenRec, screenRecNow } from "../screenrec";
 import { introAudience } from "../core/screenrecmeet";
 import { useVault } from "../ui/kit";
-import { assistPrefs } from "../core/assist";
 import { settingsData } from "../core/select";
 import { dndActive } from "../core/dnd";
 import { CHK_FEATURE } from "../core/chkremind";
@@ -48,7 +47,7 @@ import { openGSquad } from "./GSquad";
 import { isRedAccount } from "../core/account";
 import { JOIN_ASK_ID, joinAskProbe } from "../core/gsquadjoin";
 import type { Snapshot } from "../core/vault";
-import logoPng from "../assets/vogel-icon.png";
+import logoPng from "../assets/master-icon.png";
 import { sleepState } from "../sleepmode/engine";
 import { sentryUp } from "./Sentry";
 import { popupOn, tipOn, walkOn } from "./popupstate";
@@ -69,7 +68,7 @@ declare module "../core/model" {
   interface Settings {
     /** Feature intro ids with `ack` (core/featureintro.ts) this person closed with Ok, on any device (V1.62). */
     introsDone?: string[];
-    /** PS 1.65: the Auto approve switches ("ai", "sleep") this person turned off from the 1.65 notice, so the answer applies on
+    /** Master 1.65: the Auto approve switches ("ai", "sleep") this person turned off from the 1.65 notice, so the answer applies on
      *  every one of their Macs (core/autoapprove.ts approveSyncPosts). */
     approveOff?: string[];
   }
@@ -77,9 +76,9 @@ declare module "../core/model" {
 /** The version this device had handled before this page started (What's new's own record), read once at load, before What's new
  *  records the version this page runs. Null on a new device or after cleared storage (then the account's data decides). */
 const SEEN_AT_START: string | null = (() => { try { const v = localStorage.getItem(WN_SEEN_KEY); return v && /^\d+\.\d+$/.test(v) ? v : null; } catch { return null; } })();
-const RUNNING = /^V(\d+\.\d+)$/.exec(__PS_VERSION__.name)?.[1] ?? "";
-const BUILT = typeof __PS_WHATSNEW__ === "object" ? __PS_WHATSNEW__.built : "";
-/** Did this person run PS before this build (an update), and did they close this notice anywhere already? */
+const RUNNING = /^V(\d+\.\d+)$/.exec(__MASTER_VERSION__.name)?.[1] ?? "";
+const BUILT = typeof __MASTER_WHATSNEW__ === "object" ? __MASTER_WHATSNEW__.built : "";
+/** Did this person run Master before this build (an update), and did they close this notice anywhere already? */
 function updaterProbe(id: string, s: Snapshot): "done" | "open" | "unknown" {
   const unlocked = s.status === "unlocked";
   return updaterAnswer({
@@ -95,7 +94,7 @@ const MARKS: Record<IntroDef["mark"], (size: number) => ReactNode> = {
   whatsapp: (n) => <WaMark size={n} />,
   record: recordMark,
   logo: (n) => <img src={logoPng} width={n} height={n} alt="" style={{ borderRadius: Math.round(n * 0.22) }} />,
-  // PS 1.65: the Sentry shield (blue to violet, the same drawing as the Sentry screen) for the Auto approve notice.
+  // Master 1.65: the Sentry shield (blue to violet, the same drawing as the Sentry screen) for the Auto approve notice.
   shield: (n) => (
     <svg width={n} height={n} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <defs><linearGradient id="fi-shield-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5AC8FA" /><stop offset="1" stopColor="#AF52DE" /></linearGradient></defs>
@@ -121,21 +120,21 @@ function recordMark(n: number) {
 /** The guides "Show me" opens, by the name in the list. */
 const GUIDES: Record<NonNullable<IntroDef["guide"]>, (p: { onClose: () => void; anchor: IslandAnchor | null }) => ReactNode> = {
   "wa-link": (p) => <WaGuide onClose={p.onClose} anchor={p.anchor} />,
-  // PS 1.90: the recording orb's demo (pictures on a fixture clock only; it never talks to the Mac)
+  // Master 1.90: the recording orb's demo (pictures on a fixture clock only; it never talks to the Mac)
   "rec-orb": (p) => <RecOrbGuide onClose={p.onClose} anchor={p.anchor} mark={recordMark(30)} />,
 };
 /** Has the person already done what the intro is about? "done" retires it for good. "open" keeps it. "unknown" waits (never shows on a guess). */
-/** PS 1.65: the tour's steps for this person on this device (only features on in this build; core/tour.ts). */
+/** Master 1.65: the tour's steps for this person on this device (only features on in this build; core/tour.ts). */
 function tourListFor(s: Snapshot): TourStep[] {
   const unlocked = s.status === "unlocked";
-  return tourSteps({ where: PS ? "mac" : GOS ? "phone" : "web", on: (id) => feature(id), owner: unlocked && s.role === "owner", mail: mailCan(s) });
+  return tourSteps({ where: MASTER_MAC ? "mac" : GOS ? "phone" : "web", on: (id) => feature(id), owner: unlocked && s.role === "owner", mail: mailCan(s) });
 }
 const tourAgainAsked = (): boolean => { try { return localStorage.getItem(AGAIN_KEY) === "1"; } catch { return false; } };
 /** The intros the tour replaces show on their own only while the tour is switched off (then nothing is folded). */
 const foldedUnlessTour = (read: (can: boolean, s: Snapshot) => Promise<"done" | "open" | "unknown">) =>
   async (can: boolean, s: Snapshot): Promise<"done" | "open" | "unknown"> => (feature(TOUR_FEATURE) && feature("feature-intros") ? "done" : read(can, s));
 const DONE_PROBES: Record<string, (can: boolean, s: Snapshot) => Promise<"done" | "open" | "unknown">> = {
-  // PS 1.65 the tour: updaters only (a first install has nothing "new" to be shown), once per person (Done on any device ends it everywhere),
+  // Master 1.65 the tour: updaters only (a first install has nothing "new" to be shown), once per person (Done on any device ends it everywhere),
   // never with "Show first use tips" off, and only when at least one step applies. "Show the tour again" (Settings, About) asks for it.
   [TOUR_ID]: async (_can, s) => {
     if (!feature("whats-new-tour") || s.status !== "unlocked" || !tipsOn(settingsData(s).tipsShow)) return "unknown";
@@ -143,7 +142,7 @@ const DONE_PROBES: Record<string, (can: boolean, s: Snapshot) => Promise<"done" 
     if (who !== "open") return who;
     return tourListFor(s).length ? "open" : "unknown";
   },
-  // PS 1.66 Join The G Squad ask: once after updating, only for people not in it and not waiting to be let in; never the developer's account.
+  // Master 1.66 Join The G Squad ask: once after updating, only for people not in it and not waiting to be let in; never the developer's account.
   [JOIN_ASK_ID]: async (_can, s) => {
     const v = squadNow();
     const unlocked = s.status === "unlocked";
@@ -153,51 +152,49 @@ const DONE_PROBES: Record<string, (can: boolean, s: Snapshot) => Promise<"done" 
   // V1.62 the new app logo: only people updating from an earlier version, once per person (Ok on any device ends it everywhere).
   "new-logo-162": async (_can, s) => updaterProbe("new-logo-162", s),
   // Screen recording (12b): shown only to people who said No or have not answered. Yes retires it. Asks the Mac for its saved choice only (nothing from macOS).
-  // PS 1.63 Priority 1 with the squad: shared by default (opt out). A person who already answered is done. Everyone else (new or existing)
+  // Master 1.63 Priority 1 with the squad: shared by default (opt out). A person who already answered is done. Everyone else (new or existing)
   // sees the same one notice once they are in a squad. This probe NEVER saves anything: only a click on the card saves (CHOICES below).
   "squad-p1": async (_can, s) => {
     if (!feature(P1_FEATURE)) return "unknown";
     const todo = p1Default(squadStore.get().in, cleanShareOpts(settingsData(s).squadShare));
     return todo === "keep" ? "done" : todo === "tell" ? "open" : "unknown";
   },
-  // PS 1.64 G Squad replies and members list: only for people in a squad; Ok ends it for good (a choice with one button).
+  // Master 1.64 G Squad replies and members list: only for people in a squad; Ok ends it for good (a choice with one button).
   "gsquad-reply-164": async () => (squadStore.get().in ? "open" : "unknown"),
   "squad-p1-board-168": async () => (!feature("squad-p1") || !feature("squad-p1-board") ? "unknown" : squadStore.get().in ? "open" : "unknown"),
   "gsquad-pieces-165": foldedUnlessTour(async () => (feature("gsquad-pieces") && squadStore.get().in ? "open" : "unknown")),
   "gsquad-v3-165": foldedUnlessTour(async () => (feature("gsquad-v3") && squadStore.get().in ? "open" : "unknown")),
-  // PS 1.65 Receipts: only while the feature is on for an owner; Ok ends it for good.
+  // Master 1.65 Receipts: only while the feature is on for an owner; Ok ends it for good.
   receipts: foldedUnlessTour(async (_can, s) => (s.status === "unlocked" && s.role === "owner" && receiptsOn(feature("receipts"), settingsData(s).receipts) ? "open" : "unknown")),
-  // PS 1.65 Posture reminder: only while the feature is on and the person has not switched it off; Ok ends it for good.
+  // Master 1.65 Posture reminder: only while the feature is on and the person has not switched it off; Ok ends it for good.
   "posture-165": foldedUnlessTour(async (_can, s) => (feature("posture-reminder") && posturePrefs(settingsData(s).posture).on ? "open" : "unknown")),
-  // PS 1.65 Checklist reminder: shown only while the feature is on; Ok ends it for good.
+  // Master 1.65 Checklist reminder: shown only while the feature is on; Ok ends it for good.
   "checklist-165": foldedUnlessTour(async () => (feature(CHK_FEATURE) ? "open" : "unknown")),
-  // PS 1.65 stacked notifications: only on the Mac, and only while its switch is on.
-  "notif-stack-165": foldedUnlessTour(async () => (PS && feature("notif-stack") ? "open" : "unknown")),
-  // PS 1.65 Activity monitor: only on a Mac with the feature on and the person's own switch on; Ok ends it for good.
-  "activity-monitor-165": foldedUnlessTour(async (_can, s) => (PS && feature("activity-monitor") && settingsData(s).activityMonitor !== false ? "open" : "unknown")),
-  // PS 1.65 G Squad DMs, groups and pictures: only once the hub answers for them (until the developer deploys it, it just waits), for people in a squad.
+  // Master 1.65 stacked notifications: only on the Mac, and only while its switch is on.
+  "notif-stack-165": foldedUnlessTour(async () => (MASTER_MAC && feature("notif-stack") ? "open" : "unknown")),
+  // Master 1.65 Activity monitor: only on a Mac with the feature on and the person's own switch on; Ok ends it for good.
+  "activity-monitor-165": foldedUnlessTour(async (_can, s) => (MASTER_MAC && feature("activity-monitor") && settingsData(s).activityMonitor !== false ? "open" : "unknown")),
+  // Master 1.65 G Squad DMs, groups and pictures: only once the hub answers for them (until the developer deploys it, it just waits), for people in a squad.
   "gsquad-dm": foldedUnlessTour(async () => (feature("gsquad-dm") && squadStore.get().in && chatStore.get().dm === true ? "open" : "unknown")),
-  // PS 1.65 Proton Mail through Bridge: only on a Mac with the feature on, and only until Bridge is linked (a link retires it for good).
-  "proton-bridge-165": foldedUnlessTour(async () => (!PS || !feature(PROTON_FEATURE) ? "unknown" : protonMirror.get().status.linked ? "done" : "open")),
-  // PS 1.65 Auto approve defaults: only on a Mac with the feature on, and while one of its switches still has no choice on THIS Mac
+  // Master 1.65 Proton Mail through Bridge: only on a Mac with the feature on, and only until Bridge is linked (a link retires it for good).
+  "proton-bridge-165": foldedUnlessTour(async () => (!MASTER_MAC || !feature(PROTON_FEATURE) ? "unknown" : protonMirror.get().status.linked ? "done" : "open")),
+  // Master 1.65 Auto approve defaults: only on a Mac with the feature on, and while one of its switches still has no choice on THIS Mac
   // (each Mac shows it once; a Turn off given on another Mac reaches this one through approveOff and retires it). Saves nothing.
-  [APPROVE_INTRO.id]: async (_can, s) => (!PS || !feature(APPROVE_FEATURE) ? "unknown" : approveIntroProbe(macApprove(), settingsData(s).approveOff)),
-  // PS 1.65 Settings assistant: while the feature and its switch are on; Ok ends it for good.
-  "settings-assistant-165": foldedUnlessTour(async (_can, s) => (feature("settings-assistant") && s.status === "unlocked" && assistPrefs(settingsData(s).assistant).on ? "open" : "unknown")),
-  // PS 1.70 the day countdown: while the feature is on for an owner; Ok ends it for good.
+  [APPROVE_INTRO.id]: async (_can, s) => (!MASTER_MAC || !feature(APPROVE_FEATURE) ? "unknown" : approveIntroProbe(macApprove(), settingsData(s).approveOff)),
+  // Master 1.70 the day countdown: while the feature is on for an owner; Ok ends it for good.
   "day-countdown-170": async (_can, s) => (feature(CD_FEATURE) && s.status === "unlocked" && s.role === "owner" ? "open" : "unknown"),
-  // PS 1.68 streaks on repeating tasks: only while the feature is on, for an owner; Ok ends it for good.
+  // Master 1.68 streaks on repeating tasks: only while the feature is on, for an owner; Ok ends it for good.
   "task-streaks-168": async (_can, s) => (feature("task-streaks") && s.status === "unlocked" && s.role === "owner" ? "open" : "unknown"),
-  // PS 1.74 only the task on the closed island: only on a Mac (the island is the Mac's), while the feature is on for an owner; Ok ends it for good.
-  // PS 1.76 scheduled tasks (on by default): while the feature is on for an owner; Ok ends it for good.
+  // Master 1.74 only the task on the closed island: only on a Mac (the island is the Mac's), while the feature is on for an owner; Ok ends it for good.
+  // Master 1.76 scheduled tasks (on by default): while the feature is on for an owner; Ok ends it for good.
   "scheduled-tasks-176": async (_can, s) => (feature("scheduled-tasks") && s.status === "unlocked" && s.role === "owner" ? "open" : "unknown"),
-  "island-task-only-174": async (_can, s) => (PS && feature(TASK_ONLY_FEATURE) && s.status === "unlocked" && s.role === "owner" ? "open" : "unknown"),
-  screenrec: async () => { askScreenRec(); return introAudience({ mac: PS, st: screenRecNow() }); },
-  // PS 1.90 the recording orb: updaters only, on a Mac with the recorder in the build, never while private mode is on (it waits).
+  "island-task-only-174": async (_can, s) => (MASTER_MAC && feature(TASK_ONLY_FEATURE) && s.status === "unlocked" && s.role === "owner" ? "open" : "unknown"),
+  screenrec: async () => { askScreenRec(); return introAudience({ mac: MASTER_MAC, st: screenRecNow() }); },
+  // Master 1.90 the recording orb: updaters only, on a Mac with the recorder in the build, never while private mode is on (it waits).
   // Reads the Mac's saved recorder state only (nothing from macOS, no permission, no setting).
   [REC_ORB_INTRO.id]: async (_can, s) => {
     askScreenRec();
-    return recOrbAudience({ mac: PS, st: screenRecNow(), privateMode: settingsData(s).privateMode === true, updater: updaterProbe(REC_ORB_INTRO.id, s) });
+    return recOrbAudience({ mac: MASTER_MAC, st: screenRecNow(), privateMode: settingsData(s).privateMode === true, updater: updaterProbe(REC_ORB_INTRO.id, s) });
   },
   whatsapp: async (can) => {
     if (!can) return "unknown";   // no own Supabase project to link (yet): wait and look again, never retire for good on what may be a still loading vault
@@ -207,7 +204,7 @@ const DONE_PROBES: Record<string, (can: boolean, s: Snapshot) => Promise<"done" 
 };
 
 /** The Mac's Auto approve state (psSettings.autoApprove), cleaned. Undefined until the Mac sent it. */
-const macApprove = (): ApproveState | undefined => cleanApprove((psSettingsNow() as { autoApprove?: unknown } | null)?.autoApprove);
+const macApprove = (): ApproveState | undefined => cleanApprove((masterSettingsNow() as { autoApprove?: unknown } | null)?.autoApprove);
 /** A choice card's switches as they stand on this device (only the ones still open here), instead of the card's own list. */
 const PICKS_NOW: Record<string, () => IntroDef["picks"]> = {
   [APPROVE_INTRO.id]: () => approvePicksFor(macApprove()),
@@ -219,7 +216,7 @@ const CHOICES: Record<string, (yes: boolean, s: Snapshot, keep: string[]) => voi
   // on: the ticked ones stay on. What was turned off is saved with the person's settings, so every one of their Macs turns it off too.
   [APPROVE_INTRO.id]: (yes, s, keep) => {
     const sent = approveAnswer(!yes, keep, macApprove()?.unset ?? []);
-    for (const a of sent) psPost({ type: "autoApprove:set", key: a.key, on: a.on, quiet: a.quiet });
+    for (const a of sent) masterPost({ type: "autoApprove:set", key: a.key, on: a.on, quiet: a.quiet });
     if (sent.some((a) => !a.on)) {
       const before = settingsData(s).approveOff;
       void saveSettings({ approveOff: approveOffAfter(before, sent) }).catch(() => { /* this Mac has it; the others ask themselves */ });
@@ -235,7 +232,7 @@ const CHOICES: Record<string, (yes: boolean, s: Snapshot, keep: string[]) => voi
   "squad-p1": (yes, s) => { void saveSettings({ squadShare: { ...cleanShareOpts(settingsData(s).squadShare), p1: yes } }).catch(() => { /* asks again later */ }); },
 };
 
-/** Mounted once, next to the What's new panel (views/PsApp.tsx for the Mac, App.tsx for the website and the phone). */
+/** Mounted once, next to the What's new panel (views/MasterApp.tsx for the Mac, App.tsx for the website and the phone). */
 export function FeatureIntroHost() {
   const s = useVault();
   const listShown = useOverlayShown();
@@ -262,30 +259,30 @@ export function FeatureIntroHost() {
       delete probe.current[TOUR_ID]; probeAt.current[TOUR_ID] = 0; holdUntil.current = 0; tourAt.current = 0;
       commit((x) => { const { [TOUR_ID]: _gone, ...recs } = x.recs; return { ...x, recs }; });
     };
-    window.addEventListener("ps:tour-again", again);
-    return () => window.removeEventListener("ps:tour-again", again);
+    window.addEventListener("master:tour-again", again);
+    return () => window.removeEventListener("master:tour-again", again);
   }, [commit]);
 
-  // PS 1.65: a Turn off given on the notice on another of this person's Macs applies here too (only to a switch still on its default
+  // Master 1.65: a Turn off given on the notice on another of this person's Macs applies here too (only to a switch still on its default
   // here; a choice saved on this Mac stands). Sent once per switch while this page runs, quietly (the Mac asks macOS nothing).
   const synced = useRef(new Set<string>());
   useEffect(() => {
-    if (!PS) return;
+    if (!MASTER_MAC) return;
     const apply = () => {
       const L = live.current.s;
       if (L.status !== "unlocked" || !feature(APPROVE_FEATURE)) return;
       for (const a of approveSyncPosts(macApprove(), settingsData(L).approveOff)) {
         if (synced.current.has(a.key)) continue;
         synced.current.add(a.key);
-        psPost({ type: "autoApprove:set", key: a.key, on: a.on, quiet: a.quiet });
+        masterPost({ type: "autoApprove:set", key: a.key, on: a.on, quiet: a.quiet });
       }
     };
     apply();
-    return onPsSettings(apply);
+    return onMasterSettings(apply);
   }, [s]);
 
   // 12b: the Mac's saved screen recording choice is read once, early, so the screen recording intro knows who said No (nothing from macOS).
-  useEffect(() => { if (PS) askScreenRec(); }, []);
+  useEffect(() => { if (MASTER_MAC) askScreenRec(); }, []);
 
   // Any key, click, scroll or move is use. Nothing is read from what is typed (only that something happened).
   useEffect(() => {
@@ -301,7 +298,7 @@ export function FeatureIntroHost() {
     const tick = () => {
       const now = Date.now(), L = live.current;
       const visible = document.visibilityState !== "hidden";
-      commit((x) => addActive(x, { version: __PS_VERSION__.name, deltaMs: now - last, idleMs: now - lastInput.current, listShown: L.listShown && visible }));
+      commit((x) => addActive(x, { version: __MASTER_VERSION__.name, deltaMs: now - last, idleMs: now - lastInput.current, listShown: L.listShown && visible }));
       last = now;
       if (L.s.status !== "unlocked") return;
       const st = settingsData(L.s);
@@ -310,13 +307,13 @@ export function FeatureIntroHost() {
       const meeting = afkMeetWindows(meetingEvents(cal ? (cal.data as CalendarSnap).events : [], st.calChoices), st.meetHidden, now).some(([a, b]) => now >= a && now < b);
       // A tour that is running stops quietly when a meeting, Sleep mode, Sentry mode, Do Not Disturb or a full screen app begins. It comes back later.
       if (openRef.current?.tour && (meeting || sleepState().here || sentryUp() || dndActive(st.dnd, now) || fullScreen)) { setOpen(null); holdUntil.current = now + 60_000; return; }
-      // PS 1.90: the recording orb intro goes away at once when private mode comes on (nothing about recording shows then).
+      // Master 1.90: the recording orb intro goes away at once when private mode comes on (nothing about recording shows then).
       if (openRef.current?.id === REC_ORB_INTRO.id && !recOrbMayShow({ privateMode: st.privateMode === true })) { setOpen(null); return; }
       if (openRef.current || checking || now < holdUntil.current) return;
       const facts = {
         now,
         notForThem: INTROS.filter((d) => probe.current[d.id] === "done" || probe.current[d.id] === "unknown"
-          || (d.id === REC_ORB_INTRO.id && !recOrbMayShow({ privateMode: st.privateMode === true }))).map((d) => d.id),   // PS 1.90: never in private mode
+          || (d.id === REC_ORB_INTRO.id && !recOrbMayShow({ privateMode: st.privateMode === true }))).map((d) => d.id),   // Master 1.90: never in private mode
         islandBusy: L.welcome || L.face || L.wn || popupOn() || tipOn() || walkOn() || !!islandCards.queue.active || islandCards.queue.waiting.length > 0,
         sleep: sleepState().here, sentry: sentryUp(), dnd: dndActive(st.dnd, now), sharing: false, fullScreen, meeting,
         off: !feature("feature-intros"),
@@ -352,8 +349,8 @@ export function FeatureIntroHost() {
 
   // The tour running marks the intros it replaces done, so no separate card ever follows it.
   const onShown = useCallback((id: string) => {
-    // PS 1.65: the Auto approve defaults count on this Mac only from the moment its notice was shown here.
-    if (id === APPROVE_INTRO.id) psPost({ type: "autoApprove:noticed" });
+    // Master 1.65: the Auto approve defaults count on this Mac only from the moment its notice was shown here.
+    if (id === APPROVE_INTRO.id) masterPost({ type: "autoApprove:noticed" });
     commit((x) => { const n = markShown(x, id, Date.now()); return id === TOUR_ID ? retireFolded(n, Date.now()) : n; });
   }, [commit]);
   const onAnswer = useCallback((id: string, a: "show" | "later") => {
@@ -363,7 +360,7 @@ export function FeatureIntroHost() {
       const done = cleanDone(settingsData(live.current.s).introsDone);
       if (!done.includes(id)) void saveSettings({ introsDone: [...done, id] }).catch(() => { /* this device still never shows it again */ });
     }
-    // PS 1.65 the tour: Done or Esc ends it for good on every device of this person, and a "show it again" request is used up.
+    // Master 1.65 the tour: Done or Esc ends it for good on every device of this person, and a "show it again" request is used up.
     if (id === TOUR_ID) {
       tourAt.current = 0;
       try { localStorage.removeItem(AGAIN_KEY); } catch { /* fine */ }
@@ -385,8 +382,8 @@ type Phase = "ask" | "card" | "guide" | "out";
 const ACK_W = 260, LOGO_PX = 92;
 
 function IntroStage({ def, tour, tourAt = 0, onTourStep, onShown, onAnswer, onChoose, onGone }: { def: IntroDef; tour: TourStep[]; tourAt?: number; onTourStep?: (i: number) => void; onShown: (id: string) => void; onAnswer: (id: string, a: "show" | "later") => void; onChoose: (id: string, yes: boolean, keep: string[]) => void; onGone: (why?: string) => void }) {
-  const viaIsland = PS && feature("island-moments");
-  const [kept, setKept] = useState<string[]>(() => (def.picks ?? []).map((p) => p.id));   // PS 1.65: the switches the card keeps on
+  const viaIsland = MASTER_MAC && feature("island-moments");
+  const [kept, setKept] = useState<string[]>(() => (def.picks ?? []).map((p) => p.id));   // Master 1.65: the switches the card keeps on
   // The page's own queue first (a web card of this page goes before it), then on the Mac the island's queue.
   const turn = useIslandTurn(`intro:${def.id}`, true, "low");
   const [phase, setPhase] = useState<Phase>("ask");
@@ -403,7 +400,7 @@ function IntroStage({ def, tour, tourAt = 0, onTourStep, onShown, onAnswer, onCh
     asked.current = true;
     // Its turn may come long after the clock said yes (another card held the page queue): the quiet places are looked at once more now.
     if (dndActive(settingsData(vault).dnd, Date.now()) || sleepState().here || sentryUp() || !!document.fullscreenElement) { onGone("busy"); return; }
-    if (!PS) { setPhase("card"); return; }
+    if (!MASTER_MAC) { setPhase("card"); return; }
     const g = window as Window & { __psIntroIsland?: (m: unknown) => void };
     let timer = window.setTimeout(() => onGone("noanswer"), ISLAND_ASK_MS);
     g.__psIntroIsland = (m) => {
@@ -414,11 +411,11 @@ function IntroStage({ def, tour, tourAt = 0, onTourStep, onShown, onAnswer, onCh
       else if (r.phase === "blocked") onGone(r.why);
       else { setAnchor(viaIsland ? r.anchor : null); setPhase("card"); }
     };
-    psPost({ type: "island:intro", start: true, id: def.id });
+    masterPost({ type: "island:intro", start: true, id: def.id });
     return () => { window.clearTimeout(timer); };
   }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving always frees the Mac's island (its queue moves on).
-  useEffect(() => () => { const g = window as Window & { __psIntroIsland?: unknown }; delete g.__psIntroIsland; if (PS) psPost({ type: "island:intro", start: false, id: def.id }); }, [def.id]);
+  useEffect(() => () => { const g = window as Window & { __psIntroIsland?: unknown }; delete g.__psIntroIsland; if (MASTER_MAC) masterPost({ type: "island:intro", start: false, id: def.id }); }, [def.id]);
 
   const shownOnce = useRef(false);
   useEffect(() => {
@@ -426,10 +423,10 @@ function IntroStage({ def, tour, tourAt = 0, onTourStep, onShown, onAnswer, onCh
     shownOnce.current = true;
     onShown(def.id);
     if (def.ack) return;   // V1.62 the logo moment chimes as the logo lands (below)
-    if (!PS) sfx.island("done");   // on the Mac the island plays the chime itself (its Island sounds switch)
+    if (!MASTER_MAC) sfx.island("done");   // on the Mac the island plays the chime itself (its Island sounds switch)
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   // V1.62 the logo moment: a soft chime as the logo lands out of the island (the Island sounds switch, never in Do Not Disturb).
-  // On the Mac PS plays it (sfx goes to the app by name); its own chime already marked the island's bounce.
+  // On the Mac Master plays it (sfx goes to the app by name); its own chime already marked the island's bounce.
   useEffect(() => {
     if (phase !== "card" || !def.ack) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -442,8 +439,8 @@ function IntroStage({ def, tour, tourAt = 0, onTourStep, onShown, onAnswer, onCh
 
   const finish = (a: "show" | "later", yes = true) => {
     if (phaseRef.current === "out") return;
-    if (def.tour) a = "show";   // PS 1.65: Next moves on in the card, Done and Esc end the tour for good
-    if (def.choice && a === "show") onChoose(def.id, yes, kept);   // PS 1.63: Yes or No is the end of it, no guide
+    if (def.tour) a = "show";   // Master 1.65: Next moves on in the card, Done and Esc end the tour for good
+    if (def.choice && a === "show") onChoose(def.id, yes, kept);   // Master 1.63: Yes or No is the end of it, no guide
     if (def.ack) a = "show";   // V1.62: a one button notice has no Later: Ok, Esc and Back all close it for good
     onAnswer(def.id, a);
     if (a === "show" && !def.ack && !def.choice) { setGuide(true); setPhase("guide"); return; }
@@ -469,12 +466,12 @@ function IntroStage({ def, tour, tourAt = 0, onTourStep, onShown, onAnswer, onCh
       if (g.__psDimxClose === esc) { if (before) g.__psDimxClose = before; else delete g.__psDimxClose; }
     };
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The Mac keeps the list up and gives it the keyboard while the card or guide is open (never over 1Password or Signal, PS checks).
-  // PS 1.65: a choice card never takes the keyboard (quiet): it has only buttons, and Esc reaches it through PS's own Esc.
+  // The Mac keeps the list up and gives it the keyboard while the card or guide is open (never over 1Password or Signal, Master checks).
+  // Master 1.65: a choice card never takes the keyboard (quiet): it has only buttons, and Esc reaches it through Master's own Esc.
   useLayoutEffect(() => {
     if (phase !== "card" && phase !== "guide") return;
-    psPost({ type: "dimx", open: true, ...(def.choice && phase === "card" ? { quiet: true } : {}) });
-    return () => { psPost({ type: "dimx", open: false }); };
+    masterPost({ type: "dimx", open: true, ...(def.choice && phase === "card" ? { quiet: true } : {}) });
+    return () => { masterPost({ type: "dimx", open: false }); };
   }, [phase === "card" || phase === "guide"]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (phase === "guide" && guide) {
@@ -508,7 +505,7 @@ function IntroStage({ def, tour, tourAt = 0, onTourStep, onShown, onAnswer, onCh
         )}
         {def.ask && <p className="fi-ask">{def.ask}</p>}
         {def.picks && (
-          // PS 1.65: one quiet row per switch, a thin switch on the right (no focus taken, a click flips it).
+          // Master 1.65: one quiet row per switch, a thin switch on the right (no focus taken, a click flips it).
           <div className="fi-picks" role="group" aria-label={def.headline}>
             {def.picks.map((p) => {
               const on = kept.includes(p.id);

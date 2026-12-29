@@ -1,7 +1,7 @@
 // Unit tests for the AI chats bubble (V1.56, Sources/Toast.swift's card page): every finished AI chat is a row of one
 // bubble, each row with its own clock that the pointer on the bubble holds, a circle that shrinks over that clock, and
 // "X secs ago" counting up. The model is read straight out of Toast.swift (between its ">>> chat rows model" and
-// "<<< chat rows model" lines), so this checks the code PS ships. No window, no page, nothing on the screen: safe while
+// "<<< chat rows model" lines), so this checks the code Master ships. No window, no page, nothing on the screen: safe while
 // someone uses the Mac. Run: node tests/chatgroup-test.mjs
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -37,11 +37,11 @@ const card = (id, title, life = 10, sub = "Claude finished", at = T0) => ({ id, 
 // Grouping: newest at the top, one row per chat.
 {
   const g = ChatRows.make();
-  ChatRows.add(g, card("c:a", "PS app manager chat"), T0);
+  ChatRows.add(g, card("c:a", "Master app manager chat"), T0);
   ChatRows.add(g, card("c:b", "Fictional login fix"), T0 + 1000);
   ok("two finished chats: two rows in one bubble", g.rows.length === 2);
   ok("the newest chat is the top row", g.rows[0].id === "c:b" && g.rows[1].id === "c:a");
-  ChatRows.add(g, card("c:a", "PS app manager chat", 10, "Claude finished", T0 + 5000), T0 + 5000);
+  ChatRows.add(g, card("c:a", "Master app manager chat", 10, "Claude finished", T0 + 5000), T0 + 5000);
   ok("the same chat finishing again replaces its row and goes to the top", g.rows.length === 2 && g.rows[0].id === "c:a");
   ok("its clock starts again", g.rows[0].used === 0);
   ok("one tool: the line reads Claude finished once", ChatRows.head(g) === "Claude finished" && !ChatRows.mixed(g));

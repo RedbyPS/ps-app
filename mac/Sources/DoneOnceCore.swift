@@ -1,11 +1,11 @@
-// One Claude completion, one presentation (PS 1.90, the developer's Stardust screenshot: the Dynamic Island opened with a finished
+// One Claude completion, one presentation (Master 1.90, the developer's Stardust screenshot: the Dynamic Island opened with a finished
 // chat AND the orange "done" card dropped under it for the same chat). The page sends one finished chat twice, as the island's
 // event and as a tone "done" card, both with the chat card's id ("c:..."); the island and the card used to meet only by a
 // timing window (Island.popOrGlow: a card born out of the island in time makes it glow instead of opening). Now they meet by
 // that id. While the island is there and the card would come out of it, the island's presentation is the one:
 //  - the event first (the usual order): the done card with its id is held until the island says what it did. It opened: the
 //    card is never drawn and its occurrence is marked, so a resend, a restart or a Space or display change never brings it
-//    back. It only glowed (Do Not Disturb, a card born just before, PS starting): the held card is drawn after all.
+//    back. It only glowed (Do Not Disturb, a card born just before, Master starting): the held card is drawn after all.
 //  - the card first: a done card with that id drawn a moment ago is taken back quietly, and the island opens.
 //  - the island off, hidden for good or not there (1Password or Signal in front, no spot), or the card going to the top right:
 //    the card as before. Other kinds of card, and a chat with another id, are never touched.

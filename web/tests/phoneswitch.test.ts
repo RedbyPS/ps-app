@@ -63,7 +63,7 @@ ok("no phone of that kind yet: the button opens Link your phone (the V1.55 pairi
   // Reused, not rebuilt: the same QR link, pairing hook and Allow panel as Settings' Link your iPhone.
   assert.match(li, /import \{ PairPanel, usePhonePairing \} from "\.\/LinkPair";/);
   assert.match(li, /phoneLinkUrl\(PROJECT\.url, PROJECT\.key, PROJECT\.schema, undefined, red \? null : v\.username, PROJECT\)/);
-  assert.match(li, /const can = PS && !v\.local && \(red \|\| PROJECT\.custom\);/, "the same rule as the Settings row");
+  assert.match(li, /const can = MASTER_MAC && !v\.local && \(red \|\| PROJECT\.custom\);/, "the same rule as the Settings row");
   // GrapheneOS: V1.57 (phone-link-fast) opens on the sign in code straight away; installing is the second tab.
   assert.match(li, /useState<"install" \| "link">\("link"\)/);
   assert.match(li, /GOS_INSTALL_URL = "https:\/\/cincee\.com\/ps-app-gos\/"/);

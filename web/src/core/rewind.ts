@@ -1,4 +1,4 @@
-// Rewind (PS 1.64): the private history kept for a yearly recap on 1 January. The developer, 16 Nov 2026: start collecting what the
+// Rewind (Master 1.64): the private history kept for a yearly recap on 1 January. The developer, 16 Nov 2026: start collecting what the
 // person does (most common tasks done, most productive days, consistency like the gym every day, behaviour such as a day
 // where the gym reminder keeps being put off), kept private and encrypted, for a New Year recap later. "Make sure that I
 // myself can't access that data." The recap screens do not exist yet: this module only collects and merges.
@@ -7,8 +7,8 @@
 // year (monthly money, best streaks). Sealed with the person's own vault key like every owner record, so the server holds
 // ciphertext only, Claude's agent account is refused owner records by the database, the drop channel can only add sealed
 // packages (it has no op that reads or writes Rewind) and the G Squad hub never gets any of it. It is never in the backup
-// export (src/localfirst.ts) and never mirrored to the Tab list window (src/ps.ts sends a fixed list of kinds).
-// Nothing in PS reads it back: the only reader is `openYear`, which returns nothing before 1 January of the next year in
+// export (src/localfirst.ts) and never mirrored to the Tab list window (src/master.ts sends a fixed list of kinds).
+// Nothing in Master reads it back: the only reader is `openYear`, which returns nothing before 1 January of the next year in
 // the person's own zone, and no screen calls it yet.
 //
 // Compact rollups, not an event log: a day holds what the recap needs (a tick's title, hour and flags; a workout's sets,
@@ -27,6 +27,7 @@ import type { FitWorkout } from "./fitness";
 import { bestsInWorkout, exKey, workoutSetsDone, workoutVolume } from "./fitness.ts";
 import { isProtectedApp } from "./protected.ts";
 import { isMeeting } from "./notescard.ts";
+import { heldCall } from "./lessons.ts";
 import { validTz, wall, zonedToTs } from "./tz.ts";
 
 export const RW_KIND = "rwd";
@@ -67,7 +68,7 @@ export interface RwDay {
   st?: Partial<Record<"mac" | "gos", [number, Record<string, number>]>>;   // screen time: [total minutes, app: minutes]
   af?: Record<string, [number, string]>;                       // break start (base 36 seconds): [minutes, reason]
   mt?: string[];                                               // meetings (keys)
-  tm?: Record<string, [string, number, number]>;               // time spent (PS 1.65, core/timeest.ts), tick key as in tk: [title, minutes, estimate minutes or 0]
+  tm?: Record<string, [string, number, number]>;               // time spent (Master 1.65, core/timeest.ts), tick key as in tk: [title, minutes, estimate minutes or 0]
   dv?: Record<string, RwDev>;                                  // each device's own counts
 }
 export interface RwMoney { usd: number; rank?: number; of?: number; low?: 1; src?: "ps" | "board" }
@@ -182,7 +183,7 @@ function capTicks(tk: Record<string, [string, number, number]>) {
 export function mergeYear(a: RwYear, b: RwYear): RwYear {
   const out: RwYear = { t: "year", v: 1, y: a.y || b.y };
   const mo = union(a.mo, b.mo, (x, y) => {
-    // What the person typed in PS is their amount; the board's place (rank) is kept from the board.
+    // What the person typed in Master is their amount; the board's place (rank) is kept from the board.
     const ps = x.src === "ps" ? x : y.src === "ps" ? y : null, bd = x.src === "board" ? x : y.src === "board" ? y : null;
     const base = ps ?? (x.usd >= y.usd ? x : y);
     const m: RwMoney = { usd: base.usd, ...(base.src ? { src: base.src } : {}) };
@@ -241,7 +242,7 @@ export function devRec(stored: Doc<unknown>[], d: string, dev: string, kind: RwD
   return addDev(day, dev, kind, delta);
 }
 
-// ---------- what PS already holds, as days ----------
+// ---------- what Master already holds, as days ----------
 export interface RwSources {
   todos: Doc<Todo>[];
   daylogs: Doc<DayLog>[];
@@ -253,7 +254,7 @@ export interface RwSources {
   gymAck: string[];
   gym: { on: boolean; days: number[] } | null;
   money: Record<string, number>;
-  /** Time spent (PS 1.65, core/timeest.ts): each finished task's minutes, from the "ttime" month records. */
+  /** Time spent (Master 1.65, core/timeest.ts): each finished task's minutes, from the "ttime" month records. */
   timed?: { id: string; n: string; m: number; e: number; at: number }[];
 }
 export interface DeriveOpts {
@@ -262,7 +263,7 @@ export interface DeriveOpts {
   from?: string;
 }
 
-/** Every day of the kept years that PS already holds something for (the backfill is just the first run of this). */
+/** Every day of the kept years that Master already holds something for (the backfill is just the first run of this). */
 export function derive(src: RwSources, o: DeriveOpts): { days: Map<string, RwDay>; years: Map<number, RwYear> } {
   const days = new Map<string, RwDay>();
   const years = new Map<number, RwYear>();
@@ -272,7 +273,7 @@ export function derive(src: RwSources, o: DeriveOpts): { days: Map<string, RwDay
   const day = (d: string) => { let x = days.get(d); if (!x) { x = emptyDay(d); days.set(d, x); } return x; };
   const year = (y: number) => { let x = years.get(y); if (!x) { x = { t: "year", v: 1, y }; years.set(y, x); } return x; };
 
-  // Tasks: every tick PS knows of, from the list itself and from the day log (repeating tasks lose their tick on Reset).
+  // Tasks: every tick Master knows of, from the list itself and from the day log (repeating tasks lose their tick on Reset).
   const todoById = new Map(src.todos.map((t) => [t.id, t.data]));
   const tick = (todoId: string, title: string, at: string | null | undefined, flags: number) => {
     const ts = tsOf(at);
@@ -369,7 +370,7 @@ export function derive(src: RwSources, o: DeriveOpts): { days: Map<string, RwDay
     (d.st ??= {})[dev] = [Math.max(num(was?.[0]), Math.round(total / 60)), topN(union(was?.[1], apps, maxN) || {}, RW.appsPerDay)];
   }
 
-  // Time spent on finished tasks (PS 1.65): keyed like the tick itself, so the recap can put the two together.
+  // Time spent on finished tasks (Master 1.65): keyed like the tick itself, so the recap can put the two together.
   for (const x of src.timed || []) {
     const name = cut(x.n, RW.titleMax);
     if (!okTs(x.at) || !keepName(name) || !(x.m > 0)) continue;
@@ -395,16 +396,14 @@ export function derive(src: RwSources, o: DeriveOpts): { days: Map<string, RwDay
   };
   for (const { data: c } of src.calendars) {
     for (const e of c?.events || []) {
-      if (!e || !isMeeting(e) || e.attendees?.some((x) => x.self && x.rsvp === "declined")) continue;
-      const end = tsOf(e.end);
-      if (!Number.isFinite(end) || end > o.now || end - tsOf(e.start) > 12 * 3600_000) continue;
-      meet(tsOf(e.start));
+      const held = e && isMeeting(e) ? heldCall(e, o.now) : null;   // the lesson streaks count with the same rule (core/lessons.ts)
+      if (held) meet(held.start);
     }
   }
   for (const { data: m } of src.meetings) if (m?.date && /T\d/.test(m.date)) meet(tsOf(m.date));
   for (const d of days.values()) if (d.mt) d.mt.sort();
 
-  // Money in, per month (the G Squad Leaderboard's money card: what the person typed in PS).
+  // Money in, per month (the G Squad Leaderboard's money card: what the person typed in Master).
   for (const [month, usd] of Object.entries(src.money || {})) {
     if (!/^\d{4}-\d{2}$/.test(month) || !Number.isFinite(usd)) continue;
     const y = yearOf(month);
@@ -456,7 +455,7 @@ export function plan(stored: Doc<unknown>[], derived: Iterable<RwRec>, o: { now:
 export interface RwYearView { year: number; days: RwDay[]; info: RwYear | null }
 /**
  * A year's Rewind, merged, for the recap. Null before midnight on 1 January of the next year in the person's own
- * zone: nothing in PS can look at it sooner, not even the person whose year it is.
+ * zone: nothing in Master can look at it sooner, not even the person whose year it is.
  */
 export function openYear(stored: Doc<unknown>[], y: number, now: number, tz: string): RwYearView | null {
   if (!recapOpen(y, now, tz)) return null;
@@ -472,7 +471,7 @@ export function openYear(stored: Doc<unknown>[], y: number, now: number, tz: str
 }
 
 // ---------- the leaderboard's monthly money, written by the person's own op (never read back) ----------
-/** Months of money in (with the place on the board) into the year record. Only adds: what PS has is never lowered. */
+/** Months of money in (with the place on the board) into the year record. Only adds: what Master has is never lowered. */
 export function moneyRecs(list: unknown): RwYear[] {
   const out = new Map<number, RwYear>();
   for (const x of Array.isArray(list) ? list : []) {

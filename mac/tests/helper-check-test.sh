@@ -4,7 +4,7 @@
 # window, so it is safe while someone is using the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${TMPDIR:-/tmp}/ps-helper-check"; mkdir -p "$OUT"
+OUT="${TMPDIR:-/tmp}/master-helper-check"; mkdir -p "$OUT"
 cp "$HERE/tests/helper-check-test.swift" "$OUT/main.swift"
 swiftc -Onone -target arm64-apple-macos13 "$HERE/Sources/HelperCheckCore.swift" "$OUT/main.swift" -o "$OUT/test"
 PS_MAC_DIR="$HERE" "$OUT/test"

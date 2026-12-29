@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/duealerts.test.ts
-// PS 1.73 (src/core/duealerts.ts, src/core/remind.ts): the nag for tasks due today and the Priority 1 alarm. The trigger times,
+// Master 1.73 (src/core/duealerts.ts, src/core/remind.ts): the nag for tasks due today and the Priority 1 alarm. The trigger times,
 // the day end boundary (the developer's 12:00 Dubai, never midnight), the 3 hour start with the 15 minute repeat, I acknowledge and Done
 // syncing between devices, your own P1 clock, and the Clients hook. FICTIONAL tasks and days only.
 import assert from "node:assert/strict";

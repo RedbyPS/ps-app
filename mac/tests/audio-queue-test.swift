@@ -1,9 +1,9 @@
-// tests/audio-queue-test.sh: PS's audio queue (Sources/AudioQueueCore.swift, AudioQueue.swift), after the freeze of
+// tests/audio-queue-test.sh: Master's audio queue (Sources/AudioQueueCore.swift, AudioQueue.swift), after the freeze of
 // 21 Nov 2026. A FAKE microphone reader that can hang like the audio server did; no real microphone is read or changed,
 // no sound plays. Safe while someone uses the Mac.
 import Foundation
 
-func psLog(_ s: String) {}
+func masterLog(_ s: String) {}
 var pass = 0, fail = 0
 func check(_ name: String, _ ok: Bool) { if ok { pass += 1 } else { fail += 1; print("FAIL: \(name)") } }
 func pump(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
@@ -38,7 +38,7 @@ check("gate: a line at the limit", slow?.contains("did not answer in 2.0 s (mic)
 check("gate: the line is said once", g.look(id, now: 103) == nil)
 check("gate: a look for an older job says nothing", g.look(id - 1, now: 500) == nil)
 let back = g.finish(id, now: 336)
-check("gate: answered again, with how long", back == "PS audio: the audio server answered again after 236 s" && !g.stuck)
+check("gate: answered again, with how long", back == "Master audio: the audio server answered again after 236 s" && !g.stuck)
 check("gate: a quick job finishing says nothing", { var h = AudioGate(); let i = h.start("mic", now: 0); return h.look(i, now: 1) == nil && h.finish(i, now: 1) == nil }())
 // The audio daemons crashed every 30 s on 21 Nov: a slow spell every 30 s for an hour stays at a handful of lines.
 var lines: [String] = [], slowAt: [Double] = []
@@ -59,7 +59,7 @@ check("gate: 14,160 listener calls while stuck queue exactly one read", queued =
 _ = g3.look(stuckID, now: 2); _ = g3.finish(stuckID, now: 236)
 check("gate: that one read runs after the stuck one (the retry)", g3.waiting.contains("mic"))
 
-// ---------- PSAudio with a fake reader that can hang ----------
+// ---------- MasterAudio with a fake reader that can hang ----------
 final class FakeMic: MicReader {
   let lock = NSLock()
   var snap = MicSnapshot(devices: [usbMic, mac], current: "usbMic-uid", running: false)
@@ -83,7 +83,7 @@ final class FakeMic: MicReader {
   func fire() { listenQueue?.async { self.changed?() } }
 }
 
-let audio = PSAudio()
+let audio = MasterAudio()
 var logs: [String] = []
 let logLock = NSLock()
 audio.log = { s in logLock.lock(); logs.append(s); logLock.unlock() }

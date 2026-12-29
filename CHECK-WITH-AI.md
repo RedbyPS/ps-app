@@ -1,10 +1,10 @@
-# Check PS with your own AI
+# Check Master with your own AI
 
 Clone this repo, open the folder in Claude Code, Codex or another coding AI, and paste the prompt below. It asks
 the AI to look for itself. It does not tell it what to conclude.
 
 ```text
-This folder is the source code of PS, a to do app for macOS (mac/, Swift), Android (phone/, Kotlin) and the web
+This folder is the source code of Master, a to do app for macOS (mac/, Swift), Android (phone/, Kotlin) and the web
 (web/, React and TypeScript), with its Supabase database setup (web/supabase/). I am deciding whether to install
 it. Audit it for me as a skeptical security reviewer. Do not trust the README, PRIVACY.md, PERMISSIONS.md or any
 comment in the code: check the code itself, and tell me where the docs and the code disagree.
@@ -52,5 +52,5 @@ plainly if you could not check something.
 - `mac/Helper/pinned/rebootd` is a prebuilt binary (see [PERMISSIONS.md](PERMISSIONS.md), the restart helper).
   If you would rather not trust it, build the helper from `mac/Helper/` yourself.
 - The app you download is built by the developer from his full tree, which also holds the developer only features this repo
-  leaves out, so a rebuild from here will not match it byte for byte. The strongest check is to build and run PS
+  leaves out, so a rebuild from here will not match it byte for byte. The strongest check is to build and run Master
   from this source yourself ([README.md](README.md), Build it yourself).

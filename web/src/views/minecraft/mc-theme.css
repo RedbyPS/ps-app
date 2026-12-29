@@ -6,8 +6,8 @@
    Light and dark: data-mcm-theme="light" | "dark" on the .mcm-theme element, or "auto" (or nothing) to follow the
    system setting. */
 
-@font-face { font-family: "PS Pixelify"; src: url("./fonts/PixelifySans-Variable.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
-@font-face { font-family: "PS Silkscreen"; src: url("./fonts/Silkscreen-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Master Pixelify"; src: url("./fonts/PixelifySans-Variable.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Master Silkscreen"; src: url("./fonts/Silkscreen-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
 
 /* ---------- tokens ---------- */
 .mcm-theme, .mcs-root {
@@ -25,8 +25,8 @@
   /* One pixel of the look, and the chunky edges built from it. */
   --mcm-px: 3px;
   --mcm-edge: #121014;
-  --mcm-font: "PS Pixelify", "PS Silkscreen", ui-monospace, Menlo, monospace;
-  --mcm-font-head: "PS Silkscreen", "PS Pixelify", ui-monospace, Menlo, monospace;
+  --mcm-font: "Master Pixelify", "Master Silkscreen", ui-monospace, Menlo, monospace;
+  --mcm-font-head: "Master Silkscreen", "Master Pixelify", ui-monospace, Menlo, monospace;
 
   /* Light (day) surfaces. */
   --mcm-bg: #cfeafc;

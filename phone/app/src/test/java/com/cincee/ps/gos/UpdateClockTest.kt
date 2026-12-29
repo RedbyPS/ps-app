@@ -36,7 +36,7 @@ class UpdateClockTest {
     }
 
     @Test fun aTimerThatFiresAHairEarlyStillLooks() {
-        // The screen timer is set when PS opens and the look is stamped a moment later: 4 min 40 s after the stamp counts.
+        // The screen timer is set when Master opens and the look is stamped a moment later: 4 min 40 s after the stamp counts.
         val t = UpdateClock.succeeded(t0)
         assertTrue(UpdateClock.due(t, t0 + 5 * min - 20_000, open = true))
         assertFalse(UpdateClock.due(t, t0 + 5 * min - 40_000, open = true))

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Unit tests for the one tick sound (PS 1.87, Sources/TickSoundCore.swift): the page's choice, Off and muted, 1Password or Signal in
-# front, one tick heard once, an untick starting over. Pure values only: no window opens, no sound plays, PS is never started.
+# Unit tests for the one tick sound (Master 1.87, Sources/TickSoundCore.swift): the page's choice, Off and muted, 1Password or Signal in
+# front, one tick heard once, an untick starting over. Pure values only: no window opens, no sound plays, Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

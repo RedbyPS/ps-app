@@ -1,16 +1,16 @@
 import AppKit
 import SwiftUI
 
-// "PS is active" (the developer, 31 Oct 2026, V1.23: "I want to do away with the actual PS app application screen
-// ... like a mini pop-up just to say that PS is active ... I only want it to be the tab overlay now").
-// PS has no main window any more: its page still runs hidden (the engine: vault, sync, cards, island).
-// When PS launches, or its Dock icon is clicked, this small card drops in at the top of the screen:
-// PS is active, hold Tab to open your list, synced, the next meeting, and three buttons (Open list,
-// Settings, Quit PS). It fades away by itself after a few seconds, or on a click anywhere else, and
+// "Master is active" (the developer, 31 Oct 2026, V1.23: "I want to do away with the actual Master app application screen
+// ... like a mini pop-up just to say that Master is active ... I only want it to be the tab overlay now").
+// Master has no main window any more: its page still runs hidden (the engine: vault, sync, cards, island).
+// When Master launches, or its Dock icon is clicked, this small card drops in at the top of the screen:
+// Master is active, hold Tab to open your list, synced, the next meeting, and three buttons (Open list,
+// Settings, Quit Master). It fades away by itself after a few seconds, or on a click anywhere else, and
 // never takes the keyboard (a panel that cannot become key; the first click on a button counts).
 // Locked: Unlock with Touch ID or the passphrase. Signed out: Sign in (the engine page's own sign in
 // screen in a small window, so a passphrase never passes through here). Gone while 1Password or Signal
-// is in front, never shown over them. The engine page posts {type:"psStatus", state} (src/psstatus.ts);
+// is in front, never shown over them. The engine page posts {type:"psStatus", state} (src/masterstatus.ts);
 // this file only draws what it was handed: no vault, no network, nothing saved.
 final class PopupPanel: NSPanel {
   override var canBecomeKey: Bool { false }
@@ -36,14 +36,14 @@ struct PopupState: Equatable {
   var version = ""
   var second = false        // a Second Computer window to open (set once that code is in: Popup.secondComputer)
   var secondLine = ""       // its one line state ("Home M1, online"), empty to hide (Popup.secondStatus)
-  /// macOS Secure Input is stuck on, so no key reaches PS (SecureInput.swift, V1.41): the words to show, nil when fine.
+  /// macOS Secure Input is stuck on, so no key reaches Master (SecureInput.swift, V1.41): the words to show, nil when fine.
   var secureNote: String?
   /// The keyboard tap gets no keys while you type, even after a fresh one (TabWatch.deafCheck, V1.41).
   var deaf = false
   /// The Tab problem to tell, worst first (TabHealthCore.swift). The card stays while there is one.
   var tabNotice: TabNotice? { TabHealth.notice(tabOn: tabOn, trusted: trusted, secureNote: secureNote, deaf: deaf, appName: AppName.current, keyName: keyName) }
 
-  /// The page's status, checked and capped (src/core/psstatus.ts).
+  /// The page's status, checked and capped (src/core/masterstatus.ts).
   mutating func take(_ d: [String: Any]) {
     let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     func date(_ v: Any?) -> Date? { (v as? String).flatMap { f.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) } }
@@ -386,7 +386,7 @@ final class Popup {
     armFade()
   }
 
-  /// giveBack: hand the keyboard back to the app the developer was in (not when the next step needs PS, eg Sign in).
+  /// giveBack: hand the keyboard back to the app the developer was in (not when the next step needs Master, eg Sign in).
   func hide(giveBack: Bool = true) {
     guard model.visible else { return }
     fade?.cancel(); fade = nil
@@ -438,7 +438,7 @@ final class Popup {
     else if stayFor(model.st.stage) != nil { armFade(afterHover) }
   }
 
-  /// A click anywhere outside the card puts it away (other apps, the desktop, PS's own Tab list).
+  /// A click anywhere outside the card puts it away (other apps, the desktop, Master's own Tab list).
   private func watchClicks() {
     guard monitors.isEmpty else { return }
     if let g = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown], handler: { [weak self] _ in self?.clickedAway() }) { monitors.append(g) }
@@ -453,7 +453,7 @@ final class Popup {
     switch a {
     case "close": hide()
     case "quit":
-      // Two clicks, so a slip never stops PS (and with it the Tab list, the cards and the island).
+      // Two clicks, so a slip never stops Master (and with it the Tab list, the cards and the island).
       if model.quitArmed { onAction("quit"); return }
       model.quitArmed = true
       fade?.cancel(); fade = nil; withAnimation(.easeOut(duration: 0.2)) { model.left = 1 }

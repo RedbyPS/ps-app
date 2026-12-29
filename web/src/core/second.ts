@@ -1,6 +1,6 @@
-// PS Second Computer (the developer, 31 Oct 2026: "like a second computer feature ... I can drop files to it, I can
-// message myself stuff through the PS app. I can outsource stuff as well. Make it like a full outsource
-// machine"). His M1 at home runs PS as a SECONDARY; his travelling M4 is the PRIMARY and sends it jobs,
+// Master Second Computer (the developer, 31 Oct 2026: "like a second computer feature ... I can drop files to it, I can
+// message myself stuff through the Master app. I can outsource stuff as well. Make it like a full outsource
+// machine"). His M1 at home runs Master as a SECONDARY; his travelling M4 is the PRIMARY and sends it jobs,
 // files and notes. Both Macs only talk outbound through his existing encrypted vault (the VPN app, no LAN, no
 // open ports). The protocol is written down in the shared notes: second-computer/protocol.md.
 //
@@ -41,7 +41,7 @@ export interface StatBody extends BodyBase {
   busy: string | null; queue: number; have: Record<string, string>; disk?: number; app?: string; sleepSoon?: boolean;
   machine?: Machine;
 }
-/** What the Mac reports about itself (read only; PS never changes these). protocol.md section 13. */
+/** What the Mac reports about itself (read only; Master never changes these). protocol.md section 13. */
 export interface Machine {
   awake?: boolean; locked?: boolean; fileVault?: "on" | "off" | "unknown"; passwordImmediately?: boolean | null;
   /** The reboot helper's clock is in epoch SECONDS (deadline, lastWould, bootedAt, lastRestart.at); see machineMs. */
@@ -50,7 +50,7 @@ export interface Machine {
      *  takes its settings from the main Mac (set), when the lock now running began, whether its helper has seen a sign in this
      *  boot (false: Before First Unlock, no timer), and its last three lock periods, newest first. */
     minutes?: number; postponed?: number; postpone?: boolean; set?: boolean; lockedAt?: number; signedIn?: boolean; periods?: LockPeriod[];
-    /** PS 1.80: Travel mode is on on that Mac. It then refuses auto reboot settings and a Postpone from another device. */
+    /** Master 1.80: Travel mode is on on that Mac. It then refuses auto reboot settings and a Postpone from another device. */
     travel?: boolean };
   helper?: "approved" | "needs approval" | "not set up" | "missing";
   bootedAt?: number; lastRestart?: { at: number; kind: "restart" | "remote" | "shutdown" };
@@ -64,7 +64,7 @@ export const machineMs = (t: number | null | undefined): number | null => !t ? n
 export const timerOn = (m: Machine | null | undefined) => !!m?.timer && (m.timer.mode ? m.timer.mode === "active" : !!m.timer.on);
 export interface FileBody extends BodyBase {
   t: "file"; name: string; size: number; sha256: string; mime: string; purpose: "user" | "bundle" | "result" | "share"; job?: string; get?: string; root?: string; dir?: string; chunk: number; n: number;
-  /** v1.2: "zip" = a folder or package packed by PS (ditto), unpacked on landing with its names and dates. */
+  /** v1.2: "zip" = a folder or package packed by Master (ditto), unpacked on landing with its names and dates. */
   pack?: "zip";
   /** v1.2: the file's modified date on the sending Mac (epoch ms), kept on landing. */
   m?: number;
@@ -79,7 +79,7 @@ export interface IdxEntry { p: string; d?: boolean; s: number; m: number; k?: "i
 export interface IdxBody extends BodyBase { t: "idx"; root: string; name: string; entries: IdxEntry[] }
 export interface GetBody extends BodyBase { t: "get"; root: string; path: string; as: "download" | "preview" }
 export interface DevBody extends BodyBase { t: "dev"; name: string; model?: string; chip?: string; role: Role; pub: string; app?: string;
-  /** v1.2: what this Mac takes in files. ncaps from its PS (native), wcaps from its page; a Mac streams only with both. */
+  /** v1.2: what this Mac takes in files. ncaps from its Master (native), wcaps from its page; a Mac streams only with both. */
   ncaps?: string[]; wcaps?: string[] }
 export interface PairBody extends BodyBase { t: "pair" | "pairok"; primary: string; primaryPub: string; secondary: string; secondaryPub: string; names?: { p?: string; s?: string } }
 export interface AckBody extends BodyBase { t: "ack"; ref: string; ok: boolean; reason?: string; path?: string }
@@ -90,7 +90,7 @@ export const FILE_MAX = 50 * MB;            // one file sent whole (31 Oct 2026:
 export const WAITING_MAX = 100 * MB;        // in the vault at once, sent and not yet landed (the free plan database is 500 MB)
 // v1.2, drag and drop (2 Nov 2026): a file streams through the vault 4 MB at a time, each chunk deleted as soon as
 // the other Mac has it, so one file may be far bigger than what waits in the vault. Downloads count against the
-// free plan's 5.5 GB of egress a month for ALL of PS, so Second Computer keeps to 2 GB a month for both Macs.
+// free plan's 5.5 GB of egress a month for ALL of Master, so Second Computer keeps to 2 GB a month for both Macs.
 export const STREAM_MAX = 1024 * MB;        // one file or packed folder (ps-mac SecondOutbox.maxFile)
 export const MONTH_MAX = 2048 * MB;         // all files sent by both Macs in one calendar month (UTC)
 export const CHUNK = 4 * MB;                // one blobs row (about 5.6 MB of base64 text)
@@ -251,7 +251,7 @@ export async function acceptJob(env: unknown, o: { trusted: Peer[]; me: string; 
 }
 
 // ---------- remote machine commands (protocol.md section 13; the reboot session runs them) ----------
-// PS 1.69: "sentry" starts Sentry mode on the second Mac (the remote screen's Dock app and window menus); main Mac only.
+// Master 1.69: "sentry" starts Sentry mode on the second Mac (the remote screen's Dock app and window menus); main Mac only.
 export const CMD_ACTIONS: CmdAction[] = ["restart", "shutdown", "lock", "cancel", "postpone", "sentry"];
 /** "set:active:1080" as its mode and minutes (10 to 4320, no leading zero), or null (the same rule as ps-mac
  *  SecondIdentity.autoRebootSet). */
@@ -316,7 +316,7 @@ export function listDir(entries: IdxEntry[], dir: string): IdxEntry[] {
 }
 
 export const JOB_LABEL: Record<JobType, string> = {
-  selftest: "Vogel self test", build: "Build Vogel", tests: "Run tests", claude: "Claude task", research: "Research", cancel: "Stop a job",
+  selftest: "Master self test", build: "Build Master", tests: "Run tests", claude: "Claude task", research: "Research", cancel: "Stop a job",
 };
 export const DONE_STATES: JobState[] = ["refused", "done", "failed", "cancelled", "timeout"];
 export const isDone = (s: JobState | undefined) => !!s && DONE_STATES.includes(s);
@@ -342,12 +342,12 @@ export function sendRefusal(size: number, o: { stream: boolean; pack: boolean; f
   if (size === 0) return "That file is empty.";
   const max = o.stream ? STREAM_MAX : FILE_MAX;
   if (size > max) return o.stream ? `Too big: ${fmtSize(size)}. The limit is ${fmtSize(STREAM_MAX)} a file or folder.`
-    : `Too big for ${o.peer} as it is: ${fmtSize(size)}. It takes ${fmtSize(FILE_MAX)} a file until Vogel is updated there (then up to ${fmtSize(STREAM_MAX)}).`;
-  if (o.month + size > MONTH_MAX) return `That would pass this month's ${fmtSize(MONTH_MAX)} of Second Computer transfers (${fmtSize(o.month)} used). The free vault plan has about 5 GB of downloads a month for all of Vogel.`;
+    : `Too big for ${o.peer} as it is: ${fmtSize(size)}. It takes ${fmtSize(FILE_MAX)} a file until Master is updated there (then up to ${fmtSize(STREAM_MAX)}).`;
+  if (o.month + size > MONTH_MAX) return `That would pass this month's ${fmtSize(MONTH_MAX)} of Second Computer transfers (${fmtSize(o.month)} used). The free vault plan has about 5 GB of downloads a month for all of Master.`;
   return null;
 }
 export type DropTarget = { kind: "files"; root?: string; dir?: string } | { kind: "msg" } | { kind: "alarm" };   // V1.47 alarm: audio files dropped on the alarm playlist (sleepmode/list.ts)
-/** A drop place the page names to PS (ps-mac SecondDropZone.targetOk has the same rules). */
+/** A drop place the page names to Master (ps-mac SecondDropZone.targetOk has the same rules). */
 export function dropTargetOk(t: unknown): t is DropTarget {
   if (!t || typeof t !== "object") return false;
   const o = t as Record<string, unknown>, keys = Object.keys(o);
@@ -394,7 +394,7 @@ export function fmtSize(n: number): string {
 
 // ---------- outsourcing from any chat (v1.3, 2 Nov 2026: the developer, "outsource these to the M1") ----------
 // Research tasks go sealed to the second Mac (HPKE X-Wing, post-quantum, where both Macs run macOS 26; else P-256)
-// and signed by the main Mac's Secure Enclave key; PS does all of it (ps-mac SecondSeal.swift, SecondOutsource.swift).
+// and signed by the main Mac's Secure Enclave key; Master does all of it (ps-mac SecondSeal.swift, SecondOutsource.swift).
 export const OJOB_MINUTES = 20, OJOB_MAX_MINUTES = 30, OJOB_MAX_RUNNING = 3;
 /** Something that looks like a password, key or token (ps-mac SecondOJob.secret has the same patterns): never sent. */
 export function looksSecret(s: string): string | null {

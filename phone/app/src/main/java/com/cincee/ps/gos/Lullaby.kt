@@ -8,21 +8,21 @@ import android.content.Intent
 import org.json.JSONObject
 
 /**
- * PS 1.88 Lullaby on the phone (contract D4, D4b). The page (web core/lullaby.ts) sends
+ * Master 1.88 Lullaby on the phone (contract D4, D4b). The page (web core/lullaby.ts) sends
  * {type:"lull:apply", lull, wakeAt, alarms} when the open sleep's lull changes, when it starts, and each minute while one
- * is open. While a Lullaby sleep is open PS keeps its own alerts quiet on this phone:
- *  - dropped: PS notifications and cards (Notifier.card), meeting reminders (MeetingReminders), the gym reminders and the
+ * is open. While a Lullaby sleep is open Master keeps its own alerts quiet on this phone:
+ *  - dropped: Master notifications and cards (Notifier.card), meeting reminders (MeetingReminders), the gym reminders and the
  *    gym ring (Gym), the Priority 1 alarm (Gym, key a:priority-batch), the Annoying 15 min reminder's ring, sound and
  *    notifications (Remind), the day countdown notifications (DayEnd) and Soundboard timed plays (Soundboard).
  *  - still ring: Sleep mode's own wake alarms (Sleep.kt: ringAlways, the once alarm, the Night light timer) and the alarms
  *    the person set at a time in Settings (Gym, keys a:<id>). Nothing in Sleep.kt asks this file.
  *  - a gym ring due inside the sleep never rings: it is marked as fired, kept here as skipped, and after waking it leaves
  *    the missed gym notice (Gym.settle).
- * PS only silences itself: Android's own Do Not Disturb, the ringer mode, the volumes and every other system setting are
+ * Master only silences itself: Android's own Do Not Disturb, the ringer mode, the volumes and every other system setting are
  * never read for this or changed.
  *
  * Gate 2 ruling (Astra 9, Fable 4): a Night light sleep nobody woke from brings the meeting reminders back at the wake time
- * (LullClock.meetOpen; the page's plan keeps the skipped meetings out until the end) and every other PS alert at the end.
+ * (LullClock.meetOpen; the page's plan keeps the skipped meetings out until the end) and every other Master alert at the end.
  *
  * The state is kept in prefs with commit(), so a process death or a reboot in the middle of the night keeps it. The sleep
  * ends at its wake time even with no page: an exact alarm at the end (armed again after a reboot or an update by
@@ -45,7 +45,7 @@ data class LullState(val mode: String, val from: String, val until: Long, val en
 /** The rules, with no Android in them (LullClockTest). */
 object LullClock {
     /** A wake time is at most 24 h away (contract: durations up to 12 h, a wake time the next HH:MM). Anything further
-     *  is not a real sleep, and keeping PS quiet for days on a bad value is worse than an alert, so it is ignored. */
+     *  is not a real sleep, and keeping Master quiet for days on a bad value is worse than an alert, so it is ignored. */
     const val MAX_AHEAD = 26 * 3_600_000L
     /** A Night light sleep nobody ended with Wake up stays open this long past its wake time (web core/lullaby.ts lullOpen,
      *  BUFFER_H = 4), then the alerts come back rather than stay quiet forever. A quiet sleep ends at its wake time (D5). */
@@ -83,7 +83,7 @@ object LullClock {
 
     /** Coordinator ruling (Gate 2 Astra 9, Fable 4; web core/lullaby.ts lullMeetUntil): meeting reminders for meetings not on
      *  the skip list come back at the wake time in both modes (the page's plan leaves the skipped ones out until the sleep
-     *  ends or the wake time plus 4 h); every other PS alert follows open (Night light: the wake time plus NIGHT_GRACE). */
+     *  ends or the wake time plus 4 h); every other Master alert follows open (Night light: the wake time plus NIGHT_GRACE). */
     fun meetEnd(s: LullState): Long = if (s.mode == "night") s.end - NIGHT_GRACE else s.end
     fun meetOpen(s: LullState?, now: Long): Boolean = s != null && now < meetEnd(s)
     /** Gate 2 round 2 (Astra 6): until when (ms) meeting reminders wait, or 0 (MeetingClock.steps holds the schedule to it). */
@@ -163,12 +163,12 @@ object Lullaby {
         when (turn) {
             LullClock.Turn.HUSH -> {
                 sp(c).edit().putBoolean("hushed", true).commit()
-                Plog.i("lull: PS alerts quiet on this phone ($from)")
+                Plog.i("lull: Master alerts quiet on this phone ($from)")
                 others(c, "lull start")
             }
             LullClock.Turn.RESUME -> {
                 sp(c).edit().putBoolean("hushed", false).commit()
-                Plog.i("lull: PS alerts back ($from)")
+                Plog.i("lull: Master alerts back ($from)")
                 others(c, "lull end")
             }
             LullClock.Turn.NONE -> {}
@@ -183,7 +183,7 @@ object Lullaby {
         Gym.check(c, why)
         Remind.restore(c)
         DayEnd.restore(c)
-        LiveLink.phoneChanged(why)   // PS 1.89: the live link only looks now and then while a sleep is open, and holds again after
+        LiveLink.phoneChanged(why)   // Master 1.89: the live link only looks now and then while a sleep is open, and holds again after
     }
 
     // ---------- the end of the sleep ----------
@@ -206,7 +206,7 @@ object Lullaby {
     private fun forgetArmed(c: Context) { sp(c).edit().remove("armed").commit() }
 }
 
-/** The sleep's wake time (meeting reminders back) and its end (every other PS alert back): Lullaby.settle, on the work
+/** The sleep's wake time (meeting reminders back) and its end (every other Master alert back): Lullaby.settle, on the work
  *  thread (the meeting plan is sealed). */
 class LullAlarm : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {

@@ -94,8 +94,8 @@ object SbClock {
 
     // ---------- the index (.ps-soundboard.json) ----------
     /**
-     * One file. `own`: PS put it there (an import, a squad sound, a copy PS made while moving), so PS may delete it.
-     * Not own: it was found in the folder (adopted); PS never deletes it (the developer's rule: "PS only ever deletes files PS
+     * One file. `own`: Master put it there (an import, a squad sound, a copy Master made while moving), so Master may delete it.
+     * Not own: it was found in the folder (adopted); Master never deletes it (the developer's rule: "Master only ever deletes files Master
      * itself put there").
      */
     data class Entry(val id: String, val path: String, val name: String, val added: Long, val own: Boolean = true)
@@ -103,7 +103,7 @@ object SbClock {
     data class Index(val items: List<Entry>, val ignored: List<String> = emptyList())
 
     /** {v:1, items:[{id, path, name, added, own}], ignored:[path]}: every good entry, no id or path twice, at most
-     *  LIB_MAX. An entry from before `own` existed counts as own only in PS's private folder (`ownDefault`). */
+     *  LIB_MAX. An entry from before `own` existed counts as own only in Master's private folder (`ownDefault`). */
     fun parseIndex(text: String?, ownDefault: Boolean): Index {
         val o = runCatching { JSONObject(text ?: return Index(emptyList())) }.getOrNull() ?: return Index(emptyList())
         val ign = o.optJSONArray("ignored")
@@ -171,7 +171,7 @@ object SbClock {
      * `old`: the current index. `target`: what the new root already holds (its own index reconciled with its files),
      * so a folder that already has a Soundboard merges: both sets, clashes renamed (" 2"). An old entry already there
      * (same id, same path) is not copied again. An id in both for different files: the old one keeps it (the timed
-     * plays point at it), the target's gets a fresh one. Every copy PS makes there is own; what was already there keeps
+     * plays point at it), the target's gets a fresh one. Every copy Master makes there is own; what was already there keeps
      * its own flag. After it worked, only [deleteAfterMove] goes from the old place.
      */
     fun movePlan(old: List<Entry>, target: List<Entry>, targetFiles: Set<String>, newId: () -> String): MovePlan {
@@ -199,7 +199,7 @@ object SbClock {
         return MovePlan(copies, (moved + keepTarget).take(LIB_MAX))
     }
 
-    /** What leaves the old place once a move worked: only the files PS put there. Adopted files stay, untouched. */
+    /** What leaves the old place once a move worked: only the files Master put there. Adopted files stay, untouched. */
     fun deleteAfterMove(old: List<Entry>): List<String> = old.filter { it.own }.map { it.path }
 
     /** A folder picked as the new place must not be inside the current one, or hold it (tree document ids of one app). */

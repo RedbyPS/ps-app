@@ -1,7 +1,7 @@
 // The island as a live guide through first time setup (V1.58), the part on screen. The rules are in
 // SetupIslandCore.swift; this draws them, plays the sounds and listens to the setup screens.
 //
-// Its own small window at the island's spot, so it can show before PS's page has loaded (the real island needs the
+// Its own small window at the island's spot, so it can show before Master's page has loaded (the real island needs the
 // page) and never changes how the real island works. It is born out of the install screen: big, a green tick on the
 // left and "I'm here to help" with a chime, then it travels up to the top, squashes a little and springs back, and
 // shows the first step. Each step: a short hint with a bounce and a soft blip; a blip again only after a quiet pause.
@@ -41,7 +41,7 @@ enum SetupIslandSound {
 // MARK: - the model and the view
 
 final class SetupIslandModel: ObservableObject {
-  enum Look: Equatable { case hidden, born, travel, hint, tick, loading, finale, handoff, whatsNew }
+  enum Look: Equatable { case hidden, born, travel, hint, tick, loading, finale, handoff, whatsNew, newYear }
   @Published var look: Look = .hidden
   @Published var title = ""
   @Published var sub = ""
@@ -53,6 +53,7 @@ final class SetupIslandModel: ObservableObject {
   @Published var shake: CGFloat = 0
   @Published var ring: CGFloat = 0
   @Published var sparkle: CGFloat = 0
+  @Published var light: CGFloat = 0        // the New Year: how far its line of light has gone round (1.22: gone)
   @Published var soundOn = true
   @Published var handoffSize = CGSize(width: 330, height: 34)
   @Published var hover: String?            // the button under the pointer (no @State: built without SwiftUI's macros)
@@ -68,6 +69,7 @@ final class SetupIslandModel: ObservableObject {
     case .born, .finale: return CGSize(width: 420, height: 104)
     case .travel, .hint: return CGSize(width: 452, height: 58)
     case .tick, .whatsNew: return CGSize(width: 300, height: 52)
+    case .newYear: return CGSize(width: 260, height: 46)
     case .loading: return CGSize(width: 132, height: 132)
     case .handoff: return handoffSize
     }
@@ -138,6 +140,13 @@ struct SetupIslandView: View {
           .stroke(Color(red: 0.93, green: 0.31, blue: 0.53), lineWidth: 2)
           .scaleEffect(1 + m.ring * (m.reduce ? 0 : 0.14))
           .opacity(m.ring > 0 && m.ring < 1 ? Double(1 - m.ring) * 0.9 : 0)
+        // The New Year: one thin line of light, once round the edge.
+        if m.look == .newYear {
+          RoundedRectangle(cornerRadius: m.radius, style: .continuous)
+            .trim(from: max(0, m.light - 0.22), to: min(1, m.light))
+            .stroke(Color(red: 1, green: 0.90, blue: 0.76), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            .shadow(color: Color(red: 1, green: 0.72, blue: 0.42).opacity(0.9), radius: 5)
+        }
         content.transition(.opacity).id(m.look)
       }
       .frame(width: m.size.width, height: m.size.height)
@@ -180,6 +189,8 @@ struct SetupIslandView: View {
         }
       }
       .padding(.leading, 20).padding(.trailing, 10)
+    case .newYear:
+      Text(m.praise).font(.system(size: 15, weight: .medium)).foregroundColor(Color(red: 0.96, green: 0.94, blue: 0.91)).lineLimit(1).padding(.horizontal, 16)
     case .tick:
       HStack(spacing: 10) {
         SetupTickMark(size: 28, draw: m.tickDraw)
@@ -196,7 +207,7 @@ struct SetupIslandView: View {
       }
       .padding(.bottom, 10)
     case .whatsNew:
-      // PS 1.60: the island says "What's new" before the panel comes out of it (the same black, no new colour).
+      // Master 1.60: the island says "What's new" before the panel comes out of it (the same black, no new colour).
       HStack(spacing: 10) {
         Image(systemName: "sparkles").font(.system(size: 18, weight: .semibold)).foregroundColor(Color(red: 1.0, green: 0.62, blue: 0.75))
           .scaleEffect(0.7 + 0.3 * min(1, m.tickDraw * 1.6))
@@ -307,15 +318,15 @@ final class SetupIsland {
 
   // MARK: hooks from the install screen (Installer.swift)
 
-  /// The install screen is up. `fresh`: a Mac that never had PS; only then does a guided setup start.
+  /// The install screen is up. `fresh`: a Mac that never had Master; only then does a guided setup start.
   func installerOpened(fresh: Bool, window: NSWindow?, app name: String) {
     guard enabled else { return }
     app = name
     anchor = window
     facts.installer = true
-    if fresh && SetupIslandCore.shouldStart(psAlreadyInstalled: false, neverChoseStore: true, test: test, islandOff: facts.islandOff) {
+    if fresh && SetupIslandCore.shouldStart(masterAlreadyInstalled: false, neverChoseStore: true, test: test, islandOff: facts.islandOff) {
       guide = SetupIslandGuide.begin(now: Date(), soundOff: guide.saved.soundOff)
-      psLog("PS setup island: guided setup started")
+      masterLog("Master setup island: guided setup started")
     }
     facts.page = "welcome"
     changed()
@@ -353,7 +364,7 @@ final class SetupIsland {
     app = name
     facts.installer = false
     if !facts.islandOff { startLoad(.page) }
-    if guide.running { psLog("PS setup island: guided setup goes on (\(guide.saved.done.count) steps done)") }
+    if guide.running { masterLog("Master setup island: guided setup goes on (\(guide.saved.done.count) steps done)") }
     changed()
   }
   func pageReady(remembered: Bool, unlocked: Bool) {
@@ -364,7 +375,7 @@ final class SetupIsland {
   func vault(unlocked: Bool) {
     guard enabled else { return }
     if unlocked {
-      // PS 1.60: after quitting and opening PS again, "Loading database" ends with a green tick, a chime and
+      // Master 1.60: after quitting and opening Master again, "Loading database" ends with a green tick, a chime and
       // "Database loaded". Only when the loading square really showed (a quick load gets no praise for nothing).
       let wasShown = dbShown
       dbShown = false
@@ -430,18 +441,18 @@ final class SetupIsland {
     if let d = guide.saved.encoded() { UserDefaults.standard.set(d, forKey: SetupIsland.savedKey) }
   }
   private func skip() {
-    psLog("PS setup island: skipped \(guide.current?.rawValue ?? "nothing")")
+    masterLog("Master setup island: skipped \(guide.current?.rawValue ?? "nothing")")
     let fx = guide.skip(facts, now: Date())
     save(); run(fx)
   }
   private func close() {
-    psLog("PS setup island: closed for good")
+    masterLog("Master setup island: closed for good")
     let fx = guide.close()
     save(); run(fx)
   }
   private func escape() {
     // Esc ends a short moment (the database tick, "Updated", "What's new") at once.
-    if transient == .tick || transient == .whatsNew { transient = nil; render(); return }
+    if transient == .tick || transient == .whatsNew || transient == .newYear { transient = nil; render(); return }
     let fx = guide.escape()
     if !fx.isEmpty { run(fx) }
   }
@@ -466,6 +477,8 @@ final class SetupIsland {
       stopMonitors()
     }
   }
+  /// 1Password or Signal came to the front or went (main.swift, Protected.onChange): off the screen in this very moment, not with the next look.
+  func protectedChanged() { if Protected.front != protectedHidden { second() } }
   private func second() {
     if Protected.front != protectedHidden {
       protectedHidden = Protected.front
@@ -518,7 +531,7 @@ final class SetupIsland {
 
   private func birth() {
     guard ensurePanel() else { return }
-    psLog("PS setup island: born")
+    masterLog("Master setup island: born")
     model.title = SetupIslandCore.birthWords; model.sub = ""
     model.tickDraw = 0; model.sparkle = 0
     transient = .born
@@ -566,7 +579,7 @@ final class SetupIsland {
     model.title = h.title; model.sub = h.sub
     transient = nil
     guard render() else { return }
-    psLog("PS setup island: hint \(s.rawValue)")
+    masterLog("Master setup island: hint \(s.rawValue)")
     attention(volume: 0.3)
     busy(0.45)
   }
@@ -583,7 +596,7 @@ final class SetupIsland {
 
   private func tick(_ s: SetupIslandStep) {
     guard ensurePanel() else { return }
-    psLog("PS setup island: done \(s.rawValue)")
+    masterLog("Master setup island: done \(s.rawValue)")
     model.praise = SetupIslandCore.praise(s)
     model.tickDraw = 0
     transient = .tick
@@ -600,11 +613,11 @@ final class SetupIsland {
     after(1.4) { [self] in if transient == .tick { transient = nil; render() } }
   }
 
-  /// A short moment of the island's own (PS 1.60): a green tick and a few words ("Database loaded", "Updated to V1.60"),
+  /// A short moment of the island's own (Master 1.60): a green tick and a few words ("Database loaded", "Updated to V1.60"),
   /// with a chime at the big ones (the sound switch in Settings and Do Not Disturb silence it), then the island is itself.
   func say(_ words: String, moment: IslandMoment) {
     guard enabled, !facts.islandOff, Features.on("island-moments"), ensurePanel() else { return }
-    psLog("PS island moment: \(moment.rawValue)")
+    masterLog("Master island moment: \(moment.rawValue)")
     log.append("moment:\(moment.rawValue)")
     model.praise = words
     model.tickDraw = 0
@@ -622,24 +635,39 @@ final class SetupIsland {
     after(IslandMotionCore.tickHold) { [self] in if transient == .tick { transient = nil; render() } }
   }
 
-  /// PS 1.69: the island (bottom left origin) is in the lower half of its screen: What's new and the feature intro card hang from its
+  /// The New Year's moment at midnight (NewYear.swift): the words and one line of light round the edge, then the island is itself.
+  /// Silent, clicks go through it, and with Reduce Motion only the words come and go.
+  func newYear(_ words: String, seconds: Double) {
+    guard enabled, !facts.islandOff, ensurePanel() else { return }
+    masterLog("Master New Year: on the island")
+    log.append("moment:newYear")
+    model.praise = words
+    model.light = 0
+    transient = .newYear
+    render()
+    if !model.reduce { after(0.35) { [self] in withAnimation(.easeInOut(duration: 2.2)) { model.light = 1.22 } } }
+    busy(seconds + 0.05)
+    after(seconds) { [self] in if transient == .newYear { transient = nil; render() } }
+  }
+
+  /// Master 1.69: the island (bottom left origin) is in the lower half of its screen: What's new and the feature intro card hang from its
   /// lower edge, so they open in the middle instead (HatchCore.inLowerHalf).
   static func inLowerHalf(_ r: NSRect) -> Bool {
     guard let sc = NSScreen.screens.first(where: { $0.frame.intersects(r) }) else { return false }
     return HatchCore.inLowerHalf(r, screen: sc.frame)
   }
 
-  /// What's new from the island (PS 1.60): the island squeezes, bounces and says "What's new" with a chime. `ready` is called
+  /// What's new from the island (Master 1.60): the island squeezes, bounces and says "What's new" with a chime. `ready` is called
   /// when the island has said it, and gives the island's place in the page (x centre, y of its bottom edge, width, all in the
   /// Tab list window's points), so the panel can come out attached to it. `ready(nil)` when the island cannot do it
   /// (island off, moments off, Reduce Motion, not on screen): the panel then opens as it always did.
   func whatsNew(overlay: NSWindow?, ready: @escaping ([String: Double]?) -> Void) {
     guard enabled, !facts.islandOff, Features.on("island-moments"), !model.reduce,
           let o = overlay, let r = Island.shared.shapeOnScreen(), ensurePanel() else { ready(nil); return }
-    // PS 1.69: the panel hangs from the island's lower edge, so an island kept in the lower half of the screen (V1.58) cannot
+    // Master 1.69: the panel hangs from the island's lower edge, so an island kept in the lower half of the screen (V1.58) cannot
     // hold it (it would open off the bottom): it opens in the middle then, as it always did without the island.
     if Self.inLowerHalf(r) { ready(nil); return }
-    psLog("PS island moment: whatsNew")
+    masterLog("Master island moment: whatsNew")
     log.append("moment:whatsNew")
     Island.shared.moment(.whatsNew)
     model.praise = IslandMotionCore.whatsNewWords
@@ -659,7 +687,7 @@ final class SetupIsland {
     }
   }
 
-  /// A feature intro from the island (PS 1.60, "WhatsApp messages now supported"): the island squeezes in a little and bounces out, with a
+  /// A feature intro from the island (Master 1.60, "WhatsApp messages now supported"): the island squeezes in a little and bounces out, with a
   /// soft chime (the Island sounds switch and Reduce Motion are respected), then `ready` gives the island's place in the Tab list window
   /// (x centre, y of its bottom edge, width) so the page can hang its card from it. `ready(nil)` when the island cannot do it (off, moments
   /// off, Reduce Motion, not on screen): the page draws the same card plainly. The words and the mark are the page's (core/featureintro.ts).
@@ -669,7 +697,7 @@ final class SetupIsland {
                                                    islandLow: Island.shared.shapeOnScreen().map(Self.inLowerHalf) ?? false), let o = overlay, let r = Island.shared.shapeOnScreen() else {
       ready(nil); return
     }
-    psLog("PS island moment: featureIntro")
+    masterLog("Master island moment: featureIntro")
     log.append("moment:featureIntro")
     Island.shared.moment(.featureIntro)
     // The chime lands as the mark swoops in (the page starts the swoop when it gets the place, a beat after the squeeze).
@@ -681,7 +709,7 @@ final class SetupIsland {
 
   private func nudge() {
     guard model.look == .hint, panel?.isVisible == true else { return }
-    psLog("PS setup island: nudge")
+    masterLog("Master setup island: nudge")
     play("blip", SetupIslandSound.blip, 0.18)
     model.ring = 0
     withAnimation(.easeOut(duration: 0.9)) { model.ring = 1 }
@@ -692,7 +720,7 @@ final class SetupIsland {
 
   private func finale() {
     guard ensurePanel() else { return }
-    psLog("PS setup island: all done")
+    masterLog("Master setup island: all done")
     model.title = SetupIslandCore.finaleWords.title; model.sub = SetupIslandCore.finaleWords.sub
     model.tickDraw = 0; model.sparkle = 0
     transient = .finale
@@ -739,10 +767,10 @@ final class SetupIsland {
       let was = loadLabel
       loadLabel = st.label
       if let l = st.label {
-        model.loadLabel = l; psLog("PS setup island: loading (\(l))")
+        model.loadLabel = l; masterLog("Master setup island: loading (\(l))")
         if l == SetupIslandCore.loadLabel(.database, app: app) { dbShown = true }
       }
-      if was != nil && st.label == nil { psLog("PS setup island: loaded") }
+      if was != nil && st.label == nil { masterLog("Master setup island: loaded") }
       render()
       if st.label == nil { pump() }
     }
@@ -760,14 +788,15 @@ final class SetupIsland {
   /// Shows what should show now. False when nothing shows.
   @discardableResult private func render() -> Bool {
     let want: SetupIslandModel.Look
-    // PS 1.67 Hatch: no island of any kind while the update or start scene plays (it gives birth to the island).
+    // Master 1.67 Hatch: no island of any kind while the update or start scene plays (it gives birth to the island).
     if Island.shared.hatchHeld { want = .hidden }
     else if loadLabel != nil { want = .loading }
     else if let t = transient { want = t }
     else if guide.running, guide.current != nil, !guide.quiet, !guide.hidden { want = .hint }
     else { want = .hidden }
     if want == .hidden {
-      guard let p = panel, p.isVisible, model.look != .hidden else { return false }
+      guard let p = panel, model.look != .hidden else { return false }
+      if !p.isVisible { model.look = .hidden; model.sx = 1; model.sy = 1; return false }   // over while 1Password or Signal was in front: it does not come back
       withAnimation(model.reduce ? .easeOut(duration: 0.2) : .spring(response: 0.36, dampingFraction: 0.85)) { model.look = .hidden; model.sx = 1; model.sy = 1 }
       after(0.4) { [weak self] in if self?.model.look == .hidden { self?.panel?.orderOut(nil); self?.watch() } }
       return false
@@ -833,7 +862,7 @@ final class SetupIsland {
     let top = g.frame.maxY - (g.notch ? g.notchH : g.menuH) - 6
     return NSRect(x: g.centerX - W / 2, y: top + inset - H, width: W, height: H)
   }
-  /// Centred on the setup screen (the install window, or the window PS shows), else the middle of the screen.
+  /// Centred on the setup screen (the install window, or the window Master shows), else the middle of the screen.
   private func bornFrame() -> NSRect? {
     let W = SetupIsland.panelW, H = SetupIsland.panelH, bigH: CGFloat = 104
     let w = (anchor?.isVisible == true ? anchor : nil)
@@ -856,14 +885,14 @@ final class SetupIsland {
     let move: (NSEvent) -> Void = { [weak self] _ in self?.pointer() }
     if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: move) { monitors.append(m) }
     if let m = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .keyDown], handler: { [weak self] e in
-      if Protected.front, e.type == .keyDown { return e }   // PS 1.88: a key with 1Password or Signal in front is never read
+      if Protected.front, e.type == .keyDown { return e }   // Master 1.88: a key with 1Password or Signal in front is never read
       if e.type == .keyDown && e.keyCode == 53 { self?.escape() }   // Esc hides the hint (and still reaches the screen under it)
       if e.type != .mouseMoved { self?.guide.activity(now: Date()) } else { self?.pointer() }
       return e
     }) { monitors.append(m) }
-    // Esc in any app (works once Accessibility is on, like PS's own keys).
+    // Esc in any app (works once Accessibility is on, like Master's own keys).
     if let m = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      guard !Protected.front else { return }   // PS 1.88: 1Password or Signal in front: dropped at once, never read
+      guard !Protected.front else { return }   // Master 1.88: 1Password or Signal in front: dropped at once, never read
       if e.keyCode == 53 { self?.escape() }
     }) { monitors.append(m) }
   }

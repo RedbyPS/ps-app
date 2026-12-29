@@ -1,5 +1,5 @@
 // "New in this version" pop-ups (V1.56, the developer 13 Nov 2026). After a person closes What's new: the AI task API, then (a minute
-// of PS being open later) Auto approve, then (a minute later) "PS is open source". Same small card as the first use tips,
+// of Master being open later) Auto approve, then (a minute later) "Master is open source". Same small card as the first use tips,
 // bottom middle of the Tab list. The rules (order, wait, skips, blockers) are core/newpopups.ts and their tests are
 // tests/newpopups.test.ts; the words are core/newpopupwords.ts. This reads the live facts once a second, shows at most
 // one card, and saves what was seen in settings.popupsSeen (synced, once per person).
@@ -9,7 +9,7 @@
 // Do Not Disturb, a screen or a menu starts. Esc puts it away before anything behind it hears the key.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PS, onPsSettings, psPost, psSettingsNow, useOverlayShown } from "../ps";
+import { MASTER_MAC, onMasterSettings, masterPost, masterSettingsNow, useOverlayShown } from "../master";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { appName } from "../core/appname";
@@ -43,7 +43,7 @@ import "./newpopups.css";
 
 // ---------- kept on this device ----------
 const GATE_KEY = "ps.newPopupsGate";   // "1": What's new was closed on this device (an update): the pop-ups may start
-const WAIT_KEY = "ps.newPopupsWait";   // { armed, ms }: the one minute, counted only while PS is open
+const WAIT_KEY = "ps.newPopupsWait";   // { armed, ms }: the one minute, counted only while Master is open
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
 const loadWait = (): PopupWait => { try { return cleanWait(JSON.parse(lsGet(WAIT_KEY) || "null")); } catch { return NO_WAIT; } };
@@ -87,7 +87,7 @@ export function NewPopupsHost() {
     counted.current = true;
     window.clearTimeout(timer.current); timer.current = 0;
     save([id]);
-    wait.current = afterShown(); saveWait();   // the next one waits a full minute of PS being open
+    wait.current = afterShown(); saveWait();   // the next one waits a full minute of Master being open
   };
   const hide = (mark: boolean) => {
     const cur = showRef.current;
@@ -105,7 +105,7 @@ export function NewPopupsHost() {
     const tick = () => {
       const { s: snap, listShown: shown, tour: touring, setup } = live.current;
       const now = Date.now();
-      // PS open time (a sleeping Mac or a stopped page never counts more than a few seconds), only while nothing is showing.
+      // Master open time (a sleeping Mac or a stopped page never counts more than a few seconds), only while nothing is showing.
       const step = openStep(last, now); last = now;
       if (!showRef.current && step) { const w = addWait(wait.current, step); if (w !== wait.current) { wait.current = w; if (now - lastSaved > 10_000) { lastSaved = now; saveWait(); } } }
       // What's new (or the update card) was up and is gone: the pop-ups may start.
@@ -140,7 +140,7 @@ export function NewPopupsHost() {
 
       let seen = cleanPopupsSeen(st.popupsSeen);
       for (const id of shownHere) seen = markPopupSeen(seen, id, now);
-      const ps = psSettingsNow();
+      const ps = masterSettingsNow();
       const aa = cleanApprove((ps as { autoApprove?: unknown } | null)?.autoApprove);
       const pf: PopupFacts = {
         seen, now, block,
@@ -150,10 +150,10 @@ export function NewPopupsHost() {
         enabled: tipsOn(st.tipsShow),
         gateOpen: false,
         wait: wait.current,
-        mac: PS,
-        api: !PS || !ps?.taskApi ? "unknown" : ps.taskApi.on ? "on" : "off",
-        approve: !PS || !aa ? "unknown" : aa.ai || aa.sleep || aa.always ? "on" : "off",
-        approveRowOpened: PS && settingsWanted() === "sentry",
+        mac: MASTER_MAC,
+        api: !MASTER_MAC || !ps?.taskApi ? "unknown" : ps.taskApi.on ? "on" : "off",
+        approve: !MASTER_MAC || !aa ? "unknown" : aa.ai || aa.sleep || aa.always ? "on" : "off",
+        approveRowOpened: MASTER_MAC && settingsWanted() === "sentry",
         sourceUrl: openSourceUrl(),
         sourceOpened: sourceWasOpened(),
       };
@@ -208,7 +208,7 @@ export function NewPopupsHost() {
     api: async () => {
       seenNow("api");
       setShow({ id: "api", phase: "working" });
-      if (!psSettingsNow()?.taskApi?.on) psPost({ type: "api:set", on: true });
+      if (!masterSettingsNow()?.taskApi?.on) masterPost({ type: "api:set", on: true });
       const api = await whenApiReady();
       if (!showRef.current || showRef.current.id !== "api") return;
       if (!api) { setShow({ id: "api", phase: "failed" }); return; }
@@ -237,18 +237,18 @@ export function NewPopupsHost() {
   return createPortal(<PopupCard key={show.id} show={show} act={act} />, document.body);
 }
 
-/** After "switch on": wait for PS to say it is on, listening and has a key (up to 8 s). null: it did not. */
+/** After "switch on": wait for Master to say it is on, listening and has a key (up to 8 s). null: it did not. */
 function whenApiReady(): Promise<{ scopes?: Record<string, boolean>; port?: number } | null> {
   return new Promise((resolve) => {
     let done = false;
     const check = () => {
       if (done) return;
-      const a = psSettingsNow()?.taskApi;
+      const a = masterSettingsNow()?.taskApi;
       if (a?.on && a.running && a.keyTail) { finish(a); return; }
       if (a?.on && a.error) finish(null);
     };
     const finish = (v: { scopes?: Record<string, boolean>; port?: number } | null) => { if (done) return; done = true; off(); window.clearTimeout(to); window.clearInterval(poll); resolve(v); };
-    const off = onPsSettings(check);
+    const off = onMasterSettings(check);
     const poll = window.setInterval(check, 200);
     const to = window.setTimeout(() => finish(null), 8000);
     check();

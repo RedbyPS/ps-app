@@ -1,7 +1,7 @@
 package com.cincee.ps.gos
 
 /*
- * PS 1.80 (gos-perf, the developer: "It logs in a bit slow as well"). With Stay signed in on, opening PS needs one Keystore read
+ * Master 1.80 (gos-perf, the developer: "It logs in a bit slow as well"). With Stay signed in on, opening Master needs one Keystore read
  * (the sealed copy of the derived keys, StrongBox on the Pixel: slow, and one at a time behind Keys.gate). Before this,
  * that read started only after the page had loaded all its code, said "ready", got "hello" and asked "remember:unlock",
  * so its wait came on top of the page's start. Now the screen starts the same read on the bridge thread the moment it

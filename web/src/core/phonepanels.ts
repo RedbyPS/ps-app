@@ -1,4 +1,4 @@
-// PS 1.66 (the developer, 17 Nov 2026): "on Numerology a sideways swipe also switches the page underneath, which then breaks touches until I
+// Master 1.66 (the developer, 17 Nov 2026): "on Numerology a sideways swipe also switches the page underneath, which then breaks touches until I
 // swipe back." While any full screen panel, tab or pop-up is open over the phone's pages, a sideways swipe never moves the pages
 // behind it. The three page swipes (gos/GosLayer.tsx Swipe, gos/PhonePages.tsx, views/ListPager.tsx) ask `panelOpen()` as a finger
 // touches down and leave the gesture alone when it says yes.

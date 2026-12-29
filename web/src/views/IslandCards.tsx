@@ -36,7 +36,7 @@ export function IslandFullScreenRow({ prefs, save }: { prefs: IslandPrefs; save:
   );
 }
 
-/** The island's chime at its big moments: database loaded, update done, What's new (settings.island.sounds, PS 1.60). On by
+/** The island's chime at its big moments: database loaded, update done, What's new (settings.island.sounds, Master 1.60). On by
  *  default. The small chimes cards already had keep their own switches. */
 export const ISLAND_SOUNDS_LABEL = "Island sounds";
 export const ISLAND_SOUNDS_HINT = "On: a soft chime when the island finishes loading your database, finishes an update, or opens What's new. Off: the island stays silent.";

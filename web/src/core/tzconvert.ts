@@ -24,7 +24,7 @@ export function parseTyped(text: string): Typed | null {
   if (zm && ZONE_WORDS[zm[1]]) { zone = ZONE_WORDS[zm[1]]; s = s.slice(0, zm.index).trim(); }
   if (s === "noon" || s === "midday") return { h: 12, mi: 0, zone };
   if (s === "midnight") return { h: 0, mi: 0, zone };
-  // PS 1.75 (Jan, 22 Nov 2026: "it didn't recognize 22.15 or 22,15"): a comma and a closing dot count too ("22,15", "22.15.").
+  // Master 1.75 (Jan, 22 Nov 2026: "it didn't recognize 22.15 or 22,15"): a comma and a closing dot count too ("22,15", "22.15.").
   const m = s.replace(/^(\d{1,2}[:.,h]\d{2})\.$/, "$1").match(/^(\d{1,2})(?:\s?[:.,h]\s?(\d{2})|\s?(\d{2}))?\s*(am|pm|a|p)?$/);
   if (!m) return null;
   let h = Number(m[1]);

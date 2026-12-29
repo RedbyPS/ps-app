@@ -1,4 +1,4 @@
-// PS 1.90 Nebula: the one time introduction of the recording orb inside the Dynamic Island (Mac Sources/ScreenRecOrbCore.swift) and of
+// Master 1.90 Nebula: the one time introduction of the recording orb inside the Dynamic Island (Mac Sources/ScreenRecOrbCore.swift) and of
 // the meeting card's Record Audio and Record Video buttons (the capture side's words, orb-contract.md A3). Pure: words, who it is for,
 // and the demo's frames on a fixture clock. views/RecOrbGuide.tsx draws the guide; core/featureintro.ts INTROS has the one entry.
 //
@@ -10,7 +10,7 @@ import type { ScreenRecState } from "./screenrec.ts";
 export const REC_ORB_INTRO = {
   id: "rec-orb-190",
   headline: "Recording now lives in the island",
-  ask: "While Vogel records, a red dot sits inside the island. Tap it to pause or stop.",
+  ask: "While Master records, a red dot sits inside the island. Tap it to pause or stop.",
   show: "Show me",
   later: "Later",
   steps: [

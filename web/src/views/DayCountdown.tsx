@@ -1,6 +1,7 @@
-// The day countdown on screen (PS 1.70; the rules are core/daycount.ts, the engine src/daycount.ts):
+// The day countdown on screen (Master 1.70; the rules are core/daycount.ts, the engine src/daycount.ts):
 //  - DayCountdown: under the headline, above the list's name. Each digit changes with the picked animation; near zero it comes alive
-//    in stages (Lively near zero). Right click: a small menu with Settings, which grows Settings out of the countdown on Countdown text.
+//    in stages (Lively near zero). Right click: a small menu. End my day early (Master, the developer 23 Dec 2026) asks what the sunset button
+//    asks and ends the day the same way (views/TaskMap.tsx askEndDay); Settings grows out of the countdown on Countdown text.
 //  - P1Timer: the small timer on each Priority 1 task. Its right click wins over the task's own menu.
 //  - DayCardHost: on the website and the phone, the "End day now?" card and the reminders drop out of a small island at the top (the
 //    Mac's island draws its own, ps-mac DayCountdown.swift).
@@ -10,9 +11,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { createPortal } from "react-dom";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
-import { PS, psInOverlay, psOverlayShown, onOverlayShown } from "../ps";
+import { MASTER_MAC, masterInOverlay, masterOverlayShown, onOverlayShown } from "../master";
 import { GOS, MWEB } from "../gos/bridge";
 import { openSettings } from "./SettingsScreen";
+import { askEndDay } from "./TaskMap";
+import { endRun } from "../endday";
 import { dayAnswer, dayCardStore, dayRemAck, dayView, ensureDayEngine, type DayView } from "../daycount";
 import { CD_FEATURE, WORDS, clock, cleanCd, leftWords, livelyStage, p1Deadline, type CdPrefs } from "../core/daycount";
 import { overdueZone } from "../core/overdue";
@@ -27,7 +30,7 @@ import "./daycount.css";
 const tickSubs = new Set<() => void>();
 let tickNow = Math.floor(Date.now() / 1000) * 1000;
 let tickTimer = 0;
-const seen = () => document.visibilityState !== "hidden" && (!PS || !psInOverlay() || psOverlayShown());
+const seen = () => document.visibilityState !== "hidden" && (!MASTER_MAC || !masterInOverlay() || masterOverlayShown());
 function schedule() {
   window.clearTimeout(tickTimer);
   if (!tickSubs.size || !seen()) { tickTimer = 0; return; }
@@ -37,7 +40,7 @@ function schedule() {
 const wakeTick = () => { tickNow = Math.floor(Date.now() / 1000) * 1000; tickSubs.forEach((f) => f()); schedule(); };
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", wakeTick);
-  if (PS) onOverlayShown(wakeTick);
+  if (MASTER_MAC) onOverlayShown(wakeTick);
 }
 /** Now, to the second, ticking once a second while anything uses it and the list can be seen. */
 export function useSecond(): number {
@@ -86,13 +89,14 @@ export function cdClass(p: CdPrefs, stage: number, zero: boolean): string {
 }
 
 // ---------- the right click menu (the countdown and the Priority 1 timers) ----------
-type MenuAt = { x: number; y: number; from: HTMLElement } | null;
+/** `end`: the words for ending the day (the day countdown only; a Priority 1 timer is not the day). */
+type MenuAt = { x: number; y: number; from: HTMLElement; end?: string } | null;
 let setMenuAt: ((m: MenuAt) => void) | null = null;
-export function openCdMenu(e: React.MouseEvent, from: HTMLElement) {
+export function openCdMenu(e: React.MouseEvent, from: HTMLElement, end?: string) {
   e.preventDefault();
   e.stopPropagation();
   sfx.hover();
-  setMenuAt?.({ x: e.clientX, y: e.clientY, from });
+  setMenuAt?.({ x: e.clientX, y: e.clientY, from, end });
 }
 /** Mounted once in the Tab list. Esc, a click outside or scrolling closes it. */
 export function CdMenuHost() {
@@ -119,6 +123,12 @@ export function CdMenuHost() {
     el.style.top = `${Math.max(8, Math.min(at.y, innerHeight - r.height - 8))}px`;
   }, [at]);
   if (!at) return null;
+  const endDay = () => {
+    const { x, y } = at;
+    setAt(null);
+    sfx.click();
+    askEndDay({ x, y });
+  };
   const go = () => {
     const from = at.from;
     setAt(null);
@@ -133,6 +143,13 @@ export function CdMenuHost() {
   return createPortal(
     <div ref={box} className="cd-menu no-drag" role="menu" aria-label="Countdown" style={{ left: at.x, top: at.y }}
       onContextMenu={(e) => e.preventDefault()} onMouseDown={(e) => e.stopPropagation()}>
+      {at.end && (
+        <button type="button" role="menuitem" className="cd-menu-item" onClick={endDay} autoFocus={false}>
+          {/* The sunset button's own sun (views/TaskMap.tsx EndDay). */}
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 18h19" /><path d="M6.5 18a5.5 5.5 0 0 1 11 0" /><path d="M8 21.5h8" /><path d="M3.9 13.3l1.7 1" /><path d="M20.1 13.3l-1.7 1" /><path d="M12 2.5v6" /><path d="M9.4 6.3L12 8.9l2.6-2.6" /></svg>
+          {at.end}
+        </button>
+      )}
       <button type="button" role="menuitem" className="cd-menu-item" onClick={go} autoFocus={false}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
@@ -157,7 +174,7 @@ export function DayCountdown() {
     <div className="cd-wrap">
       <div ref={el} className={cdClass(v.prefs, stage, v.st.asking)} style={lookVars(v.prefs)} role="timer" aria-live="off"
         aria-label={`${leftWords(left)} left`} title={WORDS.tip(v.endHm)}
-        onContextMenu={(e) => el.current && openCdMenu(e, el.current)} onMouseDown={(e) => { if (e.button === 2) e.stopPropagation(); }}>
+        onContextMenu={(e) => el.current && openCdMenu(e, el.current, v.st.asking ? WORDS.endNow : WORDS.endEarly)} onMouseDown={(e) => { if (e.button === 2) e.stopPropagation(); }}>
         <span className="cd-glow" aria-hidden="true" />
         <Digits text={text} />
       </div>
@@ -170,7 +187,7 @@ export function DayCountdown() {
 export function P1Timer({ t, inline }: { t: Pick<Todo, "p1" | "p1At" | "p1Since" | "done" | "type" | "repeat" | "due" | "clientId">; inline?: boolean }) {
   const s = useVault();
   const on = feature(CD_FEATURE) && cleanCd(settingsData(s).countdown).p1;
-  // PS 1.83: a repeating Priority 1 task counts from 00:00 on its day in the Tab list's zone (core/repeatp1.ts).
+  // Master 1.83: a repeating Priority 1 task counts from 00:00 on its day in the Tab list's zone (core/repeatp1.ts).
   const deadline = on ? p1Deadline(t, Date.now(), overdueZone(settingsData(s).tmHomeTz)) : null;
   if (deadline === null) return null;
   return <P1Clock deadline={deadline} inline={inline} />;
@@ -204,12 +221,12 @@ export function DayCardHost() {
     if (!card && shown) { setPhase("out"); const t = window.setTimeout(() => setShown(null), reduced() ? 120 : 620); return () => window.clearTimeout(t); }
   }, [card]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = useMemo(() => ({
-    // PS 1.80: Yes ends the day for real (src/endday.ts), through the rule check first when the rule book has one.
+    // Master 1.80: Yes ends the day for real (src/endday.ts), through the rule check first when the rule book has one.
     yes: () => {
       if (shown?.kind !== "end" || shown.closing) return;
       sfx.click();
       const key = shown.key;
-      if (needsCheck(myRules())) openRuleBook(document.querySelector(".tm-overlay:not(.tm-docked)") ? "tab" : "docked", "check", () => void dayAnswer("yes", key, true));
+      if (needsCheck(myRules())) openRuleBook(document.querySelector(".tm-overlay:not(.tm-docked)") ? "tab" : "docked", "check", () => { const run = dayAnswer("yes", key, true); return run ? endRun(run) : undefined; });
       else void dayAnswer("yes", key);
     },
     snooze: () => { if (shown?.kind === "end" && !shown.closing) { sfx.click(); dayAnswer("snooze", shown.key); } },
@@ -226,7 +243,7 @@ export function DayCardHost() {
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, [shown, phase, act]);
-  if (PS || !shown) return null;
+  if (MASTER_MAC || !shown) return null;
   const phone = GOS || MWEB;
   const title = shown.kind === "rem" ? WORDS.remind(Math.max(0, shown.end - now)) : shown.title;
   return createPortal(
@@ -245,7 +262,7 @@ export function DayCardHost() {
     </div>, document.body);
 }
 
-// ---------- the phone's island inside PS (gos/PhoneIsland.tsx): beside the task, its Priority 1 timer, then the day countdown ----------
+// ---------- the phone's island inside Master (gos/PhoneIsland.tsx): beside the task, its Priority 1 timer, then the day countdown ----------
 export type DayPart = { end: number | null; zero: boolean; p1: number | null; lively: boolean; color: string };
 export function IslandDayClocks({ d }: { d: DayPart }) {
   const now = useSecond();

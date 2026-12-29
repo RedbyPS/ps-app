@@ -1,8 +1,8 @@
 // Run: node --experimental-strip-types tests/webtodo.test.ts
-// V1.44, the developer 8 Nov 2026: "make the web app much better, almost mimicking what the PS app overlay is, in the to-do list
+// V1.44, the developer 8 Nov 2026: "make the web app much better, almost mimicking what the Master app overlay is, in the to-do list
 // section of my web app ... The same design as the Tab overlay but in web app form. Something that doesn't require
 // all the permissions." The website's To-do page draws the Tab list itself (views/WebTodo.tsx, TaskMap Overlay `web`),
-// leaving out only what needs PS on a Mac. Checks the rules (core/webtodo.ts) and the wiring (sources, comments out).
+// leaving out only what needs Master on a Mac. Checks the rules (core/webtodo.ts) and the wiring (sources, comments out).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as W from "../src/core/webtodo.ts";
@@ -85,11 +85,11 @@ ok("the To-do page is the Tab list in web form (the phone's mobile web app keeps
 });
 ok("the Overlay hides the Mac parts by slot, and shows G Squad on the web", () => {
   for (const id of ["afk", "screentime", "mixer"]) assert.match(tm, new RegExp(`\\{shows\\("${id}"\\) && <Slot id="${id}">`));
-  assert.match(tm, /\{\(\(PS && !docked\) \|\| web\) && <Slot id="gsquad"><GSquadButton \/><\/Slot>\}/);
-  assert.match(tm, /\{!PS && !web && !isPhoneBuild\(\) && <GSquadChatWeb \/>\}/, "the chat lives in the G Squad window there (V1.47: the phone too)");
+  assert.match(tm, /\{\(\(MASTER_MAC && !docked\) \|\| web\) && <Slot id="gsquad"><GSquadButton \/><\/Slot>\}/);
+  assert.match(tm, /\{!MASTER_MAC && !web && !isPhoneBuild\(\) && <GSquadChatWeb \/>\}/, "the chat lives in the G Squad window there (V1.47: the phone too)");
   assert.match(tm, /\{!docked && \(<Slot id="glass">/, "Keep overlay and Hover mode stay the Mac's");
   assert.match(tm, /const editable = !docked && !GOS;/, "Edit mode stays the floating list's");
-  assert.match(tm, /\{!docked && PS && <Slot id="security">/);
+  assert.match(tm, /\{!docked && MASTER_MAC && <Slot id="security">/);
 });
 ok("looks, backgrounds and rain follow the floating list, not the old docked board", () => {
   assert.match(tm, /const floating = !docked \|\| !!web;/);
@@ -113,12 +113,12 @@ ok("Esc steps back one window on the website too; Back closes the top window", (
   assert.match(read("escstart.ts"), /else if \(import\.meta\.env\.MODE !== "gos"\) startEscape\(\{ web: true \}\);/);
   const esc = read("ui/escape.ts");
   assert.match(esc, /e\.key !== "Escape" \|\| !e\.isTrusted \|\| e\.isComposing \|\| !document\.querySelector\("\.tm-web"\)/, "only a real Esc, only on the web To-do page");
-  assert.match(read("ui/webback.ts"), /void psEscape\(\)/);
+  assert.match(read("ui/webback.ts"), /void masterEscape\(\)/);
   assert.match(read("views/WebTodo.tsx"), /useEffect\(\(\) => startWebBack\(\), \[\]\);/);
 });
-ok("G Squad screens read the engine in the page on the website, the copy in PS's Tab list", () => {
+ok("G Squad screens read the engine in the page on the website, the copy in Master's Tab list", () => {
   const m = read("squad/mirror.ts");
-  assert.match(m, /const local = \(\) => !PS && !mirrorSet;/);
+  assert.match(m, /const local = \(\) => !MASTER_MAC && !mirrorSet;/);
   assert.match(m, /if \(local\(\)\) \{ const c = cleanSquadOp\(o\); if \(c\) void runSquadOp\(c\); return; \}/);
   assert.match(read("views/WebTodo.tsx"), /startWebSquad\(MWEB\)/);
 });

@@ -1,4 +1,4 @@
-// Voice capture (PS 1.65, part 2 of the developer's request for 1.65: "A microphone button in Quick add and the Add task window on
+// Voice capture (Master 1.65, part 2 of the developer's request for 1.65: "A microphone button in Quick add and the Add task window on
 // the Mac. Speak a ramble ('call Alex tomorrow at 10, send Sam the invoice, gym every day at 8') and it becomes tidy tasks.
 // Private: Apple's on-device speech recognition ... then Apple's on-device model ... splits it into tasks, with dates through the
 // parser from part 1. A review list before anything is added: each task editable, removable, then 'Add all'. Nothing is added
@@ -21,14 +21,14 @@ import { parseTaskText, type NlOpts, type ParsedTask } from "./nldates.ts";
 export const VOICE_WORDS = {
   mic: "Speak your tasks",
   micTitle: "Speak your tasks (hold to talk, or click and click Stop)",
-  why: "Vogel uses the microphone and speech recognition only while you talk, and turns it into text on this Mac.",
+  why: "Master uses the microphone and speech recognition only while you talk, and turns it into text on this Mac.",
   asking: "Waiting for your answer in the macOS window.",
   ready: "All set. Hold the microphone and talk, or click it and click Stop.",
-  denied: "Vogel cannot use the microphone or speech recognition. Turn both on for Vogel in System Settings, Privacy and Security.",
+  denied: "Master cannot use the microphone or speech recognition. Turn both on for Master in System Settings, Privacy and Security.",
   openSettings: "Open System Settings",
-  restricted: "This Mac does not allow the microphone or speech recognition for Vogel.",
-  noOnDevice: (lang: string) => `Speech on this Mac is not available for ${lang} without sending it to Apple, so Vogel will not listen.`,
-  protectedFront: "Vogel does not listen while 1Password or Signal is in front.",
+  restricted: "This Mac does not allow the microphone or speech recognition for Master.",
+  noOnDevice: (lang: string) => `Speech on this Mac is not available for ${lang} without sending it to Apple, so Master will not listen.`,
+  protectedFront: "Master does not listen while 1Password or Signal is in front.",
   protectedStop: "Stopped: 1Password or Signal came to the front.",
   listening: "Listening",
   stop: "Stop",
@@ -466,7 +466,7 @@ export function meterBars(level: number, reduced = false): number[] {
   return shape.map((k) => Math.round((0.15 + 0.85 * v * k) * 100) / 100);
 }
 
-/** The two soft sounds (made in code, like every PS sound; the Mac plays its own copy, Sfx.swift "voice-start" and
+/** The two soft sounds (made in code, like every Master sound; the Mac plays its own copy, Sfx.swift "voice-start" and
  *  "voice-stop", the same numbers): a small rising pair as it starts listening, the same falling as it stops. wave 0 sine. */
 export const VOICE_TONES: Record<"start" | "stop", { f: number; to?: number; dur: number; peak: number; wave: 0 | 1; at: number }[]> = {
   start: [{ f: 660, dur: 0.12, peak: 0.06, wave: 0, at: 0 }, { f: 990, dur: 0.18, peak: 0.055, wave: 0, at: 0.07 }],

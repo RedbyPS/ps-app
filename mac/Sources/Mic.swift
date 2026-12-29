@@ -2,10 +2,10 @@ import CoreAudio
 import Foundation
 
 // The Mac's default microphone (System Settings > Sound > Input): every app that uses "the
-// default input" follows it. PS > Tab list > Settings lists the inputs and switches it when the developer
+// default input" follows it. Master > Tab list > Settings lists the inputs and switches it when the developer
 // picks one. Nothing changes unless he picks a microphone himself.
 //
-// After PS 1.71 (the freeze of 21 Nov 2026): every Core Audio call here runs on PS's one audio queue (AudioQueue.swift),
+// After Master 1.71 (the freeze of 21 Nov 2026): every Core Audio call here runs on Master's one audio queue (AudioQueue.swift),
 // and so do the listeners. Everything below `Mic` returns at once with the last known state; it never waits on Core
 // Audio, so it is safe on the main thread.
 enum Mic {
@@ -14,20 +14,20 @@ enum Mic {
   /// Start reading and listening (main.swift at launch). `changed` gets {"type":"mic",...} on the main thread when the
   /// microphones change, and after `ask()` and `setDefault`.
   static func watch(_ changed: @escaping (String) -> Void) {
-    PSAudio.shared.onMic = changed
-    PSAudio.shared.start(CoreAudioMic())
+    MasterAudio.shared.onMic = changed
+    MasterAudio.shared.start(CoreAudioMic())
   }
   /// The page asks. The answer comes through `watch`'s block; while the audio server does not answer, the last known
   /// state is returned here at once instead.
-  static func ask() -> String? { PSAudio.shared.ask() }
+  static func ask() -> String? { MasterAudio.shared.ask() }
   /// The last known state as the page reads it, never waits.
-  static func stateJSON() -> String { PSAudio.shared.micJSON }
-  /// Every microphone PS last saw, never waits.
-  static func inputs() -> [Device] { PSAudio.shared.mic.devices }
+  static func stateJSON() -> String { MasterAudio.shared.micJSON }
+  /// Every microphone Master last saw, never waits.
+  static func inputs() -> [Device] { MasterAudio.shared.mic.devices }
   /// Is an app using the default microphone (a call)? The last known state, kept fresh by a listener. Never waits.
-  static var inUse: Bool { PSAudio.shared.mic.running }
+  static var inUse: Bool { MasterAudio.shared.mic.running }
   /// Make this microphone the Mac's default input. Only from the developer's own pick in Settings. Returns at once; `done` on main.
-  static func setDefault(uid: String, _ done: @escaping (Bool) -> Void = { _ in }) { PSAudio.shared.setDefault(uid: uid, done) }
+  static func setDefault(uid: String, _ done: @escaping (Bool) -> Void = { _ in }) { MasterAudio.shared.setDefault(uid: uid, done) }
 }
 
 // ---------- the real Mac: Core Audio, on the audio queue only ----------

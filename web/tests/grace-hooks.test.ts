@@ -94,7 +94,7 @@ await ok("GrapheneOS: the real entry installs the hooks before the app renders, 
   // The Install handler itself, bundled with a stand in bridge that counts installer calls.
   const out = await build({ entryPoints: [new URL("../src/gos/GosUpdate.tsx", import.meta.url).pathname], bundle: true, write: false, format: "cjs", platform: "browser", jsx: "automatic", logLevel: "silent",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty" },
-    define: { "import.meta.env": JSON.stringify({ MODE: "gos", DEV: false, BASE_URL: "/client/" }), "process.env.NODE_ENV": '"production"', __PS_VERSION__: "{}", __PS_BUILD__: "{}", __PS_WHATSNEW__: '""' },
+    define: { "import.meta.env": JSON.stringify({ MODE: "gos", DEV: false, BASE_URL: "/client/" }), "process.env.NODE_ENV": '"production"', __MASTER_VERSION__: "{}", __MASTER_BUILD__: "{}", __MASTER_WHATSNEW__: '""' },
     plugins: [{ name: "fake-bridge", setup(b) {
       b.onResolve({ filter: /\/bridge$|^\.\/bridge$/ }, (a) => a.importer.includes("GosUpdate") ? { path: "fake-bridge", namespace: "fake" } : undefined);
       b.onLoad({ filter: /.*/, namespace: "fake" }, () => ({ contents: "export const gos = { installUpdate() { globalThis.__installs = (globalThis.__installs||0) + 1; }, checkUpdate() {} }; export const haptic = () => {}; export const useGos = () => ({}); ", loader: "js" }));

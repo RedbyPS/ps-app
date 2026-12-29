@@ -7,11 +7,11 @@
 //  2. Share the name and a note: one chat message ("Shared a sound: <name>"), nothing uploaded.
 // Free plan care (500 MB database, 5 GB egress a month): 10 MB a file, 15 files and 80 MB per squad at once, 5 shares a
 // member a day; the list is read only when the Soundboard's squad tab opens (no polling), each download is read once.
-// Runs on the page that holds the squad keys (PS's main page on the Mac, the phone app). The Mac's Tab list sends
+// Runs on the page that holds the squad keys (Master's main page on the Mac, the phone app). The Mac's Tab list sends
 // `sbOp` to the main page and reads back the plain view (`sbsq` in the state), like the rest of G Squad.
 // The website never talks to the hub (squad/engine.ts): it says so.
 import { useSyncExternalStore } from "react";
-import { PS } from "../ps";
+import { MASTER_MAC } from "../master";
 import { GOS } from "../gos/bridge";
 import { squadRecNow, squadView } from "./engine";
 import { runChatOp } from "./chatengine";
@@ -172,7 +172,7 @@ async function fetchOne(fileId: string) {
 const incoming = new Map<string, { parts: (Uint8Array | null)[]; at: number }>();
 /** Runs one op on the page with the keys. */
 export async function runSbOp(o: SbOp): Promise<void> {
-  if (PS && (window as Window & { __psOverlay?: unknown }).__psOverlay) return;   // never on the Tab list page
+  if (MASTER_MAC && (window as Window & { __psOverlay?: unknown }).__psOverlay) return;   // never on the Tab list page
   setPassive();
   try {
     switch (o.op) {
@@ -221,19 +221,19 @@ export function setSbMirror(v: unknown) {
   mirror = next;
   mirrorSubs.forEach((f) => f());
 }
-const tabList = () => PS && !!(window as Window & { __psOverlay?: unknown }).__psOverlay;
+const tabList = () => MASTER_MAC && !!(window as Window & { __psOverlay?: unknown }).__psOverlay;
 const mirrorStore = { subscribe: (l: () => void) => { mirrorSubs.add(l); return () => { mirrorSubs.delete(l); }; }, get: () => mirror };
 export function useSbShare(): ShareView {
   const s = tabList() ? mirrorStore : sbShareStore;
   return useSyncExternalStore(s.subscribe, s.get);
 }
-/** Where sharing works: PS on the Mac and the phone (the website never talks to the hub). */
-export const shareHere = () => PS || GOS;
+/** Where sharing works: Master on the Mac and the phone (the website never talks to the hub). */
+export const shareHere = () => MASTER_MAC || GOS;
 type W = Window & { webkit?: { messageHandlers?: { ps?: { postMessage(m: string): void } } } };
 export function sbOp(o: SbOp) {
   if (!shareHere()) return;
   if (!tabList()) { void runSbOp(o); return; }
-  try { (window as W).webkit?.messageHandlers?.ps?.postMessage(JSON.stringify({ type: "looks", patch: { sbOp: o } })); } catch { /* not inside PS */ }
+  try { (window as W).webkit?.messageHandlers?.ps?.postMessage(JSON.stringify({ type: "looks", patch: { sbOp: o } })); } catch { /* not inside Master */ }
 }
 export function clearShareNote() { if (tabList()) { mirror = { ...mirror, note: null }; mirrorSubs.forEach((f) => f()); } else set({ note: null }); }
 
@@ -243,7 +243,7 @@ export function clearShareNote() { if (tabList()) { mirror = { ...mirror, note: 
 // "ps-squad-sound-get" {id, reply(file, why?)}: one of them, opened, as a File. On the Mac's Tab list each goes through
 // the main page (it holds the keys); a sound fetched there lands in the Soundboard's "From your squad" first.
 type Done = (text: string, bad: boolean) => void;
-const NOT_HERE = "Sharing in the squad works in Vogel on the Mac and the phone.";
+const NOT_HERE = "Sharing in the squad works in Master on the Mac and the phone.";
 const viewNow = () => (tabList() ? mirror : view);
 function waitView(ok: (v: ShareView) => boolean, ms: number): Promise<ShareView> {
   return new Promise((res) => {

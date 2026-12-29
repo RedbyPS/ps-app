@@ -1,6 +1,6 @@
-// G Squad GIFs (PS 1.63, feature "gsquad-signal"): what a GIF message is, which web addresses may ever be loaded for one,
+// G Squad GIFs (Master 1.63, feature "gsquad-signal"): what a GIF message is, which web addresses may ever be loaded for one,
 // and how the GIF picker's list is checked. Rules only. A GIF is an ordinary sealed text message whose whole text is one
-// GIPHY media address, so people on an older PS just see the link. Pictures load straight from GIPHY's media servers, and only
+// GIPHY media address, so people on an older Master just see the link. Pictures load straight from GIPHY's media servers, and only
 // from them: anything else in a message stays plain text. The hub function `gif` (supabase/hub/functions/gif/logic.ts) uses
 // the same host rule on its side.
 export const GIF_HOST = /^(?:media\d?|i)\.giphy\.com$/;

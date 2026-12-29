@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import Darwin
 
-// Screen recorder, the island side on screen (PS 1.60, pull request 12b). The rules are in ScreenRecIslandCore.swift (tested without
+// Screen recorder, the island side on screen (Master 1.60, pull request 12b). The rules are in ScreenRecIslandCore.swift (tested without
 // recording, without windows, without sounds); this file only reads real macOS and draws.
 //
 // OFF means off: while the person has not said yes (or the feature is off in this build) NO timer in here runs. sync() starts the
@@ -10,7 +10,7 @@ import Darwin
 // performance watch (every 4 seconds, only while a recording runs). Both stop again the moment the gate closes.
 //
 // Cards (the meeting question, "Resources are high", Saved, the controls) go through Toast.showCard, which already queues every card
-// under the island one at a time (IslandColumn, IslandQueue). PS 1.90: the recording orb (red, the running time beside it) sits INSIDE
+// under the island one at a time (IslandColumn, IslandQueue). Master 1.90: the recording orb (red, the running time beside it) sits INSIDE
 // the island at the trailing end of its row (IslandView draws SROrbSlot; the rules are in ScreenRecOrbCore.swift), and a tap opens the
 // recorder panel under the island (Pause or Resume, Stop and save). Until 1.89 it was a small black capsule of its own beside the island;
 // that capsule is only left for layouts with no row for the orb (SROrbSide). Private mode: the orb and the panel are put away, no card is
@@ -29,7 +29,7 @@ final class ScreenRecIsland {
   private var cpuPrev: (busy: UInt64, total: UInt64)?
   private var lastState: SRRunState = .off
   private var countTimer: Timer?
-  let part = SROrbModel()   // PS 1.90: the recording orb inside the island (the old capsule's name kept for the count in)
+  let part = SROrbModel()   // Master 1.90: the recording orb inside the island (the old capsule's name kept for the count in)
   private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   /// Called once by ScreenRec.start(). Builds the brain and reads nothing from macOS.
@@ -50,8 +50,8 @@ final class ScreenRecIsland {
     b.router.retract = { id in Toast.shared.retractCard(id) }
     Toast.onCardGone = { id in DispatchQueue.main.async { ScreenRecIsland.shared.cardGone(id) } }
     brain = b
-    b.onMoment = { [weak self] m in self?.noteMoment(m) }   // PS 1.90: the orb's short end sign
-    b.onCardClosed = { id, why in if id == SREndWords.cardId { ScreenRecEndCheck.shared.cardClosed(why) } }   // PS 1.90: the meeting end check
+    b.onMoment = { [weak self] m in self?.noteMoment(m) }   // Master 1.90: the orb's short end sign
+    b.onCardClosed = { id, why in if id == SREndWords.cardId { ScreenRecEndCheck.shared.cardClosed(why) } }   // Master 1.90: the meeting end check
     PrivateHold.shared.watch { [weak self] in self?.brain?.privateChanged(); self?.syncPart(); ScreenRecCloud.shared.syncRing(); ScreenRecEndCheck.shared.evaluate(); AudioEditHub.shared.gateChanged() }
   }
 
@@ -60,7 +60,7 @@ final class ScreenRecIsland {
     guard let b = brain else { return }
     let s = b.controller.snapshot.state
     b.recorderChanged()
-    ScreenRecEndCheck.shared.recorderChanged(); AudioEditHub.shared.recorderChanged(s)   // PS 1.90: the end check and the editor
+    ScreenRecEndCheck.shared.recorderChanged(); AudioEditHub.shared.recorderChanged(s)   // Master 1.90: the end check and the editor
     if s == .recording, lastState != .recording, lastState != .paused {
       if let n = SRPrivacy.chime("start", privateOn: PrivateHold.shared.on, soundsOn: b.controller.settings.sounds, dndMutes: DND.shared.mutes("sounds")) { Sfx.shared.play(n, volume: 0.55) }
       part.born = Date()
@@ -181,10 +181,10 @@ final class ScreenRecIsland {
   // ----- cards -----
   /// A card's turn has come (the island queue says so): it goes to Toast, with its sound.
   private func show(_ c: SRCard, sound: String?) {
-    // PS 1.90: the end card is checked once more just before it is drawn; dropped unseen when its take or meeting changed.
+    // Master 1.90: the end card is checked once more just before it is drawn; dropped unseen when its take or meeting changed.
     if c.id == SREndWords.cardId, !ScreenRecEndCheck.shared.mayShow() { brain?.router.answered(c.id); return }
     var actions = c.actions
-    if c.id == SRCards.savedId, AudioEditHub.shared.canEdit(fileName: c.sub) { actions.append(("edit", AEWords.edit)) }   // PS 1.90: the way back to the editor
+    if c.id == SRCards.savedId, AudioEditHub.shared.canEdit(fileName: c.sub) { actions.append(("edit", AEWords.edit)) }   // Master 1.90: the way back to the editor
     var d: [String: Any] = ["id": c.id, "title": c.title, "sticky": c.sticky, "actions": actions.map { ["id": $0.id, "label": $0.label] }]
     if let s = c.sub { d["sub"] = s }
     if let bd = c.body { d["body"] = bd }
@@ -193,9 +193,9 @@ final class ScreenRecIsland {
   }
   /// A button on one of our cards (Toast.onAction routes "sr:" ids here). The card is finished in the island queue, except the chip, which re-shows it.
   func cardAction(_ id: String, _ action: String) {
-    if SRMeetingCards.owns(id) { meetingCardAction(id, action); return }   // PS 1.90: Record Audio and Record Video (ScreenRecMeeting.swift)
+    if SRMeetingCards.owns(id) { meetingCardAction(id, action); return }   // Master 1.90: Record Audio and Record Video (ScreenRecMeeting.swift)
     guard let b = brain else { return }
-    // PS 1.90: the meeting end check's card, the Saved card's Edit, and a deliberate Stop and save on the controls card
+    // Master 1.90: the meeting end check's card, the Saved card's Edit, and a deliberate Stop and save on the controls card
     if id == SREndWords.cardId { ScreenRecEndCheck.shared.action(action); return }   // its prompt id is checked before the card is consumed
     if id == SRCards.savedId, action == "edit" { b.router.answered(id); AudioEditHub.shared.openLast(); return }
     if id == SRCards.menuId, action == "stop" { SRStopIntent.mark(b.controller.snapshot.fileName) }
@@ -239,7 +239,7 @@ final class ScreenRecIsland {
     return ("Start recording", { ScreenRec.shared.handle(["op": "start"]) })   // a refusal lands in snapshot.error and shows on the button
   }
 
-  // ----- the recording orb (PS 1.90: inside the island, at the trailing end of its row; until 1.89 a capsule of its own beside it) -----
+  // ----- the recording orb (Master 1.90: inside the island, at the trailing end of its row; until 1.89 a capsule of its own beside it) -----
   private var tracker = SRPartTracker()
   private var ending = SROrbEnding()
   private var endWork: DispatchWorkItem?
@@ -284,7 +284,7 @@ final class ScreenRecIsland {
   /// The brain's moments (saved, did not start, stopped): the orb's short end sign. Drawn on the next turn, never inside the brain's call.
   private func noteMoment(_ m: SRMoment) {
     ending.moment(m, now: Date(), privateOn: PrivateHold.shared.on)
-    if case .saved(let f) = m, let b = brain {   // PS 1.90: a saved audio take may open the editor (AudioEditorPanel.swift AudioEditHub)
+    if case .saved(let f) = m, let b = brain {   // Master 1.90: a saved audio take may open the editor (AudioEditorPanel.swift AudioEditHub)
       AudioEditHub.shared.saved(fileName: f, mode: b.controller.activeSettings.mode, url: ScreenRec.shared.lastFileURL, meeting: b.meetingName)
     }
     DispatchQueue.main.async { [weak self] in self?.syncPart() }
@@ -325,7 +325,7 @@ final class ScreenRecIsland {
   /// Pause, Resume, Stop and save: the same SRController calls as the old controls card (and the island menu's Stop recording).
   private func panelAction(_ a: SROrbAction) {
     guard let b = brain else { return }
-    if a == .stop { SRStopIntent.mark(b.controller.snapshot.fileName) }   // PS 1.90: a stop the person chose (the editor may follow)
+    if a == .stop { SRStopIntent.mark(b.controller.snapshot.fileName) }   // Master 1.90: a stop the person chose (the editor may follow)
     SROrbCore.run(a, on: b.controller)
   }
 }

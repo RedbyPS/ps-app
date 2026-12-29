@@ -72,7 +72,7 @@ async function handle(body: Record<string, unknown>) {
   if (Math.random() < 0.01) await db.rpc("chat_tidy");
 
   switch (act) {
-    // The cheap look (every 2 minutes while PS runs): period, new period due, unread, newest change, votes, history to hand over.
+    // The cheap look (every 2 minutes while Master runs): period, new period due, unread, newest change, votes, history to hand over.
     case "c_tick":
       return await rpc("chat_status", { p_member: me.id });
 

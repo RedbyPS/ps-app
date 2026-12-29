@@ -1,11 +1,11 @@
-// Panel colours and panel videos (PS 1.80 "Altitude", the developer 1 Dec 2026): "add secondary colours for the Meetings panel, the
+// Panel colours and panel videos (Master 1.80 "Altitude", the developer 1 Dec 2026): "add secondary colours for the Meetings panel, the
 // Emails panel and every other secondary panel in the Tab overlay ... so Meetings can be orange and Emails pink, each with
 // its own text colour", and "a panel (for example Meetings) can have its own background video", cropped to the panel's
 // shape and trimmed to a few seconds that loop.
 //
 // Synced settings (every one optional, so a record from before reads exactly as it did):
 //  - settings.tmPanelLook       the Mac (and the website's Tab list): { "<panel>": PanelLook }
-//  - settings.tmPanelLookPhone  the phones (PS GOS and the iPhone web app): the same shape. Only "Apply the same to my
+//  - settings.tmPanelLookPhone  the phones (Master GOS and the iPhone web app): the same shape. Only "Apply the same to my
 //                               phone" writes it, so a phone keeps its own until the developer sends the Mac's over.
 //  - settings.tmBgClip          the Mac's main background video: { "video:<id>": { s, e, crop } } (trim and crop)
 //  - settings.tmBgClipPhone     a phone's main background video trim: { "video:<id>": { s, e } } (its crop stays in
@@ -15,7 +15,7 @@
 // uploaded twice), crop is a core/bgcrop.ts crop (a focus point and a zoom, so it fits any shape), trim the seconds that
 // loop. Crop and trim are only numbers in settings: the video file is never cut or re-encoded, zero knowledge stays.
 //
-// Keep unknown (core/keepunknown.ts): a panel id or a field this build does not know (a newer PS's) is carried untouched
+// Keep unknown (core/keepunknown.ts): a panel id or a field this build does not know (a newer Master's) is carried untouched
 // through every clean and every save; only what the person changed here is written.
 // Pure: no React, no DOM. views/PanelLooks.tsx draws the settings, the CSS and the video layers.
 import { cleanCrop, type BgCrop } from "./bgcrop.ts";
@@ -35,7 +35,7 @@ export const LOOP_MIN = 0.5;
 export const LOOP_MAX = 3600;
 /** At most this many panels and backgrounds keep a look (a few bytes each). */
 export const LOOKS_MAX = 64;
-/** The text contrast PS asks for (WCAG AA for normal text). Below it Settings warns. */
+/** The text contrast Master asks for (WCAG AA for normal text). Below it Settings warns. */
 export const READABLE = 4.5;
 /** What a panel sits on when nothing else is known (the dark looks' surface). */
 export const PANEL_BASE = "#17121a";
@@ -125,7 +125,7 @@ function unknownOf(v: Obj, known: ReadonlySet<string>): Obj {
   return o;
 }
 
-/** Every saved panel look, checked. Ids this build does not know (a newer PS's panels) and fields it does not know are
+/** Every saved panel look, checked. Ids this build does not know (a newer Master's panels) and fields it does not know are
  *  kept as they were, so saving here never drops them (core/keepunknown.ts). */
 export function cleanPanelLooks(v: unknown): Record<string, Obj> {
   const out: Record<string, Obj> = {};
@@ -188,7 +188,7 @@ export function withBgClip(clips: unknown, bg: string, trim: Trim | null, crop: 
   return cleanBgClips(all, withCropToo);
 }
 
-/** The panel and background parts of a settings patch, checked (ps.ts cleanLooks). null puts one back as it was. */
+/** The panel and background parts of a settings patch, checked (master.ts cleanLooks). null puts one back as it was. */
 export function cleanPanelPatch(p: Obj): Obj {
   const o: Obj = {};
   for (const k of ["tmPanelLook", "tmPanelLookPhone"]) if (p[k] === null) o[k] = null; else if (isObj(p[k])) o[k] = cleanPanelLooks(p[k]);

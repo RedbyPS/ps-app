@@ -1,6 +1,6 @@
 // Live check of the G Squad hub (V1.40): node --experimental-strip-types scripts/gsquad-hub-check.ts
 // Talks ONLY to the hub project (zxhvchchfrkfqxuyorqo) with three fictional members ("Alex", "Sam", "Kit"), runs the
-// same flows PS runs (src/squad/flows.ts), checks the hub refuses what it must, then everyone leaves, which deletes
+// same flows Master runs (src/squad/flows.ts), checks the hub refuses what it must, then everyone leaves, which deletes
 // the test squad. Never touches any vault project. Prints the bytes each act moved (the egress estimate).
 import assert from "node:assert/strict";
 import * as S from "../src/core/squadcrypto.ts";

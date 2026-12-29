@@ -1,5 +1,5 @@
 // G Squad Appearance (V1.47), the developer 10 Nov 2026: "let you adjust appearance options". Only the G Squad screen: light or
-// dark or follow PS, an accent colour, the chat bubble style, the text size and the background. Kept on this device
+// dark or follow Master, an accent colour, the chat bubble style, the text size and the background. Kept on this device
 // (like Fitness light and dark): a Mac at a desk and a phone can differ, and nothing about it ever goes to the squad.
 // Rules only here, no DOM: views/GSquadWindow.tsx turns them into classes and a few CSS variables (views/gswin.css).
 
@@ -10,9 +10,9 @@ export type GsBg = "glow" | "dots" | "plain" | "wash";
 export type GsLook = "new" | "classic";
 export interface GsLooks { look: GsLook; theme: GsTheme; accent: string; bubbles: GsBubbles; text: GsText; bg: GsBg }
 
-/** "ps" follows the PS look's own accent; the rest are fixed colours with readable text on them. */
+/** "ps" follows the Master look's own accent; the rest are fixed colours with readable text on them. */
 export const ACCENTS: { id: string; label: string; c: string; c2: string; on: string }[] = [
-  { id: "ps", label: "Follow Vogel", c: "", c2: "", on: "" },
+  { id: "ps", label: "Follow Master", c: "", c2: "", on: "" },
   { id: "rose", label: "Rose", c: "#E8457F", c2: "#9B5CF6", on: "#FFFFFF" },
   { id: "violet", label: "Violet", c: "#8B5CF6", c2: "#4F7CFF", on: "#FFFFFF" },
   { id: "blue", label: "Blue", c: "#3B82F6", c2: "#22B8CF", on: "#FFFFFF" },
@@ -24,7 +24,7 @@ export const ACCENTS: { id: string; label: string; c: string; c2: string; on: st
 /** PR 11: "New" is the quiet messenger layout (flat round pictures, calm rows, flat bubbles); "Classic" is the look before it. */
 export const LOOK_STYLES: { id: GsLook; label: string }[] = [{ id: "new", label: "New" }, { id: "classic", label: "Classic" }];
 export const THEMES: { id: GsTheme; label: string }[] = [
-  { id: "ps", label: "Follow Vogel" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" },
+  { id: "ps", label: "Follow Master" }, { id: "light", label: "Light" }, { id: "dark", label: "Dark" },
 ];
 export const BUBBLES: { id: GsBubbles; label: string }[] = [
   { id: "round", label: "Round" }, { id: "soft", label: "Soft" }, { id: "square", label: "Square" },
@@ -57,10 +57,10 @@ export const textScale = (t: GsText) => TEXTS.find((x) => x.id === t)?.scale ?? 
 export function looksClass(l: GsLooks): string {
   return `lk-${l.look} th-${l.theme} bb-${l.bubbles} bg-${l.bg}${l.accent !== "ps" ? " acc-own" : ""}`;
 }
-/** The CSS variables on the G Squad screen (set on it, so everything inside follows): the text size times PS's own
- *  text size, and the accent unless it follows PS. Every G Squad style already reads these look tokens. */
-export function looksVars(l: GsLooks, psFs: number): Record<string, string> {
-  const fs = Number.isFinite(psFs) && psFs > 0 ? psFs : 1;
+/** The CSS variables on the G Squad screen (set on it, so everything inside follows): the text size times Master's own
+ *  text size, and the accent unless it follows Master. Every G Squad style already reads these look tokens. */
+export function looksVars(l: GsLooks, masterFs: number): Record<string, string> {
+  const fs = Number.isFinite(masterFs) && masterFs > 0 ? masterFs : 1;
   const out: Record<string, string> = { "--k-fs": String(Math.round(fs * textScale(l.text) * 1000) / 1000) };
   const a = ACCENTS.find((x) => x.id === l.accent);
   if (a && a.id !== "ps") { out["--k-acc"] = a.c; out["--k-acc2"] = a.c2; out["--k-on-acc"] = a.on; out["--k-acc-t"] = a.c; }

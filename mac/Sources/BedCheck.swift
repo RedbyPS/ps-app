@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// PS 1.87 bedtime check-in on the Mac (the developer, 9 Dec 2026). The page decides when (web src/core/bedcheck.ts: the third
+// Master 1.87 bedtime check-in on the Mac (the developer, 9 Dec 2026). The page decides when (web src/core/bedcheck.ts: the third
 // snooze of "End day now?" in one evening, and 3 or more late evenings in a row) and sends {type:"bedCheck", card}. This shows it
 // out of the island on the same stage as the progress check-in (IslandCheckIn.swift): "You've been going to bed late", by how much
 // on average, and two buttons:
@@ -104,7 +104,7 @@ final class BedCheck {
   /// the page sends meanwhile (its null "already shown" resend each minute must not cancel it). Cleared when it is shown
   /// again or answered, and by a card for another evening.
   private var resume: CheckInCore.BedCard?
-  /// PS 1.88: the page session (one unlock of one owner) the cards above came from (BedSessionCore.swift). Nil: none, or a page
+  /// Master 1.88: the page session (one unlock of one owner) the cards above came from (BedSessionCore.swift). Nil: none, or a page
   /// from before 1.88.
   private(set) var session: String?
   /// Self test only: the test copy's own page does not speak while the test plays the page's part.
@@ -117,7 +117,7 @@ final class BedCheck {
    *  2026): it is no longer due, the countdown went off, or the vault locked, so it never opens later with stale figures. */
   func fromPage(_ v: Any?, sid: String? = nil, drop: Bool = false) {
     guard Features.on(DayCore.feature) else { return }
-    // PS 1.88 (review finding 3): the vault locked, or another owner or another unlock: every card from before goes at once.
+    // Master 1.88 (review finding 3): the vault locked, or another owner or another unlock: every card from before goes at once.
     let st = BedSession.step(current: session, sid: sid, drop: drop)
     if st.drop { dropAll() }
     session = st.next
@@ -146,7 +146,7 @@ final class BedCheck {
     if open != nil {
       IslandCheckIn.shared.hideNow()
       open = nil
-      psLog("PS bedtime check-in: taken away (vault locked or owner changed)")
+      masterLog("Master bedtime check-in: taken away (vault locked or owner changed)")
     }
     m.typing = false; m.text = ""
     finishQueue()
@@ -165,7 +165,7 @@ final class BedCheck {
         || DayCore.held(sentry: Sentry.shared.engaged, sleepScreen: SleepScreen.shared.isUp) { later(1); return }
     let id = "bed:\(c.key)"
     // A queue entry that expires or is refused (queue full) must not leave its id behind, or no later evening could ask
-    // again until PS restarts (Gate 2, 9 Dec 2026). The card still wanted then asks again a little later.
+    // again until Master restarts (Gate 2, 9 Dec 2026). The card still wanted then asks again a little later.
     queueId = id
     let o = IslandQueue.shared.enqueue(id: id, kind: "bed", priority: .normal, ttl: 3600,
                                        show: { [weak self] in self?.show(c, queue: id) },
@@ -175,7 +175,7 @@ final class BedCheck {
   }
 
   private func show(_ c: CheckInCore.BedCard, queue: String) {
-    // PS 1.88: every gate again at the moment it would show (the queue may call this much later).
+    // Master 1.88: every gate again at the moment it would show (the queue may call this much later).
     guard want == c, open == nil, !Protected.front, !MacState.locked(), !DayCardWindow.shared.isOpen,
           !DayCore.held(sentry: Sentry.shared.engaged, sleepScreen: SleepScreen.shared.isUp) else { finishQueue(); if want != nil { later(2) }; return }
     m.typing = false; m.text = ""; m.wrong = 0
@@ -189,7 +189,7 @@ final class BedCheck {
     guard ok else { finishQueue(); later(2); return }
     open = c; resume = nil
     Island.shared.onAction?("bedCheck", BedSession.shown(c.key, session: session))
-    psLog("PS bedtime check-in: shown")
+    masterLog("Master bedtime check-in: shown")
   }
 
   // know, submit, escape and close are internal for the self test (IslandCheckInSelfTest.swift), which presses them as a person would.
@@ -215,7 +215,7 @@ final class BedCheck {
     if want?.key == c.key { want = nil }
     resume = nil
     Island.shared.onAction?("bedCheck", "\(how)|\(c.key)")
-    psLog("PS bedtime check-in: closed (\(how == "know" ? "typed yes" : "going to bed"))")
+    masterLog("Master bedtime check-in: closed (\(how == "know" ? "typed yes" : "going to bed"))")
     IslandCheckIn.shared.close(sound: true) { [weak self] in self?.open = nil; self?.finishQueue() }
   }
   private func finishQueue() { if let q = queueId { queueId = nil; IslandQueue.shared.finish(q) } }
@@ -233,7 +233,7 @@ final class BedCheck {
       guard let c = open else { return }
       IslandCheckIn.shared.hideNow()
       open = nil; m.typing = false; m.text = ""
-      // PS 1.88: a card answered and already going back into the island never comes back.
+      // Master 1.88: a card answered and already going back into the island never comes back.
       if !answered.contains(c.key) { want = c; resume = c }
       finishQueue()
     } else if want != nil, open == nil {

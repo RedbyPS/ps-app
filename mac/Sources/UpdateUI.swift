@@ -1,6 +1,6 @@
 // The update card (top centre since V1.49, the developer: "at the top centre of the screen"; slides down from there) and the install screen. Both show the page
 // ui/update.html that is built into the app (Contents/Resources/update.html), so they work even when
-// the web files are missing or broken. The card never takes the keyboard and never activates PS;
+// the web files are missing or broken. The card never takes the keyboard and never activates Master;
 // its buttons answer a real click only (nothing happens on hover).
 import AppKit
 import WebKit
@@ -101,7 +101,7 @@ final class UpdateUI: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   }
   func close() {
     PrivateHold.shared.gone("update")
-    // PS 1.60: the update card shrinks back into the island, then the window goes (its alpha is set again on the next put).
+    // Master 1.60: the update card shrinks back into the island, then the window goes (its alpha is set again on the next put).
     let w: NSWindow = window
     if IslandColumn.shared.retire(w, id: "update", completion: { w.orderOut(nil); w.alphaValue = 1 }) { return }
     window.orderOut(nil); IslandColumn.shared.leave("update")
@@ -133,7 +133,7 @@ final class UpdateUI: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
       if abs(f.height - want) > 0.5 { f.origin.y += f.height - want; f.size.height = want; window.setFrame(f, display: true) }
       if IslandColumn.shared.ids.contains("update") { present() }   // under the island: the windows after it make room
     } else if t == "site", install {
-      // PS 1.66 "Developed by Cincee" on the install screen: cincee.com in the default browser (never inside PS). Test copies open nothing.
+      // Master 1.66 "Developed by Cincee" on the install screen: cincee.com in the default browser (never inside Master). Test copies open nothing.
       if !IS_TEST_COPY, let u = URL(string: "https://cincee.com") { NSWorkspace.shared.open(u) }
     } else if t == "click", let id = o["id"] as? String {
       clicked = o                                     // the Install click carries the typed name (Installer.swift)

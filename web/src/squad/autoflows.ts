@@ -21,7 +21,7 @@ const pendingApi = (p: Pending, fetcher?: Fetcher): HubApi => hubApi({ member: p
 
 /** wait with admitted false (V1.57 invite only): you asked to join and wait for the admin (or a friend's invite). */
 export type CheckOutcome = { state: "wait"; admitted?: false } | { state: "in"; rec: SquadRec };
-/** Waiting for the squad key: your drop if a member's PS sealed it to you, or the first key if the squad has none
+/** Waiting for the squad key: your drop if a member's Master sealed it to you, or the first key if the squad has none
  *  (someone else may make it at the same moment: then you wait for their drop). Once in, your card goes up. */
 export async function autoCheck(p: Pending, fetcher?: Fetcher): Promise<CheckOutcome> {
   if (!p.squadId || !p.memberId) return { state: "wait" };

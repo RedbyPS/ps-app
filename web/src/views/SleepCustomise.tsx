@@ -14,7 +14,7 @@ import { BGS, BRIGHT_MIN, COLORS, COLOR_NAMES, DIAL_NAMES, HAND_NAMES, FONTS, FO
   bgHex, clockText, cleanLook, inkHex, planLook, prefsOf, sleepModeOf, type ClockColor, type Ink, type SleepLook, type SleepPieces } from "../core/sleepmode";
 import { SENTRY_SIDE, SENTRY_SPOTS, SENTRY_SPOT_LINE, SENTRY_SPOT_NAMES, clockRoomPct, type SentrySpot } from "../core/sentry";
 import { ColorWheel } from "./ColorWheel";
-import { WHERE, closeCustomise, currentPlan, goToSleep, openSleep, sleepLog, sleepPsBase, useSleepMode } from "../sleepmode/engine";
+import { WHERE, closeCustomise, currentPlan, goToSleep, openSleep, sleepLog, sleepMasterBase, useSleepMode } from "../sleepmode/engine";
 import { SleepFace, faceStyle } from "./SleepFace";
 import { taskMapActions } from "./TaskMap";
 
@@ -117,7 +117,7 @@ export function SleepCustomise({ overScreen }: { overScreen?: boolean }) {
 }
 
 /** A whole sleep screen drawn at BASE_W by BASE_H and scaled down to the panel's width: what you see is the screen. */
-/** `min`: the smallest scale (PS 1.88 Lullaby's chooser passes a smaller one, so the clock fits a phone's narrow column). */
+/** `min`: the smallest scale (Master 1.88 Lullaby's chooser passes a smaller one, so the clock fits a phone's narrow column). */
 export function SleepPreview({ look, min = 0.15 }: { look: SleepLook; min?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [k, setK] = useState(0.4);
@@ -133,9 +133,9 @@ export function SleepPreview({ look, min = 0.15 }: { look: SleepLook; min?: numb
   const now = useNow(1000);
   const since = useMemo(() => now - (6 * 60 + 40) * 60_000, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useMemo(() => currentPlan(since), [since, Math.floor(now / 30_000)]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const pl = planLook(look, sleepPsBase());
+  const pl = planLook(look, sleepMasterBase());
   const c = clockText(now, look);
-  // PS 1.65: on the Mac the clock keeps the AI Sentry mode button's room free at both edges (SleepScreen.swift), so the preview does too.
+  // Master 1.65: on the Mac the clock keeps the AI Sentry mode button's room free at both edges (SleepScreen.swift), so the preview does too.
   const sides = WHERE === "mac" && look.sentry !== "hidden" ? SENTRY_SIDE : 0;
   const room = { clock: clockRoomPct(BASE_W, sides, 94), dial: clockRoomPct(BASE_W, sides, 92) };
   return (
@@ -287,7 +287,7 @@ function InkPick({ label, value, set, same }: { label: string; value: Ink | "sam
     </>
   );
 }
-/** The background: near black, a dim shade of the clock colour, the PS background, the presets, or the wheel. */
+/** The background: near black, a dim shade of the clock colour, the Master background, the presets, or the wheel. */
 function BgPick({ look, change }: { look: SleepLook; change: (p: Partial<SleepLook>) => void }) {
   const custom = look.bg.startsWith("#") && !BGS.some((b) => b.hex === look.bg);
   const [wheel, setWheel] = useState(custom);
@@ -295,7 +295,7 @@ function BgPick({ look, change }: { look: SleepLook; change: (p: Partial<SleepLo
   return (
     <>
       <div className="tm-ed-seg slp-seg" role="radiogroup" aria-label="Background">
-        {([["black", "Near black"], ["dim", "Dim colour"], ["ps", "Vogel background"]] as const).map(([v, name]) => (
+        {([["black", "Near black"], ["dim", "Dim colour"], ["ps", "Master background"]] as const).map(([v, name]) => (
           <button key={v} type="button" role="radio" aria-checked={look.bg === v} className={`dwell${look.bg === v ? " on" : ""}`} onClick={() => pickBg(v)}>{name}</button>
         ))}
       </div>

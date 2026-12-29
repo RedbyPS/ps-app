@@ -1,4 +1,4 @@
-// Purchases (PS 1.65): the numbers behind the finance screen, from the person's saved receipts. Pure (no vault, no DOM, no clock
+// Purchases (Master 1.65): the numbers behind the finance screen, from the person's saved receipts. Pure (no vault, no DOM, no clock
 // unless handed one), tested in tests/purchases.test.ts. Everything is added up in minor units, in ONE currency (the one most
 // receipts use, or the person's choice); a receipt in another currency stays in the list and the table but is left out of the sums,
 // and the screen says how many were left out.

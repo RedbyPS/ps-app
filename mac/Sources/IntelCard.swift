@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// PS 1.91 Vogel Intelligence on the Mac: the suggestion card and its evidence view (pinned bridge, version 1:
+// Master 1.91 Master Intelligence on the Mac: the suggestion card and its evidence view (pinned bridge, version 1:
 // ~/Projects/ps-handover-notes/v191/intel-bridge-contract.md). The rules are IntelCore.swift (tested: tests/intel-core-test.sh);
 // this runs them with the island queue, the check-in morph stage and the wall clock.
 //
@@ -18,7 +18,7 @@ import SwiftUI
 //    vault locking, a sign out or another account: gone at once with no answer. intelCancel: gone at once, no sound, no answer.
 //    A gate closing is never logged, counted or named.
 //  - Reduce Motion: a fade in place. Never takes the keyboard (Escape comes through the stage's existing observe-only monitor),
-//    never activates PS, the mouse only over the card, and the stage is tucked to 1x1 once closed (IslandCheckIn, ScreenGuard).
+//    never activates Master, the mouse only over the card, and the stage is tucked to 1x1 once closed (IslandCheckIn, ScreenGuard).
 //  - Nothing else: no network, no content in the log (reasons only), no telemetry, no writes. Only the answers.
 
 /** The suggestion card's drawing. Every string is the page's. */
@@ -168,7 +168,7 @@ final class IntelCard {
   // ---------- from the page and the system ----------
   /** intelCard, intelCancel, intelDone or intelGym from the main vault window (main.swift). */
   func fromPage(_ msg: [String: Any]) {
-    guard let m = IntelCore.decode(msg) else { psLog("PS intel: a message was ignored (another version, or not well formed)"); return }
+    guard let m = IntelCore.decode(msg) else { masterLog("Master intel: a message was ignored (another version, or not well formed)"); return }
     switch m {
     case .card(let c): run(engine.receive(c, env: env(), urgentAhead: urgentAhead()))
     case .cancel(let p): run(engine.cancel(p))
@@ -217,7 +217,7 @@ final class IntelCard {
       case .answer(let json): post(json)
       case .startTimer(let s): arm(s)
       case .stopTimer: timer?.cancel(); timer = nil
-      case .log(let s): psLog("PS intel: \(s)")
+      case .log(let s): masterLog("Master intel: \(s)")
       }
     }
     watching()

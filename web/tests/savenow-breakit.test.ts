@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/savenow-breakit.test.ts
-// PS 1.74 item 2 checks (save before quit, update, reload). PS_ROOT=<folder with web/ and mac/> runs it on a patched copy.
+// Master 1.74 item 2 checks (save before quit, update, reload). PS_ROOT=<folder with web/ and mac/> runs it on a patched copy.
 // FICTIONAL data only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -51,7 +51,7 @@ ok("a-2 two saves asked in one moment add a half typed mini task once", async ()
 // vault, is never asked. Shown on the Swift in mac/tests (a probe), pinned here.
 ok("a-3 a Tab list that does not answer never stops the main page from saving", () => {
   const m = read("mac/Sources/main.swift");
-  const f = m.slice(m.indexOf("func savePagesFirst"), m.indexOf("// Does the website run newer code than PS?"));
+  const f = m.slice(m.indexOf("func savePagesFirst"), m.indexOf("// Does the website run newer code than Master?"));
   assert.match(f, /SaveFirstCore\.pageLimit/, "each page needs its own share of the limit");
   const c = read("mac/Sources/SaveFirstCore.swift");
   const lim = Number(/static let limit: Double = ([\d.]+)/.exec(c)![1]), page = Number(/static let pageLimit: Double = ([\d.]+)/.exec(c)?.[1] ?? "NaN");

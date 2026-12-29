@@ -1,4 +1,4 @@
-// The PS download page: version and size from release.json, the Copy button, and the optional
+// The Master download page: version and size from release.json, the Copy button, and the optional
 // PS Middle Clicker download once it has an address (MIDDLE below; hidden while it is null).
 (function () {
   // Hidden until the developer approves both pages (31 Oct 2026). Then set (a link, never a copy: it gets rebuilt):

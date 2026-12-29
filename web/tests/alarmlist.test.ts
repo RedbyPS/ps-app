@@ -236,7 +236,7 @@ ok("My library: files added to the library only, then Use the whole library", ()
 
 ok("libraries to add from: the starter pack list is checked (no paths out of its folder), squad sounds grouped by pack", () => {
   const raw = JSON.parse(readFileSync(new URL("../public/alarm-packs/index.json", import.meta.url), "utf8"));
-  assert.deepEqual(L.cleanPacks(raw), [], "the slot ships empty: no audio added by PS");
+  assert.deepEqual(L.cleanPacks(raw), [], "the slot ships empty: no audio added by Master");
   const p = L.cleanPacks({ packs: [
     { id: "morning-1", name: "Morning talks", note: "Fictional", files: [{ file: "morning-1/talk-one.mp3", name: "Talk one", secs: 600 }, { file: "../../secret.mp3" }, { file: "/etc/x.mp3" }, { file: "morning-1/notes.txt" }, { file: "morning-1/talk_two.m4a" }] },
     { id: "Bad Id", name: "x", files: [{ file: "a.mp3" }] },

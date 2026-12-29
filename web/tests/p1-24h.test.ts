@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/p1-24h.test.ts
-// PS 1.90 (src/core/duealerts.ts p1TimingOf, p1LeadOf; src/duewatch.ts): a Priority 1 task has one automatic alert, its
+// Master 1.90 (src/core/duealerts.ts p1TimingOf, p1LeadOf; src/duewatch.ts): a Priority 1 task has one automatic alert, its
 // Priority 1 alarm, and in the "24 hour timer" timing that alarm rings once, 50 minutes (editable) before the task's own 24
 // hours run out. The 14 Dec 2026 sequence replayed with FICTIONAL tasks only: four Priority 1 tasks set before sleep (one
 // whose 3 hour nag window would have opened at 20:42, three at 21:00), a Lullaby wake about 21:10, the developer's day end at 12:00

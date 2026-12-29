@@ -1,6 +1,6 @@
 // Live check of the G Squad Leaderboard and Screen time cards (V1.40): node --experimental-strip-types scripts/gsquad-board-hub-check.ts
 // Talks ONLY to the hub project (zxhvchchfrkfqxuyorqo), function `board`, with three fictional members ("Alex", "Sam",
-// "Kit"). It runs the calls PS makes (src/squad/boardhub.ts, core/squadboard.ts), checks the hub refuses what it must,
+// "Kit"). It runs the calls Master makes (src/squad/boardhub.ts, core/squadboard.ts), checks the hub refuses what it must,
 // then everyone leaves, which deletes the test squad and every card with it. Never touches any vault project.
 // Prints the bytes each act moved (the egress estimate).
 import assert from "node:assert/strict";

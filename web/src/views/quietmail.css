@@ -1,4 +1,4 @@
-/* PS 1.89 human or automated (views/QuietMail.tsx): the quieter list at the foot of the email panel. Tokens only (the Tab
+/* Master 1.89 human or automated (views/QuietMail.tsx): the quieter list at the foot of the email panel. Tokens only (the Tab
    list's --k-* set), so every look and both themes carry it. Quieter than the emails above it on purpose: smaller, dimmer,
    folded away until opened. The phone's sizes are at the end (html.gos), in this file so the phone layer's own files stay
    untouched. */

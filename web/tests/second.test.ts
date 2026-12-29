@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/second.test.ts
-// PS Second Computer (src/core/second.ts): the pairing code, signed messages, which jobs the M1 accepts and
+// Master Second Computer (src/core/second.ts): the pairing code, signed messages, which jobs the M1 accepts and
 // which it refuses, file limits and safe names, secret paths in code bundles, online status, housekeeping.
 // FICTIONAL keys and data only. Writes the shared test vector for the native side when SAS_VECTOR=<path>.
 import assert from "node:assert/strict";
@@ -330,7 +330,7 @@ await ok("a trusted phone may send restart, shut down or lock, but never a job",
   assert.equal((await acceptCmd(await S.signBody(phone.priv, "phone-1", cmd({ id: "c-ph-pp", from: "phone-1", action: "postpone" })), { trusted: withPhone })).ok, true);
   const ps = await acceptCmd(await S.signBody(phone.priv, "phone-1", cmd({ id: "c-ph-set", from: "phone-1", action: "set:active:60" })), { trusted: withPhone });
   assert.equal(ps.ok, false); if (!ps.ok) assert.equal(ps.reason, "Not signed by your primary");
-  // PS 1.69: Sentry mode on the other Mac is the main Mac's alone too.
+  // Master 1.69: Sentry mode on the other Mac is the main Mac's alone too.
   const pse = await acceptCmd(await S.signBody(phone.priv, "phone-1", cmd({ id: "c-ph-sentry", from: "phone-1", action: "sentry" })), { trusted: withPhone });
   assert.equal(pse.ok, false); if (!pse.ok) assert.equal(pse.reason, "Not signed by your primary");
   await refused(await S.signBody(phone.priv, "phone-1", job({ from: "phone-1" })), "Not signed by your primary", { trusted: withPhone });

@@ -1,5 +1,5 @@
-// PS Fitness on the phone as a pop up (V1.29, the developer: "Today on the phone he cannot leave Fitness without closing and
-// reopening the app"). The Gym button opens a large pop up over PS that grows out of the button. Top bar:
+// Master Fitness on the phone as a pop up (V1.29, the developer: "Today on the phone he cannot leave Fitness without closing and
+// reopening the app"). The Gym button opens a large pop up over Master that grows out of the button. Top bar:
 // Minimise, the Sync state, sun / moon, Close. Minimise (or the back gesture during a workout) shrinks it into a
 // floating bubble with the live rest timer and set progress (FitMini.tsx); a tap on the bubble grows it back.
 // Close (or back with no workout open) puts it away; the workout itself stays open and saved either way.
@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { morph } from "../views/DimensionX";
 import { haptic } from "../gos/bridge";
 import { cornerNow } from "../gos/cornerdock";
-import { FitnessApp, ownsBack } from "./FitnessApp";
+import { FitnessApp, fitBack, ownsBack } from "./FitnessApp";
 import { FitMini } from "./FitMini";
 import { fitPop, useFitPop } from "./pop";
 import { fitnessNow } from "./store";
@@ -44,11 +44,11 @@ export function FitnessPop() {
 
   useLayoutEffect(() => {
     const root = document.documentElement;
-    // While the pop up is open the PS dock slides away under it (gos.css data-fit-live); it comes back on Minimise.
+    // While the pop up is open the Master dock slides away under it (gos.css data-fit-live); it comes back on Minimise.
     if (phase === "open") root.dataset.fitLive = "1"; else delete root.dataset.fitLive;
     if (phase === "open") void morph(win.current, rectEl(origin.current), dim.current, "in", MORPH);
     else if (phase === "minning") {
-      cornerNow();   // PS 1.89: the card has just been drawn; the bottom corner gives it its place now, so the window shrinks into the right spot
+      cornerNow();   // Master 1.89: the card has just been drawn; the bottom corner gives it its place now, so the window shrinks into the right spot
       void morph(win.current, mini.current, dim.current, "out", MORPH).then(() => setPhase((p) => (p === "minning" ? "min" : p)));
     } else if (phase === "closing") {
       void morph(win.current, rectEl(origin.current), dim.current, "out", MORPH).then(() => setPhase((p) => (p === "closing" ? "closed" : p)));
@@ -70,7 +70,7 @@ export function FitnessPop() {
     if (phase !== "open") return;
     // V1.43: listeners on window run in the order they were added, so a sheet opened after this one may not have had
     // its turn yet: leave the event to it (ownsBack) instead of minimising under it.
-    const back = (e: Event) => { if (e.defaultPrevented || ownsBack()) return; e.preventDefault(); haptic("press"); fitAway(); };
+    const back = (e: Event) => { if (e.defaultPrevented || ownsBack()) return; e.preventDefault(); if (fitBack.step?.()) return; haptic("press"); fitAway(); };
     window.addEventListener("gos-back", back);
     return () => window.removeEventListener("gos-back", back);
   }, [phase]);

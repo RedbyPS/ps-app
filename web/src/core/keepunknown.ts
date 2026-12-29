@@ -1,10 +1,10 @@
-// PS 1.71 (item 3, Jan 19 Nov 2026: "I always created like a new list, new page, and it always deletes all my pages and
+// Master 1.71 (item 3, Jan 19 Nov 2026: "I always created like a new list, new page, and it always deletes all my pages and
 // puts everything in the first main page"): no build ever deletes, collapses or saves over ids, pages or fields it does
 // not know. Reading may leave them out (they are not drawn); writing puts them back exactly as they were stored.
 //
 // 1. carrySettings (core/actions.ts saveSettings, the one place every settings write goes through): the lists of pages,
 //    their order, the section order and the task groups keep every page, section, group and field this build cannot
-//    read (a newer PS's, or another build's). What the person removed here stays removed: only what this build's own
+//    read (a newer Master's, or another build's). What the person removed here stays removed: only what this build's own
 //    cleaners (core/lists.ts cleanPages, core/groups.ts cleanGroups and cleanSecOrder) leave out is carried.
 // 2. mergeLists (core/cardsync.ts mergeSettings): a device whose copy was old when the person changed a list (opened
 //    after a long sleep, or offline) no longer puts its whole old list over the server's. Page by page and id by id,
@@ -140,10 +140,10 @@ export function carrySettings(stored: Partial<Settings> | null | undefined, patc
   return p as Partial<Settings>;
 }
 
-/** The sleepMode fields core/sleepmode.ts cleanSleepMode reads (PS 1.88 adds `last`, the Lullaby chooser's pick as 1.88 test
+/** The sleepMode fields core/sleepmode.ts cleanSleepMode reads (Master 1.88 adds `last`, the Lullaby chooser's pick as 1.88 test
  *  builds kept it; it now lives in settings.lullLast, which a 1.87 save keeps, and a save that moves it out drops it here). */
 const SLEEP_KEYS = new Set(["show", "alarms", "details", "panel", "ask", "look", "lock", "wake", "ringAlways", "once", "last"]);
-/** PS 1.88: every Sleep mode save sends the whole record (core/sleepmode.ts prefsOf); a field a newer build added there
+/** Master 1.88: every Sleep mode save sends the whole record (core/sleepmode.ts prefsOf); a field a newer build added there
  *  that this build cannot read goes back in. Known fields are this build's to set or drop. */
 export function carrySleepMode(stored: unknown, next: Obj): Obj {
   if (!isObj(stored)) return next;
@@ -201,7 +201,7 @@ function mergeItems(base: unknown[], local: unknown[], remote: unknown[]): unkno
 }
 /**
  * One list setting this device changed, merged with the server's newer copy. base: the list as it was on this device
- * before its unsent change (core/actions.ts keeps it). Without a base (a change from before PS 1.71): this device's.
+ * before its unsent change (core/actions.ts keeps it). Without a base (a change from before Master 1.71): this device's.
  */
 export function mergeLists(key: string, base: unknown, local: unknown, remote: unknown): unknown {
   if (!LIST_KEYS.has(key) || !Array.isArray(local) || !Array.isArray(remote) || base === undefined) return local;

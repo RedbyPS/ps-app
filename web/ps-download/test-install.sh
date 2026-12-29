@@ -3,12 +3,12 @@
 #   bash ps-download/test-install.sh <empty folder>
 # Builds a local channel from the LIVE release (ps-update.json and the app zip it names on
 # cincee.com/client/ps/) plus this folder's ps-verify.js, then runs install.sh against copies of it:
-#   good         fresh install: "Vogel.app" lands in the fake Applications, signed, the note's build
+#   good         fresh install: "Master.app" lands in the fake Applications, signed, the note's build
 #   named        PS_INSTALL_NAME="My List - test": installed under that name (V1.36)
 #   badname      PS_INSTALL_NAME="a/b"                            -> STOPPED, / or :
 #   same         the same build already there: left alone, opened
 #   older        an older build already there: left alone, pointed at Check for Updates
-#   renamed      an older PS there under another name: found by its bundle id, left alone
+#   renamed      an older Master there under another name: found by its bundle id, left alone
 #   badsig       the signed note with one byte changed            -> STOPPED, signature
 #   otherkey     a note signed by a test key                      -> STOPPED, signature
 #   badverifier  ps-verify.js changed                             -> STOPPED, checker
@@ -38,7 +38,7 @@ resign() {   # the note's payload (as it is now) signed with the test key
 
 run() {   # run <case> <channel> <expect> [VAR=value ...]; expect: installed | left:<text> | STOPPED text
   local name="$1" ch="$2" want="$3"; shift 3
-  local D="$ROOT/case-$name" A="${APPNAME:-Vogel}.app" L="${LEFT:-PS.app}"
+  local D="$ROOT/case-$name" A="${APPNAME:-Master}.app" L="${LEFT:-PS.app}"
   env PS_INSTALL_TEST="$D" PS_INSTALL_TEST_BASE="file://$ch/" "$@" bash "$HERE/install.sh" > "$D/out.txt" 2>&1; local rc=$?
   chmod -R u+w "$D/Applications" 2>/dev/null
   local good=0 why=""
@@ -59,8 +59,8 @@ run() {   # run <case> <channel> <expect> [VAR=value ...]; expect: installed | l
   else echo "FAIL $name (rc=$rc)"; sed 's/^/    /' "$D/out.txt"; FAILED=1; fi
 }
 fresh() { rm -rf "$ROOT/case-$1"; mkdir -p "$ROOT/case-$1/Applications"; }
-existing() {   # existing <case> <build> [name]: a stand-in PS of that build (PS's bundle id), marked
-  local a="$ROOT/case-$1/Applications/${3:-PS}.app"
+existing() {   # existing <case> <build> [name]: a stand-in Master of that build (Master's bundle id), marked
+  local a="$ROOT/case-$1/Applications/${3:-Master}.app"
   fresh "$1"; mkdir -p "$a/Contents"
   /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $2" -c "Add :CFBundleIdentifier string com.cincee.ps" "$a/Contents/Info.plist" >/dev/null
   echo untouched > "$a/marker"
@@ -94,7 +94,7 @@ codesign --force --deep --sign - "$NP/x/PS.app" 2>/dev/null
 rm -f "$NP/$FILE"; ditto -c -k --norsrc --noextattr --noqtn --keepParent "$NP/x/PS.app" "$NP/$FILE"; rm -rf "$NP/x"
 node -e 'const fs=require("fs"),c=require("crypto"),[n,z]=process.argv.slice(1),o=JSON.parse(fs.readFileSync(n));const p=JSON.parse(Buffer.from(o.signed,"base64"));const d=fs.readFileSync(z);p.app.size=d.length;p.app.sha256=c.createHash("sha256").update(d).digest("hex");o.signed=Buffer.from(JSON.stringify(p)).toString("base64");fs.writeFileSync(n,JSON.stringify(o));' "$NP/ps-update.json" "$NP/$FILE"
 resign "$NP"
-fresh notpsapp; run notpsapp "$NP" "not signed with PS's own certificate" PS_INSTALL_TEST_PUB="$(cat "$ROOT/test.pub")"
+fresh notpsapp; run notpsapp "$NP" "not signed with Master's own certificate" PS_INSTALL_TEST_PUB="$(cat "$ROOT/test.pub")"
 
 fresh readonly; chmod 555 "$ROOT/case-readonly/Applications"; run readonly "$CH" "administrator"
 

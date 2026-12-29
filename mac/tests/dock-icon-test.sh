@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for PS 1.61's Dock icon refresh after an update (Sources/DockIconCore.swift). Pure rules: nothing is run,
+# Unit tests for Master 1.61's Dock icon refresh after an update (Sources/DockIconCore.swift). Pure rules: nothing is run,
 # the Dock is never touched. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

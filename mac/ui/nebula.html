@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Start animation</title>
 <style>
-/* PS 1.90 Nebula: the start scene (Cake.swift, CakeCore.swift). Ported from the approved preview
+/* Master 1.90 Nebula: the start scene (Cake.swift, CakeCore.swift). Ported from the approved preview
    (ps-handover-notes/v189q/animation-preview): a starfield with gentle snow, a glowing orb that the island forms from at
    the centre, then the island's flight to its real saved place. Silent: this page never asks for a sound. */
 *{box-sizing:border-box;margin:0;padding:0}
@@ -182,7 +182,7 @@ function draw(now) {
     drawOrbit(r.origin, seconds, (0.44 + 0.56 * span(t, 0, 0.13)) * (1 - span(t, 0.34, 0.56)));
     if (r.target) drawFlight(r.origin, dest, 0.27 * span(t, 0.29, 0.48) * (1 - span(t, 0.72, 0.94)));
   }
-  // the calm loop while PS gets ready: gentle snow, the island's glow breathing (still in the quiet fade)
+  // the calm loop while Master gets ready: gentle snow, the island's glow breathing (still in the quiet fade)
   if (r.built && !quiet) drawSnow(seconds, 0.18 * clamp((now - r.built) / 600));
   sky.style.opacity = quiet ? fadeIn : String(clamp(elapsed / (full ? 260 : 120)));
 }

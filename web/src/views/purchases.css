@@ -1,4 +1,4 @@
-/* Purchases (PS 1.65, views/Purchases.tsx): thin and calm. A hairline border, small type, one accent. Reduced motion turns the fade off. */
+/* Purchases (Master 1.65, views/Purchases.tsx): thin and calm. A hairline border, small type, one accent. Reduced motion turns the fade off. */
 .rc-wrap { position: relative; align-self: flex-end; flex: none; }
 .tm-right .rc-wrap { margin-top: calc(8px * var(--k-dn, 1)); }
 .rc-btn { position: relative; }

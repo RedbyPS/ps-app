@@ -1,4 +1,4 @@
-// PS 1.90 Nebula: "Show me" for the recording orb intro (core/recorbintro.ts). The intro card grows into this guide, still hanging from
+// Master 1.90 Nebula: "Show me" for the recording orb intro (core/recorbintro.ts). The intro card grows into this guide, still hanging from
 // the island: a small demo of the orb drawn from a fixture clock, the steps, and where the switch lives. Esc, Back or Close ends it.
 //
 // The demo is pictures only. This file never talks to the Mac (no message to it, no screen recording call): it cannot start a recording, ask

@@ -1,5 +1,5 @@
 // Pressing a task in the Tab list (core/press.ts, the developer 2 Nov 2026: "it takes multiple clicks").
-// The real mouse check is PS's self test area `pin` (ps-mac Sources/PinSelfTest.swift): a press on
+// The real mouse check is Master's self test area `pin` (ps-mac Sources/PinSelfTest.swift): a press on
 // the card's padding turns it white on the mouse down and counts on the mouse up.
 import assert from "node:assert/strict";
 import { PRESS_SLOP, ROW_CONTROLS, clickAlreadyHandled, pressMoved, pressStarts } from "../src/core/press.ts";

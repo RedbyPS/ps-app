@@ -1,4 +1,4 @@
-// DEV ONLY (PS 1.87 verify): the four productivity features in one of the account states the 1.87 release gate checks
+// DEV ONLY (Master 1.87 verify): the four productivity features in one of the account states the 1.87 release gate checks
 // (~/Projects/ps-handover-notes/v187/verify). ?prod=fresh (no settings record at all), untouched (1.86, no productivity
 // key), on186 (all four On, no 1.87 stamp), off186 (all four Off), on187 (all four On in 1.87, stamped, no Edit mode
 // piece added), on187added (as on187, the synced Tab layout holds a Plan Today and a Smart views copy added on a Mac),

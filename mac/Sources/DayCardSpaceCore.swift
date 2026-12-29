@@ -1,10 +1,10 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.90: the End day card on every desktop (the developer, 15 Dec 2026: the End day now? card showed for a moment on a desktop
+// Master 1.90: the End day card on every desktop (the developer, 15 Dec 2026: the End day now? card showed for a moment on a desktop
 // switch, then fell behind or went before it could be clicked). Pure values only: tests/dayspace-test.sh checks them.
 //
-// From the code (DayCountdown.swift, DayCardWindow): the card's window is made once and kept for the life of PS, with the
+// From the code (DayCountdown.swift, DayCardWindow): the card's window is made once and kept for the life of Master, with the
 // island's own every desktop behaviour (IslandPlace.spaces). It was ordered in only when a card showed, and nothing looked
 // at it again: no desktop, screen, wake or unlock notice, and the page's minute resend returns early for the same open
 // card. The island had the same window state go wrong (IslandRejoinCore.swift: macOS can stop keeping one window on every
@@ -37,9 +37,9 @@ enum DayCardSpaceCore {
   }
 
   /// The watchdog's lines carry the card's own name.
-  static let who = "PS day card"
+  static let who = "Master day card"
   static func lines(_ logs: [String]) -> [String] {
-    logs.map { $0.hasPrefix("PS island:") ? who + ":" + $0.dropFirst("PS island:".count) : $0 }
+    logs.map { $0.hasPrefix("Master island:") ? who + ":" + $0.dropFirst("Master island:".count) : $0 }
   }
 
   /// Where the open card goes after a desktop or screen change, or nil to leave it where it is.

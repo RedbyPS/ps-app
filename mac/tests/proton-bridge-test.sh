@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for Proton Mail through Bridge (Sources/ProtonBridgeCore.swift, PS 1.65): the loopback guard, the pinned
+# Unit tests for Proton Mail through Bridge (Sources/ProtonBridgeCore.swift, Master 1.65): the loopback guard, the pinned
 # certificate, IMAP answers, the SMTP reply, the Done list. A scripted fake connection answers; no socket is ever made.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

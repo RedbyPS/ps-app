@@ -1,4 +1,4 @@
-// Unit tests for the Dynamic Orb's feed (Sources/OrbitFeedCore.swift, PS 1.88). Everything happens in temp folders that
+// Unit tests for the Dynamic Orb's feed (Sources/OrbitFeedCore.swift, Master 1.88). Everything happens in temp folders that
 // stand in for a home folder: the real ~/.claude, ~/.codex and ~/Library/PS are never read or written, no window opens,
 // nothing is sent, no Apple event goes to any app. Fictional chats only. Run: bash tests/orbit-feed-test.sh
 import Foundation
@@ -219,7 +219,7 @@ do {
   h.claude("{not json")
   h.claude("")
   h.claude(claudeEvent("66666666-aaaa-4bbb-8ccc-000000000006", "SubagentStop"))
-  ok("an id that is not an id, broken input and events PS does not use write nothing", h.drops().isEmpty && ((try? fm.contentsOfDirectory(atPath: p.sessions.path)) ?? []).allSatisfy { $0.hasPrefix("claude.") && !$0.contains("/") })
+  ok("an id that is not an id, broken input and events Master does not use write nothing", h.drops().isEmpty && ((try? fm.contentsOfDirectory(atPath: p.sessions.path)) ?? []).allSatisfy { $0.hasPrefix("claude.") && !$0.contains("/") })
   let evil = Hook(p, ["__CFBundleIdentifier": "com.evil\"; rm -rf /", "TERM_PROGRAM": "x y"])
   evil.claude(claudeEvent("77777777-aaaa-4bbb-8ccc-000000000007", "UserPromptSubmit", cwd: "/tmp/a\nb\tc"))
   d = h.drops()
@@ -257,7 +257,7 @@ do {
   let off = Hook(p2)
   ok("with the Dynamic Orb off (no inbox) the script writes nothing and still exits 0", off.claude(claudeEvent(id, "UserPromptSubmit")) == 0 && ((try? fm.contentsOfDirectory(atPath: p2.dir.path)) ?? []) == ["hook.sh"])
 
-  // Codex: PS's script runs first, then the person's own notify program, with exactly what Codex gave
+  // Codex: Master's script runs first, then the person's own notify program, with exactly what Codex gave
   let spy = p.home.appendingPathComponent("my notify.sh"), spyOut = p.home.appendingPathComponent("spy.txt")
   put(spy, "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\"; done > '\(spyOut.path)'\nexit 7\n")
   try! fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: spy.path)
@@ -267,7 +267,7 @@ do {
   d = h.drops()
   ok("Codex: a completed turn writes done for the thread, with its folder", d.count == 1 && d[0].tool == "codex" && d[0].sig == "done" && d[0].id == "019a-thread-0001" && d[0].cwd == "/Users/someone/Projects/api")
   ok("Codex: the person's own notify program still runs, with its own words and Codex's note unchanged", get(spyOut) == "turn-ended\ntwo words\n\(note)\n" && r.code == 7)
-  ok("Codex: nothing of the prompt or the answer is written by PS", !everything(p.inbox).contains("SECRET") && !everything(p.sessions).contains("SECRET"))
+  ok("Codex: nothing of the prompt or the answer is written by Master", !everything(p.inbox).contains("SECRET") && !everything(p.sessions).contains("SECRET"))
   try? fm.removeItem(at: spyOut)
   h.clearInbox()
   ok("Codex: with no notify program of the person's, the script just notes the turn", detached(["/bin/sh", p.hook.path, "codex-notify", note], env: h.env) == 0 && h.drops().count == 1 && !fm.fileExists(atPath: spyOut.path))
@@ -639,7 +639,7 @@ do {
   var s = OrbBook()
   s.apply(drop("m1", "UserPromptSubmit", 0), now: at(0)); s.apply(drop("m1", "Stop", 1), now: at(1)); s.close("claude:m1", now: at(2))
   var s2 = OrbBook(); s2.loadHistory(s.historyData())
-  s2.apply(drop("m1", "Stop", 1), now: at(50))   // PS started again and reads the chat's last event from its file
+  s2.apply(drop("m1", "Stop", 1), now: at(50))   // Master started again and reads the chat's last event from its file
   ok("after a restart a chat that was closed by hand is still closed", s2.chats(now: at(50)).isEmpty && s2.history().count == 1 && s2.reopen("claude:m1", now: at(51)) == .focus(id: "claude:m1"))
   var s3 = OrbBook(); s3.loadHistory(s.historyData())
   s3.apply(drop("m1", "UserPromptSubmit", 60), now: at(60))
@@ -689,7 +689,7 @@ do {
      && OrbitFeedCore.appName(host: "x", orca: true) == "Orca" && OrbitFeedCore.appName(host: "com.anthropic.claudefordesktop", orca: false) == "Claude" && OrbitFeedCore.appName(host: "", orca: false, term: "ghostty") == "CLI")
   ok("tool names", OrbitFeedCore.agentName("claude") == "Claude Code" && OrbitFeedCore.agentName("codex") == "Codex" && OrbitFeedCore.agentName("gemini") == "Gemini")
   for (n, s) in [OrbitFeedCore.hookScript(), OrbitInstaller.codexComment, OrbitInstaller.codexKept].enumerated() {
-    ok("no em or en dashes in what PS writes into other tools' files (\(n + 1) of 3)", !s.contains("\u{2013}") && !s.contains("\u{2014}"))
+    ok("no em or en dashes in what Master writes into other tools' files (\(n + 1) of 3)", !s.contains("\u{2013}") && !s.contains("\u{2014}"))
   }
 }
 
@@ -712,7 +712,7 @@ do {
   ok("a real live terminal handle is joined by exact tab and leaf", C.orcaTerminalHandles(listed, places: places) == ["term_actual"])
   let succeeded = Data(#"{"ok":true,"result":{"focus":{"handle":"term_actual","tabId":"t","navigated":true}}}"#.utf8)
   let superseded = Data(#"{"ok":true,"result":{"focus":{"handle":"term_actual","tabId":"t","navigated":false}}}"#.utf8)
-  ok("Orca must confirm navigation to the requested handle before PS claims selection",
+  ok("Orca must confirm navigation to the requested handle before Master claims selection",
      C.orcaTerminalSwitched(succeeded, handle: "term_actual") && !C.orcaTerminalSwitched(succeeded, handle: "term_other")
      && !C.orcaTerminalSwitched(superseded, handle: "term_actual")
      && !C.orcaTerminalSwitched(Data(#"{"ok":true}"#.utf8), handle: "term_actual"))
@@ -735,7 +735,7 @@ do {
     ok("one do script, nothing else", C.launchScript(command: cmd).components(separatedBy: "do script").count == 2 && C.launchScript(command: cmd).contains("do script \(C.asQuote(cmd))"))
   }
   try? fm.removeItem(at: root)
-  // Gate 2 (Astra 5): no script brings its app forward by itself; PS's own activate step does, after its check
+  // Gate 2 (Astra 5): no script brings its app forward by itself; Master's own activate step does, after its check
   ok("Astra 5 the tab and launch scripts never activate on their own", !C.launchScript(command: "claude --resume abc-1").contains("activate")
      && !C.terminalFocusScript(tty: "ttys004")!.contains("activate") && !C.itermFocusScript(tty: "ttys004")!.contains("activate"))
   ok("a folder that is gone: the chat is resumed without cd", C.resumeCommand(agent: "claude", sessionId: "abc-1", cwd: "/gone", cwdExists: false) == "claude --resume abc-1")
@@ -783,12 +783,12 @@ do {
   ok("the nine events of the contract, and Interrupt", OrbitFeedCore.claudeEvents == ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Notification", "Stop", "StopFailure", "SessionEnd"])
   for ev in events {
     let mine = groups(p.claudeSettings, ev).flatMap { $0["hooks"] as? [[String: Any]] ?? [] }.filter { ($0["command"] as? String ?? "").contains("/Library/PS/orbit/hook.sh") }
-    ok("\(ev): one line of PS's, async with a short timeout", mine.count == 1 && mine[0]["async"] as? Bool == true && mine[0]["timeout"] as? Int == 5 && mine[0]["type"] as? String == "command"
+    ok("\(ev): one line of Master's, async with a short timeout", mine.count == 1 && mine[0]["async"] as? Bool == true && mine[0]["timeout"] as? Int == 5 && mine[0]["type"] as? String == "command"
        && (mine[0]["command"] as? String) == "/bin/sh '\(p.hook.path)' claude")
   }
   let after = obj(p.claudeSettings)!
   ok("everything else in the settings is kept", ["model", "theme", "env", "permissions", "statusLine"].allSatisfy { same(after[$0], was[$0]) })
-  // 1.88 orbfix: PS's group now goes in FRONT of each list as whole lines of its own (Claude Code runs an event's hooks
+  // 1.88 orbfix: Master's group now goes in FRONT of each list as whole lines of its own (Claude Code runs an event's hooks
   // side by side, so the place changes nothing); the person's own keep their order among themselves
   ok("The developer's own hooks are still there, in their own order", commands(p.claudeSettings, "PreToolUse").filter { !$0.contains("/Library/PS/orbit/") }.first == "/Users/someone/.claude/hooks/check-command.sh"
      && commands(p.claudeSettings, "Stop").filter { !$0.contains("/Library/PS/orbit/") }.first == "/opt/homebrew/bin/node /Users/someone/.claude/hooks/on-stop.mjs")
@@ -798,14 +798,14 @@ do {
   ok("events only Orca uses are not touched at all", same((after["hooks"] as! NSDictionary)["SubagentStart"], (was["hooks"] as! NSDictionary)["SubagentStart"]) && same((after["hooks"] as! NSDictionary)["PostToolBatch"], (was["hooks"] as! NSDictionary)["PostToolBatch"]))
   let once = get(p.claudeSettings)
   ok("switching on twice changes nothing", i.installClaude(interrupt: true) == .done && get(p.claudeSettings) == once)
-  // an update: an older PS wrote a line of another shape; the new one replaces it, nothing doubles
+  // an update: an older Master wrote a line of another shape; the new one replaces it, nothing doubles
   var old = SETTINGS
   var hooks = old["hooks"] as! [String: Any]
   hooks["Stop"] = (hooks["Stop"] as! [[String: Any]]) + [["hooks": [["type": "command", "command": "/bin/sh '\(p.hook.path)' claude", "timeout": 60]]]]
   hooks["SubagentStop"] = (hooks["SubagentStop"] as! [[String: Any]]) + [["hooks": [["type": "command", "command": "/bin/sh '\(p.hook.path)' claude"]]]]
   old["hooks"] = hooks
   put(p.claudeSettings, settingsText(old))
-  ok("an update replaces PS's older lines, nothing doubles and none is left on an event PS no longer uses", i.installClaude(interrupt: true) == .done
+  ok("an update replaces Master's older lines, nothing doubles and none is left on an event Master no longer uses", i.installClaude(interrupt: true) == .done
      && commands(p.claudeSettings, "Stop").filter { $0.contains("/Library/PS/orbit/") }.count == 1 && commands(p.claudeSettings, "SubagentStop").allSatisfy { !$0.contains("/Library/PS/orbit/") })
   // Interrupt only where Claude Code has it
   ok("Interrupt is left out for a Claude Code that is known to be older", i.installClaude(interrupt: false) == .done && groups(p.claudeSettings, "Interrupt").isEmpty && i.claudeOn())
@@ -818,15 +818,15 @@ do {
   ok("Off leaves the settings exactly as they were: Orca's and the developer's hooks all preserved", same(obj(p.claudeSettings), was))
   ok("Off twice does nothing", i.uninstallClaude() == .nothing)
   i.removeScript()
-  ok("Off removes the script, its inbox and PS's folder when nothing else is in it", !fm.fileExists(atPath: p.hook.path) && !fm.fileExists(atPath: p.dir.path) && !fm.fileExists(atPath: p.home.appendingPathComponent("Library/PS").path))
-  // settings PS cannot read are left alone
+  ok("Off removes the script, its inbox and Master's folder when nothing else is in it", !fm.fileExists(atPath: p.hook.path) && !fm.fileExists(atPath: p.dir.path) && !fm.fileExists(atPath: p.home.appendingPathComponent("Library/PS").path))
+  // settings Master cannot read are left alone
   put(p.claudeSettings, "{ // my notes\n  \"model\": \"opus\"\n}")
-  if case .refused(let why) = i.installClaude(interrupt: true) { ok("settings PS cannot read are left alone, and it says so", get(p.claudeSettings) == "{ // my notes\n  \"model\": \"opus\"\n}" && why == "PS could not read ~/.claude/settings.json, so it left it alone.") }
-  else { ok("settings PS cannot read are left alone", false) }
-  // no settings file yet: PS makes one, and takes it away again
+  if case .refused(let why) = i.installClaude(interrupt: true) { ok("settings Master cannot read are left alone, and it says so", get(p.claudeSettings) == "{ // my notes\n  \"model\": \"opus\"\n}" && why == "Master could not read ~/.claude/settings.json, so it left it alone.") }
+  else { ok("settings Master cannot read are left alone", false) }
+  // no settings file yet: Master makes one, and takes it away again
   try! fm.removeItem(at: p.claudeSettings)
   try! i.ensureScript()
-  ok("no settings file: PS makes one", i.installClaude(interrupt: true) == .done && i.claudeOn())
+  ok("no settings file: Master makes one", i.installClaude(interrupt: true) == .done && i.claudeOn())
   ok("and removes the file it made when nothing else is in it", i.uninstallClaude() == .done && !fm.fileExists(atPath: p.claudeSettings.path))
 }
 
@@ -855,7 +855,7 @@ do {
   ok("the Dynamic Orb's notify goes in", i.installCodex() == .done && i.codexOn())
   let out = get(p.codexConfig)!
   let lines = out.components(separatedBy: "\n")
-  ok("in the same place, their own line kept in a comment and chained after PS's script", lines[2] == OrbitInstaller.codexComment && lines[3] == OrbitInstaller.codexKept + own
+  ok("in the same place, their own line kept in a comment and chained after Master's script", lines[2] == OrbitInstaller.codexComment && lines[3] == OrbitInstaller.codexKept + own
      && lines[4] == "notify = [\"/bin/sh\", \"\(p.hook.path)\", \"codex-notify\", \"/Users/someone/.codex/computer-use/Codex Computer Use.app/Contents/MacOS/SkyComputerUseClient\", \"turn-ended\"]")
   ok("the rest of the file is as it was, the table's own notify included", lines[0] == "# my Codex setup" && lines[1] == "model = \"gpt-6\"" && lines[5] == "approval_policy = \"on-request\"" && out.hasSuffix("notify = [\"not\", \"top level\"]\n"))
   ok("a backup of the file as it was sits beside it", get(URL(fileURLWithPath: p.codexConfig.path + ".ps-backup")) == toml)
@@ -866,28 +866,28 @@ do {
   // no notify at all
   let plain = "model = \"gpt-6\"\n\n[tui]\nnotifications = true\n"
   put(p.codexConfig, plain)
-  ok("no notify: PS's goes at the top", i.installCodex() == .done && get(p.codexConfig) == OrbitInstaller.codexComment + "\nnotify = [\"/bin/sh\", \"\(p.hook.path)\", \"codex-notify\"]\n\n" + plain)
+  ok("no notify: Master's goes at the top", i.installCodex() == .done && get(p.codexConfig) == OrbitInstaller.codexComment + "\nnotify = [\"/bin/sh\", \"\(p.hook.path)\", \"codex-notify\"]\n\n" + plain)
   ok("and Off leaves the file as it was", i.uninstallCodex() == .done && get(p.codexConfig) == plain)
   // single quotes, a trailing comment
   put(p.codexConfig, "notify = ['/usr/local/bin/my notify', 'a\"b']  # mine\n")
   ok("single quoted strings and a comment after are read and chained", i.installCodex() == .done && get(p.codexConfig)!.contains("\"codex-notify\", \"/usr/local/bin/my notify\", \"a\\\"b\"]"))
   ok("and come back exactly", i.uninstallCodex() == .done && get(p.codexConfig) == "notify = ['/usr/local/bin/my notify', 'a\"b']  # mine\n")
-  // a notify PS cannot read is left alone
+  // a notify Master cannot read is left alone
   let multi = "notify = [\n  \"a\",\n  \"b\"\n]\n"
   put(p.codexConfig, multi)
-  if case .refused(let why) = i.installCodex() { ok("a notify over several lines is left alone, and PS says so", get(p.codexConfig) == multi && why == "PS could not read the notify line in ~/.codex/config.toml, so it left it alone.") }
+  if case .refused(let why) = i.installCodex() { ok("a notify over several lines is left alone, and Master says so", get(p.codexConfig) == multi && why == "Master could not read the notify line in ~/.codex/config.toml, so it left it alone.") }
   else { ok("a notify over several lines is left alone", false) }
   ok("only a one line list of strings counts", OrbitInstaller.tomlStrings("[\"a\", 'b c' ]") == ["a", "b c"] && OrbitInstaller.tomlStrings("[\"a\", 3]") == nil && OrbitInstaller.tomlStrings("\"a\"") == nil
      && OrbitInstaller.tomlStrings("[\"a\" \"b\"]") == nil && OrbitInstaller.tomlStrings("[\"unterminated]") == nil && OrbitInstaller.tomlStrings("[]") == [])
-  // AI chat finished cards' own notify: chained like anyone's, and if that feature takes the line away PS cleans up after itself
+  // AI chat finished cards' own notify: chained like anyone's, and if that feature takes the line away Master cleans up after itself
   let a = AiInstaller(p: AiPaths(home: p.home))
   put(p.codexConfig, plain)
   ok("the card's own notify is on", a.install(.codex) == .done(nil) && a.how(.codex) == "notify")
   ok("the Dynamic Orb chains it", i.installCodex() == .done && i.codexOn() && a.how(.codex) == "notify")
   ok("the card off takes the line; the Dynamic Orb then starts clean with no leftovers", a.uninstall(.codex) == .done(nil) && i.installCodex() == .done && i.codexOn()
      && get(p.codexConfig)!.components(separatedBy: OrbitInstaller.codexComment).count == 2 && !get(p.codexConfig)!.contains(OrbitInstaller.codexKept))
-  ok("and Off leaves no line of PS's", i.uninstallCodex() == .done && !get(p.codexConfig)!.contains("Library/PS/orbit") && !get(p.codexConfig)!.contains(OrbitInstaller.codexComment))
-  // the chained line really runs the person's program (the script test above ran it by hand; this is the line PS writes)
+  ok("and Off leaves no line of Master's", i.uninstallCodex() == .done && !get(p.codexConfig)!.contains("Library/PS/orbit") && !get(p.codexConfig)!.contains(OrbitInstaller.codexComment))
+  // the chained line really runs the person's program (the script test above ran it by hand; this is the line Master writes)
   let spy = p.home.appendingPathComponent("spy.sh"), spyOut = p.home.appendingPathComponent("spy.out")
   put(spy, "#!/bin/sh\nprintf '%s|' \"$@\" > '\(spyOut.path)'\n")
   try! fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: spy.path)
@@ -899,12 +899,12 @@ do {
   let argv = OrbitInstaller.tomlStrings(String(line.dropFirst("notify = ".count)))!
   let payload = #"{"type":"agent-turn-complete","thread-id":"019a-thread-0009","cwd":"/tmp"}"#
   detached(argv + [payload], env: ["HOME": p.home.path, "PATH": "/usr/bin:/bin"])
-  ok("the line PS writes runs PS's script and then their program with Codex's note", get(spyOut) == "turn-ended|\(payload)|" && ((try? fm.contentsOfDirectory(atPath: p.inbox.path)) ?? []).filter { $0.hasSuffix(".drop") }.count == 1)
+  ok("the line Master writes runs Master's script and then their program with Codex's note", get(spyOut) == "turn-ended|\(payload)|" && ((try? fm.contentsOfDirectory(atPath: p.inbox.path)) ?? []).filter { $0.hasSuffix(".drop") }.count == 1)
 }
 
 // ---------- The developer's Q1 (1.88 orbfix): On, Off and On again, byte for byte, in a temp home ----------
 // Fixture files written the way Claude Code and a person write them (not through JSONSerialization), so a re-render
-// would show. Off must leave every line PS did not add exactly as it was, also after the person edited the file.
+// would show. Off must leave every line Master did not add exactly as it was, also after the person edited the file.
 let CC_SETTINGS = """
 {
   "model": "opus",
@@ -968,8 +968,8 @@ func linesOnlyAdded(_ before: String, _ after: String) -> Bool {
   for line in a where j < b.count && line == b[j] { j += 1 }
   return j == b.count
 }
-func psLinesOnly(_ before: String, _ after: String, _ p: OrbitPaths) -> Bool {
-  // every line in `after` that is not one of the person's lines (in order) is a line of PS's group or event list
+func masterLinesOnly(_ before: String, _ after: String, _ p: OrbitPaths) -> Bool {
+  // every line in `after` that is not one of the person's lines (in order) is a line of Master's group or event list
   let a = after.components(separatedBy: "\n"), b = before.components(separatedBy: "\n")
   var j = 0
   var extra: [String] = []
@@ -984,7 +984,7 @@ do {
   try! i.ensureScript()
   ok("Q1 add: the hooks go into a file written as Claude Code writes it", i.installClaude(interrupt: true) == .done && i.claudeOn())
   let on1 = get(p.claudeSettings)!
-  ok("Q1 add: not one of the person's lines changed, PS only added whole lines of its own", linesOnlyAdded(CC_SETTINGS, on1) && psLinesOnly(CC_SETTINGS, on1, p), on1)
+  ok("Q1 add: not one of the person's lines changed, Master only added whole lines of its own", linesOnlyAdded(CC_SETTINGS, on1) && masterLinesOnly(CC_SETTINGS, on1, p), on1)
   ok("Q1 add: written in the file's own style (two spaces, \": \", keys in its own order)", on1.hasPrefix("{\n  \"model\": \"opus\",") && on1.contains("      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": ")
      && !on1.contains("\" : "))
   ok("Q1 add: the settings mean exactly the structural answer (ten events, each once)", NSDictionary(dictionary: AiDoneCore.parseObject(on1)!).isEqual(to: OrbitInstaller.wanted(AiDoneCore.parseObject(CC_SETTINGS)!, events: OrbitFeedCore.claudeEvents + ["Interrupt"], entry: ["type": "command", "command": p.claudeCommand, "timeout": 5, "async": true])))
@@ -993,7 +993,7 @@ do {
   ok("Q1 remove is idempotent: Off again changes nothing", i.uninstallClaude() == .nothing && get(p.claudeSettings) == CC_SETTINGS)
   ok("Q1 re-add: On again gives exactly the same file as the first On", i.installClaude(interrupt: true) == .done && get(p.claudeSettings) == on1)
   // the person edits the file while the Dynamic Orb is on: a value, a new key at the end, their own new hook on Stop
-  // (after PS's), a new event of their own, and a new line inside Orca's group
+  // (after Master's), a new event of their own, and a new line inside Orca's group
   func edit(_ t: String) -> String {
     t.replacingOccurrences(of: "\"model\": \"opus\"", with: "\"model\": \"sonnet\"")
      .replacingOccurrences(of: "  \"feedbackSurveyRate\": 0.0\n}", with: "  \"feedbackSurveyRate\": 0.0,\n  \"includeCoAuthoredBy\": false\n}")
@@ -1004,13 +1004,13 @@ do {
   ok("Q1 the edit applies (fixture check)", edited != on1 && edited.contains("say done") && edited.contains("Elicitation") && edited.contains("sonnet") && AiDoneCore.parseObject(edited) != nil, edited)
   put(p.claudeSettings, edited)
   ok("Q1 edited in between: still on, and On again writes nothing", i.claudeOn() && i.installClaude(interrupt: true) == .done && get(p.claudeSettings) == edited)
-  ok("Q1 edited in between: Off takes out only PS's lines and keeps every edit, byte for byte", i.uninstallClaude() == .done && get(p.claudeSettings) == edit(CC_SETTINGS), get(p.claudeSettings) ?? "")
+  ok("Q1 edited in between: Off takes out only Master's lines and keeps every edit, byte for byte", i.uninstallClaude() == .done && get(p.claudeSettings) == edit(CC_SETTINGS), get(p.claudeSettings) ?? "")
   ok("Q1 edited in between: On again, then Off again, gives the edited file back byte for byte", i.installClaude(interrupt: true) == .done && linesOnlyAdded(edit(CC_SETTINGS), get(p.claudeSettings)!)
      && i.uninstallClaude() == .done && get(p.claudeSettings) == edit(CC_SETTINGS))
-  // an older PS line inside a group of the person's own (shape PS never writes now): only that one entry goes
+  // an older Master line inside a group of the person's own (shape Master never writes now): only that one entry goes
   let shared = "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"say hi\"\n          },\n          {\n            \"type\": \"command\",\n            \"command\": \"/bin/sh '\(p.hook.path)' claude\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
   put(p.claudeSettings, shared)
-  ok("Q1 PS's entry inside someone's group: Off takes out only that entry and its comma", i.uninstallClaude() == .done
+  ok("Q1 Master's entry inside someone's group: Off takes out only that entry and its comma", i.uninstallClaude() == .done
      && get(p.claudeSettings) == "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"say hi\"\n          }\n        ]\n      }\n    ]\n  }\n}\n", get(p.claudeSettings) ?? "")
   // other styles: four spaces, tabs, " : " (JSONSerialization's), one line, an empty object, a file with no hooks key
   for (name, text) in [("four spaces", "{\n    \"model\": \"opus\",\n    \"hooks\": {\n        \"Stop\": [\n            {\n                \"hooks\": [\n                    {\n                        \"type\": \"command\",\n                        \"command\": \"say hi\"\n                    }\n                ]\n            }\n        ]\n    }\n}\n"),
@@ -1021,11 +1021,11 @@ do {
                        ("unicode and escapes", "{\n  \"title\": \"\u{1F680} na\\u00efve \\\\ \\/ \\t\",\n  \"n\": [1, 2.50, -3e2, null, false]\n}\n")] {
     put(p.claudeSettings, text)
     let was = AiDoneCore.parseObject(text)!
-    ok("Q1 \(name): On adds only lines of PS's", i.installClaude(interrupt: true) == .done && i.claudeOn() && (linesOnlyAdded(text, get(p.claudeSettings)!) || name == "one line" || name.contains("empty")), get(p.claudeSettings) ?? "")
+    ok("Q1 \(name): On adds only lines of Master's", i.installClaude(interrupt: true) == .done && i.claudeOn() && (linesOnlyAdded(text, get(p.claudeSettings)!) || name == "one line" || name.contains("empty")), get(p.claudeSettings) ?? "")
     if name == "one line" { ok("Q1 one line: stays one line", !get(p.claudeSettings)!.contains("\n") && get(p.claudeSettings)!.hasPrefix("{\"model\":\"opus\",\"hooks\":{")) }
-    if name == "four spaces" { ok("Q1 four spaces: PS's lines use four too", get(p.claudeSettings)!.contains("\n        \"SessionStart\": [\n            {\n                \"hooks\": [\n                    {\n                        \"type\": \"command\",")) }
-    if name == "tabs" { ok("Q1 tabs: PS's lines use tabs too", get(p.claudeSettings)!.contains("\n\t\"hooks\": {\n\t\t\"SessionStart\": [\n\t\t\t{\n\t\t\t\t\"hooks\": [")) }
-    if name == "space colon space" { ok("Q1 \" : \": PS's lines use it too", get(p.claudeSettings)!.contains("\"type\" : \"command\"")) }
+    if name == "four spaces" { ok("Q1 four spaces: Master's lines use four too", get(p.claudeSettings)!.contains("\n        \"SessionStart\": [\n            {\n                \"hooks\": [\n                    {\n                        \"type\": \"command\",")) }
+    if name == "tabs" { ok("Q1 tabs: Master's lines use tabs too", get(p.claudeSettings)!.contains("\n\t\"hooks\": {\n\t\t\"SessionStart\": [\n\t\t\t{\n\t\t\t\t\"hooks\": [")) }
+    if name == "space colon space" { ok("Q1 \" : \": Master's lines use it too", get(p.claudeSettings)!.contains("\"type\" : \"command\"")) }
     let on = get(p.claudeSettings)!
     ok("Q1 \(name): idempotent", i.installClaude(interrupt: true) == .done && get(p.claudeSettings) == on)
     let off = i.uninstallClaude()
@@ -1122,9 +1122,9 @@ do {
   var bare = card; bare.transcript = nil; bare.lastRan = nil; bare.messages = nil; bare.firstOpened = nil; bare.sessionId = ""; bare.agent = "orca"
   ok("LC: what is not known says so, and Copy path falls back to the folder", L.lines(bare, home: "/x", tz: tz).filter { $0.1 == "Not known" }.count == 5 && bare.copyPath == bare.folder && bare.command == nil && bare.tool == "Orca")
   ok("LC: the reasons, in plain words", [OrbLaunch.Failure.notFound, .noSession, .stillRunning, .cliMissing("Codex"), .folderMissing, .sessionMissing, .permissionOff, .didNotStart].map(\.reason) == [
-      "PS cannot find this chat any more.", "PS has no session id for this chat, so it cannot start it again.", "It is still running, so PS will not start it twice. Open it where it runs.",
+      "Master cannot find this chat any more.", "Master has no session id for this chat, so it cannot start it again.", "It is still running, so Master will not start it twice. Open it where it runs.",
       "Codex is not installed on this Mac.", "Its folder is not on this Mac any more.", "Its session file is gone, so it cannot be resumed.",
-      "PS may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation.", "The CLI app did not start it."])
+      "Master may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation.", "The CLI app did not start it."])
   // finding the session file and counting its messages (local, read only)
   let p = tempHome()
   let cwd = "/Users/someone/Projects/shop.site"
@@ -1152,7 +1152,7 @@ do {
   ok("CLI: every terminal is called the CLI; IDEs and apps keep their names", [C.terminalBundle, C.itermBundle, "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", ""].allSatisfy { C.appName(host: $0, orca: false) == "CLI" }
      && C.appName(host: "", orca: false, term: "Apple_Terminal") == "CLI" && C.appName(host: "", orca: true) == "Orca" && C.appName(host: "com.microsoft.VSCode", orca: false) == "VS Code"
      && C.appName(host: C.claudeAppBundle, orca: false) == "Claude" && C.appName(host: "com.openai.codex", orca: false) == "Codex")
-  ok("CLI: the permission hint says the CLI app", C.Words.terminalBlocked == "PS may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation."
+  ok("CLI: the permission hint says the CLI app", C.Words.terminalBlocked == "Master may not control the CLI app. Allow it in System Settings, Privacy and Security, Automation."
      && !C.Words.all.joined().contains("Terminal") && !C.hookScript().contains("Terminal"))
 }
 
@@ -1169,7 +1169,7 @@ do {
      && w.contains("const inbox = '/Users/some one/Library/PS/orbit/inbox'") && w.components(separatedBy: "writeFileSync(").count == 2)
   let p = tempHome()
   try! P.write(p)
-  ok("Q11: written only on request, into PS's own folder", fm.fileExists(atPath: P.folder(p).appendingPathComponent("main.mjs").path) && P.folder(p).path.hasSuffix("/Library/PS/orbit/orca-plugin"))
+  ok("Q11: written only on request, into Master's own folder", fm.fileExists(atPath: P.folder(p).appendingPathComponent("main.mjs").path) && P.folder(p).path.hasSuffix("/Library/PS/orbit/orca-plugin"))
   OrbitInstaller(p: p).removeScript()
   ok("Q11: the orb off removes it with the script", !fm.fileExists(atPath: P.folder(p).path))
   ok("Q11: the later access (focus, Resume, workspace, history) is listed for the developer and not prepared", P.laterAccess.map(\.kind) == ["workspace:read", "workspace:write", "agent:launch", "history:read"]
@@ -1291,7 +1291,7 @@ do {
 }
 
 // ---------- Gate 2 (Astra 2): Codex's config read as TOML, every spelling of notify, the whole new file checked ----------
-/// Python's own TOML reader as a second opinion on what PS writes (nil when this Mac has no python3 with tomllib).
+/// Python's own TOML reader as a second opinion on what Master writes (nil when this Mac has no python3 with tomllib).
 func pythonReadsToml(_ text: String) -> Bool? {
   guard fm.isExecutableFile(atPath: "/usr/bin/env") else { return nil }
   let r = sh(["python3", "-I", "-c", "import sys\ntry:\n import tomllib\nexcept Exception:\n sys.exit(3)\ntomllib.loads(sys.stdin.read())"], stdin: text, env: ["PATH": (ProcessInfo.processInfo.environment["PATH"] ?? "") + ":/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin"], exe: "/usr/bin/env")
@@ -1310,13 +1310,13 @@ do {
     ok("Astra 2 \(own): their notify is found under that spelling", OrbitInstaller.codexNotify(toml) == .theirs(line: 1, args: ["/usr/bin/true"]))
     ok("Astra 2 \(own): On chains it", i.installCodex() == .done && i.codexOn())
     let out = get(p.codexConfig)!
-    ok("Astra 2 \(own): the new file reads as TOML with exactly one notify, PS's, chaining theirs, and nothing else changed",
+    ok("Astra 2 \(own): the new file reads as TOML with exactly one notify, Master's, chaining theirs, and nothing else changed",
        Toml.parse(out) != nil && Toml.sameBut(toml, out, notify: chain(["/usr/bin/true"])) && out.components(separatedBy: "\n").filter { $0.hasPrefix("notify") || $0.hasPrefix("\"") || $0.hasPrefix("'") }.count == 1, out)
     if let r = pythonReadsToml(out) { py += 1; ok("Astra 2 \(own): Python's TOML reader agrees", r, out) }
     ok("Astra 2 \(own): Off gives the file back byte for byte", i.uninstallCodex() == .done && get(p.codexConfig) == toml && !i.codexOn())
   }
   print("  (Python's tomllib cross checked \(py) files)")
-  // what PS cannot chain is never written: the file stays byte for byte
+  // what Master cannot chain is never written: the file stays byte for byte
   try? fm.removeItem(atPath: p.codexConfig.path + ".ps-backup")
   let leaveAlone = [
     ("a notify table", "model = \"m\"\n[notify]\nprogram = \"x\"\n"),
@@ -1342,15 +1342,15 @@ do {
      && Toml.sameBut(tricky, get(p.codexConfig)!, notify: chain(["/usr/local/bin/mine"])) && get(p.codexConfig)!.hasPrefix("prompt = \"\"\"\nnotify = [\"inside a string\"]\n[not.a.table]\n\"\"\"\n"))
   if let r = pythonReadsToml(get(p.codexConfig)!) { ok("Astra 2 multi line string: Python's TOML reader agrees", r) }
   ok("Astra 2 multi line string: Off gives it back byte for byte", i.uninstallCodex() == .done && get(p.codexConfig) == tricky)
-  // no notify, but the file is not TOML PS can read: nothing goes in front of it
+  // no notify, but the file is not TOML Master can read: nothing goes in front of it
   put(p.codexConfig, "model = \"a\"\nmodel = \"b\"\n")
   ok("Astra 2 no notify in a file that is not valid TOML: nothing is added", i.installCodex() != .done && get(p.codexConfig) == "model = \"a\"\nmodel = \"b\"\n")
-  // a program argument with a control character: PS's line escapes it, so the file still reads
+  // a program argument with a control character: Master's line escapes it, so the file still reads
   let ctl = "notify = [\"/usr/bin/printf\", \"a\\u0001b\\tc\"]\n"
   put(p.codexConfig, ctl)
   ok("Astra 2 an argument with a control character: chained and still valid TOML", i.installCodex() == .done && Toml.sameBut(ctl, get(p.codexConfig)!, notify: chain(["/usr/bin/printf", "a\u{01}b\tc"])))
   ok("Astra 2 and back byte for byte", i.uninstallCodex() == .done && get(p.codexConfig) == ctl)
-  // Off when the file changed into something PS cannot read back: left alone
+  // Off when the file changed into something Master cannot read back: left alone
   put(p.codexConfig, "notify = [\"/usr/bin/true\"]\n")
   _ = i.installCodex()
   let broken = get(p.codexConfig)! + "model = \"a\"\nmodel = \"b\"\n"
@@ -1389,25 +1389,25 @@ do {
       ok("Astra 3 \(original.debugDescription) round \(round): Off gives every byte back, empty containers and spacing too", i.uninstallClaude() == .done && get(p.claudeSettings) == original, get(p.claudeSettings) ?? "")
     }
   }
-  // the person adds their own line to an event list PS made: Off takes only PS's, the list stays with theirs
+  // the person adds their own line to an event list Master made: Off takes only Master's, the list stays with theirs
   put(p.claudeSettings, "{\n  \"model\": \"opus\"\n}\n")
   _ = i.installClaude(interrupt: false)
   var o = obj(p.claudeSettings) as! [String: Any], h = o["hooks"] as! [String: Any]
   h["Stop"] = (h["Stop"] as! [Any]) + [["hooks": [["type": "command", "command": "say done"]]]]
   o["hooks"] = h
   put(p.claudeSettings, settingsText(o))
-  ok("Astra 3 a list PS made that now holds the person's line too: Off keeps it with theirs", i.uninstallClaude() == .done && commands(p.claudeSettings, "Stop") == ["say done"] && groups(p.claudeSettings, "SessionStart").isEmpty)
-  // PS's record of what it made is lost: Off keeps every container (harmless empty lists), never one of the person's
+  ok("Astra 3 a list Master made that now holds the person's line too: Off keeps it with theirs", i.uninstallClaude() == .done && commands(p.claudeSettings, "Stop") == ["say done"] && groups(p.claudeSettings, "SessionStart").isEmpty)
+  // Master's record of what it made is lost: Off keeps every container (harmless empty lists), never one of the person's
   put(p.claudeSettings, "{\n  \"model\": \"opus\"\n}\n")
   _ = i.installClaude(interrupt: false)
   try? fm.removeItem(at: p.dir.appendingPathComponent("made.json"))
-  ok("Astra 3 with no record of what PS made: Off takes PS's lines and keeps every container", i.uninstallClaude() == .done && !i.claudeOn()
+  ok("Astra 3 with no record of what Master made: Off takes Master's lines and keeps every container", i.uninstallClaude() == .done && !i.claudeOn()
      && (obj(p.claudeSettings)?["hooks"] as? [String: Any])?.values.allSatisfy { ($0 as? [Any])?.isEmpty == true } == true)
-  // the person took PS's lines out by hand: the record goes, their empty lists stay theirs
+  // the person took Master's lines out by hand: the record goes, their empty lists stay theirs
   put(p.claudeSettings, "{\n  \"model\": \"opus\"\n}\n")
   _ = i.installClaude(interrupt: false)
   put(p.claudeSettings, "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": []\n  }\n}\n")
-  ok("Astra 3 PS's lines taken out by hand: Off has nothing to do", i.uninstallClaude() == .nothing && !fm.fileExists(atPath: p.dir.appendingPathComponent("made.json").path))
+  ok("Astra 3 Master's lines taken out by hand: Off has nothing to do", i.uninstallClaude() == .nothing && !fm.fileExists(atPath: p.dir.appendingPathComponent("made.json").path))
   ok("Astra 3 and On then Off later keeps that empty list as theirs", i.installClaude(interrupt: false) == .done && i.uninstallClaude() == .done && get(p.claudeSettings) == "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": []\n  }\n}\n")
 
   // a settings file that is a symbolic link into a dotfiles folder (absolute and relative links), On and Off twice
@@ -1423,7 +1423,7 @@ do {
     let dest = try! fm.destinationOfSymbolicLink(atPath: p.claudeSettings.path)
     for round in 1...2 {
       ok("Fable 1 Claude link (\(relative ? "relative" : "absolute")) round \(round): On", i.installClaude(interrupt: true) == .done && i.claudeOn())
-      ok("Fable 1 Claude link round \(round): still the same link after On, and its target has PS's lines",
+      ok("Fable 1 Claude link round \(round): still the same link after On, and its target has Master's lines",
          (try? fm.destinationOfSymbolicLink(atPath: p.claudeSettings.path)) == dest && get(target)!.contains("/Library/PS/orbit/hook.sh"))
       let bak = p.claudeSettings.path + ".ps-backup"
       ok("Fable 1 Claude link round \(round): the backup holds the contents, not a link", (try? fm.destinationOfSymbolicLink(atPath: bak)) == nil && get(URL(fileURLWithPath: bak)) == original)
@@ -1440,7 +1440,7 @@ do {
     ok("Fable 1 Codex link round \(round): Off, still the link, the target byte for byte", i.uninstallCodex() == .done && (try? fm.destinationOfSymbolicLink(atPath: p.codexConfig.path)) == tomlTarget.path && get(tomlTarget) == ownToml)
   }
   try! fm.removeItem(at: p.codexConfig)
-  // a target PS may not write (a read only store): refused, nothing changed, no backup made
+  // a target Master may not write (a read only store): refused, nothing changed, no backup made
   let store = p.home.appendingPathComponent("store")
   try! fm.createDirectory(at: store, withIntermediateDirectories: true)
   let ro = store.appendingPathComponent("settings.json"), roText = "{\n  \"theme\": \"ro\"\n}\n"
@@ -1453,7 +1453,7 @@ do {
   ok("Fable 1 a read only target: left alone, still a link, no backup", get(ro) == roText && (try? fm.destinationOfSymbolicLink(atPath: p.claudeSettings.path)) == ro.path && !fm.fileExists(atPath: p.claudeSettings.path + ".ps-backup"))
   try! fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: store.path)
   try! fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: ro.path)
-  // a link to nowhere: left alone (PS does not put a file where the person's link points at nothing)
+  // a link to nowhere: left alone (Master does not put a file where the person's link points at nothing)
   try! fm.removeItem(at: p.claudeSettings)
   try! fm.createSymbolicLink(atPath: p.claudeSettings.path, withDestinationPath: dots.appendingPathComponent("gone.json").path)
   if case .refused = i.installClaude(interrupt: true) {} else { ok("Astra 3 a link to nowhere: refused", false) }
@@ -1467,14 +1467,14 @@ do {
   ok("Astra 3 a hard linked file: both names still the same file, unchanged", get(twin) == twinText && get(p.claudeSettings) == twinText
      && ((try? fm.attributesOfItem(atPath: twin.path))?[.referenceCount] as? Int) == 2)
   try! fm.removeItem(at: p.claudeSettings)
-  // a change made between PS's read and its write: nothing is written
+  // a change made between Master's read and its write: nothing is written
   let ai = AiInstaller(p: AiPaths(home: p.home))
   put(p.claudeSettings, "{\"a\": 1}")
-  let readByPS = ai.read(p.claudeSettings)
+  let readByMaster = ai.read(p.claudeSettings)
   put(p.claudeSettings, "{\"a\": 2}")   // the person (or Claude Code) saves in between
-  ok("Astra 3 a change between read and write: the write is refused and their save stays", (try? ai.write("{\"a\": 1, \"ps\": true}", to: p.claudeSettings, ifStill: readByPS)) == nil && get(p.claudeSettings) == "{\"a\": 2}")
+  ok("Astra 3 a change between read and write: the write is refused and their save stays", (try? ai.write("{\"a\": 1, \"ps\": true}", to: p.claudeSettings, ifStill: readByMaster)) == nil && get(p.claudeSettings) == "{\"a\": 2}")
   try? fm.removeItem(at: p.claudeSettings)
-  put(p.claudeSettings, "{\"theirs\": 1}")   // PS read no file, then one appeared
+  put(p.claudeSettings, "{\"theirs\": 1}")   // Master read no file, then one appeared
   ok("Astra 3 a file that appeared between read and write: refused, theirs stays", (try? ai.write("{}", to: p.claudeSettings, ifStill: .some(nil))) == nil && get(p.claudeSettings) == "{\"theirs\": 1}")
   // settings that are not plain UTF-8 text: never written over
   try? fm.removeItem(at: p.claudeSettings)
@@ -1511,7 +1511,7 @@ do {
   try! i.ensureScript()
   ok("r2 CRLF own notify: On chains it", i.installCodex() == .done && i.codexOn())
   let on1 = bytes(p.codexConfig)
-  ok("r2 CRLF own notify: with the orb On their program runs through PS's line", runNotify() == 0 && theirRan())
+  ok("r2 CRLF own notify: with the orb On their program runs through Master's line", runNotify() == 0 && theirRan())
   let off1 = i.uninstallCodex()
   ok("r2 CRLF own notify: Off is done, not refused", off1 == .done, "\(off1)")
   ok("r2 CRLF own notify: Off gives the file back byte for byte", bytes(p.codexConfig) == Data(crlf.utf8))
@@ -1532,16 +1532,16 @@ do {
     ok("r2 mixed endings \(text.debugDescription): On, Off, On, Off byte for byte", i.installCodex() == .done && { let a1 = bytes(p.codexConfig); return i.uninstallCodex() == .done && bytes(p.codexConfig) == Data(text.utf8)
       && i.installCodex() == .done && bytes(p.codexConfig) == a1 && i.uninstallCodex() == .done && bytes(p.codexConfig) == Data(text.utf8) }())
   }
-  // 4. a tool turns the whole file to CRLF while the orb is On: Off still takes exactly PS's lines and puts theirs back
+  // 4. a tool turns the whole file to CRLF while the orb is On: Off still takes exactly Master's lines and puts theirs back
   let lf = "# my Codex setup\nmodel = \"gpt-6\"\n\(own)\n\n[tui]\nnotifications = true\n"
   putB(p.codexConfig, lf)
   ok("r2 converted to CRLF while On: On", i.installCodex() == .done)
   putB(p.codexConfig, get(p.codexConfig)!.replacingOccurrences(of: "\n", with: "\r\n"))
-  ok("r2 converted to CRLF while On: Off takes PS's lines, comments included, and theirs comes back", i.uninstallCodex() == .done && bytes(p.codexConfig) == Data(lf.replacingOccurrences(of: "\n", with: "\r\n").utf8), get(p.codexConfig)?.debugDescription ?? "")
+  ok("r2 converted to CRLF while On: Off takes Master's lines, comments included, and theirs comes back", i.uninstallCodex() == .done && bytes(p.codexConfig) == Data(lf.replacingOccurrences(of: "\n", with: "\r\n").utf8), get(p.codexConfig)?.debugDescription ?? "")
   putB(p.codexConfig, "model = \"gpt-6\"\n")
   ok("r2 converted to CRLF while On, no notify of theirs: On", i.installCodex() == .done)
   putB(p.codexConfig, get(p.codexConfig)!.replacingOccurrences(of: "\n", with: "\r\n"))
-  ok("r2 converted to CRLF while On, no notify of theirs: Off leaves no line or blank line of PS's", i.uninstallCodex() == .done && bytes(p.codexConfig) == Data("model = \"gpt-6\"\r\n".utf8), get(p.codexConfig)?.debugDescription ?? "")
+  ok("r2 converted to CRLF while On, no notify of theirs: Off leaves no line or blank line of Master's", i.uninstallCodex() == .done && bytes(p.codexConfig) == Data("model = \"gpt-6\"\r\n".utf8), get(p.codexConfig)?.debugDescription ?? "")
   // 5. a byte order mark: the file is left alone at On and at Off, byte for byte
   for text in ["\u{FEFF}model = \"gpt-6\"\n\(own)\n", "\u{FEFF}model = \"gpt-6\"\r\n\(own)\r\n", "\u{FEFF}model = \"gpt-6\"\n"] {
     putB(p.codexConfig, text)
@@ -1554,11 +1554,11 @@ do {
   try! i.ensureScript()
   ok("r2 refused Off: On", i.installCodex() == .done && runNotify() == 0 && theirRan())
   let onText = get(p.codexConfig)!
-  putB(p.codexConfig, "\u{FEFF}" + onText)   // another program rewrote it with a byte order mark: PS cannot read it as TOML
+  putB(p.codexConfig, "\u{FEFF}" + onText)   // another program rewrote it with a byte order mark: Master cannot read it as TOML
   let refused = i.uninstallCodex()
   if case .refused = refused {} else { ok("r2 refused Off: refused", false, "\(refused)") }
   i.removeScript(after: [.nothing, refused])
-  ok("r2 refused Off: the script stays, so their own notify still runs through PS's line", fm.isExecutableFile(atPath: p.hook.path) && runNotify() == 0 && theirRan())
+  ok("r2 refused Off: the script stays, so their own notify still runs through Master's line", fm.isExecutableFile(atPath: p.hook.path) && runNotify() == 0 && theirRan())
   ok("r2 refused Off: nothing is noted while Off (the inbox and per chat files are gone)", !fm.fileExists(atPath: p.inbox.path) && !fm.fileExists(atPath: p.sessions.path))
   putB(p.codexConfig, onText + "[projects.\"/x\"]\ntrust_level = \"trusted\"\n")   // read normally again: an edited kept comment instead
   putB(p.codexConfig, get(p.codexConfig)!.replacingOccurrences(of: OrbitInstaller.codexKept + own, with: OrbitInstaller.codexKept + "my old notify was here"))
@@ -1598,8 +1598,8 @@ do {
 }
 
 // ---------- Gate 2 round 3 (astra 5, fable r2 4): another editor strips the comments while the orb is On ----------
-// PS's kept copy of the person's notify is a comment. A tool that rewrites config.toml without comments loses it, but
-// PS's own line still holds their command after "codex-notify": Off puts it back from there, or, when PS's line is not
+// Master's kept copy of the person's notify is a comment. A tool that rewrites config.toml without comments loses it, but
+// Master's own line still holds their command after "codex-notify": Off puts it back from there, or, when Master's line is not
 // in a shape it can read the command from, Off leaves the working chain (and the script it runs through) alone.
 do {
   let p = tempHome(), i = OrbitInstaller(p: p), a = AiInstaller(p: AiPaths(home: p.home))
@@ -1631,13 +1631,13 @@ do {
     try! i.ensureScript()
     ok("r3 \(name) comments stripped: On chains their notify", i.installCodex() == .done && runNotify() == 0 && theirRan())
     putB(p.codexConfig, stripped(get(p.codexConfig)!))
-    ok("r3 \(name) comments stripped: PS's line still runs their program", !get(p.codexConfig)!.contains(OrbitInstaller.codexKept) && runNotify() == 0 && theirRan())
+    ok("r3 \(name) comments stripped: Master's line still runs their program", !get(p.codexConfig)!.contains(OrbitInstaller.codexKept) && runNotify() == 0 && theirRan())
     let off = i.uninstallCodex()
     ok("r3 \(name) comments stripped: Off is done", off == .done, "\(off)")
     ok("r3 \(name) comments stripped: their notify comes back, byte for byte as the stripped file had it", bytes(p.codexConfig) == Data(stripped(text).utf8), get(p.codexConfig)?.debugDescription ?? "")
-    ok("r3 \(name) comments stripped: nothing of PS's is left", !get(p.codexConfig)!.contains(OrbitFeedCore.marker) && !get(p.codexConfig)!.contains(OrbitInstaller.codexComment))
+    ok("r3 \(name) comments stripped: nothing of Master's is left", !get(p.codexConfig)!.contains(OrbitFeedCore.marker) && !get(p.codexConfig)!.contains(OrbitInstaller.codexComment))
     i.removeScript(after: [.nothing, off])
-    ok("r3 \(name) comments stripped: after Off their own line runs their program without PS", !fm.fileExists(atPath: p.hook.path) && runNotify() == 0 && theirRan())
+    ok("r3 \(name) comments stripped: after Off their own line runs their program without Master", !fm.fileExists(atPath: p.hook.path) && runNotify() == 0 && theirRan())
     let back = get(p.codexConfig)!
     try! i.ensureScript()
     ok("r3 \(name) comments stripped: On and Off again, byte for byte", i.installCodex() == .done && i.uninstallCodex() == .done && get(p.codexConfig) == back && i.uninstallCodex() == .nothing)
@@ -1652,7 +1652,7 @@ do {
     ok("r3 reordered crlf=\(crlf): On", i.installCodex() == .done)
     let nl = crlf ? "\r\n" : "\n"   // the tool writes the whole file back with one line ending
     var lines = stripped(get(p.codexConfig)!).components(separatedBy: "\n").map(AiDoneCore.withoutCR)
-    let ps = lines.remove(at: 1)   // model, PS's line, approval_policy: PS's line goes to the end of the top level
+    let ps = lines.remove(at: 1)   // model, Master's line, approval_policy: Master's line goes to the end of the top level
     lines.insert(ps, at: 2)
     lines.swapAt(0, 1)             // approval_policy, model, notify
     putB(p.codexConfig, lines.joined(separator: nl))
@@ -1662,19 +1662,19 @@ do {
     ok("r3 reordered crlf=\(crlf): and runs their program", runNotify() == 0 && theirRan())
   }
 
-  // 3. reordered with the comments kept but left behind: PS's two comments go, their notify comes back at the notify
+  // 3. reordered with the comments kept but left behind: Master's two comments go, their notify comes back at the notify
   putB(p.codexConfig, sorted)
   ok("r3 comments left behind: On", i.installCodex() == .done)
   do {
-    var lines = get(p.codexConfig)!.components(separatedBy: "\n")   // model, PS comment, kept, PS line, approval_policy
+    var lines = get(p.codexConfig)!.components(separatedBy: "\n")   // model, Master comment, kept, Master line, approval_policy
     let ps = lines.remove(at: 3); lines.insert(ps, at: 4)
     putB(p.codexConfig, lines.joined(separator: "\n"))
     ok("r3 comments left behind: Off is done", i.uninstallCodex() == .done)
     let t = get(p.codexConfig) ?? ""
-    ok("r3 comments left behind: their notify back, no comment of PS's left", t == "model = \"gpt-6\"\napproval_policy = \"on-request\"\n\(own)\n\n[tui]\nnotifications = true\n", t.debugDescription)
+    ok("r3 comments left behind: their notify back, no comment of Master's left", t == "model = \"gpt-6\"\napproval_policy = \"on-request\"\n\(own)\n\n[tui]\nnotifications = true\n", t.debugDescription)
   }
 
-  // 4. spellings PS does not write itself: single quotes, a quoted key, a quote and a control character in a word
+  // 4. spellings Master does not write itself: single quotes, a quoted key, a quote and a control character in a word
   for mine in ["notify = ['/usr/local/bin/my notify', 'a\"b']", "\"notify\" = [\"\(spy.path)\", \"turn-ended\"]", "notify = [\"/usr/bin/printf\", \"a\\u0001b\\tc\\\\d\"]"] {
     let text = "model = \"gpt-6\"\n\(mine)\n\n[tui]\nnotifications = true\n"
     putB(p.codexConfig, text)
@@ -1685,7 +1685,7 @@ do {
     ok("r3 \(mine): the same command and words come back, the rest of the file as it was", Toml.sameBut(text, t, notify: notifyOf(text)) && notifyOf(t) == notifyOf(text) && !t.contains(OrbitFeedCore.marker), t.debugDescription)
   }
 
-  // 5. no notify of theirs: comments stripped, Off takes PS's line and invents nothing
+  // 5. no notify of theirs: comments stripped, Off takes Master's line and invents nothing
   for text in ["model = \"gpt-6\"\n\n[tui]\nnotifications = true\n", "model = \"gpt-6\"\r\n\r\n[tui]\r\nnotifications = true\r\n"] {
     putB(p.codexConfig, text)
     ok("r3 no notify of theirs \(text.debugDescription): On", i.installCodex() == .done)
@@ -1693,7 +1693,7 @@ do {
     ok("r3 no notify of theirs \(text.debugDescription): Off leaves no notify and the file as it was", i.uninstallCodex() == .done && bytes(p.codexConfig) == Data(text.utf8) && notifyOf(get(p.codexConfig)) == nil, get(p.codexConfig)?.debugDescription ?? "")
   }
 
-  // 6. PS's line in a shape it cannot read the command from, and no kept copy: Off leaves the working chain alone
+  // 6. Master's line in a shape it cannot read the command from, and no kept copy: Off leaves the working chain alone
   putB(p.codexConfig, lf)
   try! i.ensureScript()
   ok("r3 unreadable chain: On", i.installCodex() == .done)
@@ -1723,7 +1723,7 @@ do {
   try? fm.removeItem(at: p.home)
 }
 
-// ORBIT_EVIDENCE=<folder>: leaves what the installer does to the made up settings there, and the script as PS writes it
+// ORBIT_EVIDENCE=<folder>: leaves what the installer does to the made up settings there, and the script as Master writes it
 if let dir = ProcessInfo.processInfo.environment["ORBIT_EVIDENCE"], !dir.isEmpty {
   let out = URL(fileURLWithPath: dir)
   let p = tempHome(), i = OrbitInstaller(p: p)

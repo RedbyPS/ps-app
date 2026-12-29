@@ -1,9 +1,9 @@
-// The developer channel (PS V1.62), G Squad hub project zxhvchchfrkfqxuyorqo only. The rules of the edge function
+// The developer channel (Master V1.62), G Squad hub project zxhvchchfrkfqxuyorqo only. The rules of the edge function
 // `dev`, written against a small Store so the same code runs on the hub (index.ts, the service role) and in the unit
 // tests (a store in memory). No Deno or npm import here on purpose.
 //
 // Who talks to it:
-//   a member's PS   acts d_mklink, d_agents, d_unlink, signed with the member's own squad sign key (the same signed
+//   a member's Master   acts d_mklink, d_agents, d_unlink, signed with the member's own squad sign key (the same signed
 //                   text as squadcrypto.ts signRequest, prefix gsquad-v1), checked against squad_members.sign_pub
 //   a linked AI     every other d_* act, signed with the AI's own key (prefix psdev-v1), checked against dev_agents
 //   a new AI        d_link: the one time code's token plus its new public keys, signed with the new sign key
@@ -94,14 +94,14 @@ export async function handle(s: Store, body: Record<string, unknown>, nowMs = Da
   const bodyHash = await sha256hex(JSON.stringify(body.args ?? null));
   if (Math.random() < 0.01) await s.tidy(now);
 
-  // ---------- a member's own PS ----------
+  // ---------- a member's own Master ----------
   if (MEMBER_ACTS.has(act)) {
     const me = await s.member(uuid(who));
     if (!me || me.left_at || !me.admitted) throw new Fail(403, "not a member");
     if (!(await verify(me.sign_pub, signedText(SQUAD_V, act, who, ts, nonce, bodyHash), sig))) throw new Fail(401, "signature");
     if (!(await s.nonce(await sha256hex(me.sign_pub), nonce))) throw new Fail(409, "replay");
     switch (act) {
-      // Link my AI: PS made a secret, keeps it, and sends only the token's hash and the person's name sealed with a
+      // Link my AI: Master made a secret, keeps it, and sends only the token's hash and the person's name sealed with a
       // key from the same secret (the hub cannot open it).
       case "d_mklink": {
         if ((await s.linksOpen(me.id, now)) >= LINKS_OPEN_MAX) throw new Fail(429, "slow");

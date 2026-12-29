@@ -1,4 +1,4 @@
-// PS 1.89 syncmerge (the developer, 11 Dec 2026: "newest edit wins per field, a delete wins only over older edits"). Design:
+// Master 1.89 syncmerge (the developer, 11 Dec 2026: "newest edit wins per field, a delete wins only over older edits"). Design:
 // ~/Projects/ps-handover-notes/v189/sync-merge-design.md. Pure helpers here, wired in core/vault.ts (put, remove, mergeInto,
 // pullRecords) and core/keepedits.ts (the judge of a merge), tested in tests/fieldtimes.test.ts and tests/sync-merge.test.ts.
 //
@@ -16,7 +16,7 @@
 //    _h  a short check value of the record's own fields as this copy was written. A build that knows nothing of times
 //        (1.88, 1.87) keeps all three keys when it saves (it spreads the record), but it cannot update _h: so a copy an
 //        older build changed is recognised exactly, and none of its times is trusted.
-//    A person's delete: { kind: "_deleted", data: null, at: ms, d: device }. A delete PS makes by itself (End day clean up,
+//    A person's delete: { kind: "_deleted", data: null, at: ms, d: device }. A delete Master makes by itself (End day clean up,
 //    Delete all example tasks, a move to Dimension X, a folded duplicate): { ..., sys: true }, no time: it always wins,
 //    like every delete from 1.88.
 //    On this build the three keys never reach the app: they are taken out when a record is opened and kept next to its
@@ -360,13 +360,13 @@ export function editNewerThanDelete(base: Copy, edit: Copy, del: { at: number; c
   return newest > eff(del.at, del.cap);
 }
 
-/** A person's delete in a tombstone's opened payload (never a delete PS made by itself, never one from an older build). */
+/** A person's delete in a tombstone's opened payload (never a delete Master made by itself, never one from an older build). */
 export function deleteTime(p: unknown): { at: number; d: string } | null {
   const o = p as { kind?: unknown; at?: unknown; d?: unknown; sys?: unknown } | null;
   if (!o || o.kind !== "_deleted" || o.sys === true || !num(o.at)) return null;
   return { at: o.at, d: typeof o.d === "string" ? o.d : "" };
 }
-/** The payload of a deletion of a timed record: a person's carries when and where it was made; PS's own always wins. */
+/** The payload of a deletion of a timed record: a person's carries when and where it was made; Master's own always wins. */
 export function tombstone(person: boolean, at: number, device: string): { kind: "_deleted"; data: null; at?: number; d?: string; sys?: true } {
   return person ? { kind: "_deleted", data: null, at, d: device } : { kind: "_deleted", data: null, sys: true };
 }

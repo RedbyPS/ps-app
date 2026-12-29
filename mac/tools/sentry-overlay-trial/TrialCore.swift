@@ -1,4 +1,4 @@
-// Sentry overlay trial: the pure rules (sentry-real-lock, the developer 12 Nov 2026, option d: "Protected by PS" shown ABOVE the
+// Sentry overlay trial: the pure rules (sentry-real-lock, the developer 12 Nov 2026, option d: "Protected by Master" shown ABOVE the
 // real macOS lock screen). No AppKit, no clock of its own, nothing held, so tests/sentry-overlay-trial-test.sh checks it
 // while the developer uses the Mac. main.swift next to it is the trial itself. Neither is part of PS.app (build.sh compiles
 // Sources/ only).
@@ -15,7 +15,7 @@ enum TrialCore {
   struct Config: Equatable {
     /// Seconds to wait for macOS to say locked after asking for the lock (Sentry's own SentryRules.lockWait).
     var lockWait: Double = 3
-    /// Quiet seconds after the lock before the PS screen first fades in (the click or key that started it settles).
+    /// Quiet seconds after the lock before the Master screen first fades in (the click or key that started it settles).
     var firstIdle: Double = 2
     /// Quiet seconds after someone touched it before it comes back.
     var backIdle: Double = 10
@@ -28,15 +28,15 @@ enum TrialCore {
   enum Phase: Equatable {
     /// The lock was asked for; nothing is on screen.
     case waitingLock
-    /// Locked, the PS screen is not showing (not yet, or put aside for Apple's prompt).
+    /// Locked, the Master screen is not showing (not yet, or put aside for Apple's prompt).
     case aside
-    /// Locked, the PS screen shows above Apple's lock screen.
+    /// Locked, the Master screen shows above Apple's lock screen.
     case shown
   }
 
   enum Step: Equatable {
     case wait
-    /// macOS said locked: from now on the PS screen may show.
+    /// macOS said locked: from now on the Master screen may show.
     case locked
     case show
     case stepAside

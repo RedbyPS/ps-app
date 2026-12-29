@@ -1,0 +1,265 @@
+/* The Gym on the phone (Master 2.00): where things go. Colours, sizes and buttons are fitness/gym-look.css, which the Mac can
+   share. The gx- classes exist only on the new phone screens; the rules for the Gym's older screens (plans, history, sleep and
+   the rest) sit under .gym-look.fit-phone, a class only the new phone Gym has. Only transform and opacity move. */
+
+/* ---------- the pop up: a sheet over the app, edge to edge, like Master's own ---------- */
+html[data-master-gym] .fit-pop { top: calc(var(--gos-top, 0px) + 6px); left: 0; right: 0; bottom: 0; border-radius: 24px 24px 0 0; background: #0B0C0E; box-shadow: none; }
+html[data-master-gym] .fit-pop .fit-phone.gym-look { --fit-top: 6px; --fit-bottom: calc(var(--gos-bottom, 0px) + 10px); }
+.fit-app.gym-look .fit-view-main { padding: 0; overflow: hidden; }
+.gx { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; color: var(--f-ink); font-family: var(--f-font); -webkit-user-select: none; user-select: none; }
+.gx *, .gx *::before { box-sizing: border-box; }
+.gx button { -webkit-tap-highlight-color: transparent; }
+.gx-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.gx-over { display: contents; }
+.fit .gx-ic { flex: none; width: 48px; height: 48px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--gym-r-s); background: none; color: var(--f-ink); cursor: pointer; }
+.fit .gx-ic:active { background: color-mix(in srgb, var(--f-ink) 10%, transparent); }
+.gx-pic { flex: none; border-radius: 12px; }
+.gx-n { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font: 650 var(--gym-t-s)/1 var(--f-font); font-variant-numeric: tabular-nums; color: var(--f-ink-2); }
+.gx-n.now { background: var(--f-accent); color: var(--f-on-accent); font-weight: 750; }
+.gx-n svg { color: var(--gym-gold-t); }
+.gx-n.now svg { color: inherit; }
+
+/* ---------- the first page ---------- */
+.gx-top { display: flex; align-items: flex-start; gap: 6px; padding: 16px 8px 12px var(--gym-pad); }
+.gx-top-t { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.gx-top .gx-ic { margin-top: -6px; }
+.gx-draft { padding: 0 var(--gym-pad) 14px; }
+.gx-day { list-style: none; margin: 0; padding: 0; border-top: var(--gym-hair); }
+.gx-day .gy-row { min-height: 68px; }
+.gx-kg { font-size: var(--gym-t); font-weight: 600; color: var(--f-ink); }
+.gx-day .gy-row.done b { color: var(--f-ink-2); }
+.gx-none { padding: 6px var(--gym-pad) 14px; }
+.gx-sec { padding: 26px var(--gym-pad) 6px; }
+.gx-dots { flex: none; display: flex; gap: 6px; }
+.gx-dots i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--f-ink-3); }
+.gx-dots i.on { background: var(--gym-bar); border-color: var(--gym-bar); }
+.gx-dock { flex: none; display: grid; gap: var(--gym-gap); padding: 12px var(--gym-pad) var(--fit-bottom); border-top: var(--gym-hair); background: var(--f-bg); }
+.gx-dock > div:not(.gy-two) { display: grid; }
+.gx-dock .gy-btn { min-height: 52px; }
+.gx-short { display: grid; grid-template-columns: repeat(4, 1fr); padding: 2px 6px 12px; }
+.fit .gx-short button { min-height: 84px; margin: 0; padding: 8px 2px; display: grid; align-content: center; justify-items: center; gap: 9px; border: 0; border-radius: var(--gym-r-s); background: none; color: var(--f-ink); font: 550 calc(14px * var(--k-fs, 1))/1.1 var(--f-font); cursor: pointer; }
+.fit .gx-short button:active { background: color-mix(in srgb, var(--f-ink) 9%, transparent); }
+.gx-short svg { color: var(--gym-gold-t); }
+.gx-switch { flex: none; position: relative; width: 52px; height: 32px; border-radius: 16px; background: color-mix(in srgb, var(--f-ink) 24%, transparent); transition: background-color .2s ease; }
+.gx-switch::after { content: ""; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--f-bg); transition: transform .2s ease-out; }
+.gx-switch.on { background: var(--gym-gold-t); }
+.gx-switch.on::after { transform: translateX(20px); }
+.gx-sync svg { color: var(--f-good); }
+.gx-sync.warn svg, .gx-sync.warn small { color: var(--f-warn); }
+.gx-sync.spin svg { animation: fit-spin .9s linear infinite; }
+/* Sleep and runs keep their own rows (fitness/Sleep.tsx, Activity.tsx), drawn as rows on the floor. */
+.fit .gx-week :is(.fz-row, .fq-row) { width: 100%; min-height: 60px; margin: 0; padding: 8px var(--gym-pad); display: flex; align-items: center; gap: 14px; border: 0; border-bottom: var(--gym-hair); border-radius: 0; background: none; box-shadow: none; text-align: left; }
+.gx-week :is(.fz-row-i, .fq-row-i) { display: none; }
+.gx-week :is(.fz-row-t, .fq-row-t) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.gx-week :is(.fz-row-t, .fq-row-t) b { font: 600 var(--gym-t)/1.25 var(--f-font); color: var(--f-ink); }
+.gx-week :is(.fz-row-t, .fq-row-t) > span { font: 450 var(--gym-t-s)/1.35 var(--f-font); color: var(--f-ink-2); }
+
+/* ---------- a workout: the top half ---------- */
+.gx-bar { flex: none; display: flex; align-items: center; gap: 2px; padding: 6px var(--gym-pad) 0 8px; }
+.gx-bar-more { position: relative; margin-left: auto !important; margin-right: 6px !important; }
+.gx-warn { position: absolute; top: 9px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--f-warn); }
+.fit .gx-where { flex: none; width: 100%; min-height: 52px; margin: 0; padding: 4px var(--gym-pad) 10px; display: grid; align-content: center; gap: 9px; border: 0; background: none; color: var(--f-ink-2); font: 500 var(--gym-t-s)/1.2 var(--f-font); text-align: left; cursor: pointer; }
+.gx-where-t { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.gx-where-t b { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--f-ink); }
+.gx-segs { display: flex; gap: 4px; }
+.gx-segs > i { position: relative; flex: 1 1 0; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--f-ink) 17%, transparent); }
+.gx-segs > i.on { background: color-mix(in srgb, var(--f-ink) 42%, transparent); }
+.gx-segs b { position: absolute; inset: 0; background: var(--gym-bar); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+.gx-offline { flex: none; margin: 0; padding: 0 var(--gym-pad) 8px; font: 600 var(--gym-t-s)/1.3 var(--f-font); color: var(--f-warn); }
+.gx-empty { display: grid; gap: 8px; padding: 24px var(--gym-pad); }
+/* The swipe between exercises (Gym.tsx Pager): every page beside the other, only transform moves. */
+.gx .fg-pager { position: relative; min-height: 100%; overflow: hidden; overflow: clip; touch-action: pan-y; }
+.gx .fg-page { position: absolute; inset: 0 0 auto 0; transform: translate3d(calc(var(--fg-off, 0) * 100% + var(--fg-dx, 0px)), 0, 0); transition: transform .4s cubic-bezier(.22, 1, .36, 1); }
+.gx .fg-page.cur { position: relative; }
+.gx .fg-pager.drag .fg-page { transition: none; }
+/* The exercise's name never scrolls away: you always see what you are doing. */
+/* The Gym's own notes, in the plan's place for a few seconds: nothing else moves (fitness/gymquiet.ts). */
+.gx-plan { position: relative; }
+.gx-plan.says > .gy-p { visibility: hidden; }
+.gx-say { position: absolute; left: 0; right: 0; top: -3px; z-index: 1; margin: 0; display: grid; font: 500 calc(14px * var(--k-fs, 1))/1.2 var(--f-font); color: var(--gym-gold-t); pointer-events: none; animation: mx-in .2s ease-out both; }
+.gx-say b { font-weight: 650; } .gx-say :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gx-ex-h { position: sticky; top: 0; z-index: 2; background: var(--f-bg); border-bottom: var(--gym-hair); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 4px var(--gym-pad) 8px; }
+.gx-ex-h > div { min-width: 0; display: grid; gap: 4px; }
+.gx-mine { margin: 2px 0 0; font: 550 var(--gym-t-s)/1.35 var(--f-font); color: var(--f-ink); }
+.gx-sets { list-style: none; margin: 0; padding: 0; }
+.gx-set { border-bottom: var(--gym-hair); }
+.fit .gx-set > button:not(.fg-cmt-line) { width: 100%; min-height: 50px; margin: 0; padding: 4px var(--gym-pad); display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--f-ink-2); text-align: left; font: 550 calc(18px * var(--k-fs, 1))/1.2 var(--f-font); font-variant-numeric: tabular-nums; cursor: pointer; }
+.fit .gx-set > button:not(.fg-cmt-line):active { background: color-mix(in srgb, var(--f-ink) 8%, transparent); }
+.fit .gx-set:is(.done, .now) > button:not(.fg-cmt-line) { color: var(--f-ink); font-weight: 650; }
+.gx-set-v { white-space: nowrap; }
+.gx :is(.gx-set-v, .gx-hand-h b) em { margin-left: 8px; padding: 2px 7px; border-radius: 6px; font: 650 var(--gym-t-xs)/1.2 var(--f-font); background: color-mix(in srgb, var(--f-ink) 16%, transparent); color: var(--f-ink); }
+.gx-set-r { flex: none; margin-left: auto; font-size: var(--gym-t-s); font-weight: 500; color: var(--f-ink-2); }
+.gx-set-r.none { color: var(--gym-gold-t); }
+.gx .fg-best { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 0; background: none; color: var(--gym-gold-t); font: 650 var(--gym-t-s)/1 var(--f-font); white-space: nowrap; }
+.gx .fg-best small { display: none; }
+.gx .fg-best.party { animation: fg-best-in .75s var(--f-spring) both; }
+.gx .fg-sparks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.gx .fg-sparks i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--gym-gold-t); rotate: calc(var(--k) * 45deg); animation: fg-spark .9s var(--f-ease) forwards; }
+.gx .fg-cmt-line { width: calc(100% - 2 * var(--gym-pad)); margin: 0 var(--gym-pad) 8px; min-height: 48px; padding: 8px 12px; display: flex; align-items: center; gap: 9px; border: 0; border-radius: 12px; background: var(--f-surface); color: var(--f-ink-2); text-align: left; font: 450 var(--gym-t-s)/1.35 var(--f-font); }
+.gx .fg-cmt-line svg { flex: none; }
+.gx .fg-cmt-box { margin: 2px var(--gym-pad) 12px; }
+.gx .fg-cmt-box textarea { width: 100%; padding: 12px; border: var(--gym-edge); border-radius: 12px; background: var(--f-surface); color: var(--f-ink); font: 450 var(--gym-t)/1.35 var(--f-font); resize: none; outline: none; -webkit-user-select: text; user-select: text; }
+.gx .fg-cmt-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.gx .fg-cmt-row small { margin-right: auto; color: var(--f-ink-2); font-size: var(--gym-t-xs); }
+.fit .gx .fg-cmt-row button { min-height: 48px; padding: 0 18px; border: var(--gym-edge); border-radius: var(--gym-r-s); background: none; color: var(--f-ink); font: 620 calc(16px * var(--k-fs, 1))/1 var(--f-font); }
+.fit .gx .fg-cmt-row .fg-cmt-save { background: var(--f-ink); color: var(--f-bg); border-color: var(--f-ink); }
+.gx-ex-b { display: flex; justify-content: space-between; padding: 2px 8px; }
+.gx-cue { margin: 2px var(--gym-pad) 12px; font: 450 var(--gym-t-s)/1.45 var(--f-font); color: var(--f-ink-2); }
+.gx-cue b { display: block; font-weight: 600; color: var(--f-ink); }
+.fit .gx-after { width: 100%; min-height: 52px; margin: 0; padding: 6px var(--gym-pad); display: flex; align-items: center; gap: 10px; border: 0; border-top: var(--gym-hair); background: none; color: var(--f-ink); font: 600 calc(16px * var(--k-fs, 1))/1.25 var(--f-font); text-align: left; }
+.gx-after small { font-size: var(--gym-t-s); font-weight: 450; color: var(--f-ink-2); }
+.gx-after b { flex: 1; min-width: 0; font-weight: 600; }
+
+/* ---------- a workout: the bottom half, under the thumb. It grows upwards only, so the numbers and the button stay put ---------- */
+.gx-hand[hidden] { display: none; }   /* a note is being typed: the sets get the room */
+.gx-hand:not([hidden]) { position: relative; flex: none; display: grid; gap: 10px; padding: 12px var(--gym-pad) var(--fit-bottom); border-radius: 22px 22px 0 0; background: var(--f-surface); overflow: hidden; isolation: isolate; }
+.fit[data-fit-theme="light"] .gx-hand, .fit[data-fit-style="chalk"] .gx-hand { border-top: var(--gym-hair); }
+/* The light under the button: go. It is off while a rest runs. */
+.gx-hand::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: -70px; height: 190px; background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--f-accent) 34%, transparent), transparent); opacity: 0; transition: opacity .5s ease; pointer-events: none; }
+.gx-hand.ready::before { opacity: 1; }
+.fit[data-fit-style="chalk"] .gx-hand::before { display: none; }
+.gx-hand-h { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; font: 450 var(--gym-t-s)/1.3 var(--f-font); color: var(--f-ink-2); font-variant-numeric: tabular-nums; }
+.gx-hand-h b { font: 680 var(--gym-t-h2)/1.25 var(--f-font); letter-spacing: -.015em; color: var(--f-ink); }
+.gx-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fit .gx-num-v { width: 100%; min-height: 64px; margin: 0; padding: 0; display: flex; align-items: baseline; justify-content: center; gap: 6px; border: 0; background: none; color: var(--f-ink); white-space: nowrap; cursor: pointer; }
+.gx-num-v b { font-size: calc(60px * min(var(--k-fs, 1), 1.12)); }
+.gx-num-v.long b { font-size: calc(48px * min(var(--k-fs, 1), 1.12)); }
+.gx-num-v.none b { color: var(--f-ink-3); }
+.gx-num-v small { font: 550 var(--gym-t)/1 var(--f-font); color: var(--f-ink-2); }
+.gx-num-b { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fit .gx-num-b button { height: 64px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--gym-r); background: color-mix(in srgb, var(--f-ink) 11%, transparent); color: var(--f-ink); touch-action: none; -webkit-touch-callout: none; transition: transform .1s ease-out; }
+.fit[data-fit-style="chalk"] .gx-num-b button { background: none; border: var(--gym-edge); }
+.fit .gx-num-b button:active { transform: scale(.94); }
+.gx-hint { display: flex; align-items: center; gap: 4px; margin-right: -10px; }
+.gx-hint span { flex: 1; min-width: 0; font: 500 var(--gym-t-s)/1.3 var(--f-font); }
+.fit .gx-hint .gy-btn { flex: none; color: var(--gym-gold-t); border-color: currentColor; }
+/* The rest: the biggest thing on the screen while it runs. */
+.gx-rest { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 62px 62px 68px; align-items: center; gap: 6px; padding-bottom: 15px; }
+.fit .gx-rest > button:not(.gx-rest-c) { height: 60px; margin: 0; padding: 0; border: var(--gym-edge); border-radius: var(--gym-r); background: none; color: var(--f-ink); font: 650 var(--gym-t)/1 var(--f-font); font-variant-numeric: tabular-nums; }
+.fit .gx-rest > button:active { transform: scale(.96); }
+.fit .gx-rest-c { min-width: 0; min-height: 64px; margin: 0; padding: 0; display: grid; align-content: center; justify-items: start; gap: 4px; border: 0; background: none; color: var(--f-ink-2); }
+.gx-rest-c b { font-size: calc(56px * min(var(--k-fs, 1), 1.12)); color: var(--gym-gold-t); }
+.gx-rest-c small { font: 450 var(--gym-t-xs)/1.1 var(--f-font); white-space: nowrap; }
+.gx .fg-drain { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--f-ink) 14%, transparent); overflow: hidden; }
+.fit.gym-look .gx .fg-drain i { display: block; height: 100%; background: var(--gym-bar); transform-origin: 0 50%; animation-name: fg-drain; animation-timing-function: linear; animation-fill-mode: both; }
+.fit .gx-rest.over { width: 100%; min-height: 52px; margin: 0; padding: 0; display: flex; justify-content: flex-start; border: 0; background: none; color: var(--gym-gold-t); cursor: pointer; }
+.gx-rest.over b { font: 720 calc(34px * var(--k-fs, 1))/1.1 var(--f-font); letter-spacing: -.03em; }
+.gx-rir { display: grid; gap: 4px; }
+.gx-rir-h { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.gx-rir-h h2 { margin: 0; font: 600 calc(16px * var(--k-fs, 1))/1.25 var(--f-font); letter-spacing: -.01em; color: var(--f-ink); }
+.fit .gx-rir-h .gx-ic { margin: -8px -14px -8px 0; }
+.gx-rir-b { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.fit .gx-rir-b button { position: relative; height: 58px; margin: 0; padding: 0; display: grid; align-content: center; justify-items: center; gap: 3px; border: var(--gym-edge); border-radius: var(--gym-r-s); background: none; color: var(--f-ink); }
+.gx-rir-b b { font-size: calc(26px * var(--k-fs, 1)); }
+.gx-rir-b small { font: 600 calc(12px * var(--k-fs, 1))/1 var(--f-font); color: var(--gym-gold-t); }
+.fit .gx-rir-b .goal { border: 2px solid var(--gym-gold-t); }
+.fit .gx-rir-b .on { background: var(--f-ink); color: var(--f-bg); border-color: var(--f-ink); }
+.gx-rir-b .on small { color: inherit; }
+.fit .gx-rir-b button:active { transform: scale(.95); }
+.gx-moreset { display: grid; gap: 10px; }
+.fit .gx-moreset .gy-btn { min-height: 68px; flex-direction: column; gap: 3px; }
+.gx-moreset .gy-btn b { font-weight: 650; font-size: var(--gym-t); }
+.gx-moreset .gy-btn small { font-size: var(--gym-t-s); font-weight: 450; color: var(--f-ink-2); font-variant-numeric: tabular-nums; }
+.gx-undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px -8px 0; padding: 4px 4px 4px 14px; border-radius: var(--gym-r-s); background: var(--f-ink); color: var(--f-bg); font: 550 var(--gym-t-s)/1.3 var(--f-font); }
+.fit .gx-undo button { min-height: 48px; padding: 0 16px; border: 0; border-radius: 10px; background: none; color: inherit; font: 720 calc(16px * var(--k-fs, 1))/1 var(--f-font); }
+/* The pad */
+.gx-pad { display: grid; gap: 10px; }
+.gx-pad-h { display: flex; align-items: center; justify-content: space-between; }
+.gx-pad-v { display: flex; align-items: baseline; gap: 7px; }
+.gx-pad-v b { font-size: calc(52px * min(var(--k-fs, 1), 1.12)); }
+.gx-pad-v.was b { color: var(--f-ink-3); }
+.gx-pad-v small { font: 550 var(--gym-t)/1 var(--f-font); color: var(--f-ink-2); }
+.gx-pad-k { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.fit .gx-pad-k button { height: 60px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--gym-r-s); background: color-mix(in srgb, var(--f-ink) 11%, transparent); color: var(--f-ink); font: 600 calc(27px * var(--k-fs, 1))/1 var(--f-font); font-variant-numeric: tabular-nums; }
+.fit[data-fit-style="chalk"] .gx-pad-k button { background: none; border: var(--gym-edge); }
+.fit .gx-pad-k button:active { background: color-mix(in srgb, var(--f-ink) 24%, transparent); }
+
+/* ---------- sheets ---------- */
+.fit.gym-look .fg .fg-sheet { max-height: calc(100% - 20px); padding: 14px var(--gym-pad) calc(var(--fit-bottom) + 4px); border: 0; border-radius: 22px 22px 0 0; background: var(--f-surface); box-shadow: none; animation-duration: .34s; }
+.fit.gym-look .fg .fg-ov-bg { background: #000; opacity: .6; }
+.gx-sheet { display: grid; gap: 12px; color: var(--f-ink); font-family: var(--f-font); }
+.gx-sheet-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gx-sheet-h .gx-ic { margin-right: -12px; }
+.gx-sheet-p { margin-top: -8px; }
+.gx-full { margin: 0 calc(-1 * var(--gym-pad)); border-top: var(--gym-hair); }
+.gx-sheet > .gx-full:last-child .gy-row:last-child { border-bottom: 0; }
+.gx-sheet .gx-short { margin: 0 -12px; padding: 0; }
+.fit .gy-row.danger { color: var(--f-bad); }
+.gx-save { display: grid; gap: 8px; }
+/* Sets and Rest in Options: the workout's own pickers (Gym.tsx), laid open. */
+.gx-opt { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: start; gap: 8px; }
+.gx-opt h4 { margin: 0; line-height: 48px; font: 600 var(--gym-t)/48px var(--f-font); }
+.gx-opt .fg-restchip { display: grid; gap: 0; }
+.gx-opt .fg-restchip-b { display: none; }
+.gx-opt .fg-restchip-p { display: grid; gap: 6px; animation: none; }
+.gx-opt .fg-setschip .fg-restchip-row { counter-reset: none; }
+.fit .gx-opt .fg-restchip-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fit .gx-opt .fg-restchip-own { grid-template-columns: 1fr minmax(84px, 1.2fr) 1fr; }
+.fit .gx .gx-opt .fg-restchip-row button { min-width: 0; min-height: 52px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: var(--gym-edge); border-radius: var(--gym-r-s); background: none; color: var(--f-ink); font: 620 calc(16px * var(--k-fs, 1))/1 var(--f-font); }
+.fit .gx .gx-opt .fg-restchip-row button.on { background: var(--f-ink); color: var(--f-bg); }
+.gym-look .gx-opt .fg-chip-note .fi-i { min-width: 0; min-height: 0; width: 22px; height: 22px; padding: 0; border: 0; background: none; }
+.gx-opt .fg-chip-note { margin: 2px 0 0; font: 450 var(--gym-t-s)/1.35 var(--f-font); color: var(--f-ink-2); }
+.fit .gx .gx-opt .fg-chip-reset { justify-self: start; min-height: 48px; padding: 0 12px; border: 0; background: none; color: var(--f-ink); font: 600 var(--gym-t-s)/1 var(--f-font); }
+/* The bigger rest timer, Add an exercise, and Workout saved keep their own parts, in the family's shapes. */
+.gym-look .fg .fg-restbig-t { color: var(--gym-gold-t); }
+.gym-look .fg .fg-restbig-l, .gym-look .fg .fg-h3 { font: 720 var(--gym-t-h)/1.1 var(--f-font); letter-spacing: -.03em; }
+.fit.gym-look .fg .fg-second { border: var(--gym-edge); background: none; font: 620 calc(16px * var(--k-fs, 1))/1.2 var(--f-font); }
+.fit.gym-look .fg .fg-rest-btns button { border: var(--gym-edge); background: none; font-weight: 650; }
+.fit.gym-look .fg .fg-rest-btns .skip { background: var(--f-ink); color: var(--f-bg); }
+.fit.gym-look .fg .fg-results { gap: 0; margin: 0 calc(-1 * var(--gym-pad)); }
+.fit.gym-look .fg .fg-results li { padding-left: var(--gym-pad); border-bottom: var(--gym-hair); }
+.fit.gym-look .fg .fg-results li > button:not(.xp-thumb) { min-height: 68px; border: 0; border-radius: 0; background: none; }
+.fit.gym-look .fg .fg-results b { font-size: var(--gym-t); font-weight: 600; }
+.fit.gym-look .fg .fg-results small { font-size: var(--gym-t-s); font-weight: 450; }
+.fit.gym-look .fg .fg-sum { align-items: flex-end; padding: 0; }
+.fit.gym-look .fg .fg-sum::before { background: #000; opacity: .6; }
+.fit.gym-look .fg .fg-sum-card { max-width: none; padding: 26px var(--gym-pad) calc(var(--fit-bottom) + 6px); border: 0; border-radius: 22px 22px 0 0; box-shadow: none; }
+.fit.gym-look .fg .fg-sum-tick { width: 64px; height: 64px; }
+.fit.gym-look .fg .fg-sum-h { font: 720 var(--gym-t-big)/1.1 var(--f-font); letter-spacing: -.035em; }
+.fit.gym-look .fg .fg-sum-grid { gap: 0; margin-top: 12px; border-top: var(--gym-hair); }
+.fit.gym-look .fg .fg-stat { background: none; border-radius: 0; border-bottom: var(--gym-hair); }
+.fit.gym-look .fg .fg-stat.gold b { color: var(--gym-gold-t); }
+
+/* ---------- the floating rest timer ---------- */
+.fit-mini.gym-look { border-radius: 18px; border: 0; box-shadow: 0 10px 26px rgba(0, 0, 0, .55), inset 0 0 0 1.5px color-mix(in srgb, var(--gym-gold-t) 60%, transparent); }
+
+/* ---------- the Gym's other screens: the same floor, words and shapes. Their content and steps are as they were ---------- */
+.gx-head { flex: none; display: flex; align-items: center; gap: 2px; min-height: 60px; padding: 8px var(--gym-pad) 2px 6px; }
+.gx-head h1 { flex: 1; min-width: 0; }
+.fit-app.fit-phone.gym-look .fit-view:not(.fit-view-main) { padding: 8px var(--gym-pad) var(--fit-bottom); }
+.gym-look.fit-phone .fn-lead { font: 450 var(--gym-t-s)/1.4 var(--f-font); }
+.gym-look.fit-phone .fn-rowsx { gap: 0; margin: 0 calc(-1 * var(--gym-pad)); }
+.gym-look.fit-phone .fn-bx { padding: 8px var(--gym-pad); border: 0; border-bottom: var(--gym-hair); border-radius: 0; background: none; }
+.gym-look.fit-phone .fn-bx-n { font-size: var(--gym-t); font-weight: 600; }
+.gym-look.fit-phone .fn-bx-s, .gym-look.fit-phone .fn-bx-v small { font-size: var(--gym-t-s); font-weight: 450; }
+.gym-look.fit-phone .fn-chips button { height: 48px; }
+.gym-look.fit-phone .fn-ex-top { top: -8px; }
+/* Headings and labels in plain words: no small capitals anywhere. */
+.gym-look.fit-phone :is(.fp-label, .fp-kicker, .fp-day-n, .fp-dayh-n, .fp-mini-l, .fp-tag, .fp-gr-head th, .fh-field span, .fz-kick, .fz-stat-k, .fq-kick, .fq-cmp-d dt, .fs-next-k, .fs-gym-time, .fsu-label, .fsu-ex-k, .fg-search, .fp-prev-dn) { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.gym-look.fit-phone :is(.fp-label, .fp-kicker, .fp-day-n, .fp-dayh-n, .fh-field span, .fz-kick, .fq-kick, .fs-next-k, .fs-gym-time, .fsu-label) { font-size: var(--gym-t-s); }
+.gym-look.fit-phone :is(.fp-mini-l, .fz-stat-k, .fz-stat-x, .fq-cmp-d dt, .fsu-ex-k, .fd-cal-wd, .fd-key, .fd-tile span, .fd-streak span, .fd-help, .fd-line-n small, .fz-rested-b small, .fz-bar-v, .fh-prog-best small, .fp-gr-head th) { font-size: var(--gym-t-xs); }
+.gym-look.fit-phone :is(.fs-sec-h, .fd-h, .fz-sec-h, .fh-note-h, .fh-week-h) { text-transform: none; letter-spacing: -.015em; font-weight: 680; font-size: var(--gym-t-h2); color: var(--f-ink); }
+.gym-look.fit-phone .fit-view:not(.fit-view-main) button:not(.fi-i):not(.xp-thumb), .gym-look.fit-phone .fq-ov button { min-height: 48px; }
+.gym-look.fit-phone .fit-view :is(.fd-arrow, .fsu-x, .fs-step) { min-width: 48px; }
+.gym-look.fit-phone .fq-ov .fq-close { width: 48px; height: 48px; }
+/* Plates instead of outlined cards. */
+.gym-look.fit-phone:not([data-fit-style="chalk"]) :is(.fs-card, .fq-card, .fz-card, .fp-ex, .fd-cal, .fd-tile, .fz-stat) { border-color: transparent; box-shadow: none; }
+/* Plans: the exercises are rows, their name in full, the sets beside it in words of one size. */
+.gym-look.fit-phone .fp-exlist { gap: 0; margin: 0 calc(-1 * var(--gym-pad)); border-top: var(--gym-hair); }
+.gym-look.fit-phone .fp-card { border: 0; border-bottom: var(--gym-hair); border-radius: 0; background: none; box-shadow: none; padding: 0 var(--gym-pad); }
+.gym-look.fit-phone .fp-card { gap: 14px; }
+.gym-look.fit-phone .fp-card-pic { margin: 12px 0 0; }
+.gym-look.fit-phone .fp-card-main { gap: 3px; padding: 12px 0; }
+.gym-look.fit-phone .fp-card-i { display: none; }
+.gym-look.fit-phone .fp-card-top { flex-wrap: wrap; gap: 2px 10px; }
+.gym-look.fit-phone .fp-card-name { flex: 1 1 100%; font: 650 var(--gym-t)/1.25 var(--f-font); }
+.gym-look.fit-phone .fp-kind { order: 3; padding: 0; border: 0; color: var(--f-ink-2); font: 450 var(--gym-t-s)/1.3 var(--f-font); text-transform: none; letter-spacing: 0; }
+.gym-look.fit-phone .fp-card-target { padding: 0; font: 650 var(--gym-t)/1.3 var(--f-font); letter-spacing: 0; }
+.gym-look.fit-phone .fp-facts, .gym-look.fit-phone .fp-card-note { padding: 0; }
+.gym-look.fit-phone .fp-facts { gap: 0 12px; }
+.gym-look.fit-phone .fp-facts > span { padding: 0; background: none; font: 450 var(--gym-t-s)/1.4 var(--f-font); color: var(--f-ink-2); }
+.gym-look.fit-phone .fp-badge, .gym-look.fit-phone .fp-act { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.gym-look.fit-phone .fp-badge { font-size: var(--gym-t-xs); }
+.gym-look.fit-phone .fit-view:not(.fit-view-main) > div { padding-left: 0; padding-right: 0; }
+/* Settings: one plate a group, not a plate in a plate. */
+.fit.gym-look.fit-phone .fs-sec .fs-card { padding: 0; border: 0; background: none; }

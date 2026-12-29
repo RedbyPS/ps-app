@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
-// Run: bash tests/timeline-card-frames.sh <out folder>. PS 1.90 Timeline widgets: the Island reminder's card and the Keep on
-// desktop card, drawn OFFSCREEN from the very views PS shows (Sources/TimelineReminderView.swift), the way
+// Run: bash tests/timeline-card-frames.sh <out folder>. Master 1.90 Timeline widgets: the Island reminder's card and the Keep on
+// desktop card, drawn OFFSCREEN from the very views Master shows (Sources/TimelineReminderView.swift), the way
 // tests/orbit-island-frames.swift draws: an NSHostingView that is never put in a window, its picture taken with cacheDisplay.
-// No window is made, nothing goes on a screen, no sound is played, PS is never started. Fictional words only.
+// No window is made, nothing goes on a screen, no sound is played, Master is never started. Fictional words only.
 //
 // Not drawn here: the island's expand itself (the morph is MorphLayer in IslandCheckIn.swift, which needs the live Island;
 // tests/island-checkin-test.sh proves its frames as numbers). The card's surface below stands in for CheckInSurface at t 1

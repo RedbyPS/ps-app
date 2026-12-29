@@ -1,6 +1,6 @@
-// Which Supabase project this copy of PS talks to (5 Nov 2026, "Connect your own Supabase").
+// Which Supabase project this copy of Master talks to (5 Nov 2026, "Connect your own Supabase").
 // The developer's own vault project is the default for every build (website, phone, Mac). Only the Mac app can
-// point somewhere else: someone the developer gives PS to links a Supabase project of their own in PS's setup
+// point somewhere else: someone the developer gives Master to links a Supabase project of their own in Master's setup
 // window (ps-mac Sources/ProjectSetup.swift), and the shell hands its address and public key to the page
 // before any of the page's code runs, as window.__psProject (ps-mac Sources/Project.swift).
 // Nothing secret travels here: the URL and the anon (publishable) key are public by design; the
@@ -22,7 +22,7 @@ export interface ProjectChoice {
   ref: string | null;
   /** One time code for the first account of an empty project (owner_setup), null otherwise. */
   setupCode: string | null;
-  /** The database schema PS's tables are in: "public", or "ps" in a project shared with someone's own app. */
+  /** The database schema Master's tables are in: "public", or "ps" in a project shared with someone's own app. */
   schema: DbSchema;
 }
 export type DbSchema = "public" | "ps";
@@ -41,7 +41,7 @@ export function projectRef(url: string): string | null {
 export function isRedProjectUrl(url: unknown): boolean {
   return normUrl(url) === RED_PROJECT_URL;
 }
-/** A project address PS may talk to: a hosted Supabase project, or a local one on this computer (tests). */
+/** A project address Master may talk to: a hosted Supabase project, or a local one on this computer (tests). */
 export function validProjectUrl(url: unknown): boolean {
   const u = normUrl(url);
   return HOSTED.test(u) || LOCAL.test(u);
@@ -57,7 +57,7 @@ export function cleanInjected(v: unknown): { url: string; key: string; setupCode
   return { url, key: o.key, setupCode, schema: o.schema === "ps" ? "ps" : "public" };
 }
 
-/** The project for this page: the Mac app's own choice (only in the PS build), or the one a phone linked in the
+/** The project for this page: the Mac app's own choice (only in the Master build), or the one a phone linked in the
  *  mobile web app (cincee.com/todolist-mobile, `mobile` true only there, src/mobile/boot.ts), else the build's. */
 export function chooseProject(mode: string, injected: unknown, envUrl: unknown, envKey: unknown, mobile = false): ProjectChoice {
   const inj = mode === "ps" || (mobile && mode !== "gos") ? cleanInjected(injected) : null;

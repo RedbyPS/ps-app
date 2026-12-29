@@ -111,7 +111,7 @@ enum SpotlightSystem {
 enum TabHoldState { case idle, pending, showing, swallowUp, passUp, optPending, optShowing }
 
 /// The keys a Tab overlay hold already took: the key holding the list (Tab, a hold key or a chord's first key),
-/// a swallowed add key (Tab+1) and a chord's second key. Their repeats and key up stay PS's whichever way keys are
+/// a swallowed add key (Tab+1) and a chord's second key. Their repeats and key up stay Master's whichever way keys are
 /// routed (handed to Spotlight, the watchdog while main is busy, or Spotlight closed before the key went up), and
 /// letting go ends the hold as usual. Every other key passes at once. Tap thread, under TabWatch's lock.
 struct HeldKeys {
@@ -122,7 +122,7 @@ struct HeldKeys {
   /// released: the hold that showed the list ended (hide it unless pinned, as on any release).
   enum Out: Equatable { case pass, swallow, released }
 
-  /// Spotlight takes over: a hold still waiting never opens, and its key stays PS's until it goes up.
+  /// Spotlight takes over: a hold still waiting never opens, and its key stays Master's until it goes up.
   static func yielded(_ state: TabHoldState) -> TabHoldState {
     switch state {
     case .pending: return .swallowUp

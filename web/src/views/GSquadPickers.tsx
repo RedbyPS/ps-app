@@ -1,4 +1,4 @@
-// G Squad emoji and GIF pickers, the reaction bar and the GIF picture (PS 1.63, feature "gsquad-signal"). Thin parts: what is in
+// G Squad emoji and GIF pickers, the reaction bar and the GIF picture (Master 1.63, feature "gsquad-signal"). Thin parts: what is in
 // the lists and how they search is squad/emoji.ts, squad/chatreact.ts and squad/chatgif.ts; the GIF search itself runs on the
 // page that holds the keys (squad/chatengine.ts) and comes back in the chat view. Esc closes a picker first (squad/back.ts).
 // "GIFs from GIPHY": the pictures load straight from GIPHY's media servers, and Squad settings, Appearance has "Load GIFs".
@@ -97,7 +97,7 @@ export function GifPicker({ onPick, onClose, className = "" }: { onPick: (url: s
 
 // ---------- the reaction bar ----------
 const Back = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 6.5L4.5 11.5l5 5" /><path d="M4.8 11.5h9.2c3.2 0 5.5 2.3 5.5 5.5v1" /></svg>;
-/** PS 1.64: onReply adds a Reply button at the end (the touch bar's way to reply; the mouse also has the hover button). */
+/** Master 1.64: onReply adds a Reply button at the end (the touch bar's way to reply; the mouse also has the hover button). */
 export function ReactBar({ onPick, onMore, mine, onReply }: { onPick: (e: string) => void; onMore: (el: HTMLElement) => void; mine: boolean; onReply?: () => void }) {
   return (
     <span className={`gc-rbar${mine ? " mine" : ""}`} role="toolbar" aria-label="React">

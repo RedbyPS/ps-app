@@ -10,7 +10,7 @@ import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** This phone's PS settings (never in the vault). Nothing secret lives here. */
+/** This phone's Master settings (never in the vault). Nothing secret lives here. */
 object Prefs {
     private fun sp(c: Context) = c.getSharedPreferences("ps", Context.MODE_PRIVATE)
 
@@ -32,10 +32,12 @@ object Prefs {
     fun live(c: Context) = get(c, "live", true)
     /** Track my screen time (open source build): off, ScreenTime.today reads no usage at all. On unless switched off. */
     fun screenTime(c: Context) = get(c, "screenTime", true)
-    /** Stay signed in (the developer, 28 Oct 2026: no fingerprint every time PS opens). Off: the fingerprint each time. */
+    /** Stay signed in (the developer, 28 Oct 2026: no fingerprint every time Master opens). Off: the fingerprint each time. */
     fun stay(c: Context) = get(c, "stay", true)
     /** The developer pressed Lock: the next open asks for the fingerprint once, even with Stay signed in on. */
     fun handLocked(c: Context) = get(c, "handLocked", false)
+    /** The page's design (Design.kt), for the next cold start. */
+    fun setDesign(c: Context, k: String, v: String) = sp(c).edit().putString(k, v).apply()
     fun setHandLocked(c: Context, v: Boolean) = sp(c).edit().putBoolean("handLocked", v).apply()
     fun aysApps(c: Context): List<String> = str(c, "aysApps", "com.google.android.youtube,com.netflix.mediaclient").split(',').filter { it.isNotBlank() }
 
@@ -74,7 +76,7 @@ object Prefs {
     }
 }
 
-/** THE DEVELOPER'S GOLDEN RULE: PS never looks at or touches Signal or 1Password. Every read of an app name
+/** THE DEVELOPER'S GOLDEN RULE: Master never looks at or touches Signal or 1Password. Every read of an app name
  *  goes through here first and they are dropped before anything else sees them. */
 object Protected {
     private val ids = setOf("org.thoughtcrime.securesms", "com.onepassword.android", "com.agilebits.onepassword")

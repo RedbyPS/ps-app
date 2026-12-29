@@ -1,4 +1,4 @@
-// Vogel Intelligence, the main page's logic (PS 1.91), with everything it touches passed in (deps), so tests/intelpage.test.ts can
+// Master Intelligence, the main page's logic (Master 1.91), with everything it touches passed in (deps), so tests/intelpage.test.ts can
 // lock, switch accounts, turn the setting off or change a task at any moment. src/intel.ts only wires it to the real vault.
 // The manager's review of 6e4fdf62 (17 Dec 2026):
 //  1. Privacy: the cooldowns live in memory only (never localStorage, never a task id or a name on disk) and are cleared on a lock,
@@ -22,7 +22,7 @@ export interface PageDeps {
   view(): F.FlowView;
   /** The setting and Time spent on for this vault now. */
   enabled(): boolean;
-  /** PS Do Not Disturb mutes the island now. */
+  /** Master Do Not Disturb mutes the island now. */
   dnd(now: number): boolean;
   tz(): string;
   now(): number;

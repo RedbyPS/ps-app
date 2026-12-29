@@ -1,6 +1,6 @@
 import { sfx } from "../ui/sfx";
 
-// − P3 + : the priority LEVEL, the P number the list shows (PS 1.77, the developer 23 Nov 2026: two tasks on Priority 2 are one
+// − P3 + : the priority LEVEL, the P number the list shows (Master 1.77, the developer 23 Nov 2026: two tasks on Priority 2 are one
 // Priority 2 group). Picking a number another task has joins it (core/prio.ts levelPick, placeInLevel, levelMove); one past
 // the last level makes a level of its own at the end. Priority 1 itself is a switch.
 export function PriorityPicker({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {

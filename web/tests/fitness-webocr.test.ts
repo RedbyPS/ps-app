@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-webocr.test.ts
-// PS 1.80 Gym scan on the iPhone web app (src/fitness/webocr.ts, src/gos/gymscan.ts, vite.config.ts ocrFiles): the pure
+// Master 1.80 Gym scan on the iPhone web app (src/fitness/webocr.ts, src/gos/gymscan.ts, vite.config.ts ocrFiles): the pure
 // parts of the browser reader, the pinned models, and, when this Mac has the GOS repo's real label photos, the same engine
 // (tesseract.js) reading them with the same models end to end in Node.
 import assert from "node:assert/strict";

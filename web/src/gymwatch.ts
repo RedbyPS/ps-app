@@ -1,13 +1,13 @@
 // The gym reminder at work (core/gym.ts has the rules). Runs in the page that holds the vault.
-//   Mac PS: ONE card ({type:"cardShow"}, id "gym") at 2 h, 1 h, 30 min and 10 min before, or in nag mode (V1.57)
+//   Mac Master: ONE card ({type:"cardShow"}, id "gym") at 2 h, 1 h, 30 min and 10 min before, or in nag mode (V1.57)
 //           every 15 minutes from the nag start; each step replaces the words and chimes once (a Mac that slept
 //           shows one, never a pile). "Yes, I'm going" saves the day in the vault (settings.gymAck), so the phone
 //           stops ringing and the day stays quiet; Later puts the card away for 5 minutes, then it comes back
-//           with its chime (a new step brings it back at once). Quiet under PS Do Not Disturb. The steps
+//           with its chime (a new step brings it back at once). Quiet under Master Do Not Disturb. The steps
 //           this Mac really showed are kept in localStorage (ids like "2026-11-03:60", no words), so after a
 //           restart the card comes back quietly, and a step slept through is never shown late.
 //   Phone:  the plan ({type:"gymPlan"}: times only) for the shell, which notifies and rings by itself while
-//           PS sleeps (ps-gos Gym.kt): 10 minutes a ring, Later rings again in 5, through DND (an alarm).
+//           Master sleeps (ps-gos Gym.kt): 10 minutes a ring, Later rings again in 5, through DND (an alarm).
 //           The shell's Yes comes back as {type:"gymAck", day}.
 //           V1.57: the plan also carries the alarms (Settings, Annoying 15 min reminder, Alarms; core/remind.ts
 //           alarmRings), so the same ring rings for them; their Acknowledge comes back as {type:"remAct"} (remwatch).
@@ -15,7 +15,7 @@ import { vaultStore } from "./core/vault";
 import { remindRec, settings, settingsData } from "./core/select";
 import { saveSettings, saveSettingsTap } from "./core/actions";
 import type { TapResult } from "./core/phonetaps";
-import { rewindNote } from "./rewind";   // Rewind (PS 1.64): reminders shown, Later and Yes, as behaviour notes for the recap
+import { rewindNote } from "./rewind";   // Rewind (Master 1.64): reminders shown, Later and Yes, as behaviour notes for the recap
 import { ackGym, gymReady, gymCard, gymCardText, gymDue, gymEnd, gymLater, gymNextWake, gymPlan, gymPrefs, gymQuiet, gymRingAt, gymSnoozed, pruneFired, YES_WORDS, type GymSnooze } from "./core/gym";
 import { alarmRings } from "./core/remind";
 import { duePlan } from "./duewatch";
@@ -55,7 +55,7 @@ export function ackGymDay(day: string) {
 function hide() { if (shown) { post({ type: "cardHide", id: "gym" }); shown = ""; shownDay = ""; } }
 
 function run() {
-  if (lowPower.asleep("alarms")) { lowPower.onWake("alarms", run); return; }   // PS 1.65 Low power mode: the gym ring rings while Keep reminders ringing is on
+  if (lowPower.asleep("alarms")) { lowPower.onWake("alarms", run); return; }   // Master 1.65 Low power mode: the gym ring rings while Keep reminders ringing is on
   clearTimeout(timer);
   const s = vaultStore.get();
   if (!unlocked()) { if (!PHONE) hide(); return; }
@@ -67,13 +67,13 @@ function run() {
   setHomeTz(st.tmHomeTz);
   const tz = homeTz(), now = Date.now(), p = prefsOf(st), acked = st.gymAck || [];
   if (PHONE) {
-    // PS 1.73: the Priority 1 alarms ring with the same ring (duewatch.ts), one button: I acknowledge.
+    // Master 1.73: the Priority 1 alarms ring with the same ring (duewatch.ts), one button: I acknowledge.
     const alarms = [...alarmRings(remindRec(s), now, DEVICE_TZ), ...duePlan(s, now).rings].sort((a, b) => a.at - b.at).slice(0, 40);
-    // PS 1.89 taps189: the account whose vault made the plan; a Yes on it is kept for that account only (ps-gos Gym.kt).
+    // Master 1.89 taps189: the account whose vault made the plan; a Yes on it is kept for that account only (ps-gos Gym.kt).
     const plan = { ...gymPlan(p, now, tz, acked), alarms, account: s.userId };
     const json = JSON.stringify(plan);
     if (json !== lastPlan) { lastPlan = json; post({ type: "gymPlan", plan }); }
-    timer = window.setTimeout(run, 5 * 60_000);   // the plan rolls on (8 days ahead), even with nothing changing; PS 1.73: a P1 that is
+    timer = window.setTimeout(run, 5 * 60_000);   // the plan rolls on (8 days ahead), even with nothing changing; Master 1.73: a P1 that is
                                                   // made now rings in under a day, so the plan looks again every 5 minutes (sent only when it changed)
     return;
   }
@@ -120,7 +120,7 @@ export function gymCardMessage(m: { type?: string; id?: string; action?: string 
   }
   return true;
 }
-/** PS 1.89 taps189: the phone's Yes, kept on its disk until this says "saved" (src/phonetaps.ts). Saved only in `account`'s
+/** Master 1.89 taps189: the phone's Yes, kept on its disk until this says "saved" (src/phonetaps.ts). Saved only in `account`'s
  *  vault, as a change made when it was tapped (`tapAt`); already there (a replay): the copy shown is made sure of instead. */
 export async function gymTap(day: unknown, account: string, tapAt: number): Promise<TapResult> {
   if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return "saved";   // not a day: nothing to save

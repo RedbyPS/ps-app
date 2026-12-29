@@ -1,12 +1,12 @@
 // Sleep mode (V1.40). The developer: a Sleep button with a bed icon and floating Z's at the end of the task list, next to
 // Resurrect. Pressing it shows a calm full screen with a big clock and "Asleep for X"; alarms wake you; near the
 // wake time a panel rises with today's tasks and how many people in your G Squad are working; Wake up goes back to
-// PS and fills in last night's sleep in the Sleep log (you confirm it first, and can change it). Day sleep counts.
-// "Implement it for any device that you have connected to the PS app" (the developer, 7 Nov 2026):
-// - Mac: PS's own full screen window (ps-mac SleepScreen.swift). The Mac is kept awake while it is up, only on
+// Master and fills in last night's sleep in the Sleep log (you confirm it first, and can change it). Day sleep counts.
+// "Implement it for any device that you have connected to the Master app" (the developer, 7 Nov 2026):
+// - Mac: Master's own full screen window (ps-mac SleepScreen.swift). The Mac is kept awake while it is up, only on
 //   mains power (a warning on battery, it stops at 20 percent), and leaving it needs Touch ID or the Mac password.
 // - GrapheneOS phone: a screen over the lock screen like an alarm clock (ps-gos Sleep.kt), exact alarms that ring
-//   through PS Do Not Disturb.
+//   through Master Do Not Disturb.
 // - iPhone web app and the website: this page's own screen (views/SleepMode.tsx) with a screen wake lock. Alarms
 //   there only ring while the page stays open and on screen, and the screen says so.
 // Pure rules here (tests/sleepmode.test.ts). The settings live in the vault settings record (`sleepMode`, synced
@@ -42,8 +42,8 @@ export interface SleepModePrefs {
   lock?: boolean;          // V1.43: Wake up asks for Touch ID or the password (the phone: its own unlock). Default on.
   wake?: WakePrefs;        // V1.43: the wake styles' settings (core/sleepwake.ts)
   ringAlways?: boolean;    // V1.47: alarms ring at their time even when Sleep mode is off (Mac and phone). Default on.
-  once?: AlarmOnce | null; // PS 1.65 Just tomorrow: the next morning only, moved or skipped (core/alarmonce.ts). The main alarms are untouched.
-  last?: LullLast;         // PS 1.88 Lullaby: the chooser's last pick (core/lullaby.ts), pre selected next time
+  once?: AlarmOnce | null; // Master 1.65 Just tomorrow: the next morning only, moved or skipped (core/alarmonce.ts). The main alarms are untouched.
+  last?: LullLast;         // Master 1.88 Lullaby: the chooser's last pick (core/lullaby.ts), pre selected next time
 }
 export interface SleepModeView { show: boolean; alarms: SleepAlarm[]; details: boolean; panel: number; ask: boolean; look: SleepLook; lock: boolean; wake: WakePrefs; ringAlways: boolean; once: AlarmOnce | null; last?: LullLast }
 /** The whole settings record from the view, for a save (a save replaces sleepMode, so every field goes every time). */
@@ -53,7 +53,7 @@ export function prefsOf(v: SleepModeView): SleepModePrefs {
 
 // ---------- the sleep screen's look (V1.42, the developer: "I want everything to be very customisable on the sleep screen") ----------
 // V1.43 (the developer): "more fonts and letter styles, more colour options and a colour wheel". Every font is bundled with
-// PS (no network): the web page and the Mac load the same files, the phone uses the nearest font it has.
+// Master (no network): the web page and the Mac load the same files, the phone uses the nearest font it has.
 export type ClockFont = "thin" | "rounded" | "mono" | "serif" | "bold" | "clean" | "type" | "digital" | "pixel" | "hand" | "marker" | "chalk";
 export type ClockColor = "amber" | "red" | "white" | "green" | "blue" | "violet" | "deep" | "orange" | "gold" | "teal" | "pink" | "ice";
 /** A colour: one of the presets, or any #rrggbb from the colour wheel. */
@@ -72,7 +72,7 @@ export interface SleepLook {
   color: Ink;          // the clock
   text: Ink | "same";  // V1.43: the other words on the screen (date, Asleep for, alarms, stopwatch, panel); "same" follows the clock
   bright: number;      // how bright the clock is, percent (BRIGHT_MIN to 100)
-  bg: SleepBg;         // near black, a dim shade of the clock colour, or the PS background
+  bg: SleepBg;         // near black, a dim shade of the clock colour, or the Master background
   pos: ClockPos;       // where the clock sits
   show: SleepPieces;   // which pieces show
   watch: WatchSize;    // the stopwatch: off, small or big
@@ -110,7 +110,7 @@ export const COLOR_NAMES: Record<ClockColor, string> = {
   amber: "Amber", red: "Night red", white: "Warm white", green: "Green", blue: "Blue", violet: "Violet",
   deep: "Deep red", orange: "Orange", gold: "Gold", teal: "Teal", pink: "Pink", ice: "Ice",
 };
-/** Background presets besides near black, dim colour and the PS background. */
+/** Background presets besides near black, dim colour and the Master background. */
 export const BGS: { hex: string; name: string }[] = [
   { hex: "#000000", name: "Black" }, { hex: "#070a18", name: "Midnight" }, { hex: "#0d0612", name: "Plum" }, { hex: "#04100a", name: "Forest" },
   { hex: "#131316", name: "Charcoal" }, { hex: "#1a0703", name: "Ember" },
@@ -166,12 +166,12 @@ export const NIGHT = "#050302";
 /** A colour as #rrggbb (a preset, or a wheel colour as it is). */
 export function inkHex(c: Ink): string { return isHex(c) ? c.toLowerCase() : toHex(COLORS[c as ClockColor] ?? COLORS.amber); }
 const inkRgb = (c: Ink): [number, number, number] => { const n = parseInt(inkHex(c).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-/** The background as #rrggbb: near black, a very dim shade of the clock colour, or the PS background (psBase, the
+/** The background as #rrggbb: near black, a very dim shade of the clock colour, or the Master background (masterBase, the
  *  look's base colour the page reads; near black when it has none). */
-export function bgHex(l: { bg: SleepBg; color: Ink }, psBase?: string | null): string {
+export function bgHex(l: { bg: SleepBg; color: Ink }, masterBase?: string | null): string {
   if (isHex(l.bg)) return l.bg.toLowerCase();
   if (l.bg === "dim") { const [r, g, b] = inkRgb(l.color); return toHex([r * 0.085 + 2, g * 0.085 + 2, b * 0.085 + 2]); }
-  if (l.bg === "ps" && psBase && /^#[0-9a-f]{6}$/i.test(psBase.trim())) return psBase.trim().toLowerCase();
+  if (l.bg === "ps" && masterBase && /^#[0-9a-f]{6}$/i.test(masterBase.trim())) return masterBase.trim().toLowerCase();
   return NIGHT;
 }
 /** The clock face: "07:05" or "7:05" with "AM", seconds when on. On this device's own clock. */
@@ -202,8 +202,8 @@ export interface PlanLook {
   face: ClockFace; dial: DialStyle; hand: SecondHand; faceInk: string; handInk: string; tickInk: string; digi: boolean;   // V1.43 the analogue face
   sentry: SentrySpot;   // V1.52: the AI Sentry mode button (the Mac only; an older shell ignores it)
 }
-export function planLook(l: SleepLook, psBase?: string | null): PlanLook {
-  return { size: l.size, font: l.font, h12: l.h12, secs: l.secs, ink: inkHex(l.color), bright: l.bright / 100, bg: bgHex(l, psBase),
+export function planLook(l: SleepLook, masterBase?: string | null): PlanLook {
+  return { size: l.size, font: l.font, h12: l.h12, secs: l.secs, ink: inkHex(l.color), bright: l.bright / 100, bg: bgHex(l, masterBase),
     pos: l.pos, show: { ...l.show }, watch: l.watch, pointer: l.pointer,
     text: inkHex(l.text === "same" ? l.color : l.text), weight: l.weight, spacing: l.spacing,
     face: l.face, dial: l.dial, hand: l.hand, digi: l.digi, sentry: l.sentry,
@@ -275,7 +275,7 @@ export async function persistMacOnce(choice: OnceChoice, at: number, tz: string,
   let note: string | null = null, expected: string | null = null;
   try {
     await save(current => {
-      if (!unlocked()) { note = "Unlock Vogel to change your alarm."; return null; }
+      if (!unlocked()) { note = "Unlock Master to change your alarm."; return null; }
       const p = sleepModeOf(current);
       if (p.once && Date.parse(p.once.set) > at) { note = "Your alarm changed on another device. Try again."; return null; }
       const next = onceChoose(p.alarms, p.once, at, tz, choice);
@@ -312,7 +312,7 @@ export interface Ring { id: string; at: number; label: string; style?: WakeStyle
 export const TIMER_ID = "timer";
 /** Every switched on alarm, once, at its first time after you went to sleep, plus "Wake me up in" (V1.43), soonest
  *  first. `wake` resolves each style (Strobe flash only once switched on) and the sunrise's lead. */
-/** PS 1.65 `once`: Just tomorrow (core/alarmonce.ts): the next morning's rings moved or skipped, the main alarms untouched. */
+/** Master 1.65 `once`: Just tomorrow (core/alarmonce.ts): the next morning's rings moved or skipped, the main alarms untouched. */
 export function ringsFor(alarms: SleepAlarm[], since: number, tz: string, wake: WakePrefs = WAKE_DEF, timer?: SleepTimer | null, once?: AlarmOnce | null): Ring[] {
   const out: Ring[] = [];
   const ring = (id: string, at: number, label: string, s: unknown, sound?: AlarmSound): Ring => {
@@ -434,11 +434,11 @@ export interface SleepPlan {
   timer: { at: number; mins: number } | null;                  // V1.43: "Wake me up in" set for this sleep
   list: PlanList | null;     // V1.47: the alarm playlist: each day's file, the ending and the fade (null: no files; `on`: every "auto" alarm plays it)
   alarmOnly?: boolean;       // V1.47: an alarm while Sleep mode is off: the screen only rings, Stop closes it, nothing is logged
-  once?: PlanOnce;           // PS 1.65 Just tomorrow: the line and the choices for the sleep screen (an older shell ignores it)
+  once?: PlanOnce;           // Master 1.65 Just tomorrow: the line and the choices for the sleep screen (an older shell ignores it)
   sentry?: SleepSentry;      // V1.52: the AI Sentry mode button's settings, restart check and words (the Mac only; never with alarmOnly)
   words: SleepWords;         // every sentence the shells draw, so they all say the same thing
 }
-/** PS 1.65 Just tomorrow, for the Mac's and the phone's sleep screens: the line, and the words of the choices. A shell asks its own
+/** Master 1.65 Just tomorrow, for the Mac's and the phone's sleep screens: the line, and the words of the choices. A shell asks its own
  *  Touch ID or unlock (with `words.reason`) and only then sends the choice back ({once: {act, mins, at}} on a Mac,
  *  {type: "sleep:once", act, mins, at} on a phone); the page saves it. */
 export interface PlanOnce {
@@ -465,7 +465,7 @@ export function sleepWords(p: { rings: Ring[]; tasks: number; squad: number | nu
     squad: squadLine(p.squad),
     alarm: alarmLine(p.rings),
     battery: "On battery. Plug in to keep Sleep mode on all night. It stops at 20%.",
-    locked: p.lock === false ? "Wake up leaves at once. Esc also leaves, and locks Vogel." : "Wake up asks for Touch ID or your Mac password. Esc also leaves, and locks Vogel.",
+    locked: p.lock === false ? "Wake up leaves at once. Esc also leaves, and locks Master." : "Wake up asks for Touch ID or your Mac password. Esc also leaves, and locks Master.",
     hint: "Press the power button to lock. The clock comes back over the lock screen. Press it again to keep the screen dark.",
     start: "Start", pause: "Pause", reset: "Reset", customise: "Customise", watch: "Stopwatch",
     breakAsk: "Go back to sleep?", breakBack: "Back to sleep", breakMore: "5 more minutes", breakUp: "I'm up now", onBreak: "On a break",
@@ -476,10 +476,10 @@ export function sleepWords(p: { rings: Ring[]; tasks: number; squad: number | nu
 }
 export function buildPlan(o: {
   since: number; tz: string; prefs: SleepModeView; usualWake?: string | null;
-  tasks: TaskLite[]; squad: number | null; psBase?: string | null; timer?: SleepTimer | null; now?: number; alarmOnly?: boolean;
-  /** V1.52: on a Mac, Sentry mode's settings and the restart helper's state (ps.ts RebootSettings), for the button. */
+  tasks: TaskLite[]; squad: number | null; masterBase?: string | null; timer?: SleepTimer | null; now?: number; alarmOnly?: boolean;
+  /** V1.52: on a Mac, Sentry mode's settings and the restart helper's state (master.ts RebootSettings), for the button. */
   sentry?: { prefs: SentryPrefs; reboot: RestartFacts | null | undefined } | null;
-  /** PS 1.65: Just tomorrow is switched on (feature "alarm-once"): the override counts and the plan carries its line. */
+  /** Master 1.65: Just tomorrow is switched on (feature "alarm-once"): the override counts and the plan carries its line. */
   onceOn?: boolean;
 }): SleepPlan {
   const timer = cleanTimer(o.timer);
@@ -490,7 +490,7 @@ export function buildPlan(o: {
   const titles = o.prefs.details ? o.tasks.slice(0, 6).map((t) => t.title.replace(/\s+/g, " ").trim().slice(0, 90)) : [];
   return {
     v: 1, since: o.since, tz: o.tz, rings, wake, panel: panelAt(wake, o.since, o.prefs.panel), details: o.prefs.details,
-    tasks: { count: o.tasks.length, titles }, squad: o.squad, look: planLook(o.prefs.look, o.psBase), lock: o.prefs.lock,
+    tasks: { count: o.tasks.length, titles }, squad: o.squad, look: planLook(o.prefs.look, o.masterBase), lock: o.prefs.lock,
     styles: { wave: o.prefs.wake.wave, sunrise: o.prefs.wake.sunrise, strobe: o.prefs.wake.strobe, timer: styleOf(o.prefs.wake.timer, o.prefs.wake), level: okLevel(o.prefs.wake.level) },
     wakeIn: wakeInChoices().map((c) => ({ name: c.name, mins: c.mins, sleep: c.sleep })),
     timer: timer && Date.parse(timer.at) > o.since ? { at: Date.parse(timer.at), mins: timer.mins } : null,
@@ -646,7 +646,7 @@ export function wokeElsewhere(o: { at: string; woke?: string | null } | null, he
   return Number.isFinite(w) && w > since;
 }
 
-// ---------- PS 1.68: a night is never lost (Jan 18 Nov 2026: "Sleep in G Squad says there is no sleep, but I do sleep with it") ----------
+// ---------- Master 1.68: a night is never lost (Jan 18 Nov 2026: "Sleep in G Squad says there is no sleep, but I do sleep with it") ----------
 // After Wake up and I'm up, the sleep waited in the open record for the Sleep log card's Save. A card closed with Esc, never
 // answered, or gone with the Tab list left it there, and the next night's Sleep press wrote over it: no sleep in the Sleep log,
 // so G Squad (which shares from the Sleep log) said there was none. Now an unanswered sleep is logged by itself: at the next

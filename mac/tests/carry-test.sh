@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for PS 1.88 carry187 (Sources/CarryCore.swift rules, Sources/Carry.swift with its folder, defaults and Trash
+# Unit tests for Master 1.88 carry187 (Sources/CarryCore.swift rules, Sources/Carry.swift with its folder, defaults and Trash
 # handed in, Profile.layerName and build.sh's line writing Resources/build-layer.json). Silent: no window, no sound; it
 # never lists, reads or moves anything in the real Downloads or Trash (a temporary folder and a stand in Trash only).
 set -euo pipefail
@@ -14,7 +14,7 @@ JS="$(node -e 'const s=require("fs").readFileSync(process.argv[1],"utf8"); const
   || { echo "FAIL build.sh has no line writing build-layer.json"; exit 1; }
 grep -q '"$WEB/ps-layer/profile.json" "$APP/Contents/Resources/build-layer.json"' "$HERE/build.sh" || { echo "FAIL build.sh writes build-layer.json from the layer profile"; exit 1; }
 grep -q 'forResource: "build-layer", withExtension: "json"' "$HERE/Sources/Profile.swift" || { echo "FAIL the app reads build-layer.json"; exit 1; }
-# PS 1.89 keep189 (Astra r5 7): main.swift's carry routes carry the unlock that asked; the file is remembered only when the
+# Master 1.89 keep189 (Astra r5 7): main.swift's carry routes carry the unlock that asked; the file is remembered only when the
 # main page, in that unlock, says the import screen opened ("carry:opened"), never on the Tab list's taking it.
 R="$(awk '/case "carry:look"/,/case "planTodaySaved"/' "$HERE/Sources/main.swift")"
 grep -q 'if let sid = msg\["sid"\] as? String, CarryCore.validSid(sid) {' <<<"$R" && grep -q 'Carry.shared.look(sid: sid)' <<<"$R" \

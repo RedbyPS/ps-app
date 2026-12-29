@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/lullaby-gate2.test.ts
-// PS 1.88 Lullaby, Gate 2 fixes (worker g2lull; Astra Gate 2 findings 4, 8, 9, 10 and 12, Fable 4 and 5).
+// Master 1.88 Lullaby, Gate 2 fixes (worker g2lull; Astra Gate 2 findings 4, 8, 9, 10 and 12, Fable 4 and 5).
 // FICTIONAL data only. Nothing here touches a network, a vault or a real device.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -222,7 +222,7 @@ await ok("a Night light sleep started on the Mac holds both iPhones' queued push
   const r1 = await P.reconcilePush(q.db, L.lullAlertsUntil(o, t0), t0);
   assert.deepEqual(r1, { held: 4, released: 0, dropped: 0 });
   for (let t = t0; t <= wake + 2 * H; t += 15 * MIN) q.tick(t);
-  assert.deepEqual(q.sent, [], "nothing buzzes on either iPhone while the sleep and its 4 h keep PS quiet");
+  assert.deepEqual(q.sent, [], "nothing buzzes on either iPhone while the sleep and its 4 h keep Master quiet");
   // Woken early at 02:30 (any device): the pushes still ahead come back, the ones already past are dropped.
   const early = t0 + 3.5 * H;
   const o2 = { ...o, woke: iso(early) };

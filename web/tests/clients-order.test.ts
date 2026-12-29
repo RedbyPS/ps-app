@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/clients-order.test.ts
-// PS 1.74 check: Clients saves from the Tab list go to the main page through main.swift sendCardAction, which retried
+// Master 1.74 check: Clients saves from the Tab list go to the main page through main.swift sendCardAction, which retried
 // each message on its own timer, one second after its own last try. Two saves made while the main page loads (an update
 // reload, a wake) then arrive in the order their timers come up, not the order they were made. The main page drops an edit,
 // tick or rename for a task or step it does not hold yet (core/clientsact.ts runClientsOp), so the second save is lost

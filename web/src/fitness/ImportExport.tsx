@@ -1,7 +1,7 @@
-// PS Fitness, the trainer's sheet both ways. IMPORT: the developer copies the cells of "Current split" (DAY 1 down to
+// Master Fitness, the trainer's sheet both ways. IMPORT: the developer copies the cells of "Current split" (DAY 1 down to
 // the last exercise, Exercise to RIR) and pastes them here, or picks a .csv or .tsv; he sees what was
 // understood, fixes names and saves it as the active program. EXPORT: a logged week in the trainer's own
-// layout, to copy into Google Sheets or download as CSV. PS never sends anything: the developer pastes it himself.
+// layout, to copy into Google Sheets or download as CSV. Master never sends anything: the developer pastes it himself.
 import { useMemo, useRef, useState } from "react";
 import { rirLabel, targetLine, type FitProgram } from "../core/fitness";
 import { exportWeek, importSheet, searchLib } from "./lib";
@@ -216,7 +216,7 @@ export function ExportBody({ v }: { v: FitView }) {
         <button type="button" className="fp-btn" onClick={download}>Download CSV</button>
       </div>
       {msg && <p className="fp-ok" role="status">{msg}</p>}
-      <p className="fp-note">Paste it into your own sheet and send it yourself. Vogel never sends anything.</p>
+      <p className="fp-note">Paste it into your own sheet and send it yourself. Master never sends anything.</p>
     </div>
   );
 }

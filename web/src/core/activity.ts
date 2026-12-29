@@ -1,4 +1,4 @@
-// PS Fitness other activities (V1.40): a run, a walk, a ride or a swim, logged by hand with its distance and time.
+// Master Fitness other activities (V1.40): a run, a walk, a ride or a swim, logged by hand with its distance and time.
 // One small record per activity (kind "fact", owner private, vault key, synced like every Fitness record). Pure
 // rules only; the vault side is src/fitness/activity-store.ts. Not a GPS tracker: you type what your watch said.
 

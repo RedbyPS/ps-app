@@ -1,7 +1,7 @@
 // Unit tests for private mode on the Mac's card page (V1.57, Sources/Toast.swift). A friend of the developer's (V1.56): "In
-// private mode, PS still shows the full cards with their sounds, covering the screen and showing what Claude
+// private mode, Master still shows the full cards with their sounds, covering the screen and showing what Claude
 // finished." The rule is read straight out of Toast.swift (between ">>> private pill model" and "<<< private pill
-// model"), so this checks the code PS ships, and the page around it is checked to use it for every card. No window,
+// model"), so this checks the code Master ships, and the page around it is checked to use it for every card. No window,
 // nothing on screen. Run: node tests/privatepill-test.mjs
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

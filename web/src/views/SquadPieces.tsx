@@ -1,4 +1,4 @@
-// G Squad pieces (PS 1.65, feature "gsquad-pieces"): parts of G Squad as panels of their own, placed in Edit mode on any page of the Tab list
+// G Squad pieces (Master 1.65, feature "gsquad-pieces"): parts of G Squad as panels of their own, placed in Edit mode on any page of the Tab list
 // (the developer, 17 Nov 2026: "divide the G Squad interface up into elements... it all stays in sync at the same time").
 // One engine, many views: every piece reads the same plain views as the window (useSquad, useChat: no keys) and sends the same ops
 // (squadOp, chatOp, boardOp), so a message sent in one piece shows in the others and in the window at once. Off the page until added
@@ -14,7 +14,7 @@ import { looksClass, looksVars } from "../squad/looks";
 import { signalOn } from "../squad/signal";
 import type { SquadView } from "../squad/view";
 import { unreadText } from "../squad/chatgroups";
-import { useOverlayShown } from "../ps";
+import { useOverlayShown } from "../master";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { Slot, useShownHere } from "./EditMode";
@@ -31,7 +31,7 @@ import "./gschat.css";
 import "./gsquadboard.css";
 import "./squadpieces.css";
 
-const psFs = () => { try { return parseFloat(document.documentElement.style.getPropertyValue("--k-fs")) || 1; } catch { return 1; } };
+const masterFs = () => { try { return parseFloat(document.documentElement.style.getPropertyValue("--k-fs")) || 1; } catch { return 1; } };
 
 /** The frame every piece sits in: the window's own look (light or dark, colours, size) without the window, so a piece reads like a
  *  piece of the same G Squad. head: the title; opens: the window section a click on the title opens (null: no link). */
@@ -39,7 +39,7 @@ function Piece({ title, opens, v, children, cls = "", extra }: { title: string; 
   const looks = useShownLooks();
   const shown = useShownHere();
   if (!shown) return null;
-  const style = { ...looksVars(looks, psFs()) } as CSSProperties;
+  const style = { ...looksVars(looks, masterFs()) } as CSSProperties;
   const frame = `gsw sqpiece ${looksClass(looks)}${looks.look === "new" && signalOn() ? " sg" : ""}${v3On() && looks.look === "new" ? " v3" : ""} ${cls}`;
   return (
     <section className={frame} style={style} aria-label={title}>
@@ -65,7 +65,7 @@ export function SqChat() {
   const v = useSquad();
   const on = useOn();
   const shown = useShownHere();
-  const listShown = useOverlayShown();   // PS keeps the Tab list alive while hidden: a hidden list is not an open chat
+  const listShown = useOverlayShown();   // Master keeps the Tab list alive while hidden: a hidden list is not an open chat
   const live = chatPieceLive({ on, shown, inSquad: v.in, listShown });
   const conv = useConvs(v);
   useEffect(() => (live ? holdChatPiece() : undefined), [live]);

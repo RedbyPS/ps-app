@@ -1,4 +1,4 @@
-// The big editable stage line (Clients, PS 1.73). Drag the white handle along it to mark stages done (it snaps to the nearest
+// The big editable stage line (Clients, Master 1.73). Drag the white handle along it to mark stages done (it snaps to the nearest
 // stage edge with a little bounce); click a stage's bar to jump there; click its name to rename it, set its dates, move it or
 // remove it; + at the end adds one; drag a name to reorder (mouse). On the phone it stands upright. Maths: core/clientwork.ts.
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPE } from "react";
@@ -55,7 +55,7 @@ export function StageLine({ id, p, today, upright, say, popOpen }: {
   }, [done, n, upright, JSON.stringify(stages.map((s) => [s.start, s.due, s.name]))]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const posOf = (e: { clientX: number; clientY: number }) => {
-    // In layout px, like edges(): a scaled screen (PS fits the list to small screens) divides back out.
+    // In layout px, like edges(): a scaled screen (Master fits the list to small screens) divides back out.
     const el = line.current!, box = el.getBoundingClientRect();
     if (upright) return (e.clientY - box.top) / ((box.height / (el.offsetHeight || 1)) || 1);
     return (e.clientX - box.left) / ((box.width / (el.offsetWidth || 1)) || 1);
@@ -64,7 +64,7 @@ export function StageLine({ id, p, today, upright, say, popOpen }: {
     if (k === done) return;
     const before = done;
     await stageDone(id, k, today);
-    fxTick(segs.current[k > before ? k - 1 : k] ?? null, k > before);   // PS 1.80: the stage glows done, or ticks open again
+    fxTick(segs.current[k > before ? k - 1 : k] ?? null, k > before);   // Master 1.80: the stage glows done, or ticks open again
     setPop(true); window.setTimeout(() => setPop(false), 450);
     const pct = percentDone(stages, k);
     if (k > before) say(k - before === 1 ? `${stages[k - 1].name} is done. ${pct}% of ${p.title}.` : `${k} stages are done. ${pct}% of ${p.title}.`);
@@ -107,11 +107,11 @@ export function StageLine({ id, p, today, upright, say, popOpen }: {
     await stageAdd(id, "New stage", today);
     setEdit(n);
   };
-  // PS 1.80 (src/clients/rowfx.ts): a stage added here or on another device comes in once; opening and closing its box chime.
+  // Master 1.80 (src/clients/rowfx.ts): a stage added here or on another device comes in once; opening and closing its box chime.
   useRowEntry(line, stages.map((s, k) => s.key || String(k)));
   const openEdit = (k: number | null) => { crmSound(k === null ? "close" : "open"); setEdit(k); };
 
-  // PS 1.77 (the developer, 23 Nov 2026): a new project starts with no stages, so the line starts as one plain invitation.
+  // Master 1.77 (the developer, 23 Nov 2026): a new project starts with no stages, so the line starts as one plain invitation.
   if (!n) {
     return (
       <div className={`clw-stl-wrap clw-stl-none${upright ? " up" : ""}`}>

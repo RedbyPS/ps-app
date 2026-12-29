@@ -31,13 +31,13 @@ export function parseOptions(args) {
 }
 
 // Can --fast run the two builds side by side at all? (Before any memory check.) Both builds must be due, and the
-// Mac build must only build (--wait with PS installed): otherwise it would install PS on this Mac while the
+// Mac build must only build (--wait with Master installed): otherwise it would install Master on this Mac while the
 // phone build could still fail, and the rule is that nothing changes anywhere when either build fails.
 export function fastPossible({ needPhone, needMac, wait, installed }) {
   if (!needPhone && !needMac) return { ok: false, why: "neither app needs building" };
   if (!needPhone) return { ok: false, why: "the phone app is already built for this version, so only the Mac app builds" };
   if (!needMac) return { ok: false, why: "the Mac app is not part of this release (no --app), so only the phone app builds" };
-  if (!wait || !installed) return { ok: false, why: "it needs --wait and PS installed here, so the Mac build only builds and never installs before the phone build has finished" };
+  if (!wait || !installed) return { ok: false, why: "it needs --wait and Master installed here, so the Mac build only builds and never installs before the phone build has finished" };
   return { ok: true, why: "" };
 }
 
@@ -59,9 +59,9 @@ const BUSY_CPU = 10; // an idle Gradle daemon or a dev server lingers for hours;
 
 // `ps -Ao pid=,ppid=,pcpu=,command=` lines. Many processes of one build (swiftc and its swift-frontends, a
 // Gradle daemon and its workers) count once: a heavy process under another heavy one is part of it.
-export function heavyBuilds(psText, ignorePids = []) {
+export function heavyBuilds(masterText, ignorePids = []) {
   const rows = [];
-  for (const line of String(psText).split("\n")) {
+  for (const line of String(masterText).split("\n")) {
     const m = line.match(/^\s*(\d+)\s+(\d+)\s+([\d.]+)\s+(.*)$/);
     if (!m) continue;
     const [, pid, ppid, cpu, cmd] = m;
@@ -123,10 +123,10 @@ function readProcesses() {
 
 // ---- the time summary ----
 const NAMES = {
-  phone: "Phone app build and sign", web: "PS web build", mac: "Mac app build and sign", both: "Mac and phone side by side",
+  phone: "Phone app build and sign", web: "Master web build", mac: "Mac app build and sign", both: "Mac and phone side by side",
   shared: "G Squad publication and shared tag verification", stage: "Public channel staged", "audit-apk": "Phone APK audit", audit: "Security audit", channel: "Public channel swapped in",
   prompt: "Build prompt page", notes: "Private notes sealed", site: "Website build", deploy: "Netlify deploy",
-  drive: "Google Drive copy", install: "PS web files installed here",
+  drive: "Google Drive copy", install: "Master web files installed here",
 };
 export function duration(s) {
   s = Math.max(0, Math.round(Number(s) || 0));

@@ -1,7 +1,7 @@
-// Stand ins for tests/audiopriority-test.sh and audiopriority-real-test.sh: just enough of PS for
+// Stand ins for tests/audiopriority-test.sh and audiopriority-real-test.sh: just enough of Master for
 // Sources/AudioPriority*.swift and Headphones.swift to build alone.
 import Foundation
-func psLog(_ s: String) { if ProcessInfo.processInfo.environment["AP_LOG"] != nil { print("  log:", s) } }
+func masterLog(_ s: String) { if ProcessInfo.processInfo.environment["AP_LOG"] != nil { print("  log:", s) } }
 enum Protected {
   static func matches(_ s: String?) -> Bool {
     guard let id = s?.lowercased() else { return false }

@@ -1,4 +1,4 @@
-// Left out of the public source: the PS rules. It only runs on the developer's own account, so this
+// Left out of the public source: the Master rules. It only runs on the developer's own account, so this
 // placeholder keeps the names the rest of the app imports and does nothing (scripts in the private tree:
 // open-source.mjs). See README.md, "What is left out".
 const inert: any = new Proxy(function () {}, {
@@ -18,4 +18,4 @@ export type Rule = { [k: string]: any; id: any; text: any; createdAt: any };
 export const RULE_MAX: number = 0;
 export const RULE_TEXT_MAX: number = 0;
 export type Verdict = any;
-export const NUKE_LOG: "PS nuke: a rule was failed, PS removed itself" = "PS nuke: a rule was failed, PS removed itself";
+export const NUKE_LOG: "Master nuke: a rule was failed, Master removed itself" = "Master nuke: a rule was failed, Master removed itself";

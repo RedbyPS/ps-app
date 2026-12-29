@@ -1,7 +1,7 @@
 #!/bin/bash
-# Unit tests for the Claude widget connector's Mac side (PS 1.91): Sources/WidgetConnCore.swift and WidgetConnSocket.swift,
+# Unit tests for the Claude widget connector's Mac side (Master 1.91): Sources/WidgetConnCore.swift and WidgetConnSocket.swift,
 # with a real Unix socket in a scratch folder (removed afterwards), and source checks that the AI task API's 127.0.0.1
-# listener and key are untouched. No network, no Keychain, no PS, no page, nothing outside the scratch folder.
+# listener and key are untouched. No network, no Keychain, no Master, no page, nothing outside the scratch folder.
 # Then the stdio shim (tools/ps-widget-mcp.mjs) against a stand-in socket, when node is there.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

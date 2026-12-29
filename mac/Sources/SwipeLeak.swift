@@ -1,7 +1,7 @@
 import AppKit
 
-/// PS 1.73 swipe leak, the AppKit side (the rules are SwipeLeakCore.swift). Everything here is local to PS: local
-/// event monitors on PS's own windows, and one scroll event handed from PS's card window to PS's own Tab list window.
+/// Master 1.73 swipe leak, the AppKit side (the rules are SwipeLeakCore.swift). Everything here is local to Master: local
+/// event monitors on Master's own windows, and one scroll event handed from Master's card window to Master's own Tab list window.
 /// No event tap, nothing posted to the system, no other app or window touched.
 enum SwipeLeak {
   static func wheel(_ e: NSEvent) -> SwipeLeakCore.Wheel {

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/receiptparse.test.ts
-// Receipts (PS 1.65, core/receiptparse.ts): the shop, the date, the total and the items from text a phone read off a paper
+// Receipts (Master 1.65, core/receiptparse.ts): the shop, the date, the total and the items from text a phone read off a paper
 // receipt. Every sample below is made up. Messy ones included: a reader that splits decimals, mixes up letters and digits,
 // puts a name and its price on two lines, and Georgian, English, German and Russian words.
 import assert from "node:assert/strict";

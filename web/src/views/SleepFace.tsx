@@ -37,7 +37,7 @@ const rgbOf = (hex: string) => { const n = parseInt(/^#[0-9a-f]{6}$/i.test(hex ?
 /** The look as CSS variables on the screen (or the preview): colours, brightness, background, size, font weight and
  *  letter spacing (V1.43: the other words have their own colour). */
 export function faceStyle(l: PlanLook, clockChars: number, room: { clock: number; dial: number } = { clock: 94, dial: 92 }): CSSProperties {
-  // The biggest clock that still fits across: each digit is about 0.6 of the font size wide (wider with spacing). PS 1.65: `room` is
+  // The biggest clock that still fits across: each digit is about 0.6 of the font size wide (wider with spacing). Master 1.65: `room` is
   // the share of the width it may use (less on the Mac's preview, where the AI Sentry mode button keeps its room at both edges).
   const fit = Math.max(8, Math.floor(room.clock / (Math.max(4, clockChars) * (0.6 + Math.max(0, (l.spacing ?? 0) / 100)))));
   return {

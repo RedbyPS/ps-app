@@ -1,4 +1,4 @@
-// PS 1.88 Gate 2 round 3 (Astra 2): a Mac wake card and a sleep record never cross an owner switch.
+// Master 1.88 Gate 2 round 3 (Astra 2): a Mac wake card and a sleep record never cross an owner switch.
 //  1. An unattended Night light break saved by owner A runs out on the Mac. The Tab list asks the Mac for its idle time (up
 //     to 2.5 s). If A locks and B unlocks before the answer comes, A's old sleep must not reach B: no wake card naming B's
 //     unlock, no Sleep log card on B's screen, and no write of A's sleep into B's Fitness settings record.
@@ -8,7 +8,7 @@
 //  3. The same for a sleep screen coming up (recordAsleep): last night's save, then "went to sleep".
 //  4. The ordinary cases (no switch) still send the card with A's unlock and save into A.
 // The real engine (sleepmode/engine.ts), the real Lullaby flow (sleepmode/lullaby.ts) and the real Fitness store
-// (fitness/store.ts, fitness/sleep-store.ts), in the PS (Mac) build. The neighbours are small stand ins: the vault (two
+// (fitness/store.ts, fitness/sleep-store.ts), in the Master (Mac) build. The neighbours are small stand ins: the vault (two
 // fictional owners, one open at a time; its put refuses exactly as core/vault.ts put does, on its expectedAccount and current
 // guards), the Mac bridge (records what the page posts), the Fitness push (runs the save at once). FICTIONAL data only.
 // Silent: no audio, no network, no window, nothing left running.
@@ -36,9 +36,9 @@ const stand: Record<string, string> = {
   "src/fitness/sync.ts": `export const fitPush = { write: (f) => f(), kick() {}, force: async () => true };`,
   "src/core/actions.ts": `export const saveSettings = async (f, who) => { ${T}.settings.push({ who, open: ${T}.owner }); };`,
   "src/core/lowpower.ts": `export const lpInterval = (k, f) => { ${T}.ticks.push(f); return 0; }; export const lowPower = () => false; export const lpClear = () => {};`,
-  "src/ps.ts": `export const PS = true; export const psInOverlay = () => ${T}.overlay; export const psPost = (m) => ${T}.posts.push(JSON.parse(JSON.stringify(m)));
-    export const psLullSidNow = () => ${T}.mirrorSid(); export const psSleepAccountNow = () => ${T}.mirrorAccount();
-    export const psSettingsNow = () => null; export const onPsSettings = () => {};`,
+  "src/master.ts": `export const Master = true; export const masterInOverlay = () => ${T}.overlay; export const masterPost = (m) => ${T}.posts.push(JSON.parse(JSON.stringify(m)));
+    export const masterLullSidNow = () => ${T}.mirrorSid(); export const masterSleepAccountNow = () => ${T}.mirrorAccount();
+    export const masterSettingsNow = () => null; export const onMasterSettings = () => {};`,
   "src/gos/bridge.ts": `export const GOS = false; export const gosPost = () => {}; export const onShell = () => {};`,
   "src/sleepmode/squad.ts": `export const onSleepSquad = () => {}; export const sleepSquadNow = () => null;`,
   "src/sleepmode/once.ts": `export const cancelMacOnceEdits = () => {}; export const clearSpentOnce = () => {}; export const macOnceResult = () => {};
@@ -73,8 +73,8 @@ async function bundle(mode: "ps" | "gos") {
 ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic", plugins: [plugin],
   loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: mode, DEV: false, BASE_URL: "/client/" }),
-    __PS_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }), __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""',
-    __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }) } });
+    __MASTER_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }), __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""',
+    __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }) } });
   return new vm.Script(outputFiles[0].text, { filename: `sleep-origin-${mode}.cjs` });
 }
 const code = await bundle("ps");
@@ -450,9 +450,9 @@ await check("Astra 2 follow up: the main page saves a Tab list fitOp only from i
   assert.equal(p.m.lullaby.fitOpInUnlock(sidA), false, "A's write from before a lock and a new unlock of A: refused");
 });
 
-await check("Astra 2 follow up: ps.ts names the unlock on every Tab list fitOp and checks it before any write", async () => {
-  const ps = readFileSync(root + "src/ps.ts", "utf8");
-  assert.match(ps, /psPost\(\{ type: "looks", patch: \{ fitOp: \{ \.\.\.w, sid: mirrorLullSid \} \} \}\)/, "the Tab list sends the mirror's session with the write");
+await check("Astra 2 follow up: master.ts names the unlock on every Tab list fitOp and checks it before any write", async () => {
+  const ps = readFileSync(root + "src/master.ts", "utf8");
+  assert.match(ps, /masterPost\(\{ type: "looks", patch: \{ fitOp: \{ \.\.\.w, sid: mirrorLullSid \} \} \}\)/, "the Tab list sends the mirror's session with the write");
   assert.doesNotMatch(ps, /patch: \{ fitOp: w \}/, "no fitOp without its unlock");
   const i = ps.indexOf("async function runFitOp(");
   const body = ps.slice(i, ps.indexOf("\n}\n", i));
@@ -730,7 +730,7 @@ await check("Astra r6 4: a phone refusal naming no start never clears a sleep", 
 // the service and the screen, then reports exactAlarm with running=true and the plan's since). WebHost.post queues it while
 // no page is ready, so it can reach a later unlock. The real chooser flow (lullaby.ts sleepPressed, then lullGo, which on the
 // phone goes to goToSleep with the Night light waiting for the reply; Gate 2 r9) in the phone build.
-const ALARM_NOTE = "Allow Alarms and reminders for Vogel so alarms ring on time.";
+const ALARM_NOTE = "Allow Alarms and reminders for Master so alarms ring on time.";
 async function phonePage(now: number) {
   const p = page(false, now, phoneCode); p.seed("A", {}); p.seed("B", {});
   p.m.engine.startSleepEngine(); p.m.lullaby.startLullaby(null); await p.settle();
@@ -921,7 +921,7 @@ await check("Astra r8 2: a timer Sleep over a 22 hour old unfinished sleep, the 
   assert.equal(p.sleepOpen("A")?.timer?.mins, 60, "with its timer");
   assert.equal(p.m.engine.sleepState().here, true, "the phone shows as running");
   assert.equal(p.m.engine.sleepState().since, now);
-  assert.equal(p.m.engine.sleepState().note, ALARM_NOTE, "the alarm permission note, not the update PS note");
+  assert.equal(p.m.engine.sleepState().note, ALARM_NOTE, "the alarm permission note, not the update Master note");
 });
 
 // ---------- Gate 2 r8 follow up: the same for a reply that is not a refusal; a screen asked for and let go of is taken down ----------

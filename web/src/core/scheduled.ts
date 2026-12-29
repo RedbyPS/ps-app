@@ -1,9 +1,9 @@
-// Scheduled tasks (PS 1.75, Jan 22 Nov 2026: "when you schedule a task, it should not show up ... maybe it can be at the very
+// Scheduled tasks (Master 1.75, Jan 22 Nov 2026: "when you schedule a task, it should not show up ... maybe it can be at the very
 // bottom of the list ... and when you click a button it will show all the scheduled tasks for the future. ... if it's P1 ...
 // the timer shouldn't start on it until it's actually the day when it's scheduled").
 //
 // The rule, in plain words:
-//  - A one-off task that is not done, has no Clients do date (`doOn`, PS 1.73, which lands by its own rule) and whose `due` day
+//  - A one-off task that is not done, has no Clients do date (`doOn`, Master 1.73, which lands by its own rule) and whose `due` day
 //    is after the person's day is SCHEDULED for that day. The day is the one client tasks land on (core/clientwork.ts
 //    landDayAt: the countdown's Day ends, else "Your work day ends at", in the person's zone), so both kinds land together.
 //  - Until then it is in no list, no priority group, never the island's task or the working task, its Priority 1 clock and
@@ -29,7 +29,7 @@ export function setScheduledGate(f: (() => boolean) | null): void { gate = f ?? 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 type SchedLike = Pick<Todo, "type" | "done"> & { due?: string | null; doOn?: string | null; clearedAt?: string | null; sentTo?: string | null };
 
-// ---------- PS 1.90 Send to (the developer, 15 Dec 2026): one task waits for its day even with the switch off ----------
+// ---------- Master 1.90 Send to (the developer, 15 Dec 2026): one task waits for its day even with the switch off ----------
 // Send to (views/TaskMenu.tsx, core/sendto.ts) saves `due` and `sentTo` with the same day in one patch. While the two are equal the
 // task waits like a scheduled task whatever "Hide tasks until their day" says; the switch itself is never changed. Any other date
 // (New date, the editor, Do today, a merge with another device's date) makes the marker inert at once, and the next edit through
@@ -68,7 +68,7 @@ export function schedCut(day: string, wall: string | null = wallNow()): string {
   return wall && wall > day ? wall : day;
 }
 
-/** Does this task wait out of the list on `day` (the person's land day)? While the feature is on, or (PS 1.90) when Send to
+/** Does this task wait out of the list on `day` (the person's land day)? While the feature is on, or (Master 1.90) when Send to
  *  marked it for this very date (mayWait). */
 export function waitsForDay(t: SchedLike | null | undefined, day: string, on = scheduledOn(), wall: string | null = wallNow()): boolean {
   if (!mayWait(t, on)) return false;
@@ -80,7 +80,7 @@ export function waitsForDay(t: SchedLike | null | undefined, day: string, on = s
 export function scheduledList<T extends Doc<Todo>>(all: T[], day: string, on = scheduledOn()): T[] {
   const wall = wallNow();
   return all
-    .filter((d) => d.data.aiInbox !== true && waitsForDay(d.data, day, on, wall))   // PS 1.90: switch off, only tasks Send to marked
+    .filter((d) => d.data.aiInbox !== true && waitsForDay(d.data, day, on, wall))   // Master 1.90: switch off, only tasks Send to marked
     .sort((a, b) => (a.data.due! < b.data.due! ? -1 : a.data.due! > b.data.due! ? 1 : (a.data.order ?? 0) - (b.data.order ?? 0)));
 }
 
@@ -96,5 +96,5 @@ export const doTodayPatch = (day: string): { due: string } => ({ due: day });
 /** Leaving out the tasks that wait (for the due nags and the P1 alarm, src/duewatch.ts). */
 export function withoutWaiting<T extends { data: SchedLike }>(list: T[], day: string, on = scheduledOn()): T[] {
   const wall = wallNow();
-  return list.filter((d) => !waitsForDay(d.data, day, on, wall));   // PS 1.90: switch off, only tasks Send to marked wait
+  return list.filter((d) => !waitsForDay(d.data, day, on, wall));   // Master 1.90: switch off, only tasks Send to marked wait
 }

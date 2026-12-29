@@ -1,7 +1,7 @@
 package com.cincee.ps.gos
 
 /**
- * The live link as it was in PS 1.88 (ps-gos 1cf566c, LiveLink.kt), ported onto LiveEnv so the model phone can run it:
+ * The live link as it was in Master 1.88 (ps-gos 1cf566c, LiveLink.kt), ported onto LiveEnv so the model phone can run it:
  * the baseline the 1.89 link is measured against. Test only. The logic is the old file's, function by function; the only
  * changes are env.later for the Handler, env.now for the elapsed clock, and a timer for the socket's 75 s read timeout
  * (which, like the Handler, only counted awake time). It sets no alarm and holds no wake lock, because 1.88 did not.

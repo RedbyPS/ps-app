@@ -1,4 +1,4 @@
-// G Squad pieces (PS 1.65, feature "gsquad-pieces", the developer 17 Nov 2026: "divide the G Squad interface up into elements
+// G Squad pieces (Master 1.65, feature "gsquad-pieces", the developer 17 Nov 2026: "divide the G Squad interface up into elements
 // too... put a part of the G Squad chat on your page... it all stays in sync"). In Edit mode the person can place parts of G Squad
 // on any page of the Tab list, each as its own panel: the squad chat, the conversation list, the leaderboard, tasks done and
 // who is working now (Squad Priority 1 was already a panel). Pure rules only, so tests/squadpieces.test.ts can check them.
@@ -24,7 +24,7 @@ export interface PieceDef {
   /** Needs the chat to be open (the main page pulls the chat every 5 s only while a screen shows it). */
   live: boolean;
 }
-/** The pieces, in the order of the Add panel gallery. Squad Priority 1 (id squadp1, PS 1.63) is the sixth piece and keeps its place. */
+/** The pieces, in the order of the Add panel gallery. Squad Priority 1 (id squadp1, Master 1.63) is the sixth piece and keeps its place. */
 export const PIECES: readonly PieceDef[] = [
   { id: "sqchat", label: "Squad chat", needs: ["squad", "chat"], opens: "chat", live: true },
   { id: "sqconvs", label: "Conversations", needs: ["squad", "chat"], opens: "chat", live: false },
@@ -55,7 +55,7 @@ export function openCounter(send: (on: boolean) => void): OpenCount {
 
 // ---------- a piece's draft, per conversation ----------
 /** Whether a chat piece draws its live chat: the feature is on, the page shows, the squad has you AND the Tab list is actually on screen
- *  (PS keeps the list's window alive while hidden, so a page that is "shown" is not enough: otherwise the chat would count as open all
+ *  (Master keeps the list's window alive while hidden, so a page that is "shown" is not enough: otherwise the chat would count as open all
  *  day, pull every 5 s, mark messages read and swallow the new message card and chime). */
 export const chatPieceLive = (o: { on: boolean; shown: boolean; inSquad: boolean; listShown: boolean }): boolean => o.on && o.shown && o.inSquad && o.listShown;
 /** What a chat piece keeps for one conversation: the typed text and the quote chip. Nothing crosses to another conversation. */

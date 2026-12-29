@@ -1,13 +1,13 @@
 // G Squad (V1.40), the developer 7 Nov 2026: a small live icon in the Tab list's top bar. Hover: "X people are working
-// right now" ("working" = that person's PS is running, never "online"). Click: a simple pop-up with tabs,
+// right now" ("working" = that person's Master is running, never "online"). Click: a simple pop-up with tabs,
 // Leaderboard, Tasks, Screen time, Members, Chat. Tasks and Members work now; Leaderboard, Screen time and Chat
 // are placeholders the later V1.40 chats fill in through squad/tabs.ts. Everything the squad sees is opened on
 // the main page and arrives here as a plain view (squad/mirror.ts); this window holds no key.
-// Every account sees it in PS (public too), and every sharing switch is here, so a stranger's PS shows them all.
+// Every account sees it in Master (public too), and every sharing switch is here, so a stranger's Master shows them all.
 import { TopIcon } from "./topicons";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { shareOn, type SharePiece } from "../core/squadshare";
-import { useOverlayShown } from "../ps";
+import { useOverlayShown } from "../master";
 import { squadOp, useSquad } from "../squad/mirror";
 import { onSquadTabs, registerSquadTab, squadLayers, TAB_ORDER, type SquadTabProps } from "../squad/tabs";
 import { workingLine, type SquadHand, type SquadTask, type SquadView } from "../squad/view";
@@ -63,7 +63,7 @@ export function GSquadButton() {
   const open = usePop();
   const shown = useOverlayShown();
   const btn = useRef<HTMLButtonElement>(null);
-  // The chat hook (squad/chatopen.ts): another part of PS asked to message the squad about something.
+  // The chat hook (squad/chatopen.ts): another part of Master asked to message the squad about something.
   const ask = useSyncExternalStore(composeStore.subscribe, composeStore.get);
   useEffect(() => { if (ask.n) openGSquad(true, "chat"); }, [ask.n]);
   // The Tab list showed: the count, at most once a minute (the main page decides; no beat runs here).
@@ -78,7 +78,7 @@ export function GSquadButton() {
         aria-label={v.in ? `The G Squad. ${workingLine(n)}${chat.unread ? `. ${chat.unread} new ${chat.unread === 1 ? "message" : "messages"}` : ""}` : `The G Squad. ${outLine}`}
         data-tip="The G Squad" data-tip-line={v.in ? workingLine(n) : outLine}
         onClick={() => { sfx.click(); setPop(!open); }}>
-        <TopIcon id="gsquad" />   {/* PS 1.72: the two people its menu row had (Jan saw it there) */}
+        <TopIcon id="gsquad" />   {/* Master 1.72: the two people its menu row had (Jan saw it there) */}
         {live && <b className="gs-n num" aria-hidden="true">{n}</b>}
         {!v.in && <i className="gs-plus" aria-hidden="true" />}
         {v.waiting > 0 && <i className="gs-wait" aria-hidden="true" />}
@@ -96,7 +96,7 @@ function SquadLayers() {
   return <>{list.map((L, i) => <L key={i} />)}</>;
 }
 
-// V1.47: the G Squad screen (views/GSquadWindow.tsx) fills the Tab list's screen, a messenger in PS's own look. This
+// V1.47: the G Squad screen (views/GSquadWindow.tsx) fills the Tab list's screen, a messenger in Master's own look. This
 // only hands it the view, the sections' props, the join screen and the pinned cards.
 function GSquadPop({ anchor, onClose }: { anchor: React.RefObject<HTMLElement | null> | null; onClose: () => void }) {
   const v = useSquad();
@@ -111,11 +111,11 @@ function GSquadPop({ anchor, onClose }: { anchor: React.RefObject<HTMLElement | 
 
 /** THE PHONE ENTRY POINT (V1.47): GOS and the iPhone web app have no G Squad button. The phone's hamburger menu calls
  *  openGSquad() (optionally openGSquad(true, "chat")); this host, mounted once on the phone's home, draws the same G
- *  Squad screen laid out for the phone, and starts G Squad on the iPhone web app (PS GOS starts it in gos/bridge.ts). */
+ *  Squad screen laid out for the phone, and starts G Squad on the iPhone web app (Master GOS starts it in gos/bridge.ts). */
 export function GSquadHost() {
   const open = usePop();
   useEffect(() => { startPhoneSquad(); }, []);
-  // The chat hook (squad/chatopen.ts): another part of PS asked to message the squad about something.
+  // The chat hook (squad/chatopen.ts): another part of Master asked to message the squad about something.
   const ask = useSyncExternalStore(composeStore.subscribe, composeStore.get);
   useEffect(() => { if (ask.n) openGSquad(true, "chat"); }, [ask.n]);
   return <>{open && <GSquadPop anchor={null} onClose={() => setPop(false)} />}<SquadLayers /></>;
@@ -129,7 +129,7 @@ export function useGSquadBadge(): number {
 
 // ---------- V1.57 invite only: the admin's Approve and Decline ----------
 /** The admin: who asked to join, with Approve and Decline (on every section but Members). Approve lets them in and
- *  members' PS hand them the squad key; Decline removes the request and that PS does not ask again by itself. */
+ *  members' Master hand them the squad key; Decline removes the request and that Master does not ask again by itself. */
 function AskList({ view }: { view: SquadView }) {
   const list = view.in && view.creator ? view.asks ?? [] : [];
   if (!list.length) return null;
@@ -169,13 +169,13 @@ function JoinScreen({ v }: { v: SquadView }) {
       {stage === "joining" && (
         <div className="gs-card gs-looking" role="status">
           <i className="gs-spin" aria-hidden="true" />
-          <span className="gs-tt">Getting you into {THE_SQUAD}<em>Someone already in hands your Vogel the squad key: it takes a moment, or a few minutes if nobody else has Vogel open.</em></span>
+          <span className="gs-tt">Getting you into {THE_SQUAD}<em>Someone already in hands your Master the squad key: it takes a moment, or a few minutes if nobody else has Master open.</em></span>
         </div>
       )}
       {stage === "asked" && (
         <div className="gs-ask" role="status">
           <span className="gs-ask-t">You asked to join {THE_SQUAD}</span>
-          <p className="gs-lead">{THE_SQUAD} is invite only. The admin lets you in, even if Vogel is closed for a while. To get in at once, scan the Add friend code of a friend who is in it.</p>
+          <p className="gs-lead">{THE_SQUAD} is invite only. The admin lets you in, even if Master is closed for a while. To get in at once, scan the Add friend code of a friend who is in it.</p>
           {v.auto?.code && <p className="gs-code">Check code <b className="num">{v.auto.code}</b><em>The admin sees the same code on your request.</em></p>}
         </div>
       )}
@@ -210,8 +210,8 @@ function TasksTab({ view, op, share }: SquadTabProps) {
     for (const l of m.values()) l.sort((a, b) => Number(a.x) - Number(b.x) || (a.p ?? 99) - (b.p ?? 99));
     return view.members.filter((x) => m.has(x.id)).map((x) => ({ who: x, list: m.get(x.id)! }));
   }, [view.tasks, view.members]);
-  // PS 1.68 (Jan 18 Nov: "you see what the person did"): opens on All, not Done.
-  const [show, setShow] = useState<"done" | "open" | "all">("all");   // PS 1.65 (gsquad-v3)
+  // Master 1.68 (Jan 18 Nov: "you see what the person did"): opens on All, not Done.
+  const [show, setShow] = useState<"done" | "open" | "all">("all");   // Master 1.65 (gsquad-v3)
   const now = useTasksNow();
   const left = feature(P1_FEATURE) && feature(BOARD_FEATURE);
   const v3 = v3On();
@@ -293,7 +293,7 @@ function TasksTab({ view, op, share }: SquadTabProps) {
     </div>
   );
 }
-/** PS 1.68: the time left of an open Priority 1 (its 24 hours), coloured by core/squadp1board.ts leftTone. */
+/** Master 1.68: the time left of an open Priority 1 (its 24 hours), coloured by core/squadp1board.ts leftTone. */
 function TimeLeft({ t, now }: { t: SquadTask; now: number }) {
   if (t.x || t.p !== 1 || !t.s) return null;
   const s = cleanStart(t.s, now);
@@ -327,7 +327,7 @@ function MembersTab({ view, op }: SquadTabProps) {
   return (
     <div className="gs-members">
       {view.meName === NO_NAME && (
-        // V1.49: sign up no longer asks for a name, so PS joined you as "New member". Ask once, here, in plain words.
+        // V1.49: sign up no longer asks for a name, so Master joined you as "New member". Ask once, here, in plain words.
         <div className="gss-card">
           <NameEdit label="What should the squad call you?" value="" open busy={view.busy === "Renaming"} onSave={(name) => squadOp({ op: "renameMe", name })} />
           <p className="gs-note">Everyone in {view.name || THE_SQUAD} sees this name. You can change it any time in Squad settings.</p>
@@ -346,7 +346,7 @@ function MembersTab({ view, op }: SquadTabProps) {
           </li>
         ))}
       </ul>
-      <p className="gs-note">Everyone with Vogel is in {view.name || THE_SQUAD} by themselves. Nobody needs an invite.</p>
+      <p className="gs-note">Everyone with Master is in {view.name || THE_SQUAD} by themselves. Nobody needs an invite.</p>
     </div>
   );
 }

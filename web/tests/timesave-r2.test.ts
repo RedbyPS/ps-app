@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/timesave-r2.test.ts
-// PS 1.91 Gate 2 round 2 (review items 2 to 7), through the production wiring: the REAL core/timesave.ts lane and recovery, the REAL
+// Master 1.91 Gate 2 round 2 (review items 2 to 7), through the production wiring: the REAL core/timesave.ts lane and recovery, the REAL
 // "ttime" merger the app registers (core/intelsave.ts mergeTtime: mergeLive and the month merge) for every record that reaches this
 // device, the REAL core/intelsave.ts recorder; only the vault's storage is the in memory stand in (tests/fakevault-bundle.ts: no
 // keys, no network; a put replaces, as a device's own save does, and a synced copy is merged in with the real merger). The clock is
@@ -68,7 +68,7 @@ async function reload() { FX.beforePut = null; open([...snapDocs().values()]); a
 const tick = (id: string) => setTodo(id, { done: true, doneAt: new RealDate(NOW).toISOString() });
 /** An untick the way core/actions.ts tickTodoNow makes it (the completion's doneAt read before it is cleared). */
 function untick(id: string) {
-  // PS 1.91 r3: as core/actions.ts tickTodoNow: the untick and its journal (the completion taken back, the untick's own time) in
+  // Master 1.91 r3: as core/actions.ts tickTodoNow: the untick and its journal (the completion taken back, the untick's own time) in
   // one todo write, then the timing lane's untick.
   const d = snapDocs().get(id)!.data as { done?: boolean; doneAt?: string | null; tu?: unknown };
   const was = d.done && d.doneAt ? Date.parse(d.doneAt) : Number.NaN;

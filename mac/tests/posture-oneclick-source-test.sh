@@ -1,10 +1,10 @@
 #!/bin/bash
 # Source check (the developer, 21 Nov 2026: "it takes a lot of clicks to click ok to make the posture reminder go away"):
-# PS cards close on ONE click. A card's panel is non activating and not key while it waits, so its web view must accept
+# Master cards close on ONE click. A card's panel is non activating and not key while it waits, so its web view must accept
 # the first mouse, or the first click only makes the card key and is dropped.
 # 1. The Posture card (Sources/Posture.swift): its web view is a PostureWebView that returns true from acceptsFirstMouse,
 #    no plain WKWebView is made in that file, and the buttons' click gate opens at the same moment they fade in.
-# 2. PS 1.72 sweep: every web view PS makes for a card or panel (all of Sources, self test files aside) must be a class
+# 2. Master 1.72 sweep: every web view Master makes for a card or panel (all of Sources, self test files aside) must be a class
 #    that returns true from acceptsFirstMouse (ClickThroughWebView, PostureWebView, ReplyWebView, SecondWebView), so no
 #    card drops the first click. The one plain WKWebView allowed is main.swift's hidden engine page (`main`): it is never
 #    a card, and its window only shows as the ordinary Sign in window.

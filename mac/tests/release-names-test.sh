@@ -1,10 +1,10 @@
 #!/bin/bash
-# 1.91 Vogel: the names inside a release. Offline: a FICTIONAL ad hoc signed app (bundle id com.example.release-names,
-# never PS's), fictional web files and a throwaway key in a temp folder, run through release/publish.sh app. hdiutil is
+# 1.91 Master: the names inside a release. Offline: a FICTIONAL ad hoc signed app (bundle id com.example.release-names,
+# never Master's), fictional web files and a throwaway key in a temp folder, run through release/publish.sh app. hdiutil is
 # replaced by a stub on PATH that only writes down the folder it was handed, so no disk image is made or mounted.
 #   bash tests/release-names-test.sh
 # Checks: the update zip's root is PS.app (what the 1.90 updater takes, Updater.swift "PS.app"); the plain DMG holds
-# Vogel.app on a volume named Vogel; the signed note names that zip; publishing an app folder not named PS.app stops
+# Master.app on a volume named Master; the signed note names that zip; publishing an app folder not named PS.app stops
 # with nothing written.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -51,14 +51,14 @@ mkdir -p "$T/unzip"; ditto -x -k "$ZIP" "$T/unzip"
 check unzipped-like-the-updater "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$T/unzip/PS.app/Contents/Info.plist" 2>/dev/null)" 2612171200
 check unzipped-signature-good "$(codesign --verify --strict --deep "$T/unzip/PS.app" 2>/dev/null && echo good)" good
 check note-names-the-zip "$(node -e 'const o=require(process.argv[1]);process.stdout.write(JSON.parse(Buffer.from(o.signed,"base64")).app.file)' "$T/out/ps-update.json")" "updates/$(basename "$ZIP")"
-check dmg-volume-is-vogel "$(sed -n 's/^volume=//p' "$T/out/PS.dmg")" Vogel
-check dmg-holds-vogel-app "$(grep -v '^volume=' "$T/out/PS.dmg" | tr '\n' ' ')" "Vogel.app "
+check dmg-volume-is-master "$(sed -n 's/^volume=//p' "$T/out/PS.dmg")" Master
+check dmg-holds-master-app "$(grep -v '^volume=' "$T/out/PS.dmg" | tr '\n' ' ')" "Master.app "
 check dmg-file-still-ps-dmg "$([ -f "$T/out/PS.dmg" ] && echo yes)" yes
 check dmg-plain-no-picture "$(grep -c 'not approved by the developer yet' "$T/log")" 1
 
 # An app folder under another name is refused before anything is written.
-app "$T/build2/Vogel.app"; rm -rf "$T/out2"; mkdir -p "$T/out2"
-env PATH="$T/bin:$PATH" PS_RELEASE_DRIVE="$T/out2" PS_UPDATE_KEY="$T/key" bash "$HERE/release/publish.sh" app "$T/web" "$T/build2/Vogel.app" > "$T/log2" 2>&1
+app "$T/build2/Master.app"; rm -rf "$T/out2"; mkdir -p "$T/out2"
+env PATH="$T/bin:$PATH" PS_RELEASE_DRIVE="$T/out2" PS_UPDATE_KEY="$T/key" bash "$HERE/release/publish.sh" app "$T/web" "$T/build2/Master.app" > "$T/log2" 2>&1
 check other-name-refused $? 1
 check other-name-says-why "$(grep -c 'needs the build folder PS.app' "$T/log2")" 1
 check other-name-nothing-written "$(find "$T/out2" -type f | wc -l | tr -d ' ')" 0

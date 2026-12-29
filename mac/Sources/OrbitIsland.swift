@@ -23,14 +23,14 @@ import SwiftUI
 //
 // Never over 1Password or Signal: nothing opens while either is in front, everything goes at once when one comes to the front,
 // and all four key monitors (Escape closes the settings, Escape folds the list) look at Protected.front first. Nothing here ever becomes key or
-// activates PS. Nothing waits on the main thread: the only clock is a display link that runs while something moves.
+// activates Master. Nothing waits on the main thread: the only clock is a display link that runs while something moves.
 // Reduce motion: no flights and no scaling (the blob and the panel fade), Low Power Mode: the blob's dot stops beating.
 
 enum OrbitIsland {
   // ---------- the contract ----------
   /// The island's frame on screen (bottom left origin), or nil when there is no island to dock into right now.
   static func dockRect() -> CGRect? { OrbitIslandHub.shared.dockRect() }
-  /// PS 1.90 follow-up: the user hid the island on purpose (its grab line, Disappear for a time or for this meeting).
+  /// Master 1.90 follow-up: the user hid the island on purpose (its grab line, Disappear for a time or for this meeting).
   /// Told by the island itself, never guessed from dockRect(), which is also nil for a moment between layouts.
   static func hiddenByUser() -> Bool { Island.shared.hiddenByUser }
   /// Called on the main thread when hiddenByUser() changes (Island.hiddenUntil).
@@ -497,7 +497,7 @@ final class OrbitIslandHub {
     var tx = Transaction(); tx.disablesAnimations = true
     withTransaction(tx) { stage.shown = 1; stage.absorb = scene.absorb.map { OrbitAbsorbFrame($0, origin: stageOrigin) } }
     publish(); go(); tellDock()
-    psLog("PS dynamic orb: docking into the island")
+    masterLog("Master dynamic orb: docking into the island")
   }
 
   // ---------- the ways out ----------
@@ -524,7 +524,7 @@ final class OrbitIslandHub {
     launchDone = done
     scene.startLaunch(k)
     go()
-    psLog("PS dynamic orb: leaving the island (\(k == .first ? "first run" : k == .drag ? "dragged out" : "clicked"))")
+    masterLog("Master dynamic orb: leaving the island (\(k == .first ? "first run" : k == .drag ? "dragged out" : "clicked"))")
   }
   /// The island lets go: the bubble is gone and the orb view flies the orb from here.
   private func handOver() {
@@ -577,7 +577,7 @@ final class OrbitIslandHub {
         play(.drag)
         go()
         take(.began, at, .zero)
-        psLog("PS dynamic orb: dragged out of the island")
+        masterLog("Master dynamic orb: dragged out of the island")
         return
       }
       if !calm {
@@ -723,7 +723,7 @@ final class OrbitIslandHub {
   func openSettings(prefs: OrbitPrefs, live: @escaping (OrbitPrefs) -> Void, placed: @escaping (CGRect) -> Void, closed: @escaping () -> Void) {
     guard settingsState == .closed else { return }   // already out: one panel, the first caller's
     guard !Protected.front, !MacState.locked(), !SleepScreen.shared.isUp else {
-      psLog("PS dynamic orb: settings not opened (\(Protected.front ? "1Password or Signal in front" : "the Mac is locked or asleep"))")
+      masterLog("Master dynamic orb: settings not opened (\(Protected.front ? "1Password or Signal in front" : "the Mac is locked or asleep"))")
       closed(); return
     }
     settingsBase = prefs; settingsLive = live; settingsPlaced = placed; settingsClosed = closed
@@ -757,7 +757,7 @@ final class OrbitIslandHub {
     waiting?.cancel(); waiting = nil
     settingsState = .closed
     IslandQueue.shared.finish(OrbitIslandHub.queueId)
-    psLog("PS dynamic orb: settings not opened (\(why))")
+    masterLog("Master dynamic orb: settings not opened (\(why))")
     let c = settingsClosed
     settingsBase = nil; settingsLive = nil; settingsPlaced = nil; settingsClosed = nil
     c?()
@@ -802,7 +802,7 @@ final class OrbitIslandHub {
     settingsPlaced?(panelOnScreen)
     placeBubble()   // the island's place is taken: its bubble goes with it
     tellDock()
-    psLog("PS dynamic orb: settings out\(settingsCalm ? " (calm)" : "")\(now == nil ? " (stand-in island)" : "")")
+    masterLog("Master dynamic orb: settings out\(settingsCalm ? " (calm)" : "")\(now == nil ? " (stand-in island)" : "")")
     // The next turn, once the stage has drawn the island's shape exactly over the island: the cross fade, then the bloom.
     DispatchQueue.main.async { [weak self] in
       guard let self, self.settingsState == .open else { return }
@@ -884,7 +884,7 @@ final class OrbitIslandHub {
     scene.jumpBloom(open: false)
     settingsState = .closed
     tuckStage()
-    psLog("PS dynamic orb: settings gone at once (\(why))")
+    masterLog("Master dynamic orb: settings gone at once (\(why))")
     endSettings()
   }
   private func endSettings() {

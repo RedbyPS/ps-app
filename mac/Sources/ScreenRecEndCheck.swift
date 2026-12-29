@@ -1,6 +1,6 @@
 import AppKit
 
-// PS 1.90 Nebula: the meeting end check, the thin part. ScreenRecEndCheckCore.swift has every rule and its tests; this file only feeds
+// Master 1.90 Nebula: the meeting end check, the thin part. ScreenRecEndCheckCore.swift has every rule and its tests; this file only feeds
 // it the island's calendar plan (Island.swift, one line where page state arrives), the recorder's take and the moments that matter
 // (wake, the clock changing, the screens waking), and turns its answer into the recorder's own card through the recorder's own queue.
 // It never stops anything by itself: only Yes on the card, through the same stop as every other Stop and save.

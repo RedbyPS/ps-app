@@ -1,5 +1,5 @@
 #!/bin/bash
-# PS 1.88: the phone's version.json (scripts/release.sh step 5) keeps all nine approved lines, and an earlier version
+# Master 1.88: the phone's version.json (scripts/release.sh step 5) keeps all nine approved lines, and an earlier version
 # with nine lines stays in its history (it used to be dropped at more than six). Runs only the note writer from
 # release.sh, with fictional values; nothing is built, signed or sent.
 set -uo pipefail

@@ -1,4 +1,4 @@
-# Build, run and test PS from the public repo
+# Build, run and test Master from the public repo
 
 All commands run from your clone of github.com/RedbyPS/ps-app (core; a fork's clone works the same). Paths are
 relative to the repo root.
@@ -54,7 +54,7 @@ for f in tests/*.test.ts; do node --experimental-strip-types "$f" >/dev/null || 
 ```
 
 Run the files for the area you touched, plus any that import the files you changed (`grep -l "core/<file>" tests/*.ts`).
-A few suites also fail on a clean checkout (looks, ps-core, pages-webkit and esc-always did at V1.58): run
+A few suites also fail on a clean checkout (looks, ps-core and esc-always did at V1.58): run
 the suite on a clean `main` first, so you only report failures you caused.
 
 Every change brings a test. Most logic lives in `web/src/core/` precisely so it can be tested without a browser:
@@ -69,11 +69,11 @@ NO_INSTALL=1 ./build.sh     # builds web (--mode ps) and mac/build/PS.app; insta
 
 Read before the first run:
 
-- **Without `NO_INSTALL=1`, `build.sh` installs into `/Applications`**, moving any installed PS to the Trash and
-  replacing it. If you also use the downloaded PS, always build with `NO_INSTALL=1` and quit the downloaded PS
-  before opening yours: only one PS runs at a time (a second one quits at once).
-- **Force Touch middle click is inside PS (V1.90).** `mac/Sources/MiddleClick*.swift` runs it in the PS process
-  under PS's own Accessibility permission. `build.sh` builds no "PS Middle Click.app" and reads neither
+- **Without `NO_INSTALL=1`, `build.sh` installs into `/Applications`**, moving any installed Master to the Trash and
+  replacing it. If you also use the downloaded Master, always build with `NO_INSTALL=1` and quit the downloaded Master
+  before opening yours: only one Master runs at a time (a second one quits at once).
+- **Force Touch middle click is inside Master (V1.90).** `mac/Sources/MiddleClick*.swift` runs it in the Master process
+  under Master's own Accessibility permission. `build.sh` builds no "PS Middle Click.app" and reads neither
   `mac/middle-click/` nor `../middle-click` (`PS_MIDDLECLICK_DIR` is ignored). `mac/middle-click/` is only the source of
   the separate PSMiddleClicker app. Older versions (V1.89 and before) still built that helper from it.
 - **Signing.** With no signing keychain in `mac/signing/` the build signs ad hoc and says so. Ad hoc means macOS asks
@@ -99,7 +99,7 @@ while someone uses the Mac), for example `bash tests/taskapi-test.sh`. A `.swift
 `safepeek-test.swift`) is compiled the same way by hand. Run the ones for the files you changed; a new pure rule goes
 in a `*Core.swift` file so it can be tested like this.
 
-**The Mac self test** (`mac/tests/selftest.sh`) runs a test copy of PS with fictional data and real mouse events.
+**The Mac self test** (`mac/tests/selftest.sh`) runs a test copy of Master with fictional data and real mouse events.
 It takes over the mouse and keyboard for minutes. Run it only when the person says they are away from the Mac,
 one area at a time where possible (`PS_SELFTEST_ONLY=<area>`), never two at once. Test copies park their windows
 off screen and must make no network requests.
@@ -124,7 +124,7 @@ What a personal project needs is listed in `web/supabase/ps-core.json`: the migr
 in that order, and the one function `vault-auth` (deployed with JWT checking off: it checks requests itself). The
 `redOnly` part lists what belongs to the owner's server only: never apply those.
 
-- **The Mac app (tested route):** at setup, or Settings, Sync and account, "Supabase project". PS walks you through
+- **The Mac app (tested route):** at setup, or Settings, Sync and account, "Supabase project". Master walks you through
   making a Supabase access token (a guide window docks beside the browser), then applies the kit, deploys
   `vault-auth`, makes a one time setup code for the first account and signs you up. Code:
   `mac/Sources/ProjectSetup.swift`, `ProjectEngine.swift`, `SetupGuide.swift`, `web/scripts/ps-kit.mjs`.

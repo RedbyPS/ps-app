@@ -1,5 +1,5 @@
 #!/bin/bash
-# Signs the G Squad phone build and writes its update note (PS V1.58, release.yml, job "sign phone").
+# Signs the G Squad phone build and writes its update note (Master V1.58, release.yml, job "sign phone").
 #
 # Runs with the G Squad phone key, so it runs nothing a pull request can change without the developer: only this script and
 # Android's own apksigner and zipalign. The APK was built in another job that never had the key.

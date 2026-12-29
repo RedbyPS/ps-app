@@ -1,5 +1,5 @@
-/* The Clients workspace (PS 1.73). Every class starts with clw- so nothing here touches the rest of PS. Colours follow the
-   PS look (--k-*) with the default dark look as the fallback, as the approved demo showed it. */
+/* The Clients workspace (Master 1.73). Every class starts with clw- so nothing here touches the rest of Master. Colours follow the
+   Master look (--k-*) with the default dark look as the fallback, as the approved demo showed it. */
 .clw-screen {
   --clw-fg: var(--k-fg, #FFFFFF);
   --clw-base: var(--k-base, #0B0709);
@@ -50,7 +50,7 @@
 
 /* client tabs (browser style) */
 .clw-tabs { position: relative; display: flex; align-items: flex-end; height: 52px; padding: 10px 12px 0 14px; flex: none; }
-/* PS 1.77: a tab's boxes (its menu, Delete's question, Settings, Archived) open under the strip, not inside it: the strip
+/* Master 1.77: a tab's boxes (its menu, Delete's question, Settings, Archived) open under the strip, not inside it: the strip
    scrolls sideways and cut them off, which is why the x did nothing. */
 .clw-tabs > .clw-tabmenu { top: calc(100% + 6px); right: auto; z-index: 45; }
 .clw-tabs > .clw-tabmenu.clw-menu { min-width: 220px; }
@@ -167,7 +167,7 @@
 .clw-addst { flex: none; width: 32px; height: 32px; margin-top: -2px; border-radius: 50%; border: 1.5px dashed var(--clw-ln2); background: none; color: var(--clw-dim); display: grid; place-items: center; padding: 0; }
 .clw-addst:hover { border-color: var(--clw-acc); color: var(--clw-fg); }
 .clw-hint { font-size: 12px; color: var(--clw-dim2); }
-/* PS 1.77: a project with no stages yet: one dashed row that invites the first stage. */
+/* Master 1.77: a project with no stages yet: one dashed row that invites the first stage. */
 .clw-stl-first { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; row-gap: 2px; width: 100%; padding: 16px 18px; border-radius: 16px;
   border: 1.5px dashed var(--clw-ln2); background: none; text-align: left; color: var(--clw-fg); }
 .clw-stl-first svg { grid-row: span 2; width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: color-mix(in srgb, var(--clw-acc) 16%, transparent); color: var(--clw-acc-t); }
@@ -343,7 +343,7 @@
 .clw-list-edit { background: transparent; padding: 0; }
 .clw-tpop.clw-embedded { position: relative; inset: auto; width: 100%; max-width: none; padding: 10px; border: 0; box-shadow: none; background: transparent; }
 
-/* PS 1.80: a CRM task's row menu (right click, a long press, or the ... button: Edit and Delete) and its row button. The button
+/* Master 1.80: a CRM task's row menu (right click, a long press, or the ... button: Edit and Delete) and its row button. The button
    keeps its place at all times (only its opacity changes), so nothing on the row moves when it shows. */
 .clw-tmore { flex: none; width: 26px; height: 24px; border: 0; background: none; border-radius: 7px; display: grid; place-items: center; padding: 0; color: var(--clw-dim2); opacity: 0; transition: opacity .15s, background-color .15s; }
 .clw-tmore .clw-i { width: 15px; height: 15px; }

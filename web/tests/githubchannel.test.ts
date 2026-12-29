@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/githubchannel.test.ts
 // The update channel on GitHub (scripts/github-channel.mjs, V1.57): exactly the files the notes name go up, under the
-// names PS asks for, checked against the notes first; web-version.json goes on its own one-commit branch; the PS apps
+// names Master asks for, checked against the notes first; web-version.json goes on its own one-commit branch; the Master apps
 // and the website ask GitHub, never cincee.com. A temp folder with FICTIONAL files; gh is never run.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -15,7 +15,7 @@ const ok = (name: string, fn: () => unknown) => { fn(); n++; console.log("ok -",
 const hex = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 
 function fake(o: { phone?: boolean; badSha?: boolean; badName?: boolean } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "ps-ghc-test-"));
+  const root = mkdtempSync(join(tmpdir(), "master-ghc-test-"));
   mkdirSync(join(root, "ps-release/updates"), { recursive: true });
   mkdirSync(join(root, "gos-release")); mkdirSync(join(root, "dist"));
   const app = Buffer.from("fictional app"), web = Buffer.from("fictional web");
@@ -40,7 +40,7 @@ ok("the plan: the note, the two zips it names, the phone's note as gos-version.j
   try {
     const p = G.plan(root);
     assert.equal(p.tag, "v1.57");
-    assert.equal(p.title, "PS V1.57 · Test");
+    assert.equal(p.title, "Master V1.57 · Test");
     assert.deepEqual(p.assets.map((a: { name: string }) => a.name), ["ps-update.json", "PS-app-2611131200.zip", "PS-web-20261113120000000.zip", "gos-version.json", "ps-gos-1.57.apk"]);
     assert.deepEqual(JSON.parse(p.web), { src: "abcdef0123456789", built: "2026-11-13T12:01:00.000Z", compat: 1 });
   } finally { rmSync(root, { recursive: true, force: true }); }

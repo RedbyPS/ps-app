@@ -201,7 +201,7 @@ enum SecondJobs {
     }
   }
 
-  /// The environment every child gets: nothing of PS's own and nothing from the primary.
+  /// The environment every child gets: nothing of Master's own and nothing from the primary.
   static func baseEnv(_ places: SecondPlaces) -> [String: String] {
     let e = ProcessInfo.processInfo.environment
     var out: [String: String] = [
@@ -249,7 +249,7 @@ enum SecondJobs {
       run.append(SecondStep(label: "web build", exe: npm, args: ["run", "build:ps"], cwd: web, env: env))
       var b = env
       b["SKIP_WEB"] = "1"; b["PS_WEB_DIR"] = web; b["PS_APP_OUT"] = mac + "/build/PS.app"; b["NO_INSTALL"] = "1"
-      run.append(SecondStep(label: "build PS", exe: places.bash, args: [mac + "/build.sh"], cwd: mac, env: b))
+      run.append(SecondStep(label: "build Master", exe: places.bash, args: [mac + "/build.sh"], cwd: mac, env: b))
       if j.kind == .selftest {
         // The commit's own tests/selftest.sh (build, lock, test copy, verdict); older commits: the same by hand.
         run.removeLast()
@@ -306,7 +306,7 @@ enum SecondJobs {
     var t = env
     t["PS_SELFTEST"] = out; t["PS_SELFTEST_WEB"] = web + "/dist-ps"
     if let o = only { t["PS_SELFTEST_ONLY"] = o }
-    return [SecondStep(label: "build PS", exe: places.bash, args: [mac + "/build.sh"], cwd: mac, env: b),
+    return [SecondStep(label: "build Master", exe: places.bash, args: [mac + "/build.sh"], cwd: mac, env: b),
             SecondStep(label: "test folder", native: .mkdir(out)),
             SecondStep(label: label, exe: mac + "/build/PS.app/Contents/MacOS/PS", cwd: out, env: t)]
   }

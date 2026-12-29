@@ -1,4 +1,4 @@
-// What the Tab list (a window with no session) hands to the main PS window for WhatsApp, checked field by field (it crosses
+// What the Tab list (a window with no session) hands to the main Master window for WhatsApp, checked field by field (it crosses
 // from another page). Only the person's own click in the panel produces one: Send after its Undo, a template, or Done.
 export type WaOp = { op: "send"; chatId: string; text: string } | { op: "template"; chatId: string; name: string; language: string } | { op: "done"; chatId: string };
 const ID = /^[\w-]{8,40}$/;

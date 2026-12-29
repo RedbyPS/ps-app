@@ -12,7 +12,7 @@ export type AddOpts = {
   date: string;               // used when `when` is "date"
   p1: boolean;                // Priority 1
   place: number | null;       // a place in the numbered list; null = no priority
-  rplace?: number | null;     // PS 1.92: a repeating task's priority number (2 and on); unset or null = no priority, as before
+  rplace?: number | null;     // Master 1.92: a repeating task's priority number (2 and on); unset or null = no priority, as before
   clientId: string;           // "" = no client
   notes: string;
 };
@@ -32,7 +32,7 @@ export function addShape(o: AddOpts, repeatP1 = false): { type: "once" | "daily"
   const p1 = o.p1 && (!daily || repeatP1);
   return { type: daily ? "daily" : "once", repeat: o.kind === "repeat", due, p1, unranked: !daily && !p1 && o.place === null };
 }
-/** PS 1.92: the priority number an Every day or repeating task is added at (2 and on, core/repeatp1.ts isRepeatRanked), or null: a
+/** Master 1.92: the priority number an Every day or repeating task is added at (2 and on, core/repeatp1.ts isRepeatRanked), or null: a
  *  one-off, Priority 1, no number picked, or the switch off. A repeating task starts with no priority, as before. */
 export function repeatRank(o: AddOpts, repeatP1 = false): number | null {
   if (o.kind === "once" || !repeatP1 || o.p1 || o.rplace == null || !Number.isFinite(o.rplace)) return null;

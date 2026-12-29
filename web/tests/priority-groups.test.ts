@@ -1,4 +1,4 @@
-// PS 1.73 (the developer, 21 Nov 2026): Priority 2, 3... groups like Priority 1, plain by default, and no priority on a new task
+// Master 1.73 (the developer, 21 Nov 2026): Priority 2, 3... groups like Priority 1, plain by default, and no priority on a new task
 // unless one is picked. Pure parts: core/prio.ts (levels, order, drag, looks, new task rank), core/groups.ts (moves),
 // core/aiinbox.ts (AI tasks into Priorities). Source checks for the pieces that only live in the views and the bridge.
 import assert from "node:assert/strict";
@@ -148,10 +148,10 @@ ok("the default is applied in the vault writer and special placement is preserve
 
 // ---------- wiring ----------
 ok("the bridge carries the level and the looks; Settings has the row; the header has its picker", () => {
-  assert.match(src("ps.ts"), /"prioGroup" in p\) o\.prioGroup = cleanLevelTag/);
-  assert.match(src("ps.ts"), /o\.tmLvLook = lvLookPatch/);
-  assert.match(src("ps.ts"), /level: cleanLevelTag\(t\.level\)/);
-  assert.match(src("views/PsApp.tsx"), /type: "reorder", ids, p1, \.\.\.\(level \? \{ level \} : \{\}\)/);
+  assert.match(src("master.ts"), /"prioGroup" in p\) o\.prioGroup = cleanLevelTag/);
+  assert.match(src("master.ts"), /o\.tmLvLook = lvLookPatch/);
+  assert.match(src("master.ts"), /level: cleanLevelTag\(t\.level\)/);
+  assert.match(src("views/MasterApp.tsx"), /type: "reorder", ids, p1, \.\.\.\(level \? \{ level \} : \{\}\)/);
   assert.match(src("core/settingsindex.ts"), /id: "prio-groups", group: "looks", name: "Priority groups"/);
   assert.match(src("views/SettingsGroups.tsx"), /"prio-groups": looks\("lvl"\)/);
   assert.match(src("views/TaskMap.tsx"), /<LvHead level=\{head\.level\}/);
@@ -161,7 +161,7 @@ ok("no em or en dashes in the new code", () => {
   const re = new RegExp("[\\u2013\\u2014]");
   for (const f of ["core/prio.ts", "core/typedprio.ts", "core/groups.ts", "core/aiinbox.ts", "views/TaskMenu.tsx", "views/taskmap.css", "core/looksoptions.ts", "core/settingsindex.ts"]) assert.doesNotMatch(src(f), re, f);
   const tm = src("views/TaskMap.tsx");
-  const lv = tm.slice(tm.indexOf("// ---------- PS 1.73: the Priority 2, 3... group boxes"), tm.indexOf('// ---------- Priority 1 colour (the developer, 2 Nov 2026'));
+  const lv = tm.slice(tm.indexOf("// ---------- Master 1.73: the Priority 2, 3... group boxes"), tm.indexOf('// ---------- Priority 1 colour (the developer, 2 Nov 2026'));
   assert.ok(lv.length > 1000);
   assert.doesNotMatch(lv, re);
 });

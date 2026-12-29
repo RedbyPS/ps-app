@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/tour.test.ts
-// The "where things live" tour (core/tour.ts, PS 1.65) and how it joins the island intro rules (core/featureintro.ts). Fake times only.
+// The "where things live" tour (core/tour.ts, Master 1.65) and how it joins the island intro rules (core/featureintro.ts). Fake times only.
 import { readFileSync } from "node:fs";
 import { ACTIVE_NEEDED_MS, GAP_MS, INTROS, addActive, answer, cleanState, emptyState, markShown, nextIntro, retireFolded, eligible, type IntroFacts, type IntroState } from "../src/core/featureintro.ts";
 import * as T from "../src/core/tour.ts";

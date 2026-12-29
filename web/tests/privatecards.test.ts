@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/privatecards.test.ts
-// V1.57 private mode on the Mac (a friend of the developer's, V1.56: "In private mode, PS still shows the full cards with their
+// V1.57 private mode on the Mac (a friend of the developer's, V1.56: "In private mode, Master still shows the full cards with their
 // sounds"). The Mac does the pills and the silence (ps-mac PrivateCore.swift, Toast.swift, tests/private-test.sh); this
 // checks the page's side: every card sound it asks the Mac to play says card:true, so the Mac can skip it while private
 // mode is on, and the plain words.

@@ -184,7 +184,7 @@ final class SecondLanding {
     let folder = exact.map { ($0 as NSString).deletingLastPathComponent } ?? (purpose == "share" ? shareDir(body["root"] as? String, body["dir"] as? String) : nil) ?? downloads
     try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
     if body["pack"] as? String == "zip" {
-      // A folder or a package, packed by the other Mac's PS: checked name by name, then unpacked with its dates.
+      // A folder or a package, packed by the other Mac's Master: checked name by name, then unpacked with its dates.
       defer { try? FileManager.default.removeItem(atPath: p.tmp) }
       switch SecondZip.unpack(p.tmp, into: folder, name: name, exact: exact) {
       case .failure(let w): return Done(ref: id, ok: false, reason: w.why, path: nil, purpose: purpose, name: name, project: nil, head: nil, get: get)
@@ -233,7 +233,7 @@ final class SecondLanding {
   }
   /// The mark macOS puts on downloads, so Gatekeeper checks anything that might run.
   static func quarantine(_ path: String) {
-    let v = String(format: "0083;%08x;PS;", Int(Date().timeIntervalSince1970))
+    let v = String(format: "0083;%08x;Master;", Int(Date().timeIntervalSince1970))
     _ = v.withCString { setxattr(path, "com.apple.quarantine", $0, strlen($0), 0, 0) }
   }
 }
@@ -273,7 +273,7 @@ final class SecondAwake {
   var create: () -> IOPMAssertionID? = {
     var id: IOPMAssertionID = 0
     let ok = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                         "PS Second Computer: ready for jobs from your primary Mac" as CFString, &id)
+                                         "Master Second Computer: ready for jobs from your primary Mac" as CFString, &id)
     return ok == kIOReturnSuccess ? id : nil
   }
   var release: (IOPMAssertionID) -> Void = { IOPMAssertionRelease($0) }
@@ -304,8 +304,8 @@ final class SecondAwake {
 
   private func update() {
     let want = secondary && power.ac
-    if want && !held, let id = create() { assertion = id; held = true; psLog("PS second: staying awake while plugged in") }
-    else if !want && held { release(assertion); held = false; assertion = 0; psLog("PS second: no longer keeping the Mac awake") }
+    if want && !held, let id = create() { assertion = id; held = true; masterLog("Master second: staying awake while plugged in") }
+    else if !want && held { release(assertion); held = false; assertion = 0; masterLog("Master second: no longer keeping the Mac awake") }
   }
 
   static func readPower() -> Power {

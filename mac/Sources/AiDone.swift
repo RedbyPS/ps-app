@@ -1,14 +1,14 @@
-// AI chat finished cards, PS's side (V1.53). The rules and the file work are in AiDoneCore.swift; this runs them:
+// AI chat finished cards, Master's side (V1.53). The rules and the file work are in AiDoneCore.swift; this runs them:
 // - Settings, Notifications, AI chat finished cards (web views/AiDone.tsx): one row per tool, its state in
 //   psSettings.aiDone, a click comes in as {type:"aiDone:set", tool, on}.
 // - Every tool starts Off (open source build): nothing is written into ~/.claude/settings.json or any other tool's
 //   settings until the person clicks On for it in Settings. (Before, Claude Code was switched on once by itself at the
-//   first launch.) A Mac that already has PS's hook keeps it and stays On; Off takes it out again (uninstall), and every
+//   first launch.) A Mac that already has Master's hook keeps it and stays On; Off takes it out again (uninstall), and every
 //   change keeps a backup of the file beside it (AiInstaller.write). A Mac with its own chat done hook (the developer's) is left alone.
 // - The inbox (~/Library/PS/ai-done/inbox): watched while any tool is on. Each file the script leaves becomes a card
 //   (or is dropped: held while a Claude Code chat still has work running, a sub chat, too old) and goes to the main
 //   page as {type:"aiDone", items}. The page answers {type:"aiDone:taken", keys} once the card is in the vault, and
-//   only then is the file deleted, so a locked PS keeps them until it is unlocked. Tried again every 30 seconds.
+//   only then is the file deleted, so a locked Master keeps them until it is unlocked. Tried again every 30 seconds.
 // One plain log line per file, never a chat's name. A self test copy never touches any of it.
 import Foundation
 
@@ -19,7 +19,7 @@ final class AiDone {
   /// Settings changed (main.swift sendSettings).
   var onChange: (() -> Void)?
 
-  private let q = DispatchQueue(label: "PS ai done", qos: .utility)
+  private let q = DispatchQueue(label: "Master ai done", qos: .utility)
   private var test = false
   private let paths = AiPaths(home: FileManager.default.homeDirectoryForCurrentUser)
   private var installer: AiInstaller { AiInstaller(p: paths) }
@@ -82,7 +82,7 @@ final class AiDone {
       busy.remove(t)
       if case .refused(let why) = r { notes[t] = why } else if case .done(let note) = r, let note { notes[t] = note }
       mu.unlock()
-      psLog("PS ai done: \(t.rawValue) switched \(on ? "on" : "off") (\(r == .done(nil) ? "done" : "with a note"))")
+      masterLog("Master ai done: \(t.rawValue) switched \(on ? "on" : "off") (\(r == .done(nil) ? "done" : "with a note"))")
       refresh()
       watch()
       scan()
@@ -131,12 +131,12 @@ final class AiDone {
         var item: [String: Any] = ["key": name, "tool": tool.rawValue, "id": id, "chat": chat, "at": ISO8601DateFormatter().string(from: at)]
         if !turn.isEmpty { item["turn"] = turn }   // V1.57: the same prompt again is the same card (core/chatdone.ts sameFinish)
         pending[name] = item
-        psLog("PS ai done: a \(tool.rawValue) chat finished")
+        masterLog("Master ai done: a \(tool.rawValue) chat finished")
       case .held(let n):
-        psLog("PS ai done: held, \(n) background job\(n == 1 ? "" : "s") still running")
+        masterLog("Master ai done: held, \(n) background job\(n == 1 ? "" : "s") still running")
         try? FileManager.default.removeItem(at: url)
       case .skipped(let why):
-        psLog("PS ai done: skipped, \(why)")
+        masterLog("Master ai done: skipped, \(why)")
         try? FileManager.default.removeItem(at: url)
       }
     }

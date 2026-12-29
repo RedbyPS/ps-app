@@ -189,5 +189,5 @@
   "Pure Heart",
   "Open Arms"
  ],
- "about": "Spiritual keywords for PS versions (the developer, 27 Oct 2026), from traditional numerology. Take the number after the dot (1.07 -> 7); 11, 22 and 33 are master numbers and keep their own words; any other number above 9 is reduced by adding its digits (1.16 -> 7). Each version gets the next word of its number that no earlier version used, so no name ever repeats (ps-version.json keeps the history). Traditional meanings, not science."
+ "about": "Spiritual keywords for Master versions (the developer, 27 Oct 2026), from traditional numerology. Take the number after the dot (1.07 -> 7); 11, 22 and 33 are master numbers and keep their own words; any other number above 9 is reduced by adding its digits (1.16 -> 7). Each version gets the next word of its number that no earlier version used, so no name ever repeats (ps-version.json keeps the history). Traditional meanings, not science."
 }

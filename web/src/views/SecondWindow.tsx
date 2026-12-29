@@ -1,12 +1,12 @@
 // Second Computer, its own window (the developer, 31 Oct 2026: "its kind of own thing ... drag and drop files to my other
 // computer like an actual file system ... message my other computer ... a full on file transferring machine as
 // well as outsourcing research projects"). A sidebar with Files, Messages, Outsource and Machine.
-// PS opens it from the Tab list button and the "PS is active" pop-up ({type:"second:window", tab}). Like the Tab
-// list it holds no keys: the main page hands it the records (ps.ts startPsSecondWindow) and runs every action
+// Master opens it from the Tab list button and the "Master is active" pop-up ({type:"second:window", tab}). Like the Tab
+// list it holds no keys: the main page hands it the records (master.ts startMasterSecondWindow) and runs every action
 // (secondActions -> `secondOp`). Dropped files: since v1.2 (2 Nov 2026, the developer: "make it so it can actually drag and
-// drop files as well ... make it very compatible") PS takes every drop itself and stages it (second/dragzone.ts,
+// drop files as well ... make it very compatible") Master takes every drop itself and stages it (second/dragzone.ts,
 // ps-mac SecondDrop.swift): files, folders, packages, Mail attachments, browser pictures and links, up to 1 GB, onto
-// the Files pane, a folder in it, or Messages; a file in the other Mac's list drags out to Finder. An older PS still
+// the Files pane, a folder in it, or Messages; a file in the other Mac's list drags out to Finder. An older Master still
 // gets dropped files through IndexedDB. Previews come back that way too.
 // Rules live in core/second.ts; protocol in the shared notes second-computer/protocol.md.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -33,7 +33,7 @@ const SETUP = { k: "setup" as const, label: "Set up" };
 const WAITS: Record<Tab, string> = {
   files: "Files shows the shared folders of both Macs, like Finder. Drop a file here to send it to the other Mac.",
   messages: "Messages are notes between your Macs and your phone, with files attached.",
-  outsource: "Outsource sends research, Claude Code tasks, tests, builds and the Vogel self test to your second Mac.",
+  outsource: "Outsource sends research, Claude Code tasks, tests, builds and the Master self test to your second Mac.",
   machine: "Machine shows both Macs: online, battery, CPU, and Lock, Restart and Shut down from here.",
 };
 const click = () => sfx.click();
@@ -173,7 +173,7 @@ function NotPaired({ tab, v, onSetup }: { tab: Tab; v: SecondView; onSetup: () =
 // if my M1 is online and connects for me"). The second Mac answers by itself (src/second/store.ts). ----------
 const ROLE_WORD: Record<string, string> = { primary: "main Mac", secondary: "second Mac", none: "no role yet" };
 const chipShort = (chip?: string) => (chip ?? "").replace(/^Apple\s+/, "") || null;
-const macLine = (d: { chip?: string; model?: string; app?: string }) => [chipShort(d.chip) ?? d.model ?? "Mac", d.app ? `Vogel V${d.app}` : null].filter(Boolean).join(" · ");
+const macLine = (d: { chip?: string; model?: string; app?: string }) => [chipShort(d.chip) ?? d.model ?? "Mac", d.app ? `Master V${d.app}` : null].filter(Boolean).join(" · ");
 
 /** The sidebar card before pairing is done: [bold line, small line]. */
 const SIDE: Record<SecondView["link"]["step"], [string, string]> = {
@@ -189,18 +189,18 @@ function status(v: SecondView, pairing: string | null, now: number): { title: st
   const why = blocker(o, now);
   switch (v.link.step) {
     case "paired": return o?.silent
-      // PS trusts it, but its page has never said hello: on 1 Nov 2026 the M1 still ran the V1.26 page, whose hellos PS
+      // Master trusts it, but its page has never said hello: on 1 Nov 2026 the M1 still ran the V1.26 page, whose hellos Master
       // dropped, because a web update on the other Mac waits for the developer's click there.
       ? { title: `Paired with ${n}`, text: `${n} has not said hello since it was paired, so nothing can go to it yet. If the gear in its Tab list shows Update available, click it, then Update.` }
       : { title: `Paired with ${n}`, text: "Files, Messages, Outsource and Machine are ready." };
-    case "waiting": return { title: "Waiting for your main Mac", text: `Click Pair on your main Mac: this Mac connects by itself.${o && appNum(o.app) < ONE_CLICK_APP && o.role === "primary" ? ` ${n} needs PS V1.26 or newer for that.` : ""}` };
+    case "waiting": return { title: "Waiting for your main Mac", text: `Click Pair on your main Mac: this Mac connects by itself.${o && appNum(o.app) < ONE_CLICK_APP && o.role === "primary" ? ` ${n} needs Master V1.26 or newer for that.` : ""}` };
     case "looking": {
       const s = Math.max(0, Math.round((now - (v.link.since ?? now)) / 1000));
-      if (now - (v.link.since ?? now) < SEEK_WAIT) return { title: "Looking for your other Mac...", text: o ? `Asking ${n}. It answers by itself while Vogel runs there. ${s} s` : `Asking every Mac signed in to your vault. ${s} s`, spin: true };
+      if (now - (v.link.since ?? now) < SEEK_WAIT) return { title: "Looking for your other Mac...", text: o ? `Asking ${n}. It answers by itself while Master runs there. ${s} s` : `Asking every Mac signed in to your vault. ${s} s`, spin: true };
       // After 30 s no more spinning: what is wrong, in plain words (the developer, 1 Nov 2026).
-      return { title: `${o ? n : "Your other Mac"} has not answered`, text: `${why ?? "Is Vogel open and signed in on it? It pairs by itself once it is."} Vogel keeps looking in the background for a day.`, pair: true };
+      return { title: `${o ? n : "Your other Mac"} has not answered`, text: `${why ?? "Is Master open and signed in on it? It pairs by itself once it is."} Master keeps looking in the background for a day.`, pair: true };
     }
-    case "idle": return { title: pairing ? "Starting..." : "Pair with your other Mac", text: why && o ? why : "One click. Vogel finds your other Mac, signed in to the same vault, and connects it. Nothing to do on that Mac.", pair: true };
+    case "idle": return { title: pairing ? "Starting..." : "Pair with your other Mac", text: why && o ? why : "One click. Master finds your other Mac, signed in to the same vault, and connects it. Nothing to do on that Mac.", pair: true };
   }
 }
 
@@ -236,7 +236,7 @@ function SetupPane({ v, pairing, off }: { v: SecondView; pairing: string | null;
       {off ? (
         // V1.31: off here (4 Nov 2026, the M4's key needed an OK after an update): the reason and the fix, one click.
         <div className="sw-next step-off" role="status" aria-live="polite">
-          <h2>{/needs your OK/.test(off.why) ? "Vogel needs your Mac password once" : "Second Computer is off on this Mac"}</h2>
+          <h2>{/needs your OK/.test(off.why) ? "Master needs your Mac password once" : "Second Computer is off on this Mac"}</h2>
           <p>{off.here || `Second Computer is off here: ${off.why}.`}</p>
           <div className="sw-fix">
             <button type="button" className="sw-primary" disabled={!!off.allowing} onClick={() => { click(); secondActions.run({ op: "allow" }); }}>
@@ -308,7 +308,7 @@ function FilesPane({ v, jump, onJumped }: { v: SecondView; jump: { device: strin
   const moving = v.files.filter((f) => f.state === "sending" || (f.state === "waiting" && f.pct !== undefined));
   const here: DropTarget = canDrop ? { kind: "files", root: root!.root, dir } : { kind: "files" };
   const peerFolder = canDrop ? `${peerName}'s ${dir ? baseName(dir) : root!.name}` : peerName;
-  // Drag out: a press on a file (or folder) arms it; PS starts a real macOS drag once the pointer moves.
+  // Drag out: a press on a file (or folder) arms it; Master starts a real macOS drag once the pointer moves.
   const arm = (e: IdxEntry | null) => secondActions.native({ type: "second:dragArm", item: e && root ? { device: root.device, root: root.root, path: e.p, dir: !!e.d, size: e.s, mine: root.mine } : null });
   return (
     <div className="sw-files" {...dropPlace("files", here)}
@@ -413,7 +413,7 @@ function Inspector({ e, root, onOpen, max }: { e: IdxEntry; root: ShareRoot; onO
         )}
         {!e.d && <button type="button" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); click(); window.setTimeout(() => setCopied(false), 1600); }}><I n="link" size={16} /> {copied ? "Copied" : "Copy link"}</button>}
       </div>
-      {!e.d && !root.mine && e.s > max && <p className="sw-fine">Over {fmtSize(max)}: too big to send through the vault{max === FILE_MAX ? " until Vogel is updated on both Macs" : ""}.</p>}
+      {!e.d && !root.mine && e.s > max && <p className="sw-fine">Over {fmtSize(max)}: too big to send through the vault{max === FILE_MAX ? " until Master is updated on both Macs" : ""}.</p>}
       {!root.mine && max > FILE_MAX && <p className="sw-fine">Or drag it to Finder: it lands where you drop it.</p>}
     </aside>
   );
@@ -501,8 +501,8 @@ const KINDS: { type: Kind; title: string; hint: string; icon: string }[] = [
   { type: "research", title: "Research", hint: "A Claude research project. The report lands in PS Shared, Outsource.", icon: "research" },
   { type: "claude", title: "Claude Code task", hint: "A project folder and a prompt. Changes come back as a patch.", icon: "claude" },
   { type: "tests", title: "Run tests", hint: "Any project's tests on your current code.", icon: "test" },
-  { type: "selftest", title: "Vogel self test", hint: "The full self test, off this Mac.", icon: "shield" },
-  { type: "build", title: "Build Vogel", hint: "Builds Vogel from your current code.", icon: "build" },
+  { type: "selftest", title: "Master self test", hint: "The full self test, off this Mac.", icon: "shield" },
+  { type: "build", title: "Build Master", hint: "Builds Master from your current code.", icon: "build" },
 ];
 function OutsourcePane({ v, projects, onLink }: { v: SecondView; projects: { name: string }[]; onLink: (l: string) => void }) {
   const [form, setForm] = useState<Kind | null>(null);
@@ -547,7 +547,7 @@ function OutsourcePane({ v, projects, onLink }: { v: SecondView; projects: { nam
   );
 }
 const jobTitle = (j: JobRow) => j.type === "research" ? String(j.args.title ?? "Research") : j.type === "claude" ? String(j.args.prompt ?? "").slice(0, 70)
-  : j.type === "tests" ? `${String(j.args.project ?? "")} tests` : j.type === "selftest" ? `Self test${j.args.only ? `: ${String(j.args.only)}` : ""}` : "Build Vogel";
+  : j.type === "tests" ? `${String(j.args.project ?? "")} tests` : j.type === "selftest" ? `Self test${j.args.only ? `: ${String(j.args.only)}` : ""}` : "Build Master";
 
 function NewJob({ type, projects, sealed, onDone }: { type: Kind; projects: { name: string }[]; sealed: boolean; onDone: () => void }) {
   const [project, setProject] = useState("");
@@ -570,7 +570,7 @@ function NewJob({ type, projects, sealed, onDone }: { type: Kind; projects: { na
   const go = () => {
     if (!ok) return;
     click();
-    // v1.3: research goes sealed (post-quantum where both Macs can) once the second Mac's PS takes it.
+    // v1.3: research goes sealed (post-quantum where both Macs can) once the second Mac's Master takes it.
     if (type === "research" && sealed) { secondActions.run({ op: "outsource", title: title.trim(), prompt: prompt.trim(), model, minutes: Math.min(30, minutes) }); onDone(); return; }
     secondActions.run({ op: "job", type, project: needsProject ? project : undefined, prompt: type === "claude" || type === "research" ? prompt.trim() : undefined,
       preset: type === "tests" ? preset : undefined, only: type === "selftest" && only ? only : undefined, send: type === "build" ? send : undefined,
@@ -643,7 +643,7 @@ function MachinePane({ v }: { v: SecondView }) {
   const left = timerOn(m) && dl ? dl - Date.now() : null;
   return (
     <div className="sw-mach">
-      <header className="sw-head"><h2>Machine</h2><span className="sw-muted">Read only status. Vogel never changes your Mac's settings; it tells you where to switch them.</span></header>
+      <header className="sw-head"><h2>Machine</h2><span className="sw-muted">Read only status. Master never changes your Mac's settings; it tells you where to switch them.</span></header>
       {left !== null && left > 0 && left < 3_600_000 && <div className="sw-warn">{v.peer?.name} restarts by its auto reboot timer in {Math.max(1, Math.round(left / 60_000))} minutes. Unlocking it at the Mac resets the timer.</div>}
       <div className="sw-cards">
         <MachineCard title={v.peer?.name ?? "Second Mac"} st={v.stat} online={v.online} away={v.role === "primary"} />
@@ -669,7 +669,7 @@ function MachinePane({ v }: { v: SecondView }) {
         <section className="sw-remote">
           <h3>Remote control of {v.peer.name}</h3>
           <p className="sw-fine">Signed by this Mac, good for 2 minutes, and refused if replayed. After a restart or shut down, {v.peer.name} stays offline for Second Computer until someone logs in at it: FileVault locks the disk, which is the point.</p>
-          {m?.helper && m.helper !== "approved" && <p className="sw-warn">Restart and shut down need Vogel's restart helper approved once on {v.peer.name}: System Settings, General, Login Items & Extensions, Background App Activity. If it already looks on, switch it off and then on again.</p>}
+          {m?.helper && m.helper !== "approved" && <p className="sw-warn">Restart and shut down need Master's restart helper approved once on {v.peer.name}: System Settings, General, Login Items & Extensions, Background App Activity. If it already looks on, switch it off and then on again.</p>}
           {confirm ? (
             <div className="sw-confirm">
               <b>{confirm === "restart" ? `Restart ${v.peer.name}?` : `Shut down ${v.peer.name}?`}</b>
@@ -710,16 +710,16 @@ function MachineCard({ title, st, online, away }: { title: string; st: StatBody 
           {row("Power", st.power === "ac" ? (st.charging ? "Charging" : "Plugged in") : `Battery ${st.battery ?? "?"}%`, st.power === "ac" ? true : (st.battery ?? 100) < 25 ? false : null, "Plug it in to keep it awake")}
           {st.disk !== undefined && row("Free disk", `${Math.round(st.disk)} GB`, st.disk < 10 ? false : null, "Under 10 GB: builds may fail")}
           {m && <>
-            {row("Kept awake", m.awake ? "Yes, on power" : "No", away ? m.awake ?? null : null, "Plug it in; Vogel keeps it awake while it is the secondary")}
+            {row("Kept awake", m.awake ? "Yes, on power" : "No", away ? m.awake ?? null : null, "Plug it in; Master keeps it awake while it is the secondary")}
             {row("Screen", m.locked ? "Locked" : "Unlocked", away ? m.locked ?? null : null, "Use Lock now below, or Control, Command, Q at it")}
             {row("FileVault", m.fileVault === "on" ? "On" : m.fileVault === "off" ? "Off" : "Unknown", m.fileVault === "on" ? true : m.fileVault === "off" ? false : null, "System Settings, Privacy & Security, FileVault: turn it on")}
             {row("Password after sleep", m.passwordImmediately ? "Immediately" : m.passwordImmediately === false ? "Delayed" : "Unknown", m.passwordImmediately ?? null, "System Settings, Lock Screen: Require password Immediately")}
             {row("Auto reboot", m.timer?.safeMode ? "Paused (Safe Mode)" : timerOn(m) ? `Every ${m.timer!.hours} h${left !== null ? `, next in ${fmtLeft(left)}` : ""}`
               : m.timer?.mode === "watch" ? `Watch only, ${m.timer.hours} h (logs, never restarts)` : "Off",
-              timerOn(m) ? true : m.timer?.mode === "watch" ? null : away ? false : null, "Turn it on in Vogel Settings on that Mac")}
+              timerOn(m) ? true : m.timer?.mode === "watch" ? null : away ? false : null, "Turn it on in Master Settings on that Mac")}
             {m.lastRestart && row("Last restart", `${m.lastRestart.kind === "remote" ? "From your primary" : m.lastRestart.kind === "shutdown" ? "Shut down" : "Auto reboot"}, ${seenText(machineMs(m.lastRestart.at))}`)}
           </>}
-          {st.app && row("Vogel", st.app)}
+          {st.app && row("Master", st.app)}
         </>
       )}
     </article>

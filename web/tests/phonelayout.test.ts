@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types tests/phonelayout.test.ts
 // V1.56 phone layout editor (core/phonelayout.ts): one layout per phone kind, kept apart from the Mac's; pages on both
 // sides of the list; tiles on a four wide grid that never overlap; the navbar's edge, place and buttons; each page's
-// background and look; the record and the PS Tab list's op.
+// background and look; the record and the Master Tab list's op.
 import assert from "node:assert/strict";
 import {
   COLS, HOME, MAX_NAV, MAX_PAGES, PHONE_PANELS, addPage, addTile, cleanNavItems, defaultNavItems, cleanPhoneLayout, cleanPhoneLayoutOp, defaultPhoneLayout, freeSpot,
@@ -19,7 +19,7 @@ const overlaps = (ts: Tile[]) => ts.some((a, i) => ts.some((b, j) => i !== j && 
 const inGrid = (ts: Tile[]) => ts.every((t) => t.c >= 0 && t.c + t.w <= COLS && t.r >= 0 && t.w >= 1 && t.h >= 1);
 
 // ---------- the default and storage per phone ----------
-ok("a phone with no record: Plan, List, Inbox and every dock button at the bottom but the Soundboard (PS 1.72), Clients in (1.73)", () => {
+ok("a phone with no record: Plan, List, Inbox and every dock button at the bottom but the Soundboard (Master 1.72), Clients in (1.73)", () => {
   const g = defaultPhoneLayout("gos", false);
   assert.deepEqual(g.pages.map((p) => p.id), ["plan", "list", "inbox"]);
   assert.deepEqual(g.nav, { edge: "bottom", align: "full", items: ["plan", "list", "inbox", "gym", "clients", "vault", "settings"], given: ["clients"] });
@@ -65,7 +65,7 @@ ok("cleaning: unknown pages and panels go, the built in pages come back where th
   assert.equal(t.name, "Morning stuff", "no dashes, ever");
   assert.deepEqual(t.tiles!.map((x) => x.id), ["meetings", "sleep", "timelines"], "the Mac only Sentry button and junk are dropped");
   assert.ok(!overlaps(t.tiles!) && inGrid(t.tiles!));
-  // PS 1.73: a navbar saved before Clients gets it once (no Vault here, so before Settings).
+  // Master 1.73: a navbar saved before Clients gets it once (no Vault here, so before Settings).
   assert.deepEqual(l.nav, { edge: "bottom", align: "full", items: ["list", "page:pabcdef12", "clients", "settings"], given: ["clients"] });
 });
 ok("cleaning keeps the developer only panels off a stranger's phone and GOS only ones off an iPhone", () => {
@@ -226,7 +226,7 @@ ok("each page's own background and look, and the phone's own for every other pag
   assert.equal(setLook(l, "plan", "bg", "<img onerror>", AT), l, "junk is refused");
 });
 
-// ---------- the op from the PS Tab list ----------
+// ---------- the op from the Master Tab list ----------
 ok("the Tab list's op is checked again: only a phonelayout put with a known phone, cleaned", () => {
   const data = setNavEdge(defaultPhoneLayout("ios"), "top", AT);
   const op = cleanPhoneLayoutOp({ op: "put", id: "abcdef12-3456", kind: "phonelayout", data })!;
@@ -255,11 +255,11 @@ ok("the grid on screen: tiles land on whole cells, the inverse finds the same ce
   assert.deepEqual(cellsFor(5, 5, W), { w: 1, h: 1 });
 });
 
-// ---------- PS 1.72: the Soundboard off the navbar by default (the developer, 21 Nov 2026), like Pomodoro on the Tab list in 1.70 ----------
+// ---------- Master 1.72: the Soundboard off the navbar by default (the developer, 21 Nov 2026), like Pomodoro on the Tab list in 1.70 ----------
 ok("the Soundboard: not in a new navbar, and a navbar saved before 1.72 with the old Sounds button no longer draws it", () => {
   assert.ok(!defaultNavItems(false).includes("soundboard") && !defaultNavItems(true).includes("soundboard"));
   const old = cleanPhoneLayout({ phone: "gos", pages: [], nav: { edge: "bottom", align: "full", items: ["plan", "list", "inbox", "gym", "sounds", "vault", "settings"] } }, "gos", false);
-  assert.deepEqual(old.nav.items, ["plan", "list", "inbox", "gym", "clients", "vault", "settings"], "PS 1.73: Clients takes the Sounds place");
+  assert.deepEqual(old.nav.items, ["plan", "list", "inbox", "gym", "clients", "vault", "settings"], "Master 1.73: Clients takes the Sounds place");
 });
 ok("the Soundboard: Edit mode's navbar list offers it by its Soundboard name, and it goes back in its own place, between Gym and Vault", () => {
   let l = defaultPhoneLayout("gos");
@@ -275,7 +275,7 @@ ok("the Soundboard: Edit mode's navbar list offers it by its Soundboard name, an
   assert.deepEqual(l.nav.items, ["plan", "list", "inbox", "clients", "vault", "gym", "settings"]);
 });
 
-// ---------- PS 1.73: the Clients workspace in the navbar (the developer, 21 Nov 2026), in the Sounds place, left of Vault ----------
+// ---------- Master 1.73: the Clients workspace in the navbar (the developer, 21 Nov 2026), in the Sounds place, left of Vault ----------
 const P = await import("../src/core/phonelayout.ts");
 ok("Clients: in every new navbar, left of Vault, on both phones and on the developer's account", () => {
   for (const red of [false, true]) {
@@ -315,11 +315,11 @@ ok("Clients: taken out in Edit mode it stays out, put back it goes in its own pl
   assert.deepEqual(cleanPhoneLayout(JSON.parse(JSON.stringify(l)), "gos").nav.items, ["clients", "vault", "list", "gym", "settings"]);
   assert.equal(navChoices(l, false).find((x) => x.id === "clients")?.label, "Clients");
 });
-// An older PS (1.72): this very file without Clients, loaded from a temporary copy.
+// An older Master (1.72): this very file without Clients, loaded from a temporary copy.
 const { mkdtempSync, readFileSync, rmSync, writeFileSync } = await import("node:fs");
 const { tmpdir } = await import("node:os");
 const core = new URL("../src/core/", import.meta.url).href;
-const oldDir = mkdtempSync(`${tmpdir()}/ps-old-phone-`);
+const oldDir = mkdtempSync(`${tmpdir()}/master-old-phone-`);
 const oldSrc = readFileSync(new URL("phonelayout.ts", core), "utf8")
   .replace(/\n\s*\{ id: "clients", label: "Clients" \},/, "").replace(/ONE_TIME_NAV: readonly NavItem\[\] = \["clients"\]/, "ONE_TIME_NAV: readonly NavItem[] = []")
   .replace(/from "\.\/([a-z]+\.ts)"/g, (_m, f) => `from "${core}${f}"`);
@@ -327,7 +327,7 @@ assert.ok(!/"clients"/.test(oldSrc), "the older copy has no Clients");
 writeFileSync(`${oldDir}/phonelayout.ts`, oldSrc);
 const Old = await import(`${oldDir}/phonelayout.ts`) as typeof P;
 rmSync(oldDir, { recursive: true, force: true });
-ok("Clients: an older PS draws no Clients button, and its save keeps the button and the note that it was given", () => {
+ok("Clients: an older Master draws no Clients button, and its save keeps the button and the note that it was given", () => {
   const newer = { phone: "gos", at: AT, pages: [{ id: "plan", kind: "plan" }, { id: "list", kind: "list" }, { id: "inbox", kind: "inbox" }],
     nav: { edge: "bottom", align: "full", items: ["plan", "list", "inbox", "gym", "clients", "vault", "settings"], given: ["clients"] } };
   const seen = Old.cleanPhoneLayout(newer, "gos");
@@ -339,7 +339,7 @@ ok("Clients: an older PS draws no Clients button, and its save keeps the button 
   assert.equal(out.nav.align, "left");
   // Read back here: still there, and still there once only.
   assert.deepEqual(cleanPhoneLayout(out, "gos").nav.items, ["plan", "list", "inbox", "gym", "clients", "vault", "settings"]);
-  // Removed here, then saved by the older PS: stays removed.
+  // Removed here, then saved by the older Master: stays removed.
   const gone = { ...newer, nav: { ...newer.nav, items: ["plan", "list", "inbox", "gym", "vault", "settings"] } };
   const out2 = Old.carryUnknownPhone(gone, Old.setNavAlign(Old.cleanPhoneLayout(gone, "gos"), "left", AT));
   assert.ok(!cleanPhoneLayout(out2, "gos").nav.items.includes("clients"));

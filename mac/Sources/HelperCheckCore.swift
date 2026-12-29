@@ -2,8 +2,8 @@
 // calls, so tests/helper-check-test.sh runs them while the developer uses the Mac. AutoReboot.check asks macOS and the helper.
 //
 // Why (the developer, 12 Nov 2026, V1.53): "despite just allowing the restart helper in settings, when I went into Sentry mode,
-// it popped up saying I have no restart helper enabled, then went to PS app settings and it was active.. Then went back
-// to the Sentry and it suddenly worked again??" The AI button read what PS remembered, not the helper at that moment:
+// it popped up saying I have no restart helper enabled, then went to Master app settings and it was active.. Then went back
+// to the Sentry and it suddenly worked again??" The AI button read what Master remembered, not the helper at that moment:
 // a miss from while it was switched off ("The restart helper is not switched on") stayed after it came back on, until
 // the next once a minute ask, or until Security opened (its card asks fresh, which is why opening it "fixed" it).
 // Now pressing the button asks macOS and the helper fresh, and tries again for a few seconds before saying off.
@@ -43,7 +43,7 @@ enum HelperCheckCore {
     }
   }
 
-  /// The miss PS records when it cannot even ask, because macOS does not list the helper as on.
+  /// The miss Master records when it cannot even ask, because macOS does not list the helper as on.
   static let notOnError = "The restart helper is not switched on"
   /// That miss is about macOS's switch, not the helper: once macOS says on again it no longer holds, so it must never
   /// make the page say "not answering" (the V1.53 bug). Any other miss stays until the helper answers.

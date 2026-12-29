@@ -1,6 +1,6 @@
 // Sentry mode (V1.48, rules in core/sentry.ts, the Mac side in ps-mac Sentry.swift). What this file draws:
 // - SentryButton: the big AI button in the Tab list's left column, between Time zones and Timelines, with a small gear
-//   at its top right for the settings. PS on a Mac only (every build, public and private); the phone has no Sentry mode.
+//   at its top right for the settings. Master on a Mac only (every build, public and private); the phone has no Sentry mode.
 // - RestartWarning (V1.52): before engaging, the check that the restart to BFU would really happen (the restart helper
 //   is on and answering, "Restart if not unlocked" is not Off). If not, it warns first with the fix and Engage anyway.
 //   V1.54: the Mac checks the helper fresh first (a few seconds at most, "Checking the restart helper" under the button),
@@ -16,7 +16,7 @@
 // Mac said no (a protected app in front, the battery under the stop level) or stopped.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { PS, onPsSettings, psPost, psSettingsNow, usePsSettings } from "../ps";
+import { MASTER_MAC, onMasterSettings, masterPost, masterSettingsNow, useMasterSettings } from "../master";
 import { useVault } from "../ui/kit";
 import { settingsData } from "../core/select";
 import { vaultStore } from "../core/vault";
@@ -47,7 +47,7 @@ if (typeof window !== "undefined") {
     answers.forEach((f) => f());
   };
 }
-/** Is Sentry mode on (the PS cover is up, or the Mac is on its lock screen)? The first use tips stay away (views/Tips.tsx). */
+/** Is Sentry mode on (the Master cover is up, or the Mac is on its lock screen)? The first use tips stay away (views/Tips.tsx). */
 export const sentryUp = () => state.phase !== "off";
 const snap = () => ({ state, note, busy: busyUntil > Date.now() });
 let last = snap();
@@ -76,7 +76,7 @@ function checkLid(): Promise<LidGap | null> {
     const id = `lid${++lidSeq}`;
     const t = window.setTimeout(() => { if (lidWaiting.delete(id)) res(null); }, LID_CHECK_WAIT_MS);
     lidWaiting.set(id, (g) => { window.clearTimeout(t); res(g); });
-    psPost({ type: "sentry:lidCheck", id });
+    masterPost({ type: "sentry:lidCheck", id });
   });
 }
 
@@ -97,16 +97,16 @@ if (typeof window !== "undefined") {
 
 /** Engage: the Mac covers every screen and keeps itself awake (ps-mac Sentry.swift). */
 function engage(p: SentryPrefs) {
-  if (!PS) return;
+  if (!MASTER_MAC) return;
   busyUntil = Date.now() + 4000;
   note = null;
   emit();
   window.setTimeout(emit, 4100);   // the busy look never sticks if the Mac does not answer
-  psPost({ type: "sentry:start", plan: planOf(p) });
+  masterPost({ type: "sentry:start", plan: planOf(p) });
 }
 
 // ---------- the Task API: Start Sentry mode (core/taskapi.ts POST /v1/sentry/start) ----------
-// The developer, 13 Nov 2026: "I literally want to be able to tell Claude Code to deploy Sentry Mode and it will get the PS app to
+// The developer, 13 Nov 2026: "I literally want to be able to tell Claude Code to deploy Sentry Mode and it will get the Master app to
 // deploy Sentry mode too." Exactly what the AI button does, with this person's own Sentry settings: the fresh restart
 // helper check and (with Keep awake with the lid closed on) the lid check, then engage. Where the button would show a
 // warning with Engage anyway, the API does NOT engage: nobody is at the screen to choose, so it answers with the warning
@@ -116,14 +116,14 @@ export type SentryStart = { result: "engaged" | "already"; phase: "covered" | "l
   | { result: "refused"; note: string } | { result: "notStarted" } | { result: "noAnswer" } | { result: "unavailable" };
 const ENGAGE_WAIT_MS = 8000;
 export async function startSentryForApi(): Promise<SentryStart> {
-  if (!PS) return { result: "unavailable" };
+  if (!MASTER_MAC) return { result: "unavailable" };
   if (state.phase !== "off") return { result: "already", phase: state.phase };
   const p = sentryOf(settingsData(vaultStore.get()));
-  const reboot = psSettingsNow()?.reboot;
+  const reboot = masterSettingsNow()?.reboot;
   let facts: RestartFacts | null | undefined = reboot, g: LidGap | null = null;
   if (checksFresh(reboot)) {
     [facts, g] = await Promise.all([
-      freshHelperCheck({ id: checkId(Date.now(), Math.random()), post: psPost, now: () => psSettingsNow()?.reboot, listen: onPsSettings, later: (f, ms) => window.setTimeout(f, ms) }),
+      freshHelperCheck({ id: checkId(Date.now(), Math.random()), post: masterPost, now: () => masterSettingsNow()?.reboot, listen: onMasterSettings, later: (f, ms) => window.setTimeout(f, ms) }),
       p.lid ? checkLid() : Promise.resolve(null),
     ]);
   }
@@ -152,7 +152,7 @@ const GEAR = (
   </svg>
 );
 
-/** The big AI button and its gear. PS on a Mac only; never on the website's To-do page or the phone. */
+/** The big AI button and its gear. Master on a Mac only; never on the website's To-do page or the phone. */
 export function SentryButton({ docked }: { docked?: boolean }) {
   const p = sentryOf(settingsData(useVault()));
   const s = useSentry();
@@ -161,8 +161,8 @@ export function SentryButton({ docked }: { docked?: boolean }) {
   const [lid, setLid] = useState<LidGap | null>(null);   // V1.54 (lid-notice-154): what the lid check found for this press
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const reboot = usePsSettings()?.reboot;
-  if (!PS || docked) return null;
+  const reboot = useMasterSettings()?.reboot;
+  if (!MASTER_MAC || docked) return null;
   // V1.52: check the restart to BFU first; engage with no extra step when it will work. V1.54: one decision on both
   // checks: RestartWarning (with the lid line), LidWarning alone, or engage now.
   const decide = (pr: SentryPrefs, facts: RestartFacts | null | undefined, g: LidGap | null) => {
@@ -175,14 +175,14 @@ export function SentryButton({ docked }: { docked?: boolean }) {
   // before it says off) and, with the lid option on, whether the lid keep awake really works (lid-notice-154: the helper
   // turns it on and straight back off, retried for a few seconds). Both at once: one short busy state under the same
   // "Checking the restart helper" line (both are the restart helper). Then one decision on both. Nothing engages if the
-  // button went away meanwhile (the Tab list closed). An older PS app on the Mac (no fresh checks, and no lid check
+  // button went away meanwhile (the Tab list closed). An older Master app on the Mac (no fresh checks, and no lid check
   // either): it decides at once on what is known, as before.
   const go = (pr: SentryPrefs) => {
     const fresh = checksFresh(reboot);
     if (!fresh) { decide(pr, reboot, null); return; }
     setChecking(true);
     const helperNow = freshHelperCheck({
-      id: checkId(Date.now(), Math.random()), post: psPost, now: () => psSettingsNow()?.reboot, listen: onPsSettings,
+      id: checkId(Date.now(), Math.random()), post: masterPost, now: () => masterSettingsNow()?.reboot, listen: onMasterSettings,
       later: (f, ms) => window.setTimeout(f, ms),
     });
     const lidNow: Promise<LidGap | null> = pr.lid ? checkLid() : Promise.resolve(null);
@@ -244,9 +244,9 @@ function SentryNote({ text, stay }: { text: string; stay?: boolean }) {
 }
 
 /** V1.52: "Auto restart is off". The restart to BFU would not happen, so say so before engaging. The fix button(s), Engage
- *  anyway, or Esc, the outside or Cancel (nothing engages). PS's own panel in the Tab list.
+ *  anyway, or Esc, the outside or Cancel (nothing engages). Master's own panel in the Tab list.
  *  sentry-real-lock: also "FileVault is off" (the disk is not encrypted, so the restart protects nothing). Its button only
- *  opens System Settings at FileVault (the Mac does it, sentry:fileVault); PS never switches FileVault itself. */
+ *  opens System Settings at FileVault (the Mac does it, sentry:fileVault); Master never switches FileVault itself. */
 export function RestartWarning({ check, lid, onClose, onHelper, onTurnOn, onAnyway }: {
   check: RestartCheck; lid?: LidGap | null; onClose: () => void; onHelper: () => void; onTurnOn: () => void; onAnyway: () => void;
 }) {
@@ -274,7 +274,7 @@ export function RestartWarning({ check, lid, onClose, onHelper, onTurnOn, onAnyw
         <div className="sn-warn-btns">
           {fixHelper && <button ref={first} type="button" className="sn-warn-ok" onClick={() => { sfx.click(); onHelper(); }}>{RESTART_WARN.setUpHelper}</button>}
           {check.restartOff && <button ref={fixHelper ? undefined : first} type="button" className="sn-warn-ok" onClick={() => { sfx.click(); onTurnOn(); }}>{RESTART_WARN.turnOn}</button>}
-          {check.fileVaultOff && <button ref={fv ? first : undefined} type="button" className="sn-warn-ok" onClick={() => { sfx.click(); onClose(); psPost({ type: "sentry:fileVault" }); }}>{RESTART_WARN.openFileVault}</button>}
+          {check.fileVaultOff && <button ref={fv ? first : undefined} type="button" className="sn-warn-ok" onClick={() => { sfx.click(); onClose(); masterPost({ type: "sentry:fileVault" }); }}>{RESTART_WARN.openFileVault}</button>}
           <button ref={!fixHelper && !check.restartOff && !check.fileVaultOff ? first : undefined} type="button" className="sn-warn-alt" onClick={() => { sfx.click(); onAnyway(); }}>{RESTART_WARN.engageAnyway}</button>
         </div>
         <button type="button" className="sn-warn-cancel" onClick={() => { sfx.click(); onClose(); }}>{RESTART_WARN.cancel}</button>
@@ -332,7 +332,7 @@ export function SentryBatterySetting() {
   );
 }
 
-/** "Restarting needs the PS app helper. Set it up in Security." with Set up the helper (opens Security). */
+/** "Restarting needs the Master app helper. Set it up in Security." with Set up the helper (opens Security). */
 function HelperHint({ text }: { text: string }) {
   return (
     <div className="sn-helper">
@@ -341,16 +341,16 @@ function HelperHint({ text }: { text: string }) {
     </div>
   );
 }
-/** The PS helper (the restart helper, set up in Security) is known to be missing on this Mac. */
+/** The Master helper (the restart helper, set up in Security) is known to be missing on this Mac. */
 function useNoHelper() {
-  const helper = usePsSettings()?.reboot?.helper;
+  const helper = useMasterSettings()?.reboot?.helper;
   return helper !== undefined && helper !== "on" && helper !== "test";
 }
 
-/** Restart if not unlocked: Off or a time (default 8 h). The restart itself is the PS helper's (the restart helper, set
+/** Restart if not unlocked: Off or a time (default 8 h). The restart itself is the Master helper's (the restart helper, set
  *  up in Security): without it this says so and offers to set it up, never failing silently. */
 export function SentryRestartSetting() { return <RestartPicker which="restartH" label="Restart if not unlocked" />; }
-/** PS 1.65: start AI Sentry mode by itself with Sleep mode (on by default, this opts out). */
+/** Master 1.65: start AI Sentry mode by itself with Sleep mode (on by default, this opts out). */
 export function SentrySleepAutoSetting() {
   const p = usePrefs();
   return (
@@ -361,7 +361,7 @@ export function SentrySleepAutoSetting() {
   );
 }
 /** V1.52 (the developer): Restart if not unlocked during Sleep mode, the time armed when Sentry mode is turned on from Sleep mode's
- *  AI Sentry mode button (default 18 h). The same synced value in Settings, Sentry mode and in Sleep mode's settings. PS 1.65: an
+ *  AI Sentry mode button (default 18 h). The same synced value in Settings, Sentry mode and in Sleep mode's settings. Master 1.65: an
  *  automatic start (SentrySleepAutoSetting) never arms it. */
 export function SentryRestartSleepSetting() { return <RestartPicker which="restartSleepH" label="Restart if not unlocked during Sleep mode" />; }
 function RestartPicker({ which, label }: { which: "restartH" | "restartSleepH"; label: string }) {
@@ -379,7 +379,7 @@ function RestartPicker({ which, label }: { which: "restartH" | "restartSleepH"; 
   );
 }
 
-/** Keep awake with the lid closed: on by default (V1.49). Without the PS helper Sentry mode still engages; this row says
+/** Keep awake with the lid closed: on by default (V1.49). Without the Master helper Sentry mode still engages; this row says
  *  so and offers to set it up. */
 export function SentryLidSetting() {
   const p = usePrefs();

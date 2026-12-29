@@ -1,12 +1,12 @@
-// PS 1.89 the restart notice, the pure rules (the developer, 11 Dec 2026: tell me when PS restarted my Mac). No AppKit, no helper, no
+// Master 1.89 the restart notice, the pure rules (the developer, 11 Dec 2026: tell me when Master restarted my Mac). No AppKit, no helper, no
 // clock of its own, no sound played, so every case is unit tested (tests/restart-notice-test.sh). RestartNotice.swift reads
 // the Mac and shows the card; RestartNoticeView.swift draws it.
 //
 // What it is: when the restart helper's own timer (Auto reboot: the Mac stayed locked for the set time, Helper/RebootCore.swift)
-// restarted this Mac, the first time PS opens or the Tab list comes up after that restart an island card says
-// "PS restarted your Mac after X of it being locked", when it happened, and lets the person make the timer longer right there.
+// restarted this Mac, the first time Master opens or the Tab list comes up after that restart an island card says
+// "Master restarted your Mac after X of it being locked", when it happened, and lets the person make the timer longer right there.
 //
-// How a PS restart is told from every other one, with NO change to the helper (it is pinned: a change would cost every
+// How a Master restart is told from every other one, with NO change to the helper (it is pinned: a change would cost every
 // person a new approval):
 //  - Just before its timer restarts the Mac the helper writes down a pending restart. When it next starts in ANOTHER boot it
 //    turns that into one history line of kind "restart" (RebootEngine.init), with the moment the restart was started. Nothing
@@ -19,7 +19,7 @@
 //  - A "remote", "shutdown" or "sentry" line, or "gaveup" (the helper's own tries did not take), between that line and this
 //    start means something else brought the Mac down in the end: no card.
 //  - Travel mode's shorter timer is the person's own choice made by hand: no card while it was on at the restart.
-//  - Once per restart: PS writes down the line it showed and the boot it showed it in (its own defaults). The first time this
+//  - Once per restart: Master writes down the line it showed and the boot it showed it in (its own defaults). The first time this
 //    code runs on a Mac it only notes what is there, so an update never announces a restart from before it.
 // How long it was locked comes from the helper's lock period that ended as "timer" at the same moment (its `ran`, counted in
 // continuous time, so a clock change cannot bend it).
@@ -32,7 +32,7 @@ enum RestartNoticeCore {
   struct Entry: Equatable { var at: Double; var kind: String }
   struct Period: Equatable { var endedAt: Double; var ran: Double; var end: String }
 
-  /// The helper's `history` as PS gets it ([{at, kind, text}]); anything odd is dropped.
+  /// The helper's `history` as Master gets it ([{at, kind, text}]); anything odd is dropped.
   static func entries(_ v: Any?) -> [Entry] {
     guard let a = v as? [[String: Any]] else { return [] }
     return a.compactMap { d in
@@ -58,11 +58,11 @@ enum RestartNoticeCore {
     var at: Double
     /// Seconds the Mac had been locked by then (nil: the helper no longer lists that lock period).
     var locked: Double?
-    /// What PS writes down once it has shown (or passed over) this restart.
+    /// What Master writes down once it has shown (or passed over) this restart.
     var id: String { String(format: "%.3f", at) }
   }
 
-  /// What PS wrote down before (its own defaults; a temp suite in tests).
+  /// What Master wrote down before (its own defaults; a temp suite in tests).
   struct Seen: Equatable {
     /// This code has run here before with the helper answering (false: an update or a fresh install).
     var seeded = false
@@ -94,7 +94,7 @@ enum RestartNoticeCore {
     case noRecord
     /// The newest one belongs to an older boot (this Mac has started again since, some other way).
     case olderBoot
-    /// It is dated after this Mac started (the clock was moved back, or a boot time PS could not read).
+    /// It is dated after this Mac started (the clock was moved back, or a boot time Master could not read).
     case clock
     /// A Restart or Shut down that was asked for, or Sentry mode's, came after it and before this start.
     case explicit
@@ -151,21 +151,21 @@ enum RestartNoticeCore {
     return p.ran + max(0, at - p.endedAt)
   }
 
-  /// What PS keeps after an outcome (nil: nothing changes).
+  /// What Master keeps after an outcome (nil: nothing changes).
   static func seenAfter(_ o: Outcome, seen: Seen) -> Seen? {
     var s = seen
     if o.seed { s.seeded = true }
     if let c = o.consume { s.id = c.id }   // not the boot: nothing was shown in it
     return s == seen ? nil : s
   }
-  /// What PS keeps once the card is on screen: this restart, and this boot.
+  /// What Master keeps once the card is on screen: this restart, and this boot.
   static func seenShown(_ r: Record, seen: Seen, boot: String) -> Seen {
     var s = seen
     s.seeded = true; s.id = r.id; s.boot = boot.isEmpty ? seen.boot : boot
     return s
   }
 
-  // MARK: PS's own note of what it showed
+  // MARK: Master's own note of what it showed
 
   static let seededKey = "restartNote.seeded", idKey = "restartNote.shownId", bootKey = "restartNote.shownBoot"
   static func readSeen(_ d: UserDefaults) -> Seen {
@@ -187,7 +187,7 @@ enum RestartNoticeCore {
   }
   static func lockedText(_ seconds: Double) -> String { plain(minutes: Int((max(0, seconds) / 60).rounded(.down))) }
 
-  /// The card's headline. `app`: what PS is called here (AppName.brief: "PS" unless the person renamed it).
+  /// The card's headline. `app`: what the app is called here (AppName.brief).
   static func line(app: String, locked: Double?) -> String {
     guard let l = locked else { return "\(app) restarted your Mac after it stayed locked" }
     return "\(app) restarted your Mac after \(lockedText(l)) of it being locked"
@@ -234,14 +234,14 @@ enum RestartNoticeCore {
   enum Saved: Equatable {
     /// The helper answered with the new length.
     case took
-    /// The helper has PS's settings, but another mode holds its own length for now (minutes).
+    /// The helper has Master's settings, but another mode holds its own length for now (minutes).
     case held(Int)
     /// No matching answer in time (the helper's own length, when it said one).
     case unconfirmed(Int?)
   }
   enum Hold: Equatable { case travel, sleep }
 
-  /// One fresh status from the helper against what PS asked for. `effective`: what PS sends the helper (the person's own
+  /// One fresh status from the helper against what Master asked for. `effective`: what Master sends the helper (the person's own
   /// settings, or Travel mode's or a Lullaby sleep's laid over them, AutoReboot.effective). nil: it does not match (yet).
   static func readBack(asked: Int, effectiveMode: String, effectiveMinutes: Int, helperMode: String?, helperMinutes: Int?) -> Saved? {
     guard let hm = helperMinutes, let mode = helperMode, mode == effectiveMode, hm == effectiveMinutes else { return nil }
@@ -257,7 +257,7 @@ enum RestartNoticeCore {
 
   enum SaveStep: Equatable { case wait, reask, done(Saved) }
   /// One look while a save is on its way. The settings go to the helper on the same path Security uses (setConfig), whose
-  /// answer is the helper's status; then PS asks for the status once more by itself (`reask`), and only an answer that came
+  /// answer is the helper's status; then Master asks for the status once more by itself (`reask`), and only an answer that came
   /// in after that ask, with the new length in it, counts as confirmed. All times are wall seconds.
   static func saveStep(asked: Int, effectiveMode: String, effectiveMinutes: Int, helperMode: String?, helperMinutes: Int?,
                        helperAt: Double, started: Double, reasked: Double?, now: Double) -> SaveStep {
@@ -279,7 +279,7 @@ enum RestartNoticeCore {
     case held(Int, Int, Hold)
     case unconfirmed(Int)
     case helperOff
-    /// PS itself is locked (its name here): Security's own control is out of reach then, and so is this one.
+    /// Master itself is locked (its name here): Security's own control is out of reach then, and so is this one.
     case locked(String)
 
     var text: String {
@@ -301,8 +301,8 @@ enum RestartNoticeCore {
     /// A small padlock.
     var lock: Bool { if case .locked = self { return true }; return false }
   }
-  /// The line once nothing is on its way. `helperOn`: the helper is on and answering. `unlocked`: PS itself is unlocked
-  /// (the Tab list, where Security lives, opens only then). `app`: what PS is called here.
+  /// The line once nothing is on its way. `helperOn`: the helper is on and answering. `unlocked`: Master itself is unlocked
+  /// (the Tab list, where Security lives, opens only then). `app`: what Master is called here.
   static func resting(minutes: Int, helperOn: Bool, unlocked: Bool, app: String) -> Status {
     !helperOn ? .helperOff : !unlocked ? .locked(app) : minutes >= maxMinutes ? .top : .hint
   }
@@ -315,7 +315,7 @@ enum RestartNoticeCore {
     if locked || privateOn { return .event }
     return stageBusy ? .after(1) : .now
   }
-  /// The timer can be changed from the card only where Security could change it: the helper answering and PS unlocked.
+  /// The timer can be changed from the card only where Security could change it: the helper answering and Master unlocked.
   static func canChange(helperOn: Bool, unlocked: Bool) -> Bool { helperOn && unlocked }
   static func status(after s: Saved, asked: Int, hold: Hold) -> Status {
     switch s {
@@ -328,7 +328,7 @@ enum RestartNoticeCore {
   // MARK: the card
 
   static let cardSize = CGSize(width: 440, height: 238)
-  /// Sounds follow PS's island sound switch, Do Not Disturb and private mode (the same rule as the island's other sounds).
+  /// Sounds follow Master's island sound switch, Do Not Disturb and private mode (the same rule as the island's other sounds).
   static func sounds(islandSounds: Bool, dndMutes: Bool, privateOn: Bool) -> Bool { islandSounds && !dndMutes && !privateOn }
 
   /// A soft rise as the card comes out of the island and two quiet notes as it lands (the check-in sounds' style, made in code).

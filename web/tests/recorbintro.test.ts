@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/recorbintro.test.ts
-// PS 1.90 the recording orb intro (core/recorbintro.ts, one entry in core/featureintro.ts INTROS, views/RecOrbGuide.tsx). Pure values and
+// Master 1.90 the recording orb intro (core/recorbintro.ts, one entry in core/featureintro.ts INTROS, views/RecOrbGuide.tsx). Pure values and
 // a look at the guide's own source: it never talks to the Mac, so it cannot record, ask for access or change a setting.
 import { readFileSync } from "node:fs";
 import { DEMO_LOOP_MS, REC_ORB_INTRO, demoFrame, recOrbAudience, recOrbIntroCopy, recOrbMayShow } from "../src/core/recorbintro.ts";
@@ -60,7 +60,7 @@ ok("says nothing is recorded in the demo", REC_ORB_INTRO.demoLabel === "Demo onl
 const guide = readFileSync(new URL("../src/views/RecOrbGuide.tsx", import.meta.url), "utf8");
 const core = readFileSync(new URL("../src/core/recorbintro.ts", import.meta.url), "utf8");
 for (const [name, src] of [["guide", guide], ["core", core]] as const) {
-  ok(`${name}: no psPost`, !/psPost/.test(src));
+  ok(`${name}: no masterPost`, !/masterPost/.test(src));
   ok(`${name}: no screen recording calls`, !/askScreenRec|sendScreenRec|screenrec:|from "\.\.\/screenrec"|from "\.\/screenrec"/.test(src.replace(/import type[^\n]*\n/g, "")));
   ok(`${name}: no saveSettings`, !/saveSettings/.test(src));
   ok(`${name}: no network`, !/fetch\(|XMLHttpRequest|https?:\/\//.test(src));
@@ -68,7 +68,7 @@ for (const [name, src] of [["guide", guide], ["core", core]] as const) {
 }
 const host = readFileSync(new URL("../src/views/FeatureIntro.tsx", import.meta.url), "utf8");
 const probe = host.slice(host.indexOf("[REC_ORB_INTRO.id]: async"), host.indexOf("whatsapp: async"));
-ok("the probe only reads (askScreenRec is the Mac's saved state, the existing get)", probe.includes("askScreenRec()") && !/psPost|saveSettings|start/.test(probe));
+ok("the probe only reads (askScreenRec is the Mac's saved state, the existing get)", probe.includes("askScreenRec()") && !/masterPost|saveSettings|start/.test(probe));
 
 console.log(`${n - fails} of ${n} passed`);
 if (fails) process.exit(1);

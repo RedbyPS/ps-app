@@ -2,9 +2,9 @@
 // tests/tgbot-test.swift runs them as is. The app's half is TelegramBot.swift; the page's half is web
 // src/tgbot.ts (the reader) and src/views/TelegramBot.tsx (Settings, Add Telegram Bot).
 //
-// The page never holds the bot's key. It asks PS to call one of a few Telegram methods for it; PS checks the method
+// The page never holds the bot's key. It asks Master to call one of a few Telegram methods for it; Master checks the method
 // and the request, adds the key from the Keychain and makes the call. Only these methods, only api.telegram.org, only
-// POST with a JSON body, and the key only ever in the URL PS builds here (never logged, never in an answer).
+// POST with a JSON body, and the key only ever in the URL Master builds here (never logged, never in an answer).
 import Foundation
 
 enum TgCore {

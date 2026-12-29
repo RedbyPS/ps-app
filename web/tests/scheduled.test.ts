@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/scheduled.test.ts
-// Scheduled tasks (PS 1.75, core/scheduled.ts): a one-off with a later day waits out of the list, Priority 1, the island, the
+// Scheduled tasks (Master 1.75, core/scheduled.ts): a one-off with a later day waits out of the list, Priority 1, the island, the
 // P1 clock and the nags until its day, and shows in the Scheduled row; typed dates in numbers; editing schedules like adding;
 // refuse and retype for every chip; the switch off is 1.74; the Time zones box reads 22.15 and 22,15. FICTIONAL data only.
 import assert from "node:assert/strict";
@@ -125,7 +125,7 @@ ok("P1 clock: none before its day (an old one is taken off), and on its day it s
   assert.deepEqual(p1OwnStamps(fresh, Date.parse("2026-11-24T15:00:00+04:00"), { waits: waits("2026-11-24") }), [], "nothing stamped while it waits");
   const untouched = [{ ...fresh[0], updatedAt: "2026-11-24T09:00:00.000Z" }];
   assert.deepEqual(p1OwnStamps(untouched, now, { waits: waits(day), landStart: start, landDay: day }), [{ id: "a", p1Since: "2026-11-25T08:00:00.000Z" }],
-    "PS closed over the day end: the 24 hours still start at the landing");
+    "Master closed over the day end: the 24 hours still start at the landing");
   // Break-it 1.75: made P1 later on its day (the doc changed after the landing) starts then, not at the start of the day.
   const madeLater = [{ ...fresh[0], updatedAt: "2026-11-25T11:00:00.000Z" }];
   assert.deepEqual(p1OwnStamps(madeLater, now, { waits: waits(day), landStart: start, landDay: day }), [{ id: "a", p1Since: new Date(now).toISOString() }]);
@@ -342,7 +342,7 @@ ok("Esc on the open Scheduled row uses the key, so the list under it stays", () 
   const sc = readFileSync(new URL("../src/views/Scheduled.tsx", import.meta.url), "utf8");
   assert.match(sc, /e\.key === "Escape" && !editingHere\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); setOpen\(false\);/);
 });
-ok("Off is 1.74 on the phone widget count: nothing is left out unless the switch is on (PS 1.90: or Send to marked that task)", () => {
+ok("Off is 1.74 on the phone widget count: nothing is left out unless the switch is on (Master 1.90: or Send to marked that task)", () => {
   const br = readFileSync(new URL("../src/gos/bridge.ts", import.meta.url), "utf8");
   assert.match(br, /const on = scheduledOn\(\), day = landDayNow\(s\);/);
   assert.match(br, /!\(mayWait\(d\.data, on\) && waitsToLand\(d\.data, day\)\)/);

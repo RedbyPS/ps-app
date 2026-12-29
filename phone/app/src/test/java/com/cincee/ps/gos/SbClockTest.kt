@@ -95,14 +95,14 @@ class SbClockTest {
         assertTrue(SbClock.parseIndex(null, true).items.isEmpty())
     }
 
-    // ---------- PS only ever deletes files PS itself put there ----------
+    // ---------- Master only ever deletes files Master itself put there ----------
     @Test fun ownFlagFromTheIndexAndAdoptedFilesAreNotOwn() {
         val text = JSONObject().put("v", 1).put("items", JSONArray()
             .put(JSONObject().put("id", "00000000000000a1").put("path", "old.mp3"))                       // from before "own"
             .put(JSONObject().put("id", "00000000000000a2").put("path", "mine.mp3").put("own", true))
             .put(JSONObject().put("id", "00000000000000a3").put("path", "found.mp3").put("own", false)))
             .put("ignored", JSONArray(listOf("skip.mp3", "../bad.mp3"))).toString()
-        // An entry without the field is own in PS's private folder, not in a picked folder.
+        // An entry without the field is own in Master's private folder, not in a picked folder.
         assertEquals(listOf(true, true, false), SbClock.parseIndex(text, ownDefault = true).items.map { it.own })
         assertEquals(listOf(false, true, false), SbClock.parseIndex(text, ownDefault = false).items.map { it.own })
         assertEquals(listOf("skip.mp3"), SbClock.parseIndex(text, true).ignored)
@@ -121,7 +121,7 @@ class SbClockTest {
             SbClock.Entry("00000000000000a2", "Music/found.mp3", "Found", 2, own = false))
         val there = listOf(SbClock.Entry("00000000000000b1", "theirs.mp3", "Theirs", 3, own = false))
         val p = SbClock.movePlan(old, there, setOf("theirs.mp3"), ids)
-        // Both are copied, and every copy PS made is own in the new place; what was there keeps its flag.
+        // Both are copied, and every copy Master made is own in the new place; what was there keeps its flag.
         assertEquals(listOf("mine.mp3", "Music/found.mp3"), p.copies.map { it.from })
         assertTrue(p.index.filter { it.id.startsWith("00000000000000a") }.all { it.own })
         assertFalse(p.index.first { it.id == "00000000000000b1" }.own)

@@ -1,12 +1,12 @@
 // Local first (V1.44) on screen: Start now, the local vault's own locked states, the one line warning, the week old
 // reminder, the move screen of Turn on sync, and the Settings rows (data on this device, export and import).
-// The logic is in src/localfirst.ts; nothing here deletes data. PS's Tab list holds no vault: its buttons ask the main
+// The logic is in src/localfirst.ts; nothing here deletes data. Master's Tab list holds no vault: its buttons ask the main
 // page through "looks" (localOp), everywhere else they run here.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { passphraseScore, suggestPassphrase } from "../core/crypto";
 import { NEEDS_SYNC, vaultStore, type Snapshot } from "../core/vault";
 import type { Settings } from "../core/model";
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { useVault } from "../ui/kit";
 import {
   LOCAL_PLATFORM, allowAndOpen, canStartHere, localOp, moveChoice, notNow, openLocal, startNow, syncNudgeDue, syncWanted,
@@ -14,13 +14,13 @@ import {
 } from "../localfirst";
 import { carriedNow, dropCarry, useCarried } from "../core/carry";
 import { Strength } from "./Lock";
-import { PsSignInShell } from "./PsSignIn";
+import { MasterSignInShell } from "./MasterSignIn";
 import "./localfirst.css";
 
 const inOverlay = () => vaultStore.get().userId === "ps-overlay";
 /** Runs a local first action where the vault is (the main page), from wherever the button is. */
 function act(op: Record<string, unknown>) {
-  if (inOverlay()) psPost({ type: "looks", patch: { localOp: op } });
+  if (inOverlay()) masterPost({ type: "looks", patch: { localOp: op } });
   else void localOp(op);
 }
 const device = () => (LOCAL_PLATFORM === "mac" ? "Mac" : LOCAL_PLATFORM === "phone" ? "phone" : "device");
@@ -43,14 +43,15 @@ export const SETUP_WORDS = {
   localTitle: (d: string) => `Keep everything on this ${d}`,
   localWhat: (d: string) => `No account and no Supabase. Your list is encrypted and stays on this ${d}. Everything that does not need a server works.`,
   syncTitleMac: "Sync with your own Supabase",
-  syncWhatMac: "Your list on your phone and your other Macs too. Vogel sets up a free Supabase project of your own in about two minutes.",
-  safe: "In a project that already holds your own app, Vogel stays in its own separate part and never touches your tables, functions or users.",
+  syncWhatMac: "Your list on your phone and your other Macs too. Master sets up a free Supabase project of your own in about two minutes.",
+  safe: "In a project that already holds your own app, Master stays in its own separate part and never touches your tables, functions or users.",
   syncTitlePhone: "Sync with your Mac",
-  syncWhatGos: "Sign in with the account you made in Vogel on your Mac. Your list then stays in step on both.",
-  syncWhatMweb: "Connect the Supabase project you set up in Vogel on your Mac, then sign in with the same account.",
+  syncWhatGos: "Sign in with the account you made in Master on your Mac. Your list then stays in step on both.",
+  syncWhatMweb: "Connect the Supabase project you set up in Master on your Mac, then sign in with the same account.",
   syncGoMac: "Set up sync",
   syncGoPhone: "Connect",
   haveAccount: "I already have an account",
+  startWhat: (d: string) => `No account, no password. Your list is encrypted and kept on this ${d}. Turn on sync later and everything moves with you.`,
 } as const;
 export function initialStore(injected: unknown): Store { return injected === "sync" ? "sync" : "local"; }
 
@@ -78,7 +79,7 @@ export function SetupChoice({ look, onSignIn, onSync }: { look: "ps" | "mweb" | 
       </div></div>
       <div className={`lf-reveal${pick === "sync" ? " on" : ""}`} aria-hidden={pick !== "sync"}><div>
         <button className="lf-go lf-wide" type="button" tabIndex={pick === "sync" ? 0 : -1} onClick={() => {
-          if (mac) psPost({ type: "setup:store", store: "sync" });
+          if (mac) masterPost({ type: "setup:store", store: "sync" });
           onSync();
         }}>{mac ? SETUP_WORDS.syncGoMac : SETUP_WORDS.syncGoPhone}</button>
       </div></div>
@@ -107,14 +108,14 @@ export function StartNow({ look, children, bare, hidden }: { look: "ps" | "mweb"
   async function go(e: FormEvent) {
     e.preventDefault();
     setErr(""); setBusy(true);
-    try { if (look === "ps") psPost({ type: "setup:store", store: "local" }); await startNow(""); }
+    try { if (look === "ps") masterPost({ type: "setup:store", store: "local" }); await startNow(""); }
     catch (x) { setErr((x as Error).message || "Something went wrong. Try again."); }
     finally { setBusy(false); }
   }
   return (
     <form className={`lf-start lf-${look}`} onSubmit={go}>
       {!bare && <h2 className="lf-h">Start now</h2>}
-      {!bare && <p className="lf-sub">No account, no password. Your list is encrypted and kept on this {device()}. Turn on sync later and everything moves with you.</p>}
+      {!bare && <p className="lf-sub">{SETUP_WORDS.startWhat(device())}</p>}
       {err && <p className="err" role="alert">{err}</p>}
       <button className="lf-go" type="submit" disabled={busy} tabIndex={hidden ? -1 : 0} autoFocus={!hidden}>{busy ? "Getting ready..." : "Start now"}</button>
       {children && <div className="lf-or"><span>or</span></div>}
@@ -143,8 +144,8 @@ export function LocalLockPanel({ look }: { look: "ps" | "mweb" | "gos" | "web" }
   if (lf.open === "denied") {
     return (
       <div className={`lf-card lf-${look}`}>
-        <h2 className="lf-h">Allow Vogel to open your data</h2>
-        <p className="lf-sub">Your data is safe on this {device()}. This version of Vogel needs your OK once to read its key from the Keychain. macOS may ask for your Mac password; choose Always Allow.</p>
+        <h2 className="lf-h">Allow Master to open your data</h2>
+        <p className="lf-sub">Your data is safe on this {device()}. This version of Master needs your OK once to read its key from the Keychain. macOS may ask for your Mac password; choose Always Allow.</p>
         <button className="lf-go" type="button" disabled={busy} onClick={run(allowAndOpen)}>Allow</button>
       </div>
     );
@@ -152,8 +153,8 @@ export function LocalLockPanel({ look }: { look: "ps" | "mweb" | "gos" | "web" }
   if (lf.open === "lost" || lf.open === "error") {
     return (
       <div className={`lf-card lf-${look}`}>
-        <h2 className="lf-h">Vogel cannot open your data on this device</h2>
-        <p className="lf-sub">Nothing was deleted. The key that opens it could not be found{lf.error ? ` (${lf.error})` : ""}. Try again; if you saved a backup file you can also bring it back in once Vogel is open.</p>
+        <h2 className="lf-h">Master cannot open your data on this device</h2>
+        <p className="lf-sub">Nothing was deleted. The key that opens it could not be found{lf.error ? ` (${lf.error})` : ""}. Try again; if you saved a backup file you can also bring it back in once Master is open.</p>
         <button className="lf-go" type="button" disabled={busy} onClick={run(openLocal)}>Try again</button>
       </div>
     );
@@ -208,14 +209,14 @@ export function MoveScreen({ look }: { look: "ps" | "mweb" | "gos" | "web" }) {
     </>;
   } else if (move.phase === "key") {
     body = <>
-      <h2 className="lf-h">{move.denied ? "Allow Vogel to open your data" : "Vogel cannot open your data on this device"}</h2>
-      <p className="lf-sub">{move.denied ? "Your data is safe. Vogel needs your OK once to read its key from the Keychain, then the move starts." : "The key that opens it was not found. Nothing was deleted or moved."}</p>
+      <h2 className="lf-h">{move.denied ? "Allow Master to open your data" : "Master cannot open your data on this device"}</h2>
+      <p className="lf-sub">{move.denied ? "Your data is safe. Master needs your OK once to read its key from the Keychain, then the move starts." : "The key that opens it was not found. Nothing was deleted or moved."}</p>
       <button className="lf-go" type="button" onClick={() => moveChoice(move.denied ? "allow" : "retry")}>{move.denied ? "Allow" : "Try again"}</button>
       <button className="lf-link" type="button" onClick={() => moveChoice("back")}>Back</button>
     </>;
   }
-  // PS: inside its own Sign in window, which takes this screen's height (PsSignInShell).
-  if (look === "ps") return <PsSignInShell title="Turn on sync" art="small"><div className="lf-card lf-ps">{body}</div></PsSignInShell>;
+  // Master: inside its own Sign in window, which takes this screen's height (MasterSignInShell).
+  if (look === "ps") return <MasterSignInShell title="Turn on sync" art="small"><div className="lf-card lf-master">{body}</div></MasterSignInShell>;
   return <div className={`lf-screen lf-${look}`}><div className="lf-card">{body}</div></div>;
 }
 
@@ -247,7 +248,7 @@ export function LocalLine({ s, st }: { s: Snapshot; st: Settings }) {
 }
 
 // ---------- Settings ----------
-/** The phone home's own settings sheet (mobile web app and PS GOS): Sync and Backup groups, in local mode or while a
+/** The phone home's own settings sheet (mobile web app and Master GOS): Sync and Backup groups, in local mode or while a
  *  copy is kept after the move. */
 export function LocalPhoneSettings() {
   const s = useVault();
@@ -269,8 +270,8 @@ export function LocalDataSetting({ s }: { s: Snapshot }) {
       <div className="lf-set">
         <p>Your data is encrypted and lives only on this {device()}. If the {device()} is lost, so is the data, unless you turn on sync or keep a backup file.</p>
         <button type="button" className="btn sm" onClick={() => act({ op: "sync" })}>Turn on sync</button>
-        {LOCAL_PLATFORM === "mac" && <p className="lf-fine">You make a free Supabase project of your own and a passphrase. Every record then moves into it, encrypted with the new key, and is checked before Vogel switches over. The copy here is kept until you remove it.</p>}
-        {LOCAL_PLATFORM === "web" && <p className="lf-fine">You need a synced account made in Vogel on a Mac. Connect its project here and sign in; your data on this phone then moves into it, and is checked before anything switches over.</p>}
+        {LOCAL_PLATFORM === "mac" && <p className="lf-fine">You make a free Supabase project of your own and a passphrase. Every record then moves into it, encrypted with the new key, and is checked before Master switches over. The copy here is kept until you remove it.</p>}
+        {LOCAL_PLATFORM === "web" && <p className="lf-fine">You need a synced account made in Master on a Mac. Connect its project here and sign in; your data on this phone then moves into it, and is checked before anything switches over.</p>}
         {LOCAL_PLATFORM === "phone" && <p className="lf-fine">Turn on sync is not in the Android app yet. Export a backup to keep a copy somewhere safe.</p>}
       </div>
     );
@@ -296,7 +297,7 @@ export function LocalDataSetting({ s }: { s: Snapshot }) {
  *  (core/backup.ts), the same record shape as the Fitness health export (format "ps-health"). */
 export function LocalBackupSetting({ s }: { s: Snapshot }) {
   const lf = useLocalView();
-  // PS 1.88 carry187 (core/carry.ts): a 1.87 backup PS found in Downloads. Import a backup opens with that file chosen, so
+  // Master 1.88 carry187 (core/carry.ts): a 1.87 backup Master found in Downloads. Import a backup opens with that file chosen, so
   // only its passphrase is asked; leaving this screen or the other button lets it go (it is offered once).
   const carried = useCarried();
   const [mode, setMode] = useState<"" | "export" | "import">(() => (carriedNow() ? "import" : ""));
@@ -331,7 +332,7 @@ export function LocalBackupSetting({ s }: { s: Snapshot }) {
   }
   function picked(f: File | undefined) {
     if (!f) return;
-    if (f.size > 150_000_000) { setErr("That file is too big to be a PS backup."); return; }
+    if (f.size > 150_000_000) { setErr("That file is too big to be a Master backup."); return; }
     const p = pass;
     void f.text().then((text) => { act({ op: "import", text, pass: p }); reset(); setMode(""); }).catch(() => setErr("Could not read that file."));
   }
@@ -355,7 +356,7 @@ export function LocalBackupSetting({ s }: { s: Snapshot }) {
             <button type="button" className="lf-link" onClick={() => { const p = suggestPassphrase(); setPass(p); setPass2(p); setShow(true); }}>Suggest one</button>
             <button type="submit" className="btn sm primary">Save the file</button>
           </div>
-          <p className="lf-fine">Nobody can open the file without this passphrase, not even Vogel. Write it down.</p>
+          <p className="lf-fine">Nobody can open the file without this passphrase, not even Master. Write it down.</p>
         </form>
       )}
       {mode === "import" && (

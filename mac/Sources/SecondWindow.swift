@@ -7,7 +7,7 @@ import WebKit
 // says second:winReady, and on every change while it is open; its actions ("looks" with a secondOp) go to
 // the main page, exactly like the overlay's. It opens only on the developer's click (second:window from a page),
 // never over 1Password or Signal, never because of a job. A test copy's window is invisible and parked.
-/// The first click counts even while PS is not the active app (macOS may decline to bring PS forward).
+/// The first click counts even while Master is not the active app (macOS may decline to bring Master forward).
 final class SecondWebView: SecondDropWebView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -25,8 +25,8 @@ final class SecondWindow: NSObject, NSWindowDelegate {
   /// Self test: takes the window's clicks ("looks" with a secondOp) instead of the main page, so a click made
   /// while the test plays the OTHER Mac's view never changes this copy's own role.
   var testLooks: ((String) -> Void)?
-  /// When the page last said it was ready / asked for PS settings. A page that asks again within a moment is
-  /// ignored: V1.23's window page asked on every redraw and each answer redrew it, which froze PS (1 Nov).
+  /// When the page last said it was ready / asked for Master settings. A page that asks again within a moment is
+  /// ignored: V1.23's window page asked on every redraw and each answer redrew it, which froze Master (1 Nov).
   private var readyAt = Date.distantPast, settingsAt = Date.distantPast
   private var loopLogged = false
   /// Self test only: PS_SELFTEST_SECOND_NOGUARD=1 turns this guard off, to show a page's own behaviour.
@@ -35,7 +35,7 @@ final class SecondWindow: NSObject, NSWindowDelegate {
     if noGuard { return false }
     let now = Date()
     if now.timeIntervalSince(last) < gap {
-      if !loopLogged { loopLogged = true; psLog("PS second: the window page asked again at once, ignored (no reload loop)") }
+      if !loopLogged { loopLogged = true; masterLog("Master second: the window page asked again at once, ignored (no reload loop)") }
       return true
     }
     last = now
@@ -65,7 +65,7 @@ final class SecondWindow: NSObject, NSWindowDelegate {
       let m = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
       (web as? SecondDropWebView)?.dragItem = (m?["item"] as? [String: Any]).flatMap { SecondDragOut.itemOk($0) ? $0 : nil }
       return true
-    case "second:pick":      // Send files or Attach: PS's Open panel (the developer's click)
+    case "second:pick":      // Send files or Attach: Master's Open panel (the developer's click)
       if let m = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any], let t = m["target"] as? [String: Any] { Second.shared.pick(t) }
       return true
     case "looks":            // a secondOp (or a look change): the main page does it, as for the overlay
@@ -152,7 +152,7 @@ final class SecondWindow: NSObject, NSWindowDelegate {
     web?.callAsyncJavaScript("window.__psSecondWin && window.__psSecondWin.load(JSON.parse(s))", arguments: ["s": s], in: nil, in: .page, completionHandler: nil)
   }
 
-  /// PS settings (the reboot card reads settings.reboot), the same message the main page gets.
+  /// Master settings (the reboot card reads settings.reboot), the same message the main page gets.
   func send(_ json: String) {
     guard ready, window?.isVisible == true || test else { return }
     web?.callAsyncJavaScript("window.__ps && window.__ps.apply(JSON.parse(m))", arguments: ["m": json], in: nil, in: .page, completionHandler: nil)

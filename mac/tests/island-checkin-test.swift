@@ -1,6 +1,6 @@
 import Foundation
 import CoreGraphics
-// Run: bash tests/island-checkin-test.sh. PS 1.87 check-ins out of the island (Sources/IslandCheckInCore.swift). The page's side
+// Run: bash tests/island-checkin-test.sh. Master 1.87 check-ins out of the island (Sources/IslandCheckInCore.swift). The page's side
 // is web src/core/checkin.ts and src/core/bedcheck.ts (tests/checkin.test.ts, tests/bedcheck.test.ts).
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
@@ -96,7 +96,7 @@ ok("bedtime: Escape only leaves the yes box; the buttons tell the page; nothing 
    && !bedSrc.contains("resetTodos") && !bedSrc.contains("dayEnd") && bedSrc.contains("close(sound: true)"))
 ok("bedtime: only yes closes the box's way out", bedSrc.contains("if CheckInCore.isYes(m.text) { close(\"know\"); return }"))
 ok("bedtime: waits for the End day card, and steps aside for 1Password or Signal", bedSrc.contains("DayCardWindow.shared.isOpen || Protected.front") && bedSrc.contains("func protectedChanged()"))
-ok("the page's message reaches it", mainSrc.contains("case \"bedCheck\" where fromMain:") && mainSrc.contains("BedCheck.shared.fromPage(msg[\"card\"], sid: bs.sid, drop: bs.drop)"))   // PS 1.88: with its session
+ok("the page's message reaches it", mainSrc.contains("case \"bedCheck\" where fromMain:") && mainSrc.contains("BedCheck.shared.fromPage(msg[\"card\"], sid: bs.sid, drop: bs.drop)"))   // Master 1.88: with its session
 
 print("\n\(n - bad) of \(n) passed")
 exit(bad == 0 ? 0 : 1)

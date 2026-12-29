@@ -1,9 +1,9 @@
-// The Settings assistant's providers, the logic that needs no real world (PS 1.65). The real Keychain, the real processes, the real
+// The person's own AI providers, the logic that needs no real world (Master 1.65). The real Keychain, the real processes, the real
 // network and Apple's model are in AssistProviders.swift and are handed in through the small protocols below, so
 // tests/assist-test.sh runs every path with fakes: no real model, no real API, no Keychain.
 //
 // Claude: the person's own `claude` command (headless, no tools) or an Anthropic key. ChatGPT: the person's own `codex`
-// command or an OpenAI key. Only the prompt (the person's words and the settings list) is ever sent.
+// command or an OpenAI key. Only the prompt is ever sent.
 import Foundation
 
 // MARK: - keys
@@ -173,7 +173,7 @@ struct AssistCodexCLIProvider: AssistProvider {
   }
 }
 
-// MARK: - Apple's on device model: the tools it may call, and the words for "not available"
+// MARK: - Apple's on device model: the words for "not available"
 
 enum AssistApple {
   /// Why the model cannot run, as the three words FoundationModels uses, to one plain line.
@@ -185,15 +185,6 @@ enum AssistApple {
     case "modelNotReady": return AssistWords.appleNotReady
     default: return AssistWords.appleUnknown
     }
-  }
-  /// What a tool call hands back to the model: only entries from the page's list. Nothing else is ever returned.
-  static func toolFind(_ query: String, _ r: AssistRequest) -> String {
-    let hits = AssistCore.find(query, in: r)
-    return hits.isEmpty ? "No setting matches." : hits.map { AssistCore.describe($0) }.joined(separator: "\n")
-  }
-  static func toolDetails(_ id: String, _ r: AssistRequest) -> String {
-    guard let s = r.settings.first(where: { $0.id == id }) else { return "No such setting." }
-    return AssistCore.describe(s)
   }
 }
 

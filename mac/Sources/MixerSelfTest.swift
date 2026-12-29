@@ -24,7 +24,7 @@ extension SelfTest {
     func app(_ pid: pid_t, _ b: String, _ n: String, regular: Bool = true) -> MixApp { MixApp(pid: pid, bundle: b, name: n, regular: regular) }
     let spotify = app(2403, "com.spotify.client", "Spotify"), brave = app(10201, "com.brave.Browser", "Brave Browser"), brave2 = app(20000, "com.brave.Browser", "Brave Browser")
     let ddg = app(46385, "com.duckduckgo.macos.browser", "DuckDuckGo"), signal = app(777, "org.whispersystems.signal-desktop", "Signal"), op = app(888, "com.1password.1password", "1Password")
-    let ps = app(28714, "com.cincee.ps", "PS"), daemon = app(343, "com.apple.mediaremoted", "mediaremoted", regular: false)
+    let ps = app(28714, "com.cincee.ps", "Master"), daemon = app(343, "com.apple.mediaremoted", "mediaremoted", regular: false)
     f.procs = [MixProc(object: 116, pid: 2403, bundle: "com.spotify.client", playing: true), MixProc(object: 117, pid: 2978, bundle: "com.spotify.client.helper", playing: false),
                MixProc(object: 118, pid: 10201, bundle: "com.brave.Browser", playing: false), MixProc(object: 119, pid: 10297, bundle: "com.brave.Browser.helper", playing: true),
                MixProc(object: 150, pid: 20000, bundle: "com.brave.Browser", playing: false), MixProc(object: 151, pid: 20001, bundle: "com.brave.Browser.helper", playing: true),
@@ -129,7 +129,7 @@ extension SelfTest {
                             r.append(("signal-never-touched", mx.level("org.whispersystems.signal-desktop") == nil && !f.started.contains { $0.objects.contains(160) || $0.objects.contains(162) }))
                             later(1.2) {
                               snapMixer("mixer") {
-                                // PS 1.65: one look, no gear. The levels are kept across a restart.
+                                // Master 1.65: one look, no gear. The levels are kept across a restart.
                                 js("JSON.stringify({gear: document.querySelectorAll('.mix-gear-btn, .mix-gear').length, seg: document.querySelectorAll('.hp-seg').length})") { ui in
                                   r.append(("one-look-no-gear-no-mode-switch", ui.contains("\"gear\":0") && ui.contains("\"seg\":0")))
                                   mx.reloadForTest()                                   // a restart: levels come back

@@ -1,7 +1,7 @@
 import Foundation
 import AppKit
 // Run: bash tests/island-fx-test.sh
-// PS 1.87: the island's rain, snow and lightning numbers (Sources/IslandFxCore.swift) match the page's (web
+// Master 1.87: the island's rain, snow and lightning numbers (Sources/IslandFxCore.swift) match the page's (web
 // src/core/lookfx.ts, tests/lookfx.test.ts checks the same numbers there), they pause when they must, and the right
 // click menu's minutes field never sends the island away when the menu closes for another choice (Sources/IslandMenu.swift).
 // No window is ever shown: the menu row lives in a window that is never ordered in.

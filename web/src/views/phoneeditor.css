@@ -296,3 +296,5 @@ html.pe-mac-gone .ov-room, html.pe-mac-gone .ov-top, html.pe-mac-gone .tm-overla
 .pl-tick::after { content: ""; position: absolute; left: 22px; top: 15px; width: 14px; height: 26px; border: solid #fff; border-width: 0 5px 5px 0; transform: rotate(45deg); }
 @keyframes pl-tick { from { transform: scale(0); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pl-card, .pl-body, .pl-done, .pl-tick { animation: none; } }
+/* The old design's phone in the new Edit screen: its sheet starts under that screen's own buttons. */
+.pe-room.neo .pe-sheet { top: calc(var(--safe-top, 0px) + 82px); }

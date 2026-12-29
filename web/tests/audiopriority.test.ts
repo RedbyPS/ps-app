@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/audiopriority.test.ts
-// Audio priority (src/core/audiopriority.ts, PS 1.65): the Mac's state message, moving a row, the drag maths, the
+// Audio priority (src/core/audiopriority.ts, Master 1.65): the Mac's state message, moving a row, the drag maths, the
 // spring, the notes, the sounds (the same numbers as ps-mac Sfx.swift), and that it is wired as a feature with its
 // switch, its tour step and no leftovers of the mixer's old look or Headphones mode. FICTIONAL devices.
 import assert from "node:assert/strict";
@@ -88,7 +88,7 @@ ok("the spring settles on its target in about a third of a second, with a little
 });
 
 // ---------- the notes ----------
-ok("the line under a list says why PS is not switching, or nothing", () => {
+ok("the line under a list says why Master is not switching, or nothing", () => {
   const base = A.cleanAPState({ speakers: [row("a")], mics: [row("m")] })!;
   assert.equal(A.noteFor(base, "speakers"), "");
   assert.equal(A.noteFor({ ...base, held: { speakers: true, mics: false } }, "speakers"), A.AP_WORDS.heldSpeaker);

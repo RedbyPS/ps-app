@@ -1,4 +1,4 @@
-// The page side of the phone's bottom corner (PS 1.89; the rules are gos/corner.ts, the looks gos/corner.css).
+// The page side of the phone's bottom corner (Master 1.89; the rules are gos/corner.ts, the looks gos/corner.css).
 // Finds every element with the hook data-corner="<name>" (the add button, Do Not Disturb, Sleep, the Gym card, the
 // New pill, Undo, the list dots, the Offline note, Notes on the Vault pages), measures it, asks layoutCorner where it
 // goes and moves it there with `translate` (the compositor's work: no layout while it glides). It also tells the list,
@@ -60,7 +60,7 @@ function pass() {
   const t0 = performance.now();
   try { place(); } catch (e) {
     // Never leave the corner half done: stop, and the rules each item had before take over again (corner.css).
-    try { console.warn("PS corner: stopped", e); } catch { /* no console */ }
+    try { console.warn("Master corner: stopped", e); } catch { /* no console */ }
     stop();
   }
   cornerStats.passes++; cornerStats.ms += performance.now() - t0;

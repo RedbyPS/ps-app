@@ -1,4 +1,4 @@
-// PS Fitness other activities (V1.40): log a run, walk, ride or swim by hand (distance and time; the pace is worked
+// Master Fitness other activities (V1.40): log a run, walk, ride or swim by hand (distance and time; the pace is worked
 // out). On the Today screen as one row; the sheet holds the log form and the recent ones. A run counts on the G Squad
 // boards where it makes sense: Showed up (a day), Percent better (pace), personal bests (longest, fastest pace),
 // Weekly volume (its km beside the kg) and the Distance challenge. Rules: core/activity.ts.

@@ -1,4 +1,4 @@
-// Welcome back on the Mac island (PS 1.60, item 26). After the Mac was left for a while, the island grows into a panel
+// Welcome back on the Mac island (Master 1.60, item 26). After the Mac was left for a while, the island grows into a panel
 // with the tasks the person was working on as a tick list. The rules for "left for a while" and the Mac's triggers are
 // in ps-mac WelcomeBackCore.swift; this file holds the person's setting and which tasks count as "working on".
 // Pure: no vault, no clock.

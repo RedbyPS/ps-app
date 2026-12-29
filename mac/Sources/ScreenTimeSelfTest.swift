@@ -1,9 +1,9 @@
 import AppKit
 import WebKit
 
-// Self test for screen time on someone else's PS (public PS, 7 Nov 2026: a friend's screen time stayed empty,
+// Self test for screen time on someone else's Master (public Master, 7 Nov 2026: a friend's screen time stayed empty,
 // "under 1m" and 0m, because it was off until someone turned it on, and nothing said so). PS_SELFTEST_ONLY=screentime.
-// Run it twice: PS_SELFTEST_RED=0 (a stranger's PS) and PS_SELFTEST_RED=1 (the developer's, unchanged).
+// Run it twice: PS_SELFTEST_RED=0 (a stranger's Master) and PS_SELFTEST_RED=1 (the developer's, unchanged).
 // Checks: never chosen, it is on for a stranger and off for the developer; a made up app ("Notes", com.example.Notes) counted
 // for 50 s reaches the page for a stranger and nothing does for the developer until he chooses it; 1Password and Signal are never
 // counted; switched off, the top bar button says Off and the pop-up says screen time is off with a Turn on button;

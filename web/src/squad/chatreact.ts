@@ -1,4 +1,4 @@
-// G Squad reactions and emoji only messages (PS 1.63, feature "gsquad-signal"). Rules only, no screen, no network.
+// G Squad reactions and emoji only messages (Master 1.63, feature "gsquad-signal"). Rules only, no screen, no network.
 // A reaction is a sealed chat row whose body names the message it is on and one emoji (core/squadchat.ts ChatReact).
 // Taking one back deletes that row (the hub keeps no words). Everyone sees the same thing because the rows are all there is:
 // one reaction per person per emoji per message, counted, in the order they first came.

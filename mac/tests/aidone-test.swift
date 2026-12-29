@@ -39,8 +39,8 @@ do {
   ok("Claude Code switches on", i.install(.claude) == .done(nil))
   let after = obj(p.claudeSettings)!
   let stop = (after["hooks"] as! NSDictionary)["Stop"] as! [NSDictionary]
-  ok("their own Stop hook is still first, PS's is added after it", stop.count == 2 && ((stop[0]["hooks"] as! [NSDictionary])[0]["command"] as! String) == "/usr/local/bin/my-own-stop")
-  ok("PS's line runs the script with the tool's name", ((stop[1]["hooks"] as! [NSDictionary])[0]["command"] as! String).hasSuffix("/Library/PS/ai-done/hook.sh' claude"))
+  ok("their own Stop hook is still first, Master's is added after it", stop.count == 2 && ((stop[0]["hooks"] as! [NSDictionary])[0]["command"] as! String) == "/usr/local/bin/my-own-stop")
+  ok("Master's line runs the script with the tool's name", ((stop[1]["hooks"] as! [NSDictionary])[0]["command"] as! String).hasSuffix("/Library/PS/ai-done/hook.sh' claude"))
   ok("everything else in the settings is kept", after["model"] as? String == "opus" && after["skipSomething"] as? Bool == true
      && same(after["permissions"] as? NSDictionary, before!["permissions"] as? NSDictionary)
      && same((after["hooks"] as! NSDictionary)["PreToolUse"].map { ["x": $0] as NSDictionary }, (before!["hooks"] as! NSDictionary)["PreToolUse"].map { ["x": $0] as NSDictionary }))
@@ -52,8 +52,8 @@ do {
   _ = i.install(.claude)
   ok("switching on twice adds nothing twice", (((obj(p.claudeSettings)!["hooks"] as! NSDictionary)["Stop"]) as! [Any]).count == 2)
   ok("Off works", i.uninstall(.claude) == .done(nil))
-  ok("Off takes out exactly what PS added: the settings are as they were", same(obj(p.claudeSettings), before))
-  ok("Off with no tool left removes the script, the inbox and PS's folders", !fm.fileExists(atPath: p.hook.path) && !fm.fileExists(atPath: p.dir.path)
+  ok("Off takes out exactly what Master added: the settings are as they were", same(obj(p.claudeSettings), before))
+  ok("Off with no tool left removes the script, the inbox and Master's folders", !fm.fileExists(atPath: p.hook.path) && !fm.fileExists(atPath: p.dir.path)
      && !fm.fileExists(atPath: p.home.appendingPathComponent("Library/PS").path))
   ok("the person's own files are still there", fm.fileExists(atPath: p.claudeSettings.path))
 }
@@ -61,21 +61,21 @@ do {
 do {
   let p = tempHome(), i = AiInstaller(p: p)
   try! fm.createDirectory(at: p.toolDir(.claude), withIntermediateDirectories: true)
-  ok("no settings file yet: PS makes one", i.install(.claude) == .done(nil) && fm.fileExists(atPath: p.claudeSettings.path))
+  ok("no settings file yet: Master makes one", i.install(.claude) == .done(nil) && fm.fileExists(atPath: p.claudeSettings.path))
   ok("no backup of a file that was not there", !fm.fileExists(atPath: p.claudeSettings.path + ".ps-backup"))
   _ = i.uninstall(.claude)
-  ok("Off removes the file PS made, as it was empty again", !fm.fileExists(atPath: p.claudeSettings.path))
+  ok("Off removes the file Master made, as it was empty again", !fm.fileExists(atPath: p.claudeSettings.path))
 }
 
 do {
   let p = tempHome(), i = AiInstaller(p: p)
   try! fm.createDirectory(at: p.toolDir(.claude), withIntermediateDirectories: true)
   _ = i.install(.claude)
-  // The person adds a setting of their own after PS made the file.
+  // The person adds a setting of their own after Master made the file.
   var o = obj(p.claudeSettings) as! [String: Any]; o["theme"] = "dark"
   put(p.claudeSettings, AiDoneCore.render(o))
   _ = i.uninstall(.claude)
-  ok("a file PS made but the person has since added to is kept, without PS's line", (obj(p.claudeSettings)?["theme"] as? String) == "dark" && obj(p.claudeSettings)?["hooks"] == nil)
+  ok("a file Master made but the person has since added to is kept, without Master's line", (obj(p.claudeSettings)?["theme"] as? String) == "dark" && obj(p.claudeSettings)?["hooks"] == nil)
 }
 
 do {
@@ -84,9 +84,9 @@ do {
   { "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "/opt/homebrew/bin/node /Users/someone/.claude/hooks/ps-chat-done.mts", "timeout": 10 } ] } ] } }
   """
   put(p.claudeSettings, own)
-  ok("a Mac with its own chat done hook: Claude Code is left alone", i.ownClaudeHook() && i.install(.claude) == .refused("On through your own hook. PS leaves it alone."))
+  ok("a Mac with its own chat done hook: Claude Code is left alone", i.ownClaudeHook() && i.install(.claude) == .refused("On through your own hook. Master leaves it alone."))
   ok("its settings are not touched at all, and no backup is made", get(p.claudeSettings) == own && !fm.fileExists(atPath: p.claudeSettings.path + ".ps-backup"))
-  ok("nothing of PS's is left behind", !fm.fileExists(atPath: p.dir.path) || !fm.fileExists(atPath: p.hook.path) || i.how(.claude) == nil)
+  ok("nothing of Master's is left behind", !fm.fileExists(atPath: p.dir.path) || !fm.fileExists(atPath: p.hook.path) || i.how(.claude) == nil)
   i.tidy()
   ok("and no script stays after tidying", !fm.fileExists(atPath: p.hook.path))
 }
@@ -96,7 +96,7 @@ do {
   let p = tempHome(), i = AiInstaller(p: p)
   let commented = "{\n  // my theme\n  \"theme\": \"dark\"\n}\n"
   put(p.geminiSettings, commented)
-  if case .refused(let why) = i.install(.gemini) { ok("Gemini settings PS cannot read are refused with a plain line", why == "PS could not read ~/.gemini/settings.json, so it left it alone.", why) } else { ok("refused", false) }
+  if case .refused(let why) = i.install(.gemini) { ok("Gemini settings Master cannot read are refused with a plain line", why == "Master could not read ~/.gemini/settings.json, so it left it alone.", why) } else { ok("refused", false) }
   ok("and left exactly as they were", get(p.geminiSettings) == commented)
   put(p.geminiSettings, "{ \"theme\": \"dark\", \"hooks\": { \"AfterAgent\": [ { \"matcher\": \"*\", \"hooks\": [ { \"type\": \"command\", \"command\": \"say done\" } ] } ] } }")
   let before = obj(p.geminiSettings)
@@ -116,7 +116,7 @@ do {
   let h = obj(p.cursorHooks)!
   ok("Cursor's file says version 1 and has a stop hook", h["version"] as? Int == 1 && (((h["hooks"] as! NSDictionary)["stop"] as! [NSDictionary])[0]["command"] as! String).hasSuffix("hook.sh' cursor"))
   _ = i.uninstall(.cursor)
-  ok("Cursor Off removes the hooks.json PS made", !fm.fileExists(atPath: p.cursorHooks.path))
+  ok("Cursor Off removes the hooks.json Master made", !fm.fileExists(atPath: p.cursorHooks.path))
   put(p.cursorHooks, "{ \"version\": 1, \"hooks\": { \"stop\": [ { \"command\": \"./hooks/audit.sh\" } ], \"afterFileEdit\": [ { \"command\": \"./f.sh\" } ] } }")
   let before = obj(p.cursorHooks)
   _ = i.install(.cursor)
@@ -133,7 +133,7 @@ do {
   ok("a notify inside a table is not the top level one", AiDoneCore.codexNotify(toml) == .none)
   ok("Codex switches on through notify", i.install(.codex) == .done(nil) && i.how(.codex) == "notify")
   let now = get(p.codexConfig)!
-  ok("notify goes at the very top, above every table, with a comment saying PS added it", now.hasPrefix(AiDoneCore.codexComment + "\nnotify = [\"/bin/sh\", \"") && now.hasSuffix(toml))
+  ok("notify goes at the very top, above every table, with a comment saying Master added it", now.hasPrefix(AiDoneCore.codexComment + "\nnotify = [\"/bin/sh\", \"") && now.hasSuffix(toml))
   ok("a backup of config.toml sits beside it", get(URL(fileURLWithPath: p.codexConfig.path + ".ps-backup")) == toml)
   _ = i.uninstall(.codex)
   ok("Codex Off gives back config.toml character for character", get(p.codexConfig) == toml)
@@ -142,18 +142,18 @@ do {
   let p = tempHome(), i = AiInstaller(p: p)
   let toml = "# mine\nnotify = [\"terminal-notifier\", \"-title\", \"Codex\"]\n[tui]\nnotifications = true\n"
   put(p.codexConfig, toml)
-  if case .done(let note) = i.install(.codex) { ok("their own notify program: PS uses a Codex hook and says to trust it", note == AiDoneCore.codexTrustNote) } else { ok("codex hooks", false) }
+  if case .done(let note) = i.install(.codex) { ok("their own notify program: Master uses a Codex hook and says to trust it", note == AiDoneCore.codexTrustNote) } else { ok("codex hooks", false) }
   ok("their config.toml is not touched", get(p.codexConfig) == toml && !fm.fileExists(atPath: p.codexConfig.path + ".ps-backup"))
   ok("the hook is a Stop hook in hooks.json", i.how(.codex) == "hooks")
   _ = i.uninstall(.codex)
-  ok("Off removes the hooks.json PS made, config.toml still untouched", !fm.fileExists(atPath: p.codexHooks.path) && get(p.codexConfig) == toml)
+  ok("Off removes the hooks.json Master made, config.toml still untouched", !fm.fileExists(atPath: p.codexHooks.path) && get(p.codexConfig) == toml)
 }
 do {
   let p = tempHome(), i = AiInstaller(p: p)
   try! fm.createDirectory(at: p.toolDir(.codex), withIntermediateDirectories: true)
   _ = i.install(.codex)
   _ = i.uninstall(.codex)
-  ok("Codex with no config.toml: Off removes the one PS made", !fm.fileExists(atPath: p.codexConfig.path))
+  ok("Codex with no config.toml: Off removes the one Master made", !fm.fileExists(atPath: p.codexConfig.path))
 }
 
 // ---------- several tools: Off for one leaves the others ----------
@@ -223,7 +223,7 @@ do {
   ok("an unknown tool name does nothing", r.drops.isEmpty)
   try? fm.removeItem(at: p.inbox)
   r = runHook(p, "claude", stdin: #"{"session_id":"a","hook_event_name":"Stop"}"#)
-  ok("with PS switched off (no inbox) the script still answers and leaves nothing", r.out == "{}\n" && !fm.fileExists(atPath: p.inbox.path))
+  ok("with Master switched off (no inbox) the script still answers and leaves nothing", r.out == "{}\n" && !fm.fileExists(atPath: p.inbox.path))
 }
 
 // ---------- a file becomes a card ----------
@@ -349,7 +349,7 @@ do {
   let cd = AiDoneCore.Drop(tool: .claude, id: "11111111-2222-4333-8444-555555555555", cwd: wt, transcript: "/t", at: now)
   ok("verdict: a Code tab chat with no title record gets the app's title", AiDoneCore.verdict(cd, now: now, lines: { _ in [Substring(leaf)] }, named: { AiDoneCore.toolName($0, home: sup, appSupport: sup) })
      == .card(tool: .claude, id: cd.id, chat: "Fictional sidebar title", at: now))
-  ok("verdict: a transcript PS cannot read still never shows the random worktree name", AiDoneCore.verdict(cd, now: now, lines: { _ in nil }) == .card(tool: .claude, id: cd.id, chat: "fictional-shop", at: now))
+  ok("verdict: a transcript Master cannot read still never shows the random worktree name", AiDoneCore.verdict(cd, now: now, lines: { _ in nil }) == .card(tool: .claude, id: cd.id, chat: "fictional-shop", at: now))
 
   // Codex: its thread index, else the rollout's first prompt.
   let h = tempHome().home

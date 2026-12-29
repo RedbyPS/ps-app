@@ -1,4 +1,4 @@
-// Meeting alerts (the developer, 18 Oct 2026): pop-up cards in PS about calls with leads.
+// Meeting alerts (the developer, 18 Oct 2026): pop-up cards in Master about calls with leads.
 //   BOOKED   a lead booked a call, or accepted (or declined) the invite.
 //   MESSAGE  a lead wrote (Instantly or Gmail) while a call with them is coming up in the next
 //            few hours or has just started. The developer: no-shows "usually email me like twenty minutes or
@@ -8,9 +8,10 @@
 // Only follow-up leads count (matched by address), plus the people invited to a lead call, so
 // newsletters and other mail never raise one.
 //
-// Pure: no vault, no clock, no storage. ps.ts (the PS main window) feeds it the calendar snapshot,
+// Pure: no vault, no clock, no storage. master.ts (the Master main window) feeds it the calendar snapshot,
 // the leads and the messages, keeps the small "already told" state on this Mac and hands the cards
 // to the native pop-up. Read only: nothing here sends, answers or changes anything (Rule Zero).
+import { plainText } from "./plaintext.ts";
 import type { CalEvent } from "./model";
 
 export interface Lead { name: string; company?: string | null; emails: string[]; tz?: string | null }
@@ -22,7 +23,7 @@ export interface LeadMsg {
 export interface MeetPrefs { booked: boolean; msg: boolean; soon: boolean; privacy: boolean }
 export const MEET_DEFAULTS: MeetPrefs = { booked: true, msg: true, soon: true, privacy: true };
 
-/** What PS keeps on this Mac between runs: ids and dates only, never names or text. */
+/** What Master keeps on this Mac between runs: ids and dates only, never names or text. */
 export interface MeetSeen {
   started: boolean;                              // false until the first run has taken its baseline
   events: Record<string, Record<string, string>>; // event id -> attendee address -> invite state
@@ -104,7 +105,7 @@ export function untilText(at: Date, now: Date) {
 }
 /** The first few sentences, without quoted history or signatures. */
 export function firstLines(text: string, n = 3) {
-  const cut = (text || "").split(/\n\s*(>|On .{5,80}wrote:|-{2,}\s*Original|From:|Sent from my)/)[0];
+  const cut = plainText(text).split(/\n\s*(>|On .{5,80}wrote:|-{2,}\s*Original|From:|Sent from my)/)[0];
   const t = cut.replace(/\s+/g, " ").trim();
   const parts = t.match(/[^.!?]+(?:[.!?]+["')\]]*|$)/g) || [t];
   return parts.slice(0, n).join("").trim().slice(0, 400);
@@ -237,7 +238,7 @@ export function meetAlerts(inp: MeetInput): { cards: MeetCard[]; seen: MeetSeen;
 }
 
 /** "Start private mode?" (the developer, 29 Oct 2026): the real meeting on right now (people or a video link)
- *  that PS has not asked about yet, or null. Never while private mode is on or the question is off. */
+ *  that Master has not asked about yet, or null. Never while private mode is on or the question is off. */
 export function privateAskFor(events: CalEvent[], now: number, privateMode: boolean, enabled: boolean, asked: string[]): string | null {
   if (privateMode || !enabled) return null;
   const live = events.find((e) => !e.allDay && !!e.start && !!e.end && (!!e.link || e.attendees.some((a) => !a.self))

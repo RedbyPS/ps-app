@@ -1,7 +1,7 @@
-// PS 1.88 Lullaby. The developer: one Sleep button, two modes. "Sleep" (quiet: the screen stays as it is, PS goes quiet, no
+// Master 1.88 Lullaby. The developer: one Sleep button, two modes. "Sleep" (quiet: the screen stays as it is, Master goes quiet, no
 // alarm unless your own alarms ring) and "Sleep mode + Night light" (the existing full screen Sleep mode, V1.40). Both
 // ask how long or what time you wake, check the meetings inside that window (okay to miss it, or wake before it),
-// silence PS everywhere and, on a Mac, mute it, stretch the restart timer and (AI answer Yes) keep it awake on a power
+// silence Master everywhere and, on a Mac, mute it, stretch the restart timer and (AI answer Yes) keep it awake on a power
 // cut. Wake up (or the wake time) ends it and shows "You slept for X".
 // This file holds the pure rules every device copies (the Mac's Swift copies the numbers with a test that they
 // match), the synced shapes (OpenSleep.lull in the Fitness record, SleepModePrefs.last in the settings), the cards the
@@ -134,7 +134,7 @@ export function restartMinutes(t: number, now: number, until: number): number {
 
 // ---------- is a Lullaby sleep open ----------
 type OpenLike = { at?: unknown; woke?: unknown; lull?: unknown } | null | undefined;
-/** The open sleep's Lull while it counts (D4: every device drops PS alerts while it does): not woken, and not past its
+/** The open sleep's Lull while it counts (D4: every device drops Master alerts while it does): not woken, and not past its
  *  wake time (quiet: D5 ends it there) or past the wake time plus BUFFER_H (Night light: nobody pressed Wake up; the
  *  alerts come back rather than stay quiet forever). Null: no Lullaby sleep. */
 export function lullOpen(o: OpenLike, now: number): Lull | null {
@@ -149,10 +149,10 @@ export function lullOpen(o: OpenLike, now: number): Lull | null {
 // - meeting reminders for meetings NOT on the skip list come back at the wake time (the person may have moved the wake
 //   time for one of them: it must ring);
 // - meetings on the skip list stay silent until the sleep ends or the wake time plus BUFFER_H (skipNow);
-// - every other PS alert (PS notifications and cards that sound, the 15 minute reminders and their pushes, the gym ring
+// - every other Master alert (Master notifications and cards that sound, the 15 minute reminders and their pushes, the gym ring
 //   and its reminders, timed plays) comes back at the wake time plus BUFFER_H;
 // - the Mac's own sound comes back at the wake time (the Mac's LullCore hush).
-/** Until when (ms) PS alerts other than meeting reminders stay quiet, or 0 when they do not now. */
+/** Until when (ms) Master alerts other than meeting reminders stay quiet, or 0 when they do not now. */
 export function lullAlertsUntil(o: OpenLike, now: number): number {
   const l = lullOpen(o, now);
   if (!l) return 0;
@@ -171,7 +171,7 @@ export function lullMeetUntil(o: OpenLike, now: number): number {
 export function lullQuiet(o: OpenLike, now: number): boolean {
   return lullMeetUntil(o, now) > 0;
 }
-/** D4 for every other PS alert: quiet until lullAlertsUntil (Night light: the wake time plus BUFFER_H). */
+/** D4 for every other Master alert: quiet until lullAlertsUntil (Night light: the wake time plus BUFFER_H). */
 export function lullAlertQuiet(o: OpenLike, now: number): boolean {
   return lullAlertsUntil(o, now) > 0;
 }
@@ -236,7 +236,7 @@ export function actionInSession(sid: string | undefined, ses: LullSession): bool
 }
 // Gate 2 round 2 (Astra 5): a card names the unlock its CONTENTS came from, so a card the Tab list built from the mirror
 // of one owner can never open as another's. The main page names its own session; the Tab list the session the main page
-// named in the same mirror state its meetings, settings and nights came from (ps.ts lullSid). The island shows a card only
+// named in the same mirror state its meetings, settings and nights came from (master.ts lullSid). The island shows a card only
 // while that is its current session (ps-mac LullIslandCore.fromSession) and names it in go and setup.
 /** A session id from a message or the mirror state, checked (null: none). */
 export const lullOriginSid = (v: unknown): string | null => (okSid(v) ? v : null);
@@ -284,9 +284,9 @@ export const LULL_WORDS = {
   // The chooser
   title: "Time to sleep",
   sleepTitle: "Sleep",
-  sleepBullets: ["Your screen stays as it is", "Vogel goes quiet on every device", "No alarm unless your own alarms ring"],
+  sleepBullets: ["Your screen stays as it is", "Master goes quiet on every device", "No alarm unless your own alarms ring"],
   nightTitle: "Sleep mode + Night light",
-  nightBullets: ["Full screen clock in your own look", "Your alarm rings at the wake time", "Vogel goes quiet on every device"],
+  nightBullets: ["Full screen clock in your own look", "Your alarm rings at the wake time", "Master goes quiet on every device"],
   pick: "Choose",
   next: "Next",
   back: "Back",
@@ -309,7 +309,7 @@ export const LULL_WORDS = {
   aiNo: "No",
   aiLine: "Yes keeps your Mac awake if the charger goes.",
   helperTitle: "Your restart timer cannot be moved",
-  helperLine: "The Vogel helper is not working, so your Mac may restart while you sleep.",
+  helperLine: "The Master helper is not working, so your Mac may restart while you sleep.",
   helperSetup: "Set up",
   helperAnyway: "Sleep anyway",
   hours: "{n} h",
@@ -331,8 +331,8 @@ export const fill = (s: string, v: Record<string, string | number>): string => s
 // ---------- the cards ----------
 /** The chooser card (Mac: lull:open; elsewhere the page draws it from the same data). */
 export interface LullCard { id: string; words: LullWords; look: PlanLook; pick: LullPick; meetings: LullMeeting[]; now: number; tz: string; durations: number[] }
-export function lullCard(o: { id: string; look: SleepLook; psBase?: string | null; last?: LullLast | null; events: readonly CalEvent[]; st: MeetSettings; now: number; tz: string }): LullCard {
-  return { id: o.id, words: LULL_WORDS, look: planLook(o.look, o.psBase), pick: pickOf(o.last), meetings: lullMeetings(o.events, o.st, o.now),
+export function lullCard(o: { id: string; look: SleepLook; masterBase?: string | null; last?: LullLast | null; events: readonly CalEvent[]; st: MeetSettings; now: number; tz: string }): LullCard {
+  return { id: o.id, words: LULL_WORDS, look: planLook(o.look, o.masterBase), pick: pickOf(o.last), meetings: lullMeetings(o.events, o.st, o.now),
     now: o.now, tz: o.tz, durations: [...DURATIONS] };
 }
 /** "1 h 30", "8 h", "45 min" from the words (so every device writes a duration the same way). */

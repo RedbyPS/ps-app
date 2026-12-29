@@ -1,12 +1,12 @@
 // Notification cards: a colour and a sound for each kind (V1.36, the developer 5 Nov 2026: "edit like the colour of the
 // notifications if they have sound or not and I want to be able to change the sound as well in the settings").
-// Settings, Notifications (PS on a Mac): five kinds, each with a card colour (presets or your own), sound on or off,
-// and which sound. settings.noteLook, synced like every setting, cleaned here on read and in ps.ts cleanLooks on save.
+// Settings, Notifications (Master on a Mac): five kinds, each with a card colour (presets or your own), sound on or off,
+// and which sound. settings.noteLook, synced like every setting, cleaned here on read and in master.ts cleanLooks on save.
 // Unset is exactly the look and the sounds from before, so nothing changes until the developer picks.
 // Where it lands: src/notelook.ts sends the colours to the Mac's card stack ({type:"noteLook"}, ps-mac Toast.swift
 // paints them); src/mailcards.ts and src/meetwatch.ts pick the sound for chats, emails, leads and meetings; Toast.swift
 // plays the Other alerts sound itself (those cards are made on the Mac). Every sound is made in code, no sound files:
-// the same tones play in Settings on the website (ui/sfx.ts) and in PS (ps-mac Sfx.swift, by the native name).
+// the same tones play in Settings on the website (ui/sfx.ts) and in Master (ps-mac Sfx.swift, by the native name).
 // Colours: one pick makes the whole card (border, the dark gradient, the icon, the line under the title and the
 // Remind me in button) the way the built in kinds look, and every text on it is checked for WCAG AA (4.5:1).
 import type { Settings } from "./model";
@@ -40,7 +40,7 @@ export const NOTE_COLORS: { id: string; label: string }[] = [
   { id: "#cbd5e1", label: "Silver" },
 ];
 
-/** The sounds. native: the name PS on the Mac plays it by (ps-mac Sfx.swift). The first four are the sounds PS
+/** The sounds. native: the name Master on the Mac plays it by (ps-mac Sfx.swift). The first four are the sounds Master
  *  already made (the chat and lead chime, and the meeting sounds); "kind" is the meetings' own sound per meaning. */
 export const NOTE_SOUNDS: { id: Exclude<NoteSoundId, "kind">; label: string; native: string; tones: Tone[] }[] = [
   { id: "glass", label: "Glass", native: "chime", tones: [{ f: 1318.5, dur: 0.55, peak: 0.13, wave: 0, at: 0 }, { f: 1661.2, dur: 0.6, peak: 0.11, wave: 0, at: 0.075 },
@@ -139,7 +139,7 @@ export function noteSoundName(p: NoteResolved, byKind?: string): string | null {
 export function noteSoundTones(id: NoteSoundId): Tone[] {
   return NOTE_SOUNDS.find((s) => s.id === (id === "kind" ? "rise" : id))?.tones ?? [];
 }
-/** The native name a Settings play button asks PS for ("By kind" plays the booked sound). */
+/** The native name a Settings play button asks Master for ("By kind" plays the booked sound). */
 export function noteSampleName(id: NoteSoundId): string {
   return NOTE_SOUNDS.find((s) => s.id === (id === "kind" ? "rise" : id))?.native ?? "chime";
 }

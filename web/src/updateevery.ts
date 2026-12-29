@@ -2,11 +2,11 @@
 // handed to whoever looks for updates, at once and with no restart. The website's pill reads it here (onUpdateEvery);
 // the Mac shell (Updater.swift, {type:"update:every"}) and the phone shell (Updater.kt, the same message) are told
 // whenever it changes, and once when the vault opens. Nothing is sent while the vault is locked (the shells keep the
-// last value they were given, so a locked PS still looks at the chosen pace).
+// last value they were given, so a locked Master still looks at the chosen pace).
 import { vaultStore } from "./core/vault";
 import { settingsData } from "./core/select";
 import { cleanUpdateEvery, UPDATE_EVERY_DEFAULT } from "./core/updateevery";
-import { PS, psPost } from "./ps";
+import { MASTER_MAC, masterPost } from "./master";
 import { GOS, gosPost } from "./gos/bridge";
 
 let cur = UPDATE_EVERY_DEFAULT, sent = false, started = false;
@@ -24,7 +24,7 @@ function apply() {
   if (sent && min === cur) return;
   const changed = min !== cur;
   cur = min; sent = true;
-  if (PS) psPost({ type: "update:every", min });
+  if (MASTER_MAC) masterPost({ type: "update:every", min });
   if (GOS) gosPost({ type: "update:every", min });
   if (changed) subs.forEach((f) => f(min));
 }

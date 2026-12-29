@@ -1,4 +1,4 @@
-// PS 1.89 link (the developer, 11 Dec 2026: "phone and Mac always linked"): the pure half. Is this device really syncing, when did
+// Master 1.89 link (the developer, 11 Dec 2026: "phone and Mac always linked"): the pure half. Is this device really syncing, when did
 // it last sync, when was the other device (the Mac or the phone) last seen syncing, and what the quiet line says.
 // The engine is core/linkwatch.ts (timers, recovery, the watchdog); the line is views/LinkLine.tsx.
 //
@@ -281,7 +281,7 @@ export function linkWords(v: LinkView, now: number): LinkWords {
   if (v.state === "broken") {
     const last = v.lastSyncAt ? `Last synced ${ago(v.lastSyncAt, now)}.` : "";
     if (v.why === "refused") return { tone: "bad", line: brokenTitle(v), detail: SIGNED_OUT_WORDS, action: { id: "lock", label: "Lock" } };
-    return { tone: "bad", line: brokenTitle(v), detail: `${last} Vogel keeps trying by itself.`.trim(), action: { id: "signin", label: "Sign in again" } };
+    return { tone: "bad", line: brokenTitle(v), detail: `${last} Master keeps trying by itself.`.trim(), action: { id: "signin", label: "Sign in again" } };
   }
   return { tone: "ok", line: both, detail: "", action: null };
 }

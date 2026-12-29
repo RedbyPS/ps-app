@@ -44,7 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * src/core/soundboard.ts, the pure rules here in SbClock.kt). The developer, 10 Nov 2026: a full screen Soundboard with all your
  * audio and video files, stored locally in a place you can change, a timed play ("play it at 7:07am"), sharing a sound
  * in the G Squad.
- *  - Files live in PS's own folder (filesDir/soundboard, private, no permission), or in a folder the developer picks (a
+ *  - Files live in Master's own folder (filesDir/soundboard, private, no permission), or in a folder the developer picks (a
  *    persistable read and write grant, DocumentsContract). `<root>/<folder>/<file>.<ext>` and the index
  *    `<root>/.ps-soundboard.json`. Imports are copies; Remove deletes only our copy.
  *  - Moving the storage: copy every file, check each size, write the index there, only then delete the old copies.
@@ -53,11 +53,11 @@ import java.util.concurrent.atomic.AtomicInteger
  *  - Timed plays: one exact alarm clock at the soonest one; at the time a foreground service plays the file on the
  *    alarm stream at the plan's alarm level (the alarm volume set while it plays, put back after, like Sleep mode),
  *    a notification with the file name, Stop and Open. Once ends at the file's end, loop rings at most 10 minutes.
- *    A new one replaces the old. Like Sleep mode's alarms and the gym ring it is an alarm: it rings through PS Do Not
+ *    A new one replaces the old. Like Sleep mode's alarms and the gym ring it is an alarm: it rings through Master Do Not
  *    Disturb (nothing here asks Dnd); the phone's own Do Not Disturb lets it through as it does any alarm.
- * Threads: every message is handed to "ps-sound" (quick work: the list, reads, a squad piece, the plan) or
- * "ps-sound-copy" (imports, moving the storage, landing a squad sound), never the main thread. The ring's player
- * lives on "ps-sound-ring" (prepareAsync there). The main thread only opens the pickers.
+ * Threads: every message is handed to "master-sound" (quick work: the list, reads, a squad piece, the plan) or
+ * "master-sound-copy" (imports, moving the storage, landing a squad sound), never the main thread. The ring's player
+ * lives on "master-sound-ring" (prepareAsync there). The main thread only opens the pickers.
  */
 object Soundboard {
     const val RING = "sb_ring"
@@ -65,8 +65,8 @@ object Soundboard {
     private const val PINK = "#EC4E86"
     val TYPES = setOf("sb:get", "sb:add", "sb:remove", "sb:rename", "sb:location", "sb:plan", "sb:stop", "sb:open", "sb:read", "sb:put")
 
-    private val ex = Executors.newSingleThreadExecutor { r -> Thread(r, "ps-sound") }
-    private val long = Executors.newSingleThreadExecutor { r -> Thread(r, "ps-sound-copy") }
+    private val ex = Executors.newSingleThreadExecutor { r -> Thread(r, "master-sound") }
+    private val long = Executors.newSingleThreadExecutor { r -> Thread(r, "master-sound-copy") }
     private fun quick(what: String, f: () -> Unit) = ex.execute { runCatching(f).onFailure { Plog.i("sb: $what failed (${it.javaClass.simpleName})") } }
     private fun slow(what: String, f: () -> Unit) = long.execute { runCatching(f).onFailure { Plog.i("sb: $what failed (${it.javaClass.simpleName})") } }
 
@@ -160,7 +160,7 @@ object Soundboard {
 
     private fun postLib(c: Context, l: Loaded? = null) {
         val cur = l ?: load(c)
-        if (!cur.ok) error(if (cur.root.custom) "Vogel cannot reach your Soundboard folder any more. Pick it again, or go back to the default folder." else "Vogel cannot open its Soundboard folder on this phone.")
+        if (!cur.ok) error(if (cur.root.custom) "Master cannot reach your Soundboard folder any more. Pick it again, or go back to the default folder." else "Master cannot open its Soundboard folder on this phone.")
         val items = JSONArray()
         for (e in cur.items) {
             val ext = SbClock.extOf(e.path)
@@ -171,14 +171,14 @@ object Soundboard {
     }
 
     // ---------- remove and rename ----------
-    private fun busyMoving(): Boolean { if (moving) error("Vogel is still moving your Soundboard. Try again when it is done."); return moving }
+    private fun busyMoving(): Boolean { if (moving) error("Master is still moving your Soundboard. Try again when it is done."); return moving }
     private fun remove(c: Context, ids: JSONArray?) {
         if (busyMoving()) return
         val want = (0 until (ids?.length() ?: 0)).map { ids!!.optString(it).lowercase() }.filter { SbClock.okId(it) }.toSet()
         if (want.isEmpty()) { postLib(c); return }
         if (ringing?.media?.let { it in want } == true) stop(c, "removed")
         val r = root(c)
-        // PS only ever deletes files PS itself put there: an adopted file just leaves the list (and stays ignored).
+        // Master only ever deletes files Master itself put there: an adopted file just leaves the list (and stays ignored).
         val plan = edit(c) { ed ->
             val p = SbClock.removePlan(ed.list, ed.ignored, want)
             ed.list.clear(); ed.list.addAll(p.items); ed.ignored = p.ignored
@@ -187,7 +187,7 @@ object Soundboard {
         }
         for (path in plan.delete) {
             runCatching { r.delete(path) }.onFailure { Plog.i("sb: a copy was not deleted (${it.javaClass.simpleName})") }
-            if (!r.custom) runCatching { r.prune(SbClock.folderOf(path)) }   // empty folders in PS's own folder go too
+            if (!r.custom) runCatching { r.prune(SbClock.folderOf(path)) }   // empty folders in Master's own folder go too
         }
         Plog.i("sb: removed ${want.size} (${plan.delete.size} deleted, the rest left in place)")
         postLib(c)
@@ -202,7 +202,7 @@ object Soundboard {
 
     // ---------- importing (sb:add) ----------
     private fun pick(c: Context, what: String) {
-        val a = WebHost.activity ?: return error("Open Vogel to add files.")
+        val a = WebHost.activity ?: return error("Open Master to add files.")
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             when (what) {
                 "files" -> a.sbPickFiles { uris -> if (uris.isEmpty()) quick("get") { postLib(c) } else slow("import") { importFiles(c, uris) } }
@@ -219,7 +219,7 @@ object Soundboard {
         val real = r.size(rel)
         edit(c) { ed ->
             val list = ed.list
-            // A scan in between may have found it first (as adopted): keep that entry, but PS wrote this file, so it is own.
+            // A scan in between may have found it first (as adopted): keep that entry, but Master wrote this file, so it is own.
             val i = list.indexOfFirst { it.path.equals(rel, ignoreCase = true) }
             if (i >= 0) list[i] = list[i].copy(name = display, own = true)
             else if (list.size < SbClock.LIB_MAX)
@@ -257,7 +257,7 @@ object Soundboard {
             Plog.i("sb: added $n files, skipped $skipped")
             postLib(c)
             send(JSONObject().put("ev", "added").put("n", n).put("skipped", skipped))
-            if (failed > 0) error("Vogel could not copy $failed of them. The phone may be short of space.")
+            if (failed > 0) error("Master could not copy $failed of them. The phone may be short of space.")
         } finally { jobs.decrementAndGet() }
     }
     /** A whole folder (and its subfolders, at most 4 deep with its own name), copied in. The grant is for this once. */
@@ -288,7 +288,7 @@ object Soundboard {
             Plog.i("sb: folder added $n files, skipped $skipped")
             postLib(c)
             send(JSONObject().put("ev", "added").put("n", n).put("skipped", skipped))
-            if (failed > 0) error("Vogel could not copy $failed of them. The phone may be short of space.")
+            if (failed > 0) error("Master could not copy $failed of them. The phone may be short of space.")
         } finally { jobs.decrementAndGet() }
     }
 
@@ -297,7 +297,7 @@ object Soundboard {
         when (act) {
             "default" -> slow("move") { moveTo(c, null) }
             "choose" -> {
-                val a = WebHost.activity ?: return error("Open Vogel to pick a folder.")
+                val a = WebHost.activity ?: return error("Open Master to pick a folder.")
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     a.sbPickTree { tree -> if (tree == null) quick("get") { postLib(c) } else slow("move") { moveTo(c, tree) } }
                 }
@@ -320,7 +320,7 @@ object Soundboard {
                     error("Pick a folder that is not inside the current one."); postLib(c, from); return
                 }
                 if (runCatching { cr.takePersistableUriPermission(tree, RW) }.isFailure) {
-                    error("Vogel could not keep access to that folder. Try another one."); postLib(c, from); return
+                    error("Master could not keep access to that folder. Try another one."); postLib(c, from); return
                 }
             }
             val dest: SbRoot = if (tree == null) FileRoot(defaultDir(c)) else SafRoot(cr, tree)
@@ -328,7 +328,7 @@ object Soundboard {
                 if (tree != null) runCatching { cr.releasePersistableUriPermission(tree, RW) }
                 error(text); postLib(c, from)
             }
-            if (!dest.ok()) return giveUp("Vogel cannot write to that folder. Try another one.")
+            if (!dest.ok()) return giveUp("Master cannot write to that folder. Try another one.")
             if (!from.ok && from.root.custom) Plog.i("sb: the old folder cannot be reached, moving what is listed")
             val destFiles = dest.list(SbClock.DEPTH_MAX)
             val destIx = SbClock.parseIndex(dest.readIndex(), ownDefault = !dest.custom)
@@ -364,16 +364,16 @@ object Soundboard {
             } catch (e: Throwable) {
                 Plog.i("sb: move failed (${e.javaClass.simpleName}), the old place stays")
                 for (p in made) runCatching { dest.delete(p); dest.prune(SbClock.folderOf(p)) }
-                return giveUp("Vogel could not move your Soundboard, so everything stays where it was.")
+                return giveUp("Master could not move your Soundboard, so everything stays where it was.")
             }
             progress(total, total, "")
             postLib(c)
-            // Only now: from the old place go only the files PS put there, and the old index. Adopted files (found
-            // there, not written by PS) stay where they were, untouched. Files imported FROM elsewhere were never here.
+            // Only now: from the old place go only the files Master put there, and the old index. Adopted files (found
+            // there, not written by Master) stay where they were, untouched. Files imported FROM elsewhere were never here.
             for (path in SbClock.deleteAfterMove(from.items)) runCatching { old.delete(path); old.prune(SbClock.folderOf(path)) }
             runCatching { old.deleteIndex() }
             if (old is SafRoot) runCatching { cr.releasePersistableUriPermission(old.tree, RW) }
-            Plog.i("sb: moved ${plan.copies.size} files to ${if (dest.custom) "a picked folder" else "PS on this phone"}")
+            Plog.i("sb: moved ${plan.copies.size} files to ${if (dest.custom) "a picked folder" else "Master on this phone"}")
         } finally { moving = false; jobs.decrementAndGet() }
     }
 
@@ -398,7 +398,7 @@ object Soundboard {
         if (bytes == null || !SbClock.putOk(tmp, ext, off, have, bytes.size)) {
             if (SbClock.okId(tmp)) f.delete()
             Plog.i("sb: a squad piece was refused")
-            return error("Vogel could not receive that sound. Only audio of 10 MB or less can come from the squad.")
+            return error("Master could not receive that sound. Only audio of 10 MB or less can come from the squad.")
         }
         FileOutputStream(f, off != 0L).use { it.write(bytes) }
         if (!m.optBoolean("last")) return
@@ -408,7 +408,7 @@ object Soundboard {
     /** The last piece arrived: the sound lands in "From your squad" (after any move or import still running). */
     private fun land(c: Context, f: File, name: String, ext: String) {
         try {
-            if (!f.isFile || f.length() == 0L) return error("Vogel could not receive that sound.")
+            if (!f.isFile || f.length() == 0L) return error("Master could not receive that sound.")
             jobs.incrementAndGet()
             try {
                 val names = root(c).names(SbClock.SQUAD).toMutableSet()
@@ -420,7 +420,7 @@ object Soundboard {
             postLib(c)
         } catch (e: Throwable) {
             Plog.i("sb: squad sound not kept (${e.javaClass.simpleName})")
-            error("Vogel could not keep that sound on this phone.")
+            error("Master could not keep that sound on this phone.")
         } finally { f.delete() }
     }
 
@@ -500,7 +500,7 @@ object Soundboard {
             sp(c).edit().putStringSet("fired", SbClock.prune(fired + d.fired, now)).apply()
             d.ring?.let { p ->
                 val hit = runCatching { find(c, p.media) }.getOrNull()
-                if (Lullaby.quiet(c, now)) Plog.i("sb: a timed play skipped, a Lullaby sleep is open")   // PS 1.88 (Lullaby.kt)
+                if (Lullaby.quiet(c, now)) Plog.i("sb: a timed play skipped, a Lullaby sleep is open")   // Master 1.88 (Lullaby.kt)
                 else if (hit == null) Plog.i("sb: a timed play's file is gone, skipped")
                 else ring(c, Ring(p.id, p.media, hit.second.name, p.vol, p.loop))
             }
@@ -520,7 +520,7 @@ object Soundboard {
             }
         }
     }
-    private val rt = HandlerThread("ps-sound-ring").apply { start() }
+    private val rt = HandlerThread("master-sound-ring").apply { start() }
     private val rh = Handler(rt.looper)
     @Volatile private var ringing: Ring? = null
     private var player: MediaPlayer? = null
@@ -532,7 +532,7 @@ object Soundboard {
     private fun ring(c: Context, r: Ring) {
         Plog.i("sb: timed play ${r.plan} rings")
         runCatching { c.startForegroundService(r.into(Intent(c, SbRingService::class.java))) }.onFailure {
-            // The exact alarm lets PS start the service; if the system refuses anyway, it plays with the notification only.
+            // The exact alarm lets Master start the service; if the system refuses anyway, it plays with the notification only.
             Plog.i("sb: no ring service (${it.javaClass.simpleName}), notification only")
             if (can(c)) nm(c).notify(RING_ID, notice(c, r.name))
             play(c, r)
@@ -619,14 +619,14 @@ object Soundboard {
     private fun can(c: Context) = c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     private fun stopIntent(c: Context) = PendingIntent.getBroadcast(c, 6104, Intent(c, SbAction::class.java).putExtra("op", "stop"),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    /** The file name, Stop and Open (PS on the Soundboard). The lock screen shows "PS Soundboard" and Stop only. */
+    /** The file name, Stop and Open (Master on the Soundboard). The lock screen shows "Master Soundboard" and Stop only. */
     fun notice(c: Context, name: String): Notification {
         val open = Notifier.openIntent(c, "soundboard", 6103)
         val stop = Notification.Action.Builder(null, "Stop", stopIntent(c)).build()
-        val pub = Notification.Builder(c, RING).setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor(PINK))
-            .setContentTitle("PS Soundboard").setContentText("A timed play is on").addAction(stop).build()
+        val pub = Notification.Builder(c, RING).setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor(PINK))
+            .setContentTitle("Master Soundboard").setContentText("A timed play is on").addAction(stop).build()
         return Notification.Builder(c, RING)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor(PINK))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor(PINK))
             .setContentTitle(name).setContentText("Soundboard timed play")
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(pub)
@@ -666,7 +666,7 @@ class SbAction : BroadcastReceiver() {
 }
 
 // ---------- where the files live ----------
-/** One place for the Soundboard's files: PS's own folder (FileRoot) or a folder the developer picked (SafRoot). Paths are relative. */
+/** One place for the Soundboard's files: Master's own folder (FileRoot) or a folder the developer picked (SafRoot). Paths are relative. */
 interface SbRoot {
     val key: String
     val label: String
@@ -686,17 +686,17 @@ interface SbRoot {
     fun readIndex(): String?
     fun writeIndex(text: String)
     fun deleteIndex()
-    /** Copies cut off half way (PS was killed) go. */
+    /** Copies cut off half way (Master was killed) go. */
     fun dropParts()
     fun fileOf(rel: String): File?
     fun uriOf(rel: String): Uri?
 }
 
-/** PS's own folder on this phone: private, no permission needed. */
+/** Master's own folder on this phone: private, no permission needed. */
 class FileRoot(private val dir: File) : SbRoot {
     companion object { const val KEY = "default" }
     override val key = KEY
-    override val label = "Vogel on this phone"
+    override val label = "Master on this phone"
     override val custom = false
     private val parts = ArrayList<File>()
     private fun f(rel: String) = File(dir, rel)

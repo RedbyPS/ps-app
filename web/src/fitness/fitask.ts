@@ -1,5 +1,5 @@
 // Open Fitness on one of its tabs from outside it (V1.43: Settings' search finds Fitness settings and opens them).
-// The Tab list's and the website's Fitness screens (FitnessButton.tsx) listen for "ps-fitness-open"; the phone opens its
+// The Tab list's and the website's Fitness screens (FitnessButton.tsx) listen for "master-fitness-open"; the phone opens its
 // pop up (pop.ts). FitnessApp starts on the asked tab, or switches to it while it is open.
 import { fitPop } from "./pop";
 
@@ -12,9 +12,9 @@ export function askFitness(tab: FitAskTab, o: { docked?: boolean; phone?: boolea
   wanted = tab;
   subs.forEach((f) => f(tab));
   if (o.phone) fitPop.open();
-  else window.dispatchEvent(new CustomEvent("ps-fitness-open", { detail: { docked: !!o.docked } }));
+  else window.dispatchEvent(new CustomEvent("master-fitness-open", { detail: { docked: !!o.docked } }));
 }
-/** PS 1.91 Vogel Intelligence: the Mac opens Gym in the Tab list after a Yes on a gym suggestion (ps-mac IntelCard.swift). Only
+/** Master 1.91 Master Intelligence: the Mac opens Gym in the Tab list after a Yes on a gym suggestion (ps-mac IntelCard.swift). Only
  *  opens the screen; nothing is logged or started. */
 if (typeof window !== "undefined") (window as unknown as { __psOpenGym?: () => void }).__psOpenGym = () => askFitness("gym");
 /** The tab asked for, once (FitnessApp's first tab). */

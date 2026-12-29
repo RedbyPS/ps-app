@@ -1,4 +1,4 @@
-// The setup menu's last step, "Make PS yours" (V1.62, core/setuplooks.ts has the rules and the developer's words). Shown by views/Welcome.tsx
+// The setup menu's last step, "Make Master yours" (V1.62, core/setuplooks.ts has the rules and the developer's words). Shown by views/Welcome.tsx
 // right after Create. Two choices, each with its quick row and a More:
 //  - Background colour: the colour tiles of Settings, Looks (LookBgColour); More opens the other backgrounds there (scenes,
 //    lightning, videos: LookBackground) and Your own colour (LookOwnColour).

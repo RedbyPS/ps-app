@@ -1,4 +1,4 @@
-/* G Squad v3 (PS 1.65, feature "gsquad-v3"): the Signal style look and its motion. Everything here starts with .gsw.v3, so
+/* G Squad v3 (Master 1.65, feature "gsquad-v3"): the Signal style look and its motion. Everything here starts with .gsw.v3, so
    switching the feature off (Settings, From the squad) gives back the 1.64 window. Values are the messenger's own published
    colours and sizes (light and dark, desktop and phone); no logo, name, icon files or fonts of it are used. The icons are
    plain grey outlines (the paths in GSquadWindow.tsx). Only transform and opacity animate; reduced motion ends them.
@@ -17,7 +17,7 @@
 .gsw.v3.phone, .gsw.v3.narrow {
   --gw-side: #f1f3f8; --gw-main: #fbfcff; --gw-paper: #fbfcff; --k-surface: #fbfcff; --k-base: #f1f3f8; --sg-in: #e7ebf3; --sg-out: #315ff4; --k-acc: #315ff4; --sg-fs: calc(var(--k-fs, 1) * .93);
 }
-/* dark: chosen in Squad settings, or follows the device when the choice is Follow PS app */
+/* dark: chosen in Squad settings, or follows the device when the choice is Follow Master app */
 .gsw.v3.th-dark {
   --k-base: #1e1e1e; --k-surface: #191919; --k-fg: #e9e9e9; color-scheme: dark; --k-acc-t: #99a1ff;
   --gw-line: rgba(255, 255, 255, .08); --gw-muted: rgba(255, 255, 255, .6); --gw-soft: rgba(150, 150, 150, .1); --gw-hover: rgba(150, 150, 150, .16);

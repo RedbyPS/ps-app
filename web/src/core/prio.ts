@@ -10,7 +10,7 @@ export const isP1 = (t: Todo) => t.p1 === true;
 const fixedLevel = (tag: string | null): number => /^fixed-[234]$/.test(tag ?? "") ? Number(tag!.slice(-1)) : 0;
 const fixedTag = (level: number): string | null => level >= 2 && level <= 4 ? `fixed-${level}` : null;
 
-/** The priority level a task shares with its neighbours (PS 1.73, the developer 21 Nov 2026: "if you have more than one priority
+/** The priority level a task shares with its neighbours (Master 1.73, the developer 21 Nov 2026: "if you have more than one priority
  *  two tasks, then I want it to group together in the same way as the priority one tasks"). Tasks next to each other in
  *  the numbered list with the same `prioGroup` are one level: they show the same P number and sit in one box. Only a
  *  numbered task (not P1, not "no priority") has one; anything else is null. */
@@ -30,7 +30,7 @@ export function sortPrio(list: Doc<Todo>[]): Doc<Todo>[] {
     || (tag(a.data) < tag(b.data) ? -1 : tag(a.data) > tag(b.data) ? 1 : 0) || (a.data.order ?? 0) - (b.data.order ?? 0));
 }
 
-/** PS 1.92 r3: an order that keeps task `id` exactly where sortPrio shows it once it gets a level tag of its own. A tag only breaks ties
+/** Master 1.92 r3: an order that keeps task `id` exactly where sortPrio shows it once it gets a level tag of its own. A tag only breaks ties
  *  after the order (a tagged task sorts after an untagged one with the same order), so a task sharing its order with a neighbour could
  *  swap with it. The order goes strictly between the levels before and after it; null when they leave no room (both share its order). */
 export function keepPlace(list: Doc<Todo>[], id: string): number | null {
@@ -69,7 +69,7 @@ export function prioNumbers(list: PrioItem[]): Map<string, number> {
   return out;
 }
 
-/** PS 1.92 r2: P numbers for rows drawn from a copy of the list (Dimension X's board, views/DimensionX.tsx): each row's task brings its level
+/** Master 1.92 r2: P numbers for rows drawn from a copy of the list (Dimension X's board, views/DimensionX.tsx): each row's task brings its level
  *  tag, so a P4 alone reads P4 there too, as in the Tab list (1.91 left the tags out and counted on from P2). */
 export function rowNumbers(rows: { key: string; id: string }[], tasks: ReadonlyMap<string, { p1?: boolean; unranked?: boolean; prioGroup?: string | null }>): Map<string, number> {
   return prioNumbers(rows.map((r) => { const t = tasks.get(r.id); return { id: r.key, p1: !!t?.p1, unranked: !!t?.unranked, prioGroup: t?.prioGroup ?? null }; }));
@@ -79,7 +79,7 @@ export function rowNumbers(rows: { key: string; id: string }[], tasks: ReadonlyM
 export function taskPriority(d: Doc<Todo>, ranked: Doc<Todo>[], numbers?: ReadonlyMap<string, number>): number | null {
   if (d.data.p1) return 1;
   if (d.data.unranked || d.data.group || d.data.aiInbox) return null;
-  // A repeating task has a number only with a level tag. PS 1.92: it counts like a one-off, so P3 reads 3 (1.91 read every one as 2).
+  // A repeating task has a number only with a level tag. Master 1.92: it counts like a one-off, so P3 reads 3 (1.91 read every one as 2).
   if (d.data.type === "daily" && !levelTag(d.data)) return null;
   const fixed = fixedLevel(levelTag(d.data));
   if (fixed) return fixed;
@@ -224,12 +224,12 @@ export const BG_DESIGNS: { id: string; label: string; storm?: boolean; image?: b
   { id: "storm-edges", label: "Storm on the edges", storm: true },
   { id: "storm-aimed", label: "Bolts at P1", storm: true },
   { id: "storm-rumble", label: "Distant rumbles", storm: true },
-  // PS 1.70: the developer's neon night city picture, also the sign in picture (views/neoncity.ts). A still picture, every build.
+  // Master 1.70: the developer's neon night city picture, also the sign in picture (views/neoncity.ts). A still picture, every build.
   { id: "neon-city", label: "Neon city", image: true },
 ];
-/** A picture background (PS 1.70): drawn like a video, still, faded by the glass slider. */
+/** A picture background (Master 1.70): drawn like a video, still, faded by the glass slider. */
 export const isImageBg = (v?: string | null) => typeof v === "string" && BG_DESIGNS.some((d) => d.image && d.id === v);
-/** A background: one of BG_DESIGNS, or one of the developer's own videos ("video:<id>", PS only: the files
+/** A background: one of BG_DESIGNS, or one of the developer's own videos ("video:<id>", Master only: the files
  *  stay on his Mac, see ps-mac Sources/Backgrounds.swift). */
 export const isVideoBg = (v?: string | null) => typeof v === "string" && /^video:[a-z0-9-]{1,48}$/.test(v);
 /** A colour background ("color:<preset>" or "color:#rrggbb", core/bgcolour.ts, V1.40) is a background too. */
@@ -309,7 +309,7 @@ export function colorHue(hex: string): number {
   return Math.round((h * 60 + 360) % 360);
 }
 
-// ---------- PS 1.73: the look of the Priority 2, 3... group boxes (the developer, 21 Nov 2026) ----------
+// ---------- Master 1.73: the look of the Priority 2, 3... group boxes (the developer, 21 Nov 2026) ----------
 // "I just want them to be grouped by default, like no effects or anything like that, no fancy animations by default
 // for the priority two tasks". Each level has its own look: Plain (the default: a quiet box, no glow, nothing moves) or
 // any of the Priority 1 outlines, and its own colour. Saved in settings.tmLvLook by level ("2", "3", ...).
@@ -340,7 +340,7 @@ export function lvLookPatch(v: unknown, level: number, change: Partial<LvLook>):
 /** True when a level's look moves (an animated outline). Plain never does. */
 export const lvMoves = (style: string) => P1_DESIGNS.some((d) => d.id === style && d.moving === true);
 
-/** PS 1.73, the right click menu's Priority: move task `id` onto priority level `level` as the list shows it now (the
+/** Master 1.73, the right click menu's Priority: move task `id` onto priority level `level` as the list shows it now (the
  *  number on its badge). Onto a level with other tasks: it joins them, at their end. Onto the number past the last
  *  level: a level of its own at the end. null when it is already there. `ranked` is the one-off list as shown. */
 export function levelMove(ranked: (Placed & { id: string })[], id: string, level: number, tag: () => string = newLevelTag): { order: number; prioGroup: string | null; pair?: { id: string; prioGroup: string } } | null {
@@ -359,7 +359,7 @@ export function newTaskRank(t: Partial<Todo>, ranked: Placed[] = []): ReturnType
   return placeInLevel(ranked, 2);
 }
 
-// ---------- PS 1.77: two tasks on Priority 2 make one Priority 2 group (the developer, 23 Nov 2026) ----------
+// ---------- Master 1.77: two tasks on Priority 2 make one Priority 2 group (the developer, 23 Nov 2026) ----------
 // "I make one task P2, and another P2, and one of them changes to P3/P4 instead." The picker in Add task and in Edit used
 // to pick a PLACE in the list (Place #2 twice gave P2, P3, P4). It now picks the priority LEVEL, the P number the list
 // shows, and joins it (placeInLevel, levelMove). A drop ON a lone numbered task joins its level too (dropOnto).
@@ -378,7 +378,7 @@ export function levelPick(ranked: LevelItem[], id?: string | null): { current: n
   return { current: own != null && own >= 2 ? own : null, max: Math.max(4, top + 1) };
 }
 
-/** PS 1.92 r2: the picker's range and start for one task in an editor, as levelPick, but a task that is not on the shown list now (overdue,
+/** Master 1.92 r2: the picker's range and start for one task in an editor, as levelPick, but a task that is not on the shown list now (overdue,
  *  scheduled, ticked, a repeat waiting for its day) starts at the number it keeps (taskPriority), which the range always includes. */
 export function editLevel(d: Doc<Todo>, ranked: Doc<Todo>[]): { current: number | null; max: number } {
   const r = levelPick(ranked.map((x) => ({ id: x.id, ...x.data })), d.id);

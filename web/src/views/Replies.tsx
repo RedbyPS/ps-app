@@ -1,6 +1,7 @@
 // Client replies from the developer's Gmail accounts: the Today card, the client page section,
 // the "match these addresses" field and the Gmail section in Settings.
 // Read only: the vault opens Gmail threads in Gmail and never sends anything.
+import { plainText } from "../core/plaintext";
 import { useEffect, useMemo, useState } from "react";
 import type { ClientRec, Doc, Reply } from "../core/model";
 import { accountLabel, cleanMatchList, gmailThreadLink, replierName } from "../core/mail";
@@ -37,7 +38,7 @@ export function ReplyRow({ r, client, showClient }: { r: Doc<Reply>; client?: Do
           {d.handled && <span className="rp-handled">{d.handledHow === "replied" ? "You answered in Gmail" : "Marked handled"}{d.handledAt ? `, ${relTime(d.handledAt)}` : ""}</span>}
         </div>
         <p className="rp-subj">{d.subject}</p>
-        {d.snippet && <p className="rp-snip">{d.snippet}</p>}
+        {d.snippet && <p className="rp-snip">{plainText(d.snippet)}</p>}
         <div className="rp-actions">
           <a className="btn ghost sm" href={link} target="_blank" rel="noopener noreferrer"><Icon name="emails" size={15} /> Open in Gmail</a>
           {d.handled

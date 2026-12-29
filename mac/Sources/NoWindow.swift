@@ -1,17 +1,17 @@
 import AppKit
 import WebKit
 
-// PS without its main window (V1.23, the developer, 31 Oct 2026: "I only want it to be the tab overlay now").
+// Master without its main window (V1.23, the developer, 31 Oct 2026: "I only want it to be the tab overlay now").
 // The main page is the engine (vault, sync, decryption, cards, the Dynamic Island, reminders, Do Not
 // Disturb) and keeps running hidden: it is never shown and never unloaded. What the developer sees instead:
-// - the "PS is active" pop-up (Popup.swift) at launch, on a Dock click and from the PS menu;
+// - the "Master is active" pop-up (Popup.swift) at launch, on a Dock click and from the Master menu;
 // - the Tab list (Open list, Settings: its Mac settings window, the end of day rule check);
 // - a small Sign in window (this window, the engine page's own sign in screen) only when he asks to
-//   sign in. The passphrase is typed into the engine page itself, never into PS or the pop-up.
+//   sign in. The passphrase is typed into the engine page itself, never into Master or the pop-up.
 extension App {
   /// The Sign in window's width, and its height until the page says how tall it is ("signin:size").
   static let signInSize = NSSize(width: 400, height: 560)
-  /// Behind the page while the window grows or shrinks: the page's own colours (PsSignIn.tsx), light or dark.
+  /// Behind the page while the window grows or shrinks: the page's own colours (MasterSignIn.tsx), light or dark.
   static let signInBackground = NSColor(name: nil) { a in
     a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(red: 0.12, green: 0.06, blue: 0.10, alpha: 1) : NSColor(red: 1, green: 0.97, blue: 0.98, alpha: 1)
   }
@@ -24,7 +24,7 @@ extension App {
       switch a {
       case "list": self.openList()
       case "settings": self.openList(then: App.openSettingsJS)
-      case "quit": psLog("PS: quit from the pop-up"); NSApp.terminate(nil)
+      case "quit": masterLog("Master: quit from the pop-up"); NSApp.terminate(nil)
       case "touch": self.touchUnlock()
       case "signin": self.showSignIn()
       case "fix": self.fixPermission()
@@ -35,12 +35,12 @@ extension App {
     }
     Popup.shared.onHidden = { [weak self] in self?.giveFocusBack() }
     // Second Computer (Second.swift): its window from the pop-up, and its one line state ("Home M1, online").
-    // The developer's alone (V1.42): on anyone else's PS the pop-up has no Second Computer row at all.
+    // The developer's alone (V1.42): on anyone else's Master the pop-up has no Second Computer row at all.
     Owner.whenRed {
       Popup.shared.secondComputer = { Second.shared.handle("second:window", [:]) }
       Popup.shared.secondStatus = { Second.shared.statusLine }
     }
-    Popup.shared.update { $0.version = PSVersion.name }
+    Popup.shared.update { $0.version = MasterVersion.name }
     updatePopup()
     // Remember me usually opens the vault within seconds; after that the pop-up stops saying "starting".
     DispatchQueue.main.asyncAfter(deadline: .now() + 20.5) { [weak self] in self?.updatePopup() }
@@ -67,14 +67,14 @@ extension App {
     if selfTest { print("POPUP: shown stage=\(Popup.shared.model.st.stage.rawValue)") }
   }
 
-  /// PS counts as "in front" for the Tab key only while the Sign in window is up.
+  /// Master counts as "in front" for the Tab key only while the Sign in window is up.
   func syncAppActive() {
     TabWatch.shared.appActive = NSApp.isActive && window.isVisible
-    SafePeek.shared.refresh()   // PS's own Sign in window keeps its Tab (V1.44, while Secure Input is stuck)
+    SafePeek.shared.refresh()   // Master's own Sign in window keeps its Tab (V1.44, while Secure Input is stuck)
   }
 
-  /// A Dock click made PS the active app; once the pop-up or Sign in goes, the keyboard goes back to
-  /// the app the developer was in. Never activates 1Password or Signal (golden rule): PS just steps back.
+  /// A Dock click made Master the active app; once the pop-up or Sign in goes, the keyboard goes back to
+  /// the app the developer was in. Never activates 1Password or Signal (golden rule): Master just steps back.
   func giveFocusBack() {
     guard !selfTest, NSApp.isActive, !window.isVisible, !shown else { syncAppActive(); return }
     if let a = lastOtherApp, !a.isTerminated, !Protected.matches(a) { a.activate(options: []) }
@@ -93,7 +93,7 @@ extension App {
 
   /// The small Sign in window: the engine page's own sign in (passphrase, Remember me, recovery, Touch
   /// ID). Only on the developer's click. Over 1Password or Signal it appears but never takes the keyboard.
-  /// rise: PS Cake, the end of a signed out boot animation: the window comes up a little as it fades in, as on the demo.
+  /// rise: Master Cake, the end of a signed out boot animation: the window comes up a little as it fades in, as on the demo.
   func showSignIn(rise: Bool = false) {
     if vaultUnlocked { showPopup(); return }
     if ProjectSetup.shared.holding { ProjectSetup.shared.show(mode: .first); return }   // no project yet: set one up first
@@ -108,7 +108,7 @@ extension App {
     window.styleMask = [.titled, .closable, .fullSizeContentView]
     window.backgroundColor = App.signInBackground
     signInOpen = true
-    psLog("PS: sign in window shown")
+    masterLog("Master: sign in window shown")
     if selfTest { window.orderFrontRegardless(); syncAppActive(); return }   // parked off screen, invisible, never key
     window.alphaValue = 0
     // The boot animation's scene sits over every app window (Cake.swift): for its rise the window goes up to the scene's
@@ -152,10 +152,10 @@ extension App {
     giveFocusBack()
   }
 
-  /// Signed in (and past any new recovery key): a tick over the window, it fades, the pop-up says PS is active.
+  /// Signed in (and past any new recovery key): a tick over the window, it fades, the pop-up says Master is active.
   func finishSignIn() {
     guard window.isVisible, signInCover == nil, window.title == SIGN_IN_TITLE else { return }
-    psLog("PS: signed in, sign in window closing")
+    masterLog("Master: signed in, sign in window closing")
     let cover = NSVisualEffectView(frame: main.bounds)
     cover.autoresizingMask = [.width, .height]
     cover.material = .hudWindow; cover.blendingMode = .withinWindow; cover.state = .active

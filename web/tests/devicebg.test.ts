@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/devicebg.test.ts
-// PS 1.65 Backgrounds per device (core/devicebg.ts): the device records, the picks, the merge, the ticks, the device id.
+// Master 1.65 Backgrounds per device (core/devicebg.ts): the device records, the picks, the merge, the ticks, the device id.
 import assert from "node:assert/strict";
 import {
   BEAT_HOURS, DEVICES_MAX, ID_KEY, MARK_DAYS, PICKS_MAX, STALE_DAYS, applyTick, beatRecord, cleanDevice, cleanPicks, deviceId, deviceKind, devicesOf,

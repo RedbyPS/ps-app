@@ -1,8 +1,8 @@
-// Auto approve (the developer's friend, 12 Nov 2026: PS answers Yes to AI tools' permission prompts so long jobs keep going;
-// questions still wait for a person). PS on the Mac does the work (ps-mac Sources/AutoApprove.swift): it keeps the
+// Auto approve (the developer's friend, 12 Nov 2026: Master answers Yes to AI tools' permission prompts so long jobs keep going;
+// questions still wait for a person). Master on the Mac does the work (ps-mac Sources/AutoApprove.swift): it keeps the
 // three switches on that Mac and sends their state, why it is on now, the hook rows and a short log in
 // psSettings.autoApprove. A click goes out as {type:"autoApprove:set", key, on}; Clear as {type:"autoApprove:clearLog"}.
-// PS 1.65: In AI mode and In Sleep mode start On (Always stays Off), but only once the notice below was shown on that Mac;
+// Master 1.65: In AI mode and In Sleep mode start On (Always stays Off), but only once the notice below was shown on that Mac;
 // see APPROVE_DEFAULTS.
 // Pure rules only (no React, no DOM), so tests/autoapprove.test.ts checks them.
 
@@ -12,7 +12,7 @@ export interface ApproveLog {
   at: number;
   /** Claude Code, Codex, Terminal, iTerm2, Warp, VS Code or Cursor. */
   app: string;
-  /** hook: answered by the tool's own hook. key: PS pressed Return. waiting: seen, PS may not press keys now.
+  /** hook: answered by the tool's own hook. key: Master pressed Return. waiting: seen, Master may not press keys now.
    *  stuck: pressed three times and the prompt stayed. */
   how: "hook" | "key" | "waiting" | "stuck";
   /** The command or file, shortened on the Mac with secrets taken out. */
@@ -21,11 +21,11 @@ export interface ApproveLog {
   where?: string;
 }
 export interface ApproveState {
-  /** PS 1.65: at least one of AI mode and Sleep mode still stands on its default (the person never chose it on this Mac). */
+  /** Master 1.65: at least one of AI mode and Sleep mode still stands on its default (the person never chose it on this Mac). */
   defaulted?: boolean;
-  /** PS 1.65: which of the notice's switches this Mac has no choice saved for ("ai", "sleep"). */
+  /** Master 1.65: which of the notice's switches this Mac has no choice saved for ("ai", "sleep"). */
   unset?: ApproveKey[];
-  /** PS 1.65: the notice was shown on this Mac (until then a default acts as off). */
+  /** Master 1.65: the notice was shown on this Mac (until then a default acts as off). */
   noticed?: boolean;
   ai: boolean;
   sleep: boolean;
@@ -41,7 +41,7 @@ export interface ApproveState {
   log?: ApproveLog[];
 }
 
-// PS 1.65 (the developer's friend, 17 Nov 2026): "In AI mode" and "In Sleep mode" are ON until the person chooses; "Always" is OFF.
+// Master 1.65 (the developer's friend, 17 Nov 2026): "In AI mode" and "In Sleep mode" are ON until the person chooses; "Always" is OFF.
 // The Mac keeps the rule (ApproveCore.resolve): a saved On or Off is never changed, only an unset switch takes the default, and
 // only once the notice was shown on that Mac (until then the defaults act as off, so nothing is written anywhere).
 export const APPROVE_DEFAULTS: Record<ApproveKey, boolean> = { ai: true, sleep: true, always: false };
@@ -55,7 +55,7 @@ export const APPROVE_FEATURE = "auto-approve-defaults";
 export const APPROVE_INTRO = {
   id: "auto-approve-165",
   headline: "Auto approve now comes on with AI mode and Sleep mode",
-  ask: "While one is on, Vogel says Yes to your AI tools' permission prompts, so long jobs keep going. Questions still wait for you.",
+  ask: "While one is on, Master says Yes to your AI tools' permission prompts, so long jobs keep going. Questions still wait for you.",
   show: "Keep it on",
   later: "Turn off",
 } as const;
@@ -106,7 +106,7 @@ export const APPROVE_LINE = "Says Yes to AI permission prompts, so nothing stops
 export const APPROVE_ROWS: { key: ApproveKey; name: string; line: string }[] = [
   { key: "ai", name: "In AI mode", line: "While Sentry mode is on." },
   { key: "sleep", name: "In Sleep mode", line: "While Sleep mode is on (not for an alarm alone)." },
-  { key: "always", name: "Always auto approve", line: "All the time, while Vogel is open." },
+  { key: "always", name: "Always auto approve", line: "All the time, while Master is open." },
 ];
 
 /** "Now: on (AI mode)" or "Now: off". */
@@ -131,7 +131,7 @@ export function approveTime(at: number, now = Date.now()): string {
   return d.toDateString() === n.toDateString() ? hm : `${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })} ${hm}`;
 }
 
-/** The Mac's state checked field by field (an older PS app sends none: undefined). */
+/** The Mac's state checked field by field (an older Master app sends none: undefined). */
 export function cleanApprove(v: unknown): ApproveState | undefined {
   if (!v || typeof v !== "object") return undefined;
   const o = v as Record<string, unknown>;

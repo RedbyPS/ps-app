@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/screenreccloud.test.ts
-// Screen recorder, the cloud and the recordings list as the page sees them (PS 1.60, pull request 12c: core/recordings.ts, the recstore
+// Screen recorder, the cloud and the recordings list as the page sees them (Master 1.60, pull request 12c: core/recordings.ts, the recstore
 // bridge, the Soundboard tab, the client page, the Settings part, the vault kind). The Mac's rules (the upload queue and its waiting rules,
 // resume and back off, never deleting before a checked upload, keep the last X days, the three hash functions, seal and open, the player's
 // numbers, delete asks first) are tested in mac/tests/screenrec-cloud-test.sh with a fake cloud server. Nothing here uploads or plays.
@@ -79,12 +79,12 @@ t("a client's page lists only their recordings", () => {
   assert.deepEqual(R.forClient(items, "c2", clients).map((i) => i.row.id), ["2"]);
 });
 
-t("Play: on the Mac PS plays it; elsewhere only an unsealed cloud copy with a link opens", () => {
+t("Play: on the Mac Master plays it; elsewhere only an unsealed cloud copy with a link opens", () => {
   assert.deepEqual(R.playAction(item(), "mac"), { kind: "play", label: "Play" });
   assert.deepEqual(R.playAction(item({ mac: false, cloud: GD }), "mac"), { kind: "play", label: "Play" });      // streamed or downloaded by the Mac
   assert.deepEqual(R.playAction(item({ cloud: GD }), "phone"), { kind: "open", label: "Open in Google Drive", url: GD.openUrl });
   assert.deepEqual(R.playAction(item({ cloud: { ...GD, provider: "dropbox" } }), "web"), { kind: "open", label: "Open in Dropbox", url: GD.openUrl });
-  assert.equal(R.playAction(item({ cloud: { ...GD, encrypted: true } }), "phone").kind, "macOnly");              // sealed: only PS on the Mac
+  assert.equal(R.playAction(item({ cloud: { ...GD, encrypted: true } }), "phone").kind, "macOnly");              // sealed: only Master on the Mac
   assert.equal(R.playAction(item({ cloud: { ...GD, provider: "iCloud" } }), "web").kind, "macOnly");
   assert.equal(R.playAction(item({ cloud: { ...GD, provider: "folder" } }), "phone").kind, "macOnly");
   assert.equal(R.playAction(item({ cloud: { ...GD, openUrl: null } }), "phone").kind, "macOnly");
@@ -172,7 +172,7 @@ t("wiring: the vault kind, the Soundboard tab, the client page, the Settings par
   assert.match(panel, /feature\(SR_FEATURE\)/);                                                   // feature off: nothing shows
   assert.match(panel, /e\.key !== "Escape"/);                                                     // Esc closes the question and the rename box
   const store = read("../src/recstore.ts");
-  assert.match(store, /if \(PS\) psPost/); assert.match(store, /vaultStore\.get\(\)\.status !== "unlocked"/);   // nothing sent outside PS, nothing synced while locked
+  assert.match(store, /if \(MASTER_MAC\) masterPost/); assert.match(store, /vaultStore\.get\(\)\.status !== "unlocked"/);   // nothing sent outside Master, nothing synced while locked
   const css = read("../src/soundboard/recordings.css"); assert.ok(!/animation|transition/.test(css));            // nothing animates, so reduced motion has nothing to turn off
   const f = JSON.parse(read("../../features.json")).features.find((x: { id: string }) => x.id === "screen-recording");
   assert.equal(f.owner, "jan"); assert.equal(f.scope, "shared"); assert.equal(f.since, "1.60"); assert.match(f.gate, /12c/);

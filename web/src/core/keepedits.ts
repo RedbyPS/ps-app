@@ -1,4 +1,4 @@
-// PS 1.74, keep my edits (21 Nov 2026: "When i make updates to my checklist, on update it sometimes deletes the
+// Master 1.74, keep my edits (21 Nov 2026: "When i make updates to my checklist, on update it sometimes deletes the
 // updates i made recently"). Three ways a copy from before an edit used to take the edit's place. Pure helpers here,
 // wired in core/vault.ts (put, rebuildDocs, pullRecords) and tested in tests/keep-my-edits.test.ts.
 //
@@ -16,7 +16,7 @@
 //    once (a reset, a tick, a migration): its old copy of everything else went up with it and took the place of the
 //    edits made since on the other device. Now, when the server has a newer copy than the one an edit was made on, only
 //    what this device changed comes from its copy (mergeStale, a three way merge against the copy it started from),
-//    the same rule the settings record got in PS 1.68 (core/cardsync.ts mergeSettings).
+//    the same rule the settings record got in Master 1.68 (core/cardsync.ts mergeSettings).
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -51,7 +51,7 @@ export function idList(v: unknown): v is Item[] {
   return true;
 }
 
-// PS 1.89 syncmerge (core/fieldtimes.ts, the developer 11 Dec 2026: the newest edit wins). A merge may be given a judge: it is asked
+// Master 1.89 syncmerge (core/fieldtimes.ts, the developer 11 Dec 2026: the newest edit wins). A merge may be given a judge: it is asked
 // which copy keeps a field both devices changed, and told which copy every field came from so each field's change time
 // follows its value. With no judge, or when the judge has no answer (a copy an older build wrote carries no time for that
 // change), the merge is the 1.88 merge to the letter: this device's value stays.
@@ -117,7 +117,7 @@ export function mergeList(base: Item[], local: Item[], remote: Item[], timed?: {
   const B = new Map(base.map((x) => [x.id, x])), L = new Map(local.map((x) => [x.id, x])), R = new Map(remote.map((x) => [x.id, x]));
   const common = (list: Item[], other: Map<string, Item>) => list.filter((x) => other.has(x.id)).map((x) => x.id);
   const localMoved = !same(common(base, L), common(local, B));
-  // PS 1.89 (core/fieldtimes.ts): both reordered and both copies know when: the newer order. Otherwise as before.
+  // Master 1.89 (core/fieldtimes.ts): both reordered and both copies know when: the newer order. Otherwise as before.
   const remoteNewer = localMoved && !!timed && !same(common(base, R), common(remote, B)) && timed.order() === "r";
   const spine = localMoved && !remoteNewer ? local : remote, other = localMoved && !remoteNewer ? remote : local;
   const out: Item[] = [];
@@ -160,7 +160,7 @@ export function mergeRecordEdit(kind: string, base: unknown, local: unknown, rem
     if (remote.done === true && sameCompletion(remote, result) && remote.clearedAt !== undefined) { result.clearedAt = remote.clearedAt; judge?.took("clearedAt", "r"); }
     else { delete result.clearedAt; judge?.took("clearedAt", "none"); }
   }
-  // PS 1.89 syncmerge (review M1): the tick time follows the tick. An untick writes doneAt null where a new task had none,
+  // Master 1.89 syncmerge (review M1): the tick time follows the tick. An untick writes doneAt null where a new task had none,
   // so that field can be judged apart from `done` and leave a task ticked with no tick time (or unticked with one).
   const ticked = result.done === true;
   if (ticked === (result.doneAt == null)) {
@@ -186,7 +186,7 @@ const OWN_DEVICE = new Set(["screentime", "stline", "calendar", "brief", "cstats
 /** How long the server's records, once brought in, count as fresh enough to send a change over them without asking again. */
 export const ASK_FIRST_MS = 3000;
 /** Ask if the latest pull still needs to confirm the records, or its confirmation is outside the grace period.
- *  PS 1.88 (from the 1.89 syncmerge work): also when this device's clock went back since that pull. The pull then looked
+ *  Master 1.88 (from the 1.89 syncmerge work): also when this device's clock went back since that pull. The pull then looked
  *  fresh for as long as the step back, and changes went up without looking, each over whatever another device had saved. */
 export function askServerFirst(pull: { running: boolean; readyAt: number | null } | null, now: number): boolean {
   return pull?.readyAt == null || (!pull.running && (now - pull.readyAt > ASK_FIRST_MS || now < pull.readyAt));
@@ -283,7 +283,7 @@ export function markSent(row: SentRow) {
 export function isOwnSent(row: SentRow | undefined, ct: string): boolean {
   return !!row?.sent?.includes(ct) || !!row?.past?.includes(ct);
 }
-/** PS 1.89 syncmerge (review 2 High 1): the server answered that the send `ct` did not land (its conditional update matched
+/** Master 1.89 syncmerge (review 2 High 1): the server answered that the send `ct` did not land (its conditional update matched
  *  no row): it is no longer in doubt, so no merge may take it for a copy the server built on. */
 export function notLanded(row: SentRow, ct: string) {
   if (!row.sent?.includes(ct)) return;
@@ -371,7 +371,7 @@ function itemBase(old: Item[], sents: Item[][], remote: Item[]): Item[] {
 }
 
 /** Another device deleted the record after the copy this device's unsent edit was made on: the edit is dropped, or
- *  sending it would bring the record back (core/dimxmove.ts staleEditOfDeleted, PS 1.68 for tasks; break-it 1.74: every
+ *  sending it would bring the record back (core/dimxmove.ts staleEditOfDeleted, Master 1.68 for tasks; break-it 1.74: every
  *  kind a person edits, except kinds with their own merger, such as the settings record). */
 export function staleEditGone(kind: string | undefined, hasMerger: boolean, mine: { deleted: boolean; base: string | null }, remote: { deleted: boolean; updated_at: string | null }): boolean {
   // journal: a second record for one month is deleted as a normal step when two saves raced (core/actions.ts setJournal

@@ -1,4 +1,4 @@
-// Screen recording settings: the Cloud part (PS 1.60, pull request 12c). Where recordings go, the sign in, "Remove from this Mac after
+// Screen recording settings: the Cloud part (Master 1.60, pull request 12c). Where recordings go, the sign in, "Remove from this Mac after
 // upload", "Keep the last X days", "Encrypt uploads". Each person brings their own app registration (their own Google Cloud OAuth
 // desktop client file, Dropbox app key or Microsoft app registration), like the Gmail sign in: the login and its refresh token stay in
 // this Mac's Keychain, never on anyone else's server. The words and the how-to steps are in core/recordings.ts (CLOUD_WORDS).

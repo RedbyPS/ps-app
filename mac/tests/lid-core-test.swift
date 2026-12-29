@@ -71,7 +71,7 @@ do {
   r = e.request(req(false), now: 223, power: cool, allowed: true)
   check(r.actions.isEmpty, "off a third time once seen off: nothing to do")
   r = e.request(req(true), now: 224, power: cool, allowed: true)
-  check(!e.on && sets(r.actions).isEmpty && why(r.reply) == "off", "a late renewal of the session PS turned off does not turn it on")
+  check(!e.on && sets(r.actions).isEmpty && why(r.reply) == "off", "a late renewal of the session Master turned off does not turn it on")
   r = e.request(req(true, "session-B2"), now: 225, power: cool, allowed: true)
   check(e.on && sets(r.actions) == [true], "a new session turns it on")
 }
@@ -84,7 +84,7 @@ do {
   let a = e.tick(now: 1090.5, power: cool, actual: true)
   check(sets(a) == [false] && !e.on && logs(a).first?.contains("renewing") == true, "over 90 s: off, logged as the lease")
   let r = e.request(req(true), now: 1091, power: cool, allowed: true)
-  check(!e.on && why(r.reply) == "lease", "PS renewing after the lease ran out is told why and stays off")
+  check(!e.on && why(r.reply) == "lease", "Master renewing after the lease ran out is told why and stays off")
   // A long sleep counts (the continuous clock): the first check after waking turns it off.
   let f = LidEngine(); _ = f.start(actual: false)
   _ = f.request(req(true), now: 0, power: cool, allowed: true)
@@ -115,7 +115,7 @@ do {
   check(!e.on && why(r.reply) == "hot", "turning on while critically hot: refused")
 }
 
-// Only the console user's PS may turn it on; any genuine PS may turn it off.
+// Only the console user's Master may turn it on; any genuine Master may turn it off.
 do {
   let e = LidEngine(); _ = e.start(actual: false)
   var r = e.request(req(true), now: 0, power: cool, allowed: false)
@@ -272,7 +272,7 @@ do {
   check(sets(late.actions).isEmpty && why(late.reply) == "failed", "a late renewal of the failed session never turns it on again")
 }
 do {
-  // The first on is refused (V1.52's failure as PS saw it): PS gets "failed" in the same reply.
+  // The first on is refused (V1.52's failure as Master saw it): Master gets "failed" in the same reply.
   var kernel: Bool? = nil
   let e = LidEngine()
   func run(_ acts: [LidAction], accept: Bool) -> Bool {
@@ -285,7 +285,7 @@ do {
   let r = e.request(req(true, "session-B2"), now: 1, power: cool, allowed: true)
   let failed = run(r.actions, accept: false)
   let reply = failed ? e.replyNow : r.reply
-  check(failed && why(reply) == "failed" && reply["on"] as? Bool == false && !e.on, "a refused first on: PS is told failed at once")
+  check(failed && why(reply) == "failed" && reply["on"] as? Bool == false && !e.on, "a refused first on: Master is told failed at once")
 }
 
 print(fails == 0 ? "LID CORE: all \(checks) checks ok" : "LID CORE: \(fails) of \(checks) checks FAILED")

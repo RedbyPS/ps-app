@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/examples.test.ts
-// Example tasks (G Squad, core/examples.ts): only a brand new account in PS gets them, every one is found again by its
+// Example tasks (G Squad, core/examples.ts): only a brand new account in Master gets them, every one is found again by its
 // id (never its words), "Delete all example tasks" takes exactly those and leaves the person's own things alone.
 import assert from "node:assert/strict";
 import * as E from "../src/core/examples.ts";
@@ -11,7 +11,7 @@ const id = () => `id-${++k}`;
 const NOW = Date.parse("2026-11-07T12:00:00Z");
 const base = { ps: true, owner: true, red: false, synced: true, todoCount: 0, examples: undefined, accountOlder: false };
 
-ok("a brand new owner account in PS gets them", () => { assert.equal(E.shouldSeed(base), true); });
+ok("a brand new owner account in Master gets them", () => { assert.equal(E.shouldSeed(base), true); });
 ok("never the developer's, never a client, never the website or phone, never before the first sync", () => {
   for (const o of [{ red: true }, { owner: false }, { ps: false }, { synced: false }]) assert.equal(E.shouldSeed({ ...base, ...o }), false, JSON.stringify(o));
 });

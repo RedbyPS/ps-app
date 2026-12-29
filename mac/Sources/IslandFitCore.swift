@@ -1,9 +1,9 @@
 import CoreGraphics
 
-// PS 1.88 islandfit: how tall the open Dynamic Island is. Plain numbers, no windows and no screens, so
+// Master 1.88 islandfit: how tall the open Dynamic Island is. Plain numbers, no windows and no screens, so
 // tests/island-fit-test.swift checks every rule on any Mac without putting anything on the developer's screen.
 //
-// The developer, 11 Dec 2026 (PS 1.87, his live Mac): the open island with the mail count, a timer, four tasks and an ongoing
+// The developer, 11 Dec 2026 (Master 1.87, his live Mac): the open island with the mail count, a timer, four tasks and an ongoing
 // meeting was cut through the middle of the meeting row. The cause: the island's window is a fixed size
 // (IslandPlace.panelH, 270 points until 1.87), and the open island's height (IslandModel.expandedH) only ever grew as
 // rows were added (the meeting row in 1.66, the timers line in 1.74, the clock row in 1.80) with nothing capping it.

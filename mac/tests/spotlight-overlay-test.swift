@@ -15,7 +15,7 @@ func setting(_ enabled: Bool, _ parameters: [Int], type: String = "standard") ->
 
 let fallback = SpotlightShortcut.configured(nil)
 check("missing preference uses Command-Space", fallback?.matches(49, .maskCommand) == true)
-check("plain Space remains available to PS", fallback?.matches(49, []) == false)
+check("plain Space remains available to Master", fallback?.matches(49, []) == false)
 check("Finder search passes as an unrelated chord", fallback?.matches(49, [.maskCommand, .maskAlternate]) == false)
 check("Caps Lock does not change the shortcut", fallback?.matches(49, [.maskCommand, .maskAlphaShift]) == true)
 check("either side of Command works", fallback?.matches(49, CGEventFlags(rawValue: 0x100010)) == true)
@@ -109,13 +109,13 @@ check("stale heartbeat: held Tab repeats never type", stale.key(down: true, code
 check("stale heartbeat: the shortcut key up passes", stale.key(down: false, code: space, repeating: false) == .pass)
 check("stale heartbeat: letting go of Tab queues the release", stale.key(down: false, code: tab, repeating: false) == .released)
 check("stale heartbeat: the hold ended", stale.state == .idle)
-check("stale heartbeat: a second Tab key up is not PS's", stale.key(down: false, code: tab, repeating: false) == .pass)
+check("stale heartbeat: a second Tab key up is not Master's", stale.key(down: false, code: tab, repeating: false) == .pass)
 
 // Swallowed add and chord keys keep their key up whichever way keys are routed.
 var add = HeldKeys(state: .idle, holdKey: tab, addKey: 18, dotKey: 47)
-check("a swallowed add key's repeats stay PS's", add.key(down: true, code: 18, repeating: true) == .swallow)
-check("a swallowed add key's key up stays PS's", add.key(down: false, code: 18, repeating: false) == .swallow && add.addKey == nil)
-check("the chord's second key up stays PS's", add.key(down: false, code: 47, repeating: false) == .swallow && add.dotKey == nil)
+check("a swallowed add key's repeats stay Master's", add.key(down: true, code: 18, repeating: true) == .swallow)
+check("a swallowed add key's key up stays Master's", add.key(down: false, code: 18, repeating: false) == .swallow && add.addKey == nil)
+check("the chord's second key up stays Master's", add.key(down: false, code: 47, repeating: false) == .swallow && add.dotKey == nil)
 check("each key up is swallowed only once", add.key(down: false, code: 18, repeating: false) == .pass)
 var lost = HeldKeys(state: .showing, holdKey: tab)
 check("a fresh press of the hold key (its key up was lost) passes", lost.key(down: true, code: tab, repeating: false) == .pass)

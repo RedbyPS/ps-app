@@ -1,5 +1,5 @@
-// Offline test for PS 1.90's Tab consent (Sources/SafePeekCore.swift FrontConsents, HotkeyRetry, frontTarget,
-// restoreToTell, and TabBlockedCore.restoredText). The developer, 13 Dec 2026: Orca kept taking Hold Tab away and PS kept asking
+// Offline test for Master 1.90's Tab consent (Sources/SafePeekCore.swift FrontConsents, HotkeyRetry, frontTarget,
+// restoreToTell, and TabBlockedCore.restoredText). The developer, 13 Dec 2026: Orca kept taking Hold Tab away and Master kept asking
 // again. A small stand in for SafePeek (Peek below) drives the same core calls SafePeek.swift makes, with plain values
 // in place of macOS (Mac below); tests/tab-consent-test.sh checks SafePeek.swift really makes those calls. Asks macOS
 // nothing, registers no hotkey, sends no key, opens no window. Run: tests/tab-consent-test.sh.
@@ -93,7 +93,7 @@ struct Peek {
     guard let t = target(m), S.frontEligible(inputs(m)) else { return nil }
     return retry.failing(.front(t)) ? .unavailable : nil
   }
-  /// "Use Tab with PS" (SafePeek.allowFrontTab).
+  /// "Use Tab with Master" (SafePeek.allowFrontTab).
   mutating func useTab(_ m: Mac, now: Double) -> S.FrontConsent {
     guard let t = target(m) else { return .changed }
     let i = inputs(m)
@@ -133,7 +133,7 @@ let signal = S.FrontApp(pid: 702, bundleID: "org.whispersystems.signal-desktop",
 func orcaFront(_ a: S.FrontApp = orca, debounced: Bool = true) -> Mac {
   Mac(front: a, holders: [a.pid], debounced: debounced ? a.pid : nil)
 }
-/// Approved Orca: the opt in card, then "Use Tab with PS".
+/// Approved Orca: the opt in card, then "Use Tab with Master".
 func approved(_ a: S.FrontApp = orca) -> Peek {
   var p = Peek()
   let m = orcaFront(a)
@@ -299,19 +299,19 @@ do {
 }
 
 // ---------- Part 4: the restored card ----------
-let words = TabBlockedCore.restoredText(app: "Orca", appName: "PS")
-check("words-title", words.title == "PS restored Hold Tab in Orca")
-check("words-line", words.line == "Secure Input is on in Orca. PS restored the Hold Tab shortcut automatically.")
-check("words-steps", words.steps == ["Hold Tab to open PS here.", "Quick taps go to Orca when macOS allows it."])
+let words = TabBlockedCore.restoredText(app: "Orca", appName: "Master")
+check("words-title", words.title == "Master restored Hold Tab in Orca")
+check("words-line", words.line == "Secure Input is on in Orca. Master restored the Hold Tab shortcut automatically.")
+check("words-steps", words.steps == ["Hold Tab to open Master here.", "Quick taps go to Orca when macOS allows it."])
 check("words-give", words.give == "Give Tab to Orca")
-check("words-keep", words.keep == "Keep Tab with PS")
-check("words-give-hint", words.giveHint == "PS stops listening for Tab in Orca until it quits or you switch the Tab overlay off and on.")
+check("words-keep", words.keep == "Keep Tab with Master")
+check("words-give-hint", words.giveHint == "Master stops listening for Tab in Orca until it quits or you switch the Tab overlay off and on.")
 check("words-keep-hint", words.keepHint == "Closes this card. Hold Tab keeps working in Orca.")
-check("words-label", words.label == "PS restored Hold Tab in Orca. Secure Input is on in Orca. PS restored the Hold Tab shortcut automatically.")
+check("words-label", words.label == "Master restored Hold Tab in Orca. Secure Input is on in Orca. Master restored the Hold Tab shortcut automatically.")
 check("words-close", TabBlockedCore.closeLabel == "Close" && TabBlockedCore.closeHelp == "Close (Esc)")
-let long = TabBlockedCore.restoredText(app: "A Very Long Application Name Indeed", appName: "PS")
-check("words-long-name-buttons-fit", long.give == "Give Tab to this app" && long.title == "PS restored Hold Tab in A Very Long Application Name Indeed")
-check("words-no-name", TabBlockedCore.restoredText(app: " ", appName: "PS").title == "PS restored Hold Tab in this app")
+let long = TabBlockedCore.restoredText(app: "A Very Long Application Name Indeed", appName: "Master")
+check("words-long-name-buttons-fit", long.give == "Give Tab to this app" && long.title == "Master restored Hold Tab in A Very Long Application Name Indeed")
+check("words-no-name", TabBlockedCore.restoredText(app: " ", appName: "Master").title == "Master restored Hold Tab in this app")
 let all = [words, long].flatMap { [$0.title, $0.line, $0.give, $0.keep, $0.giveHint, $0.keepHint, $0.label] + $0.steps } +
   [S.retryLog(.failed), S.retryLog(.recovered(failures: 1)), S.retryLog(.recovered(failures: 3)), TabBlockedCore.closeLabel]
 check("words-no-dashes", all.allSatisfy { !$0.contains("\u{2014}") && !$0.contains("\u{2013}") && !$0.contains(" - ") })
@@ -354,7 +354,7 @@ do {
   p.refresh(m, now: 2)
   p.evaluate(m)
   check("hotkey-loss-and-return-gives-a-card", p.cards == 1 && p.hold(m) == .overlay)
-  // Focus jitter re registers it (a drop is PS's own choice, not a loss): no second card.
+  // Focus jitter re registers it (a drop is Master's own choice, not a loss): no second card.
   p.changed(Mac(front: finder, holders: [orca.pid], debounced: nil), now: 3)
   p.changed(m, now: 3.5)
   p.evaluate(m)
@@ -443,7 +443,7 @@ do {
   check("give-on-a-stale-card-does-nothing", !stale.give(orcaFront(other), orca, now: 1) && stale.consents.allows(orca))
 }
 do {
-  // "Keep Tab with PS" and closing the card: the card goes, consent and auto recovery stay.
+  // "Keep Tab with Master" and closing the card: the card goes, consent and auto recovery stay.
   var p = approved()
   p.read(Mac(front: orca, holders: [], debounced: nil), now: 10)
   let m = orcaFront(debounced: false)

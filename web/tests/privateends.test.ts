@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/privateends.test.ts
-// Private mode ends with the meeting (PS 1.68, core/privateends.ts). FICTIONAL meetings only.
+// Private mode ends with the meeting (Master 1.68, core/privateends.ts). FICTIONAL meetings only.
 import assert from "node:assert/strict";
 import { PRIVATE_NEXT_MS, privatePatch, privateShouldEnd, privateSince, privateStamp } from "../src/core/privateends.ts";
 import type { CalEvent } from "../src/core/model.ts";

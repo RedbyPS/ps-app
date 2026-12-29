@@ -1,4 +1,4 @@
-# The G Squad release build (PS V1.58, the design, section 5).
+# The G Squad release build (Master V1.58, the design, section 5).
 #
 # When: a shared version is claimed (tools/claim-version.mjs pushes an annotated tag v1.59 with
 #   {"by": "jan", "kind": "shared"} on a commit of main). The tag push runs release-request.yml; when that finishes,

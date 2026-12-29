@@ -1,6 +1,7 @@
 // 1.93 Grace: every new screen line of the Kept versions screen and the save state, exactly as the developer approved them
 // (the approved wording packet).
-// Byte for byte; tests/keptwords.test.ts compares each one with the packet. No other new words. The two release titles and
+// Byte for byte; tests/keptwords.test.ts compares each one with the packet (from 1.94 the line with the app's name with his later yes for
+// that name). No other new words. The two release titles and
 // the four Mac quit alert lines are in the packet too, used by the release tooling and the native app (ps-mac), not here.
 
 export const KW = {
@@ -19,7 +20,7 @@ export const KW = {
   lastKnown: "Last known copy on this device",
   hidden: "Hidden",
   noAttachment: "The attached file is not part of this version",
-  readOnly: "Vogel cannot put this kind back",
+  readOnly: "Master cannot put this kind back",
   shared: "Shared with a client: what you do here changes it for them too",
   noAccess: "You no longer have access to this workspace.",
   connect: "Connect to the internet to use this one.",

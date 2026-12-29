@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Master icon as layers (icon/make-master-icons.mjs in the Mac app's folder): the developer's chrome M with its own dark red
+     ground across the whole 108 dp canvas, the M inside the 66 dp safe circle, and the M's own outline for themed icons.
+     New names with each new icon (ic_master), so no launcher or system cache keeps the old picture. The Cake files stay. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_master_back" />
+    <foreground android:drawable="@mipmap/ic_master_front" />
+    <monochrome android:drawable="@mipmap/ic_master_mono" />
+</adaptive-icon>

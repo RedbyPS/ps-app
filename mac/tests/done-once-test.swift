@@ -42,7 +42,7 @@ do {
   var e = DoneOnce()
   check("no-event-shows", e.card(id: A, occ: occA, json: json, cardAt: "t", home: true, now: 0) == .show)
 }
-// 5. Do Not Disturb (or a card born just before, or PS starting): the island only glows, so the held card is drawn after all.
+// 5. Do Not Disturb (or a card born just before, or Master starting): the island only glows, so the held card is drawn after all.
 do {
   var d = DoneOnce()
   _ = d.event(id: A, now: 0)

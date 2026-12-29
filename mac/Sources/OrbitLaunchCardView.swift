@@ -6,7 +6,7 @@ import SwiftUI
 // feed, files or other apps (the owner, OrbitLaunchCard.swift, does what the buttons say), so tests/orbit-launch-card.sh
 // draws it into pictures with no window.
 
-/// The card's small changing state (no @State: PS is built without SwiftUI's macros).
+/// The card's small changing state (no @State: Master is built without SwiftUI's macros).
 final class OrbLaunchCardModel: ObservableObject {
   /// Which button just copied (it says Copied for a moment); -1 none.
   @Published var copied = -1

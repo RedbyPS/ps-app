@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The appearance engine's codemod (V1.31, src/core/looks.ts). It rewrites the PS stylesheets so every colour, font
+// The appearance engine's codemod (V1.31, src/core/looks.ts). It rewrites the Master stylesheets so every colour, font
 // size, spacing, corner and font reads a look token, with the old value as the fallback:
 //   rgba(255,255,255,.55)  ->  color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(55% * var(--k-ia, 1))), transparent)
 //   #EC4E86               ->  var(--k-acc, #EC4E86)
@@ -16,16 +16,16 @@ import { join } from "node:path";
 import postcss from "postcss";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-// The website's own sheets (light by default, the vault pages) and the notebook paper art are not PS glass.
+// The website's own sheets (light by default, the vault pages) and the notebook paper art are not Master glass.
 const SKIP = new Set(["src/styles.css", "src/views/portal.css", "src/views/clients.css", "src/views/pipeline.css", "src/views/today.css",
-  "src/views/todo.css", "src/views/notes.css", "src/views/pssignin.css", "src/views/brief.css", "src/views/campaigns.css", "src/views/notebook.css", "src/looks/looks.css", "src/looks/settings.css", "src/looks/working.css",
+  "src/views/todo.css", "src/views/notes.css", "src/views/mastersignin.css", "src/views/brief.css", "src/views/campaigns.css", "src/views/notebook.css", "src/looks/looks.css", "src/looks/settings.css", "src/looks/working.css",
   // G Squad, the mobile web app (src/mobile/): its guide, Connect and sign in screens show before the vault opens, so no
-  // look is applied yet (like pssignin.css). The phone home itself is src/gos/ CSS, which follows the look.
+  // look is applied yet (like mastersignin.css). The phone home itself is src/gos/ CSS, which follows the look.
   "src/mobile/mobile.css",
   // The hover card (V1.43, src/ui/hovercard.css): dark glass with white words in every look, so it reads the same over
   // a light look, a dark look, a picture or a video.
   "src/ui/hovercard.css",
-  // Reply from PS (V1.44, src/views/reply.css): the compose window floats over any app with no look of its own, dark
+  // Reply from Master (V1.44, src/views/reply.css): the compose window floats over any app with no look of its own, dark
   // glass like the hover card.
   "src/views/reply.css"]);
 const LIGHT_SEL = /tm-light|data-fit-style="chalk"|data-fit-theme="light"|data-theme="light"|data-nb/;

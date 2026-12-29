@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitisland.test.ts
-// PS Fitness on the phone's island (V1.60, src/core/fitisland.ts, src/fitness/island-fig.ts): the scan moments, the
+// Master Fitness on the phone's island (V1.60, src/core/fitisland.ts, src/fitness/island-fig.ts): the scan moments, the
 // progress hints (past days only), the nudge, the rest countdown, the figure and the switches. FICTIONAL data.
 import assert from "node:assert/strict";
 import fs from "node:fs";

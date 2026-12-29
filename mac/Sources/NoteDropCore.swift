@@ -9,7 +9,7 @@ import CoreGraphics
 // The rule:
 //  1. No island to come from (switched off, the setting off, nothing to show, hidden by its grab line, over 1Password
 //     or Signal, being dragged with no spot known yet): the top right corner, exactly as before. Over a full screen app
-//     the island now shows (PS steps out of the Dock for it) and the cards come from it there too, in the black band at
+//     the island now shows (Master steps out of the Dock for it) and the cards come from it there too, in the black band at
 //     the top left or wherever it sits.
 //  2. Otherwise the window is centred under the island, its top `gap` below the island's resting shape (never the
 //     hover view, which opens over the cards for a moment and closes again), kept `edge` from the screen's sides.
@@ -108,7 +108,7 @@ enum NoteDrop {
   static let meetTones: Set<String> = ["booked", "declined", "msg", "cancel", "soon", "soon-warn"]
   static let netTones: Set<String> = ["ok", "warn", "bad", "info"]
   /// A card's kind from its id and tone: client emails (m:), AI chat cards (c:, tone done), Instantly lead replies
-  /// (n:, tone lead), meeting alerts, network and VPN alarms, and everything else PS shows (AirPods, files, the
+  /// (n:, tone lead), meeting alerts, network and VPN alarms, and everything else Master shows (AirPods, files, the
   /// restart helper, vault updates...).
   static func kind(id: String?, tone: String?) -> String {
     let i = id ?? ""
@@ -164,7 +164,7 @@ enum NoteDrop {
   }
 
   /// What a pop up window under the island does when it is placed (IslandColumn.put). V1.56 hang fix (the developer, 13 Nov 2026:
-  /// "My PS app keeps going unresponsive"): in V1.55 a window still fading in (alpha near 0) counted as new every time
+  /// "My Master app keeps going unresponsive"): in V1.55 a window still fading in (alpha near 0) counted as new every time
   /// it was placed, so it started its arrival again, the arrival swelled the island, the swell was an island change,
   /// and the island change placed the window again: the main thread looped for good and the card never showed.
   /// A window that already made its entrance while it stays in the column now only glides (or stays), never arrives

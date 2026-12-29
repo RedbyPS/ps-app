@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/productivity-v187-verify.test.ts
-// PS 1.87 release gate (verify): the four productivity features (core/productivity.ts) drawn by the REAL components, bundled
+// Master 1.87 release gate (verify): the four productivity features (core/productivity.ts) drawn by the REAL components, bundled
 // with only the vault's storage swapped for memory (tests/fakevault-bundle.ts), on the website build, the iOS web app build
 // (the same bundle with __psMobile set before load) and the phone build (MODE "gos"), for the developer's account and a stranger's
 // (the public G Squad rules). Fresh install (no settings), the three 1.86 account states (untouched, all On with no 1.87
@@ -38,7 +38,7 @@ const LINES = [
   "export { gallery, setPiecesOn, addPanel, emptyLayout } from ROOT/src/core/tablayout.ts;",
   "export { PRODUCTIVITY, PRODUCTIVITY_IDS, choicePatch } from ROOT/src/core/productivity.ts;",
   "export { GOS, MWEB } from ROOT/src/gos/bridge.ts;",
-  "export { PS } from ROOT/src/ps.ts;",
+  "export { MASTER_MAC } from ROOT/src/master.ts;",
 ];
 const ACCOUNT = "fixture-user";
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -93,7 +93,7 @@ const BUILDS = [
   { name: "phone", M: await load(env("gos"), () => { delete g.__psMobile; }) },
 ];
 delete g.__psMobile;
-assert.equal(BUILDS[0].M.GOS || BUILDS[0].M.MWEB || BUILDS[0].M.PS, false, "the website bundle is the website");
+assert.equal(BUILDS[0].M.GOS || BUILDS[0].M.MWEB || BUILDS[0].M.MASTER_MAC, false, "the website bundle is the website");
 assert.equal(BUILDS[1].M.MWEB, true, "the iOS web app bundle is the mobile web app");
 assert.equal(BUILDS[2].M.GOS, true, "the phone bundle is the phone");
 
@@ -284,7 +284,7 @@ await ok("the 1.87 build carries no What's new notes of its own", () => {
 const W = await bundle([
   "export { catchUpNow, updateBlocks, whatsNewBundle } from ROOT/src/views/WhatsNew.tsx;",
   "export { whatsNewPlan } from ROOT/src/core/whatsnew.ts;",
-], { define: { __PS_WHATSNEW__: JSON.stringify(WN), __PS_VERSION__: JSON.stringify({ name: "V1.87", keyword: "" }) } });
+], { define: { __MASTER_WHATSNEW__: JSON.stringify(WN), __MASTER_VERSION__: JSON.stringify({ name: "V1.87", keyword: "" }) } });
 /** What WhatsNewHost decides after an update (views/WhatsNew.tsx): planNow(), then "record" when there is nothing to list.
  *  `local`: this device's own record (localStorage ps.whatsNewSeen); `synced`: settings.whatsNewSeen. */
 function hostDecision(local: string | null, synced: string | null = local, Wx = W, fresh = false) {
@@ -338,7 +338,7 @@ console.log(`What's new (b) source: ${WNB.fixture ? "fixture lines" : `the integ
 const W2 = await bundle([
   "export { catchUpNow, updateBlocks, whatsNewBundle } from ROOT/src/views/WhatsNew.tsx;",
   "export { whatsNewPlan } from ROOT/src/core/whatsnew.ts;",
-], { define: { __PS_WHATSNEW__: JSON.stringify(WNB), __PS_VERSION__: JSON.stringify({ name: "V1.87", keyword: "Hush" }) } });
+], { define: { __MASTER_WHATSNEW__: JSON.stringify(WNB), __MASTER_VERSION__: JSON.stringify({ name: "V1.87", keyword: "Hush" }) } });
 const OLD_LINES = ["Plan Today. See what fits before the end of your day.", "Map time blocks. Reserve time for a task or add an event in Map.",
   "Resume with Context. Pick up a task with the next step you wrote down.", "Pinned smart views. Keep useful task filters within reach."];
 await ok("What's new (b), a 1.87 with notes: the build lists no version older than 1.87 (listFrom)", () => {

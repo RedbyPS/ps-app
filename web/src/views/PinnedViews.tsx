@@ -5,19 +5,19 @@ import { plusDays } from "../core/repeat";
 import { estLabel } from "../core/timeest";
 import { settingsData } from "../core/select";
 import { vaultStore } from "../core/vault";
-import { psInOverlay, psPost, psSleepAccountNow } from "../ps";
+import { masterInOverlay, masterPost, masterSleepAccountNow } from "../master";
 import { saveViewEdit } from "../taskviewwrites";
 import { productivityOn } from "../core/productivity";
 
 /** The overlay has no writer. Wait for the main window's account-specific settings mirror. */
 async function saveEdit(account: string, edit: ViewEdit) {
   if (!productivityOn(settingsData(vaultStore.get()), "smart-views")) throw new Error("Smart views are off.");
-  if (!psInOverlay()) return saveViewEdit(account, edit);
-  if (psSleepAccountNow() !== account) throw new Error("Account changed.");
+  if (!masterInOverlay()) return saveViewEdit(account, edit);
+  if (masterSleepAccountNow() !== account) throw new Error("Account changed.");
   return new Promise<void>((resolve, reject) => {
     const stop = vaultStore.subscribe(() => {
       const s = vaultStore.get();
-      if (s.status !== "unlocked" || psSleepAccountNow() !== account || !productivityOn(settingsData(s), "smart-views")) { finish(false); return; }
+      if (s.status !== "unlocked" || masterSleepAccountNow() !== account || !productivityOn(settingsData(s), "smart-views")) { finish(false); return; }
       const id = edit.op === "pin" ? edit.view.id : edit.id;
       const view = savedViews(settingsData(s)).find(v => v.id === id);
       if (edit.op === "remove" ? !view : view?.name === (edit.op === "pin" ? edit.view.name : edit.name)) finish(true);
@@ -27,7 +27,7 @@ async function saveEdit(account: string, edit: ViewEdit) {
       stop(); window.clearTimeout(timer);
       if (ok) resolve(); else reject(new Error("Save not confirmed."));
     }
-    psPost({ type: "looks", patch: { smartViewOp: { account, edit } } });
+    masterPost({ type: "looks", patch: { smartViewOp: { account, edit } } });
   });
 }
 

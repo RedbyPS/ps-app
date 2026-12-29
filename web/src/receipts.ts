@@ -1,4 +1,4 @@
-// Receipts (PS 1.65), the page half: saves, edits and removes receipts in the person's own vault, and shrinks and loads the photo.
+// Receipts (Master 1.65), the page half: saves, edits and removes receipts in the person's own vault, and shrinks and loads the photo.
 // The rules (what a receipt is, the sums) are core/receipts.ts and core/purchases.ts. Nothing here polls: a receipt is written when
 // the person saves or edits it, and the vault's own change sync does the rest. A receipt is an owner only record sealed with the
 // vault key; its photo is a small separate sealed file, fetched only when that receipt is opened.

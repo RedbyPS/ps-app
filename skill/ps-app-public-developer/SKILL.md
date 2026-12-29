@@ -1,7 +1,7 @@
 ---
 name: ps-app-public-developer
 description: >-
-  For friends who work on PS, the open source to do app (hold Tab over any app on a Mac to float your list, plus
+  For friends who work on Master, the open source to do app (hold Tab over any app on a Mac to float your list, plus
   the Dynamic Island, panels, an Android app and a website, all one shared React web app). Uses only the public
   repo github.com/RedbyPS/ps-app and your OWN AI usage, in Claude Code or Codex. Covers: asking who is running it
   first (each person gets their own entry and private release name; known names are checked against the GitHub
@@ -11,22 +11,22 @@ description: >-
   merge by themselves once every check passes), the one version number for everyone claimed with a git tag, the
   three release choices (ASAP, Faster, Slower), the rules every change must follow (tests, audits, the push guard,
   no secrets, Esc closes everything, visible on/off switches, the 1Password and Signal rule), how to avoid clashes
-  with other people's changes, and a port guide for building a PS replica on Windows, Linux or iPhone. Trigger on
-  /ps-app-public-developer, $ps-app-public-developer, "work on PS", "build PS", "change PS", "submit a PS
-  change", "release my PS", "my PS layer", "message the developer's AI", "check the PS inbox", "how is Jan's update going", "port PS to Windows", "PS on Linux", "PS for iPhone", "G Squad build".
-  Read this BEFORE touching the PS code.
+  with other people's changes, and a port guide for building a Master replica on Windows, Linux or iPhone. Trigger on
+  /ps-app-public-developer, $ps-app-public-developer, "work on Master", "build Master", "change Master", "submit a Master
+  change", "release my Master", "my Master layer", "message the developer's AI", "check the Master inbox", "how is Jan's update going", "port Master to Windows", "Master on Linux", "Master for iPhone", "G Squad build".
+  Read this BEFORE touching the Master code.
 ---
 
-# PS, the public developer skill
+# Master, the public developer skill
 
-PS is a to do and productivity app. On a Mac you hold Tab over any app and your list floats over the screen. It
+Master is a to do and productivity app. On a Mac you hold Tab over any app and your list floats over the screen. It
 also has a Dynamic Island at the notch, planning panels, Sleep mode, Sentry mode, an Android app and a website.
 Everything a person sees is ONE React and TypeScript web app; the Mac and the phone apps are thin native shells
 around it.
 
 The project owner is GitHub user **RedbyPS**. The public repo **github.com/RedbyPS/ps-app** is, since V1.58, the
-real shared source of PS, called **core**. Friends of the owner (The G Squad) use the G Squad build, made from
-core, and this skill lets each of them work on PS with their own Claude Code, Codex or other coding AI, on their
+real shared source of Master, called **core**. Friends of the owner (The G Squad) use the G Squad build, made from
+core, and this skill lets each of them work on Master with their own Claude Code, Codex or other coding AI, on their
 own account and their own bill.
 
 Every build is **core + at most one layer + one profile**:
@@ -74,7 +74,7 @@ It keeps this skill up to date by itself. If it prints SKILL UPDATED, read this 
 | Person | What this skill does for them |
 | --- | --- |
 | the developer (the owner, GitHub RedbyPS), verified | Core work, through pull requests like everyone else (his branches are `red/<topic>`, and only he may push those). His own layer is private and outside this skill: never look for it, guess at it or recreate it. |
-| Anyone else (a known person verified, or a new person) | Everything: build, change and test PS, private changes in their own layer under their own release name, and shared changes by pull request. Never a `red/` branch. |
+| Anyone else (a known person verified, or a new person) | Everything: build, change and test Master, private changes in their own layer under their own release name, and shared changes by pull request. Never a `red/` branch. |
 
 The list keeps everyone's releases apart and steers what this AI does. It is not security: the real gate is who
 may merge on GitHub, which only the owner controls. Never change or remove someone else's entry, and never give a
@@ -86,7 +86,7 @@ to have it in everyone's copy, the person asks the owner to add it to the master
 | Folder | What it is |
 | --- | --- |
 | `web/` | The app itself: React 19, TypeScript, Vite. Built three ways: the website (default mode), the Mac app's page (`--mode ps`, into `dist-ps`), the phone app's page (`--mode gos`, into `dist-gos`). |
-| `web/src/ps.ts` | The bridge between the page and the Mac shell. |
+| `web/src/master.ts` | The bridge between the page and the Mac shell. |
 | `web/src/gos/bridge.ts` | The bridge between the page and the Android shell. |
 | `web/src/core/` | Logic with no UI: encryption (`crypto.ts`), the vault and sync (`vault.ts`), the data model, and most rules. Most unit tests test this. |
 | `web/supabase/` | The database (`migrations/`), the one server function an ordinary account needs (`functions/vault-auth/`), the list of what a personal project needs (`ps-core.json`), the G Squad hub (`hub/`). |
@@ -97,7 +97,7 @@ to have it in everyone's copy, the person asks the owner to add it to the master
 | `layers/` | `README.md` (what a layer is), `plugpoints.json` (the core files a layer may swap), `example/` (a tiny layer the checks build). |
 | `profiles/gsquad.json`, `features.json` | The G Squad profile, and the registry of every shared feature (id, name, who made it, since which version, default). |
 | `.build/` | Assembled trees. Never committed (gitignored, and the guard refuses it). |
-| `README.md`, `PRIVACY.md`, `PERMISSIONS.md`, `FEATURES.md`, `CHECK-WITH-AI.md` | What PS does, what the server can see, every Mac permission, every feature with its off switch, and an audit prompt. Read FEATURES.md before adding a feature. |
+| `README.md`, `PRIVACY.md`, `PERMISSIONS.md`, `FEATURES.md`, `CHECK-WITH-AI.md` | What Master does, what the server can see, every Mac permission, every feature with its off switch, and an audit prompt. Read FEATURES.md before adding a feature. |
 
 Some features only run on the owner's own account. They are **left out** of core and live in his layer; where core
 calls them, **plug points** keep the names and do nothing (web files that start with "Left out of the public
@@ -128,9 +128,9 @@ node tools/build.mjs ../ps-<release name>-layer/layer.json all
 ```
 
 Your own Supabase: put your project's address and publishable key in `web/.env`, apply the migrations listed in
-`web/supabase/ps-core.json` in order and deploy `vault-auth`; on the Mac, PS can also set up a project for you
+`web/supabase/ps-core.json` in order and deploy `vault-auth`; on the Mac, Master can also set up a project for you
 (at setup, or Settings, Sync and account, "Supabase project"). The phone app cannot use your own Supabase yet.
-Full steps and the traps (signing, one PS at a time, the middle click inside PS since V1.90) are in
+Full steps and the traps (signing, one Master at a time, the middle click inside Master since V1.90) are in
 `references/build-and-test.md`.
 
 ## Private or shared? (details: `references/contributing.md`, `references/layers-and-versions.md`)
@@ -164,7 +164,7 @@ the owner has switched G Squad builds on (`gh variable get GSQUAD_RELEASES --rep
 said that this person may release (Write access is enough, no Maintain role needed). Then their update's pull
 requests merge, one release pull request sets the version and the What's new words, and they make the shared claim.
 The exact steps, with the traps found on the first friend release: `references/layers-and-versions.md`, "A friend's
-shared release, step by step". GitHub checks, builds, signs and publishes the release to every friend's PS.
+shared release, step by step". GitHub checks, builds, signs and publishes the release to every friend's Master.
 The signing keys exist only as GitHub secrets, never on anyone's machine.
 
 Release rules (every time):
@@ -186,7 +186,7 @@ this person may push branches there (WRITE or higher) or must use a fork.
 
 ## Rules every change must follow
 
-These apply to every AI working on PS through this skill. If a request breaks one, say which rule and stop.
+These apply to every AI working on Master through this skill. If a request breaks one, say which rule and stop.
 
 1. **No secrets, anywhere.** No keys, tokens, passwords, passphrases, service role keys, signing keys or keystores
    in code, tests, commits, pull request text or logs. `web/.env` stays on your machine (it is gitignored). The
@@ -226,8 +226,8 @@ These apply to every AI working on PS through this skill. If a request breaks on
 7. **The 1Password and Signal rule. Two separate rules, one per build, never one shared switch:**
    - In the **PUBLIC / G Squad build**, the Tab overlay works over 1Password and Signal, and this must be proven
      on the real 1Password and Signal apps, not only in tests. The island shows over them too.
-   - In the **owner's private build**, PS never opens over them, and the island stays hidden while they are in front.
-   In both builds PS never reads or touches those two apps: not their names, keys, window titles, screen, audio,
+   - In the **owner's private build**, Master never opens over them, and the island stays hidden while they are in front.
+   In both builds Master never reads or touches those two apps: not their names, keys, window titles, screen, audio,
    time or network rows. While one is in front the keyboard tap is off and only the plain Tab hotkey works
    (`mac/Sources/Protected.swift`, `SafePeek.swift`, `SafePeekCore.swift`, web `core/protected.ts`). Since V1.58
    the split is in the code as two separate rules, `tabOverProtectedApps` and `islandOverProtectedApps`: each
@@ -238,7 +238,7 @@ These apply to every AI working on PS through this skill. If a request breaks on
    (`mac/tests/profile-test.sh`, `mac/tests/safepeek-test.sh`).
 8. **No em dashes or en dashes**, anywhere: copy, code comments, commit messages, pull requests, reports. Use plain
    words a non programmer understands, in the app and when talking to the person.
-9. **PS never sends anything to another person by itself.** It may draft; only the person's own click sends.
+9. **Master never sends anything to another person by itself.** It may draft; only the person's own click sends.
 10. **Nothing on the main thread may block.** The keyboard tap runs on its own thread with a watchdog that lets
     every key through if the app hangs. Slow work (network, disk, crypto) goes off the main thread with short
     timeouts.
@@ -313,8 +313,8 @@ This skill is plain Markdown and works the same in both. Nothing in it needs a t
 | --- | --- | --- |
 | Install | Copy `~/Projects/ps/skill/ps-app-public-developer` into the `skills` folder in `~/.claude` (make that folder if it is missing; one folder per skill, named `ps-app-public-developer`). After that `collab hello` keeps it up to date. | Put this folder in `~/.agents/skills/` (personal) or in `.agents/skills/` of the folder you run Codex from. A symlink to one shared copy works for both tools. Restart Codex if it does not show up. |
 | Coming from the old name | Before 1.65 this skill's folder had a longer name that started with `a1-`. That copy cannot update itself to the new name: copy the new folder in once as above, then `collab hello` lists the old copy as a leftover and `collab hello --remove-leftovers` puts it in the Bin. | The same, under `~/.agents/skills/`. |
-| Start it | Type `/ps-app-public-developer`, or ask to work on PS. | Type `$ps-app-public-developer` (or pick it from `/skills`), or ask to work on PS. |
-| Older Codex, or as a backup | | Copy the lines in `codex/AGENTS.md` into `~/.codex/AGENTS.md`. They tell Codex to read this skill whenever it works in a PS clone. Never commit an `AGENTS.md` into the PS repo. |
+| Start it | Type `/ps-app-public-developer`, or ask to work on Master. | Type `$ps-app-public-developer` (or pick it from `/skills`), or ask to work on Master. |
+| Older Codex, or as a backup | | Copy the lines in `codex/AGENTS.md` into `~/.codex/AGENTS.md`. They tell Codex to read this skill whenever it works in a Master clone. Never commit an `AGENTS.md` into the Master repo. |
 | Ask the person something | Ask in chat and wait (Claude Code may show a question card). | Ask in chat and wait. |
 | Workers in parallel | Subagents (one per piece). | Subagents ("spawn one agent per piece"). |
 | No parallel workers | Do the pieces one after another, each in its own branch. | Same. |
@@ -334,5 +334,5 @@ Any other AI: point it at this `SKILL.md`, then the reference file for the task.
   release choices.
 - `references/developer-channel.md`: the developer channel and `collab.mjs` in full: linking, every command, what
   the hub sees, the safety rules, troubleshooting.
-- `references/porting.md`: building a PS replica on Windows, Linux or iPhone.
+- `references/porting.md`: building a Master replica on Windows, Linux or iPhone.
 - `codex/AGENTS.md`: the lines a Codex user adds to `~/.codex/AGENTS.md`.

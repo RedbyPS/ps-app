@@ -7,7 +7,7 @@ var fails = 0, count = 0
 func check(_ name: String, _ ok: Bool, _ info: String = "") { count += 1; print("\(name)=\(ok ? "ok" : "FAIL")\(info.isEmpty || ok ? "" : " (\(info))")"); if !ok { fails += 1 } }
 
 // MARK: names
-check("public-default", AppName.publicDefault == "Vogel" && AppName.defaultName == "Vogel" && !AppName.publicDefault.unicodeScalars.contains { $0.value == 0x2013 || $0.value == 0x2014 })
+check("public-default", AppName.publicDefault == "Master" && AppName.defaultName == "Master" && !AppName.publicDefault.unicodeScalars.contains { $0.value == 0x2013 || $0.value == 0x2014 })
 check("public-default-is-a-name", AppName.problem(AppName.publicDefault) == nil)
 check("tidy-spaces", AppName.tidy("  My   List  ") == "My List")
 check("tidy-dot-app", AppName.tidy("My List.app") == "My List" && AppName.tidy("My List.APP ") == "My List")
@@ -24,33 +24,35 @@ check("sixty-one-too-long", AppName.problem(String(repeating: "x", count: 61))?.
 for good in ["PS", "My Tasks - test", "Liste de t\u{e2}ches", "\u{417}\u{430}\u{434}\u{430}\u{447}\u{438}", "To-do (work)", "A & B"] {
   check("good-\(good.prefix(8))", AppName.problem(good) == nil)
 }
-// 1.91 (Vogel; V1.49 for "PS app"): the names older versions gave the app by themselves read as Vogel; a name a
+// 1.91 (Master; V1.49 for "PS app"): the names older versions gave the app by themselves read as Vogel; a name a
 // person picked is kept.
-check("name-of-old-public-default", AppName.name(of: URL(fileURLWithPath: "/Applications/To Do List - by Cincee.app")) == "Vogel")
-check("name-of-old-ps-folder", AppName.name(of: URL(fileURLWithPath: "/Applications/PS.app")) == "Vogel")
-check("name-of-lowercase-old-ps", AppName.name(of: URL(fileURLWithPath: "/Applications/ps.app")) == "Vogel")
-check("name-of-v149-default-folder", AppName.name(of: URL(fileURLWithPath: "/Applications/PS app.app")) == "Vogel")
-check("name-of-lowercase-v149-default", AppName.name(of: URL(fileURLWithPath: "/Applications/ps APP.app")) == "Vogel")
-check("name-of-new-default-folder", AppName.name(of: URL(fileURLWithPath: "/Applications/Vogel.app")) == "Vogel")
+check("name-of-old-public-default", AppName.name(of: URL(fileURLWithPath: "/Applications/To Do List - by Cincee.app")) == "Master")
+check("name-of-old-ps-folder", AppName.name(of: URL(fileURLWithPath: "/Applications/PS.app")) == "Master")
+check("name-of-lowercase-old-ps", AppName.name(of: URL(fileURLWithPath: "/Applications/ps.app")) == "Master")
+check("name-of-v149-default-folder", AppName.name(of: URL(fileURLWithPath: "/Applications/PS app.app")) == "Master")
+check("name-of-lowercase-v149-default", AppName.name(of: URL(fileURLWithPath: "/Applications/ps APP.app")) == "Master")
+check("name-of-new-default-folder", AppName.name(of: URL(fileURLWithPath: "/Applications/Master.app")) == "Master")
+check("name-of-old-vogel-folder", AppName.name(of: URL(fileURLWithPath: "/Applications/Vogel.app")) == "Master" && AppName.isLegacyDefault("vogel"))   // old name: 1.91 to 1.93
 check("name-of-own-choice", AppName.name(of: URL(fileURLWithPath: "/Applications/My Tasks.app")) == "My Tasks")
 check("name-of-own-choice-near-old", AppName.name(of: URL(fileURLWithPath: "/Applications/PS app 2.app")) == "PS app 2"
       && AppName.name(of: URL(fileURLWithPath: "/Applications/PS Tasks.app")) == "PS Tasks")
-check("name-of-build", AppName.name(of: URL(fileURLWithPath: "/x/build/PS.app")) == "Vogel")
-check("name-of-not-an-app", AppName.name(of: URL(fileURLWithPath: "/usr/local/bin/ps")) == "Vogel")
+check("name-of-build", AppName.name(of: URL(fileURLWithPath: "/x/build/PS.app")) == "Master")
+check("name-of-not-an-app", AppName.name(of: URL(fileURLWithPath: "/usr/local/bin/ps")) == "Master")
 check("folder-name-keeps-the-disk-name", AppName.folderName(of: URL(fileURLWithPath: "/Applications/PS.app")) == "PS"
       && AppName.folderName(of: URL(fileURLWithPath: "/Applications/PS app.app")) == "PS app" && AppName.folderName(of: URL(fileURLWithPath: "/usr/local/bin/ps")) == nil)
 check("legacy-defaults", AppName.isLegacyDefault("PS") && AppName.isLegacyDefault("to do list - by cincee") && AppName.isLegacyDefault("PS app")
-      && AppName.isLegacyDefault("ps app") && !AppName.isLegacyDefault("Vogel") && !AppName.isLegacyDefault("My Tasks"))
+      && AppName.isLegacyDefault("ps app") && !AppName.isLegacyDefault("Master") && !AppName.isLegacyDefault("My Tasks"))
 check("brief-is-the-name", AppName.brief == AppName.current)
 // 1.91: the name macOS lists a copy as (Privacy & Security, Finder): the folder's own name, except the folder named as
 // Info.plist's CFBundleDisplayName ("PS"), which macOS lists under InfoPlist.strings' name.
-check("list-name-ps-folder", AppName.listName(of: URL(fileURLWithPath: "/Applications/PS.app")) == "Vogel"
-      && AppName.listName(of: URL(fileURLWithPath: "/Applications/ps.app")) == "Vogel")
+check("list-name-ps-folder", AppName.listName(of: URL(fileURLWithPath: "/Applications/PS.app")) == "Master"
+      && AppName.listName(of: URL(fileURLWithPath: "/Applications/ps.app")) == "Master")
+check("list-name-old-vogel-folder", AppName.listName(of: URL(fileURLWithPath: "/Applications/Vogel.app")) == "Vogel")   // old name: macOS shows the folder's own name
 check("list-name-v149-folder", AppName.listName(of: URL(fileURLWithPath: "/Applications/PS app.app")) == "PS app")
-check("list-name-new-and-own", AppName.listName(of: URL(fileURLWithPath: "/Applications/Vogel.app")) == "Vogel"
+check("list-name-new-and-own", AppName.listName(of: URL(fileURLWithPath: "/Applications/Master.app")) == "Master"
       && AppName.listName(of: URL(fileURLWithPath: "/Applications/My Tasks.app")) == "My Tasks"
       && AppName.listName(of: URL(fileURLWithPath: "/Applications/To Do List - by Cincee.app")) == "To Do List - by Cincee")
-check("list-name-not-an-app", AppName.listName(of: URL(fileURLWithPath: "/usr/local/bin/ps")) == "Vogel")
+check("list-name-not-an-app", AppName.listName(of: URL(fileURLWithPath: "/usr/local/bin/ps")) == "Master")
 check("page-js-is-a-string", AppName.pageJS.hasPrefix("\"") && AppName.pageJS.hasSuffix("\""))
 
 // MARK: paths (a temporary fake Applications folder)
@@ -99,15 +101,15 @@ check("rename-case-only", lower?.lastPathComponent == "to do list - by cincee.ap
 check("same-item", AppName.sameItem(apps.appendingPathComponent("to do list - by cincee.app").path, apps.appendingPathComponent("TO DO LIST - BY CINCEE.app").path)
       || !fm.fileExists(atPath: apps.appendingPathComponent("TO DO LIST - BY CINCEE.app").path))   // case sensitive volumes: not the same name
 // MARK: what macOS itself shows (throwaway bundles with this repo's own Info.plist name and ui/InfoPlist.strings, under a
-// fictional bundle id so nothing is ever taken for PS): FileManager.displayName and NSURLLocalizedNameKey, the two
+// fictional bundle id so nothing is ever taken for Master): FileManager.displayName and NSURLLocalizedNameKey, the two
 // names System Settings' Privacy & Security extension reads, agree with AppName.listName for every folder kind.
 let repo = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 if let plist = NSDictionary(contentsOf: repo.appendingPathComponent("Info.plist")) as? [String: Any],
    let strings = try? String(contentsOf: repo.appendingPathComponent("ui/InfoPlist.strings"), encoding: .utf8) {
   check("info-plist-keeps-ps", plist["CFBundleName"] as? String == AppName.builtInName && plist["CFBundleDisplayName"] as? String == AppName.builtInName)
-  check("infoplist-strings-say-vogel", strings.contains("\"CFBundleName\" = \"Vogel\";") && strings.contains("\"CFBundleDisplayName\" = \"Vogel\";"))
+  check("infoplist-strings-say-master", strings.contains("\"CFBundleName\" = \"Master\";") && strings.contains("\"CFBundleDisplayName\" = \"Master\";"))
   let shown = base.appendingPathComponent("shown", isDirectory: true)
-  for (i, f) in ["PS", "ps", "PS app", "Vogel", "My Tasks", "To Do List - by Cincee"].enumerated() {
+  for (i, f) in ["PS", "ps", "PS app", "Vogel", "Master", "My Tasks", "To Do List - by Cincee"].enumerated() {
     let u = shown.appendingPathComponent("\(i)/\(f).app", isDirectory: true)
     try? fm.createDirectory(at: u.appendingPathComponent("Contents/Resources/en.lproj"), withIntermediateDirectories: true)
     let info: [String: Any] = ["CFBundleName": plist["CFBundleName"] ?? "", "CFBundleDisplayName": plist["CFBundleDisplayName"] ?? "",

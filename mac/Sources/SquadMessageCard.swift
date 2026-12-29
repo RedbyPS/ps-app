@@ -1,4 +1,4 @@
-// G Squad message card (PS 1.60, PR 10): its look and its buttons inside Toast's page. A message from someone in the squad
+// G Squad message card (Master 1.60, PR 10): its look and its buttons inside Toast's page. A message from someone in the squad
 // comes as a card of tone "squad" (src/squad/chatengine.ts, core/squadnotify.ts): Open (brings the Tab list up on the chat),
 // Reply (a box on the card, then Send with a short Undo) and Dismiss. Reply goes to the page as {type:"sqreply"} and the page
 // sends it through the chat composer. Nothing is sent by itself: only the person's own Send, after the Undo ran out.
@@ -32,7 +32,7 @@ enum SquadMessageCard {
     ICON.chat='<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>';
     var SquadMsg={
       UNDO:5000,cur:null,
-      // PS 1.73 (the developer, 21 Nov 2026: "I tried to click the reply button ... nothing happened, the reply button went away"): Toast
+      // Master 1.73 (the developer, 21 Nov 2026: "I tried to click the reply button ... nothing happened, the reply button went away"): Toast
       // draws these buttons before it puts their row into the card, so the row had no parent yet and the Reply box had nowhere
       // to go (since 1.60). The box's place is now looked up when Reply is clicked (host), and the buttons only hide once the
       // box is really on the card.

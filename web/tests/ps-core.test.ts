@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/ps-core.test.ts
-// The personal project manifest (supabase/ps-core.json, 5 Nov 2026): what PS's "Connect your own Supabase"
+// The personal project manifest (supabase/ps-core.json, 5 Nov 2026): what Master's "Connect your own Supabase"
 // setup puts on a project someone links themselves. Every table and database function the app calls must
 // exist after these migrations alone; the developer's own feeds must never be part of it; and every migration and
 // function in the repo must be sorted into one side, so a new one cannot be forgotten.
@@ -104,7 +104,7 @@ ok("the private Realtime topics the app joins are allowed by core policies", () 
   assert.match(core, /'second:' \|\|/);
 });
 
-ok("vault-auth needs no secrets of ours and lets PS on the Mac call it", () => {
+ok("vault-auth needs no secrets of ours and lets Master on the Mac call it", () => {
   const f = m.functions[0];
   assert.deepEqual(f.secrets, []);
   assert.equal(f.verify_jwt, false, "the page calls vault-auth with the public key only, before anyone is signed in");
@@ -114,10 +114,10 @@ ok("vault-auth needs no secrets of ours and lets PS on the Mac call it", () => {
   assert.deepEqual(env, ["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_URL"], "only the two values Supabase gives every function by itself");
 });
 
-ok("no kit function needs a setting PS cannot make, so a project update never stops on one", () => {
+ok("no kit function needs a setting Master cannot make, so a project update never stops on one", () => {
   // 1.60 to 1.62: gmail-inbox, instantly-inbox, rem-push and whatsapp-send listed settings in `secrets`, and the Mac's
   // update (mac/Sources/ProjectEngine.swift deploy) refuses any function that does, after uploading it. So every launch
-  // showed "Update your Supabase project" with "This PS needs settings it cannot make by itself". Optional settings
+  // showed "Update your Supabase project" with "This Master needs settings it cannot make by itself". Optional settings
   // live in `set_later`; `secrets` stays empty on every function.
   for (const f of m.functions as { slug: string; secrets: string[]; set_later?: string[] }[]) {
     assert.deepEqual(f.secrets, [], `${f.slug}: settings it can run without go in set_later`);

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/phoneapply.test.ts
-// V1.56 phone layout editor: the phone (PS GOS and the iPhone web app, both gos/GosLayer.tsx) applies the synced phone
+// V1.56 phone layout editor: the phone (Master GOS and the iPhone web app, both gos/GosLayer.tsx) applies the synced phone
 // layout: its pages and their order, a page of panels, the navbar's edge, place and buttons, each page's background and
 // look; the Mac's Tab list saves through the main page; and a phone that never had a layout looks exactly as before.
 // The layout rules themselves are in tests/phonelayout.test.ts, the phones in tests/phonedevices.test.ts. The pages were
@@ -19,7 +19,7 @@ ok("a phone with no phone layout record shows what it always did (the old dock, 
   assert.deepEqual(l, defaultPhoneLayout("gos", false));
   assert.match(gos, /phoneLayout\(s, kind, red0\) : defaultPhoneLayout\(kind, red0\)/, "the layout comes from the vault, or the default");
 });
-ok("the phone reads its own kind's layout: PS GOS reads gos, the mobile web app reads ios", () => {
+ok("the phone reads its own kind's layout: Master GOS reads gos, the mobile web app reads ios", () => {
   const pp = src("src/gos/phonepage.ts");
   assert.match(pp, /if \(mode === "gos"\) return "gos";/);
   assert.match(pp, /__psMobile[\s\S]{0,40}=== true\) return "ios";/);
@@ -72,8 +72,8 @@ ok("a page of panels draws the very panels the list draws, on the same grid as t
   assert.ok(em.indexOf("if (!isCopy(id)) made.set(id, children);") < em.indexOf("if (!c) return <>{children}</>;\n  const here"), "registered before the phone's early return");
 });
 ok("a change made on the Mac reaches the vault: the Tab list's save goes to the main page as its own op", () => {
-  const ps = src("src/ps.ts");
-  assert.match(ps, /w\.kind === "phonelayout"\) \{ psPost\(\{ type: "looks", patch: \{ phoneLayoutOp: w \} \}\)/);
+  const ps = src("src/master.ts");
+  assert.match(ps, /w\.kind === "phonelayout"\) \{ masterPost\(\{ type: "looks", patch: \{ phoneLayoutOp: w \} \}\)/);
   assert.match(ps, /if \(patch\.phoneLayoutOp\) void runPhoneLayoutOp\(patch\.phoneLayoutOp\)/);
   assert.match(ps, /d\.kind === "phonelayout" \|\| d\.kind === "phonedev"/, "the Tab list sees the layouts and the phones");
   assert.match(src("src/core/vault.ts"), /"phonelayout", "phonedev",/, "owner private, vault key");

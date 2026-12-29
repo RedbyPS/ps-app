@@ -16,7 +16,7 @@
 import Foundation
 
 enum SetupIslandStep: String, CaseIterable, Codable {
-  // The install screen (PS opened from the DMG, Installer.swift).
+  // The install screen (Master opened from the DMG, Installer.swift).
   case install, accessibility, mixer, store, open
   // The installed app, first launch.
   case supabase, signIn, holdTab, setupMenu
@@ -49,7 +49,7 @@ struct SetupIslandFacts: Equatable {
 
 /// What is kept between the install screen and the installed app, and between launches (UserDefaults, one JSON).
 struct SetupIslandSaved: Codable, Equatable {
-  /// A first time setup is under way on this Mac (set by the install screen on a Mac that never had PS).
+  /// A first time setup is under way on this Mac (set by the install screen on a Mac that never had Master).
   var active = false
   /// The birth ("I'm here to help") has been shown.
   var born = false
@@ -83,10 +83,10 @@ enum SetupIslandCore {
   /// A setup left half done stops guiding after this long.
   static let maxAge: TimeInterval = 3 * 24 * 3600
 
-  /// Should the install screen start a guided setup? Only on a Mac that never had PS (nothing in Applications and no
+  /// Should the install screen start a guided setup? Only on a Mac that never had Master (nothing in Applications and no
   /// answer to where the list lives), never in a test copy, never when the island was switched off before.
-  static func shouldStart(psAlreadyInstalled: Bool, neverChoseStore: Bool, test: Bool, islandOff: Bool) -> Bool {
-    !psAlreadyInstalled && neverChoseStore && !test && !islandOff
+  static func shouldStart(masterAlreadyInstalled: Bool, neverChoseStore: Bool, test: Bool, islandOff: Bool) -> Bool {
+    !masterAlreadyInstalled && neverChoseStore && !test && !islandOff
   }
 
   // MARK: - the steps

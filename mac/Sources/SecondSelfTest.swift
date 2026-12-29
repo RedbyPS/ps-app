@@ -3,8 +3,8 @@ import CryptoKit
 import Foundation
 
 // Self test for Second Computer (Second.swift, SecondProc.swift, SecondHost.swift, SecondCrypto.swift):
-// a full round trip between TWO PS test copies on this Mac. This test copy is the Primary; it starts the
-// Secondary as its own child (PS_SELFTEST_PEER, the same PS binary, no windows, no lock of its own: the
+// a full round trip between TWO Master test copies on this Mac. This test copy is the Primary; it starts the
+// Secondary as its own child (PS_SELFTEST_PEER, the same Master binary, no windows, no lock of its own: the
 // parent holds it) and plays both pages, carrying every message through a folder in the test folder
 // instead of the vault. FICTIONAL data: a tiny git repo in <dir>/Projects, files in <dir>/peer/Downloads.
 // Zero network (each copy reports its own NETWORK CHECK), every window off screen, no alert ever shown,
@@ -24,7 +24,7 @@ import Foundation
 enum SecondSelfTest {
   static var peer: Bool { IS_TEST_COPY && ProcessInfo.processInfo.environment["PS_SELFTEST_PEER"] != nil }
 
-  /// The Secondary copy runs without the lock only when its parent is a PS test copy of this same
+  /// The Secondary copy runs without the lock only when its parent is a Master test copy of this same
   /// build that holds the lock right now.
   static func peerAllowed(lockFD: Int32) -> Bool {
     guard peer, lockFD >= 0 else { return false }
@@ -274,7 +274,7 @@ extension SelfTest {
         func refused(_ p: String) -> Bool { if case .failure = SecondZip.check(p) { return true }; return false }
         let dotdot = refused(zip([("../evil.txt", 0o100644)])), absolute = refused(zip([("/etc/evil", 0o100644)]))
         let through = refused(zip([("a/link", 0o120777), ("a/link/evil.txt", 0o100644)])), plain = !refused(zip([("ok/a.txt", 0o100644), ("ok/b/", 0o040755)]))
-        // Landing the packed folder in 64 KB chunks; PS "restarts" halfway (a new landing) and carries on from its disk.
+        // Landing the packed folder in 64 KB chunks; Master "restarts" halfway (a new landing) and carries on from its disk.
         let zdata = (try? Data(contentsOf: URL(fileURLWithPath: zipPath))) ?? Data()
         let chunk = 64 * 1024, n = max(1, (zdata.count + chunk - 1) / chunk)
         let lid = UUID().uuidString.lowercased(), into = dir + "/drop-land"
@@ -361,7 +361,7 @@ extension SelfTest {
             let jenv = out["env"] as? [String: Any] ?? [:]
             ok("outsource-sealed-xwing", res()?["suite"] as? String == "xwing" && !((jenv["body"] as? String) ?? "").contains("note apps"))
             relay.send(["type": "second:ojob", "env": jenv])
-            // The peer's sealed statuses come back through its page: handed to this Mac's PS as the page would.
+            // The peer's sealed statuses come back through its page: handed to this Mac's Master as the page would.
             var handed = Set<String>()
             let fwd = Timer(timeInterval: 0.2, repeats: true) { _ in
               for m in sOut where m["type"] as? String == "second:oresOut" {
@@ -445,7 +445,7 @@ extension SelfTest {
           ok("keychain-allow-denied-nothing-new", fm.contents(atPath: s.places.root + "/keys/key") == keyBytes)
           pOut.removeAll()
           s.keyAction("sk:allow", "allow")
-          // On again only once PS tells the page so (its old identity stays in memory while off, so the device alone proves nothing).
+          // On again only once Master tells the page so (its old identity stays in memory while off, so the device alone proves nothing).
           let onAgain = { pOut.contains { $0["type"] as? String == "second" && $0["me"] is [String: Any] } }
           wait("allowed", 10, { s.keyCardShown == nil && onAgain() }) { _ in
             ok("keychain-allow-same-mac-still-paired", s.testDevice == dev && s.testPeers == peers && !peers.isEmpty)
@@ -468,7 +468,7 @@ extension SelfTest {
           for l in peerLines where l.hasPrefix("PEER ") { print(l) }
           print("SECOND PEER:", gone ? "quit by itself" : "stopped through its handle", "exit=\(peer.isRunning ? -1 : peer.terminationStatus)")
           s.handle("second:role", ["role": "none"])
-          s.setUnlocked(a.vaultUnlocked)   // as it was: the checks after this one see the same PS
+          s.setUnlocked(a.vaultUnlocked)   // as it was: the checks after this one see the same Master
           s.toPage = keepPage; s.confirm = keepConfirm
           done()
         }
@@ -506,7 +506,7 @@ extension SelfTest {
       ok("chip-grants-no-trust", s.testTrustedCount == 0)   // a role alone trusts nobody: pairing has not run yet
       ok("status-not-paired", lineUnpaired == "Not paired yet")
       pairWindow(seekEnv) {
-      // What the other Mac's page does when the record reaches it: hand it to its PS. Nothing is asked there.
+      // What the other Mac's page does when the record reaches it: hand it to its Master. Nothing is asked there.
       relay.send(["type": "second:autotrust", "env": seekEnv?.json ?? [:]])
       wait("the other copy's answer", 10, { first(sOut, "second:signed") { $0["req"] as? String == "pairok:auto" } != nil }) { _ in
         let okEnv = env(first(sOut, "second:signed") { $0["req"] as? String == "pairok:auto" })
@@ -620,7 +620,7 @@ extension SelfTest {
     // looking: "Looking for your other Mac..."; after 30 s: no spinner, "has not answered" and the exact reason.
     // After: paired, Set up gone. Clicks are DOM clicks in the invisible, parked window.
     // The real bridge first (1 Nov 2026: on the developer's Macs no hello was ever signed, because the page sent the body as
-    // text and PS dropped it; the checks below hand the body straight to handle and never saw it). The real page's
+    // text and Master dropped it; the checks below hand the body straight to handle and never saw it). The real page's
     // web view posts JSON text that main.swift parses, the body once as an object (pages from 1 Nov) and once as
     // text (older pages): both must come back signed.
     func pairWindow(_ seekEnv: SecondEnv?, _ next: @escaping () -> Void) {
@@ -685,15 +685,15 @@ extension SelfTest {
                 let seekId = body(seekEnv?.json)["id"] as? String ?? ""
                 show(primaryMe, devs + [seekDoc], seeks: [seekId]) { t, _ in
                   ok("pair-window-looking", t.contains("Looking for your other Mac...") && !t.contains("Pair with my other Mac"))
-                  // Looking for over 30 s, the other Mac on an older PS: the reason in plain words.
+                  // Looking for over 30 s, the other Mac on an older Master: the reason in plain words.
                   let old: [String: Any] = ["v": 1, "t": "seek", "id": "seek-old-view", "from": s.testDevice, "to": "all", "at": now() - 60_000, "primary": s.testDevice, "primaryPub": s.testPub]
                   var oldDev = body(es); oldDev["app"] = "1.24"
                   let oldDevEnv: [String: Any] = ["body": String(data: try! JSONSerialization.data(withJSONObject: oldDev), encoding: .utf8)!, "sig": "display only", "by": peerDev]
                   show(primaryMe, [doc("d1", "sdev", ep), doc("d2", "sdev", oldDevEnv), doc("p2", "spair", s.testSign(old)?.json, device: false)], seeks: ["seek-old-view"]) { t, _ in
-                    ok("pair-window-reason", t.contains("Test Secondary is on V1.24. Update PS there first: it pairs by itself after.") && t.contains("keeps looking"))
+                    ok("pair-window-reason", t.contains("Test Secondary is on V1.24. Update Master there first: it pairs by itself after.") && t.contains("keeps looking"))
                     // Nobody answered in 30 s and no other Mac ever said hello: said plainly, the spinner stops.
                     show(primaryMe, [doc("d1", "sdev", ep), doc("p2", "spair", s.testSign(old)?.json, device: false)], seeks: ["seek-old-view"]) { t, _ in
-                      ok("pair-window-not-answered", t.contains("Your other Mac has not answered") && t.contains("Is PS V1.26 or newer open and signed in on it?") && !t.contains("Looking for your other Mac..."))
+                      ok("pair-window-not-answered", t.contains("Your other Mac has not answered") && t.contains("Is Master V1.26 or newer open and signed in on it?") && !t.contains("Looking for your other Mac..."))
                       done()
                     }
                   }
@@ -944,8 +944,8 @@ extension SelfTest {
         a.secondWin.web?.evaluateJavaScript("typeof window.__psSecondWin") { v, _ in
           ok("window-page-ready", (v as? String) == "object")
           // 1 Nov: with the window open on the Primary, V1.23's page asked for the state and the settings on
-          // every redraw and each answer redrew it, about 40 times a second with the developer's vault, until PS's main
-          // thread choked. For 4 s: the page asks once, PS loads it once, and the main thread stays free.
+          // every redraw and each answer redrew it, about 40 times a second with the developer's vault, until Master's main
+          // thread choked. For 4 s: the page asks once, Master loads it once, and the main thread stays free.
           let seen0 = a.secondWin.seen, loads0 = a.secondWin.loads
           var last = CACurrentMediaTime(), worst = 0.0, beats = 0
           let t = Timer(timeInterval: 0.05, repeats: true) { _ in let n = CACurrentMediaTime(); worst = max(worst, n - last); last = n; beats += 1 }
@@ -979,7 +979,7 @@ extension SelfTest {
 
     // 14b. A question with the Tab list up (1 Nov: "This is my second Mac" froze the M1). The real question
     // panel (SecondConfirm.swift, invisible and parked here), never an app modal alert: the list is put away,
-    // the question floats above it, PS keeps running while it is up, and Cancel changes nothing.
+    // the question floats above it, Master keeps running while it is up, and Cancel changes nothing.
     func question() {
       let c = SecondConfirm.shared
       s.confirm = Second.alert
@@ -999,7 +999,7 @@ extension SelfTest {
         ok("question-invisible-in-test", (c.panel?.alphaValue ?? 1) == 0 && (c.panel?.ignoresMouseEvents ?? false))
         let b0 = beats
         later(0.6) {
-          ok("question-ps-keeps-running", beats - b0 >= 3)
+          ok("question-master-keeps-running", beats - b0 >= 3)
           t.invalidate()
           c.press(false)
           later(0.3) {
@@ -1042,7 +1042,7 @@ extension SelfTest {
       }
     }
 
-    // 16. The status line for the "PS is active" pop-up, on both Macs.
+    // 16. The status line for the "Master is active" pop-up, on both Macs.
     func status() {
       s.setUnlocked(true)   // the CLI check locked it again
       if let st = sOut.last(where: { $0["type"] as? String == "second:stat" }), let e = env(st) { s.handle("second:seen", ["env": e.json]) }

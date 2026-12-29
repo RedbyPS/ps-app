@@ -9,7 +9,7 @@ cp tests/profile-test.swift build/profile/main.swift
 swiftc build/profile/main.swift Sources/BuildRules.swift Sources/Profile.swift Sources/Features.swift -o build/profile/test
 # V1.61: the bundled registry a build made the old way gets (build.sh), from core's features.json next to the G Squad profile.
 node tools/bundle-features.mjs "$(dirname "$(dirname "$P")")/.." build/profile/ps-build.json >/dev/null
-# PS 1.71: build.sh's OWN line that writes Resources/build-rules.json for a private tree, run on the developer's layer profile
+# Master 1.71: build.sh's OWN line that writes Resources/build-rules.json for a private tree, run on the developer's layer profile
 # (PS_LAYER_PROFILE to point elsewhere). A tree without one (core) uses a stand in with the developer's two rules.
 L="${PS_LAYER_PROFILE:-$HOME/Projects/ps/web/ps-layer/profile.json}"
 if [ ! -f "$L" ]; then
@@ -22,7 +22,7 @@ JS="$(node -e 'const s=require("fs").readFileSync("build.sh","utf8"); const m=s.
 rm -f build/profile/build-rules.json
 node -e "$JS" "$L" build/profile/build-rules.json
 PS_SELFTEST=1 build/profile/test "$P" build/profile/ps-build.json build/profile/build-rules.json
-# PS 1.71: the wiring. build.sh writes the rules file only in the private tree branch, from the layer profile; the app
+# Master 1.71: the wiring. build.sh writes the rules file only in the private tree branch, from the layer profile; the app
 # asks the build first everywhere (BuildRules.now); the old AND join is gone.
 grep -q '"$WEB/ps-layer/profile.json" "$APP/Contents/Resources/build-rules.json"' build.sh && echo "build-writes-layer-rules=ok" || { echo "build-writes-layer-rules=FAIL"; exit 1; }
 grep -q 'forResource: "build-rules", withExtension: "json"' Sources/Profile.swift && echo "app-reads-layer-rules=ok" || { echo "app-reads-layer-rules=FAIL"; exit 1; }

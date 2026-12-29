@@ -71,7 +71,7 @@ ok("approved history keeps long notes and the surrounding lines within the Mac c
 ok("each version's own block stays short, one block per version, at most 20 versions", () => {
   const long = H.cleanBlock({ version: "1.50", keyword: "K", notes: Array.from({ length: 12 }, (_, i) => `Line ${i}.`) })!;
   assert.equal(long.notes.length, H.BLOCK_LINES);
-  assert.equal(H.BLOCK_LINES, 9, "PS 1.88: a nine line version keeps every line");
+  assert.equal(H.BLOCK_LINES, 9, "Master 1.88: a nine line version keeps every line");
   const many = Array.from({ length: 30 }, (_, i) => blk(`1.${String(i + 10).padStart(2, "0")}`));
   assert.equal(H.cleanBlocks(many).length, H.MAX_BLOCKS);
   assert.equal(H.cleanBlocks(many)[0].version, "1.39");
@@ -95,7 +95,7 @@ ok("the Mac update state carries the earlier versions, cleaned, and old states w
 });
 
 // ---------- the gate (scripts/ps-public.mjs) ----------
-const dir = mkdtempSync(join(tmpdir(), "ps-notehistory-test-"));
+const dir = mkdtempSync(join(tmpdir(), "master-notehistory-test-"));
 try {
   mkdirSync(join(dir, "scripts"));
   copyFileSync(new URL("../scripts/ps-public.mjs", import.meta.url), join(dir, "scripts/ps-public.mjs"));
@@ -189,7 +189,7 @@ ok("the cards use the shared selection and list", () => {
   assert.match(read("src/views/UpdateFace.tsx"), /catchUpNow\(\)/);
   assert.match(read("src/gos/GosUpdate.tsx"), /catchUp\(/);
   assert.match(read("src/views/WhatsNew.tsx"), /updateBlocks\(since, back\)/);
-  assert.match(read("src/views/WhatsNew.tsx"), /whatsNewPlan\(\{/);   // V1.53: where this device came from (core/whatsnew.ts)
+  assert.match(read("src/views/WhatsNew.tsx"), /eachDeviceOnce\(whatsNewPlan\(i\), /);   // V1.53: where this device came from (core/whatsnew.ts); 1.94: its turn once on every device (core/nameturn.ts)
 });
 
 ok("no long dashes in the new words, code or styles", () => {

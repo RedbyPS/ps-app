@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/meeting-sleep-phone.test.ts
-// PS 1.88 Lullaby, Gate 2 round 2 (Astra 6, worker r2card): the plan the page hands the GrapheneOS phone during a sleep
+// Master 1.88 Lullaby, Gate 2 round 2 (Astra 6, worker r2card): the plan the page hands the GrapheneOS phone during a sleep
 // keeps the non skipped future schedule, as it will be at the wake time, and names the sleep cutoff (quietUntil). The
 // phone's own MeetingReminders applies that cutoff when it delivers (ps-gos MeetingClock.steps and quietEdge), so with its
 // web layer closed it still rings a meeting at or after the wake time. The Mac and the page's own cards are unchanged.

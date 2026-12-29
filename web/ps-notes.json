@@ -488,5 +488,18 @@
   "Ready for macOS 27.3: setup and the Tab card name the new System & App Protection Override pane.",
   "The Dynamic Orb now hides with the island when you hide it or send it away.",
   "Middle click: clicks now target the browser window you pressed in."
- ]
+ ],
+ "1.94": {
+  "en": [
+   "Vogel is now Master, with a new chrome M and a snowy start. Your tasks and settings stay as they were. You can open this list any time in Settings, next to the version number.",
+   "A new design for Mac, GrapheneOS and iPhone: simpler, calmer and dark red, with one clear menu. Prefer the old one? Turn off New design in Settings, separately for Mac, phone and iPhone. Both work together.",
+   "Settings is new: eight clear pages, short explanations and a search that understands your own words. It lists what you changed, so you can put it back. Thirteen settings that did not save on the Mac now do.",
+   "Moving between your pages on the Mac is much smoother. The Edit screen is simpler, with better backgrounds and a clear switch between Mac and phone. What you change for the phone goes there by itself.",
+   "The Gym is new on the phone: bigger buttons and timers, your last weights, and a workout that stays open when you leave it. Back no longer closes all of it. The Mac shows the running workout on its own page.",
+   "Screen time is new: your Mac and your phone, the day as one line, and how today compares with a usual day. Meetings shows a fire and how many days in a row you had each lesson.",
+   "On the Mac, YouTube and Netflix now give you 10 free minutes. Then the island comes out and asks you to type yes before you go on. Choose your own minutes or turn it off in Settings, Website rules.",
+   "New for the Mac, switch it on in Settings: type 50 lari in Spotlight and see it in your own money. Right click the day timer to end your day early. Ending your day is much smoother.",
+   "Master warns you when your storage is nearly full. You can start without an account and create a password later. A list kept only on your Mac saves properly again. The AI chat in Settings is gone."
+  ]
+ }
 }

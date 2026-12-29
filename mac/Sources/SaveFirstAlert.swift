@@ -2,19 +2,19 @@ import AppKit
 
 // 1.93 Grace: the quit question when a page could not prove its changes are saved (SaveFirstCore.decide said .ask).
 // The words are in SaveFirstWords (pending the developer's approval). By then applicationShouldTerminate has already answered
-// false, once, nothing was torn down and every page was thawed: Keep Vogel open just closes this; Quit anyway starts a
+// false, once, nothing was torn down and every page was thawed: Keep Master open just closes this; Quit anyway starts a
 // NEW quit granted .discard (SaveFirstQuitDesk), so that one quit skips the question.
 //
 // An NSAlert, but never run with runModal or as a sheet: an app modal alert sits BELOW the Tab list and blocks the
-// main thread's normal run loop (1 Nov 2026, the SecondConfirm lesson: it froze PS). Its window is shown on its own,
+// main thread's normal run loop (1 Nov 2026, the SecondConfirm lesson: it froze Master). Its window is shown on its own,
 // above the Tab list (which it never hides: hiding the list could unmount a draft that is not saved), and its two buttons
-// call back here. Return, Esc and the window's close all keep Vogel open.
+// call back here. Return, Esc and the window's close all keep Master open.
 // Golden rule: never shown, activated or kept up while 1Password or Signal is in front. It hides the moment one comes
 // forward (main.swift's Protected.onChange calls protectedChanged), checks again every second as well, and comes back
-// when neither is. A test copy's alert is invisible, click-through, off screen and never activates PS.
+// when neither is. A test copy's alert is invisible, click-through, off screen and never activates Master.
 final class SaveFirstAlert: NSObject {
   static let shared = SaveFirstAlert()
-  /// A test copy: invisible, click-through, off screen, never activates PS.
+  /// A test copy: invisible, click-through, off screen, never activates Master.
   var test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
 
   private var alert: NSAlert?
@@ -25,7 +25,7 @@ final class SaveFirstAlert: NSObject {
   /// Whether the question is up (or waiting for 1Password or Signal to leave the front).
   var showing: Bool { alert != nil }
 
-  /// Asks. `done(true)` is Quit anyway, `done(false)` Keep Vogel open; it runs once, on the main thread. Asked again while
+  /// Asks. `done(true)` is Quit anyway, `done(false)` Keep Master open; it runs once, on the main thread. Asked again while
   /// up (a second Cmd+Q that could not save either): the same alert stays, the newest `done` answers.
   func ask(_ done: @escaping (Bool) -> Void) {
     answer = done
@@ -45,7 +45,7 @@ final class SaveFirstAlert: NSObject {
     w.hidesOnDeactivate = false
     w.isReleasedWhenClosed = false
     alert = a
-    // Esc keeps Vogel open (NSAlert gives Esc only to a button named Cancel).
+    // Esc keeps Master open (NSAlert gives Esc only to a button named Cancel).
     keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
       guard let self, let w = self.alert?.window, e.window === w, e.keyCode == 53 else { return e }
       self.keepOpen()
@@ -70,7 +70,7 @@ final class SaveFirstAlert: NSObject {
 
   private func present() {
     guard let w = alert?.window else { return }
-    if test {   // invisible, click-through, off screen, never activates PS; the same rule decides whether it is ordered in
+    if test {   // invisible, click-through, off screen, never activates Master; the same rule decides whether it is ordered in
       w.alphaValue = 0; w.ignoresMouseEvents = true
       w.setFrameOrigin(NSPoint(x: -60000, y: 0))
     }
@@ -99,7 +99,7 @@ final class SaveFirstAlert: NSObject {
     a.window.orderOut(nil)
     let done = answer
     answer = nil
-    if let quit { psLog("PS quit: the unsaved question was answered: \(quit ? "Quit anyway" : "Keep Vogel open")"); done?(quit) }
+    if let quit { masterLog("Master quit: the unsaved question was answered: \(quit ? "Quit anyway" : "Keep Master open")"); done?(quit) }
   }
 
   /// Tests: the same as clicking a button.

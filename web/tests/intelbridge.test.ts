@@ -1,4 +1,4 @@
-// Vogel Intelligence: the pinned page and Mac bridge, version 1 (core/intelbridge.ts; in words:
+// Master Intelligence: the pinned page and Mac bridge, version 1 (core/intelbridge.ts; in words:
 // ~/Projects/ps-handover-notes/v191/intel-bridge-contract.md). Every sample in tests/fixtures/intel-bridge/samples.json (the same
 // JSON the contract shows) passes its check; what the page builds passes too; broken messages are refused; another version is
 // ignored. Synthetic data only.

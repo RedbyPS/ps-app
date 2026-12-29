@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/islandon.test.ts
-// PS 1.67 (the developer, 18 Nov 2026): the Dynamic Island on for everyone. Once per account an island switched off goes back to
-// "notch" with a marker, so a later Off in Settings stays off; once per phone the same for Island inside PS.
+// Master 1.67 (the developer, 18 Nov 2026): the Dynamic Island on for everyone. Once per account an island switched off goes back to
+// "notch" with a marker, so a later Off in Settings stays off; once per phone the same for Island inside Master.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const I = await import("../src/core/islandon.ts");

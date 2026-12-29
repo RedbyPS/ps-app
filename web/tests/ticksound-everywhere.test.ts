@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/ticksound-everywhere.test.ts
-// PS 1.87 one tick sound everywhere (core/ticksound.ts tickSoundDecide, ui/ticksfx.ts playTaskTick): the Tab list's choice and
+// Master 1.87 one tick sound everywhere (core/ticksound.ts tickSoundDecide, ui/ticksfx.ts playTaskTick): the Tab list's choice and
 // volume govern every hand tick; Off, muted, synced or late ticks, unticks and Undo, a protected app in front and the same tick
 // twice stay silent. The source checks keep every tick path routed through the one function and the data layer silent.
 import assert from "node:assert/strict";
@@ -113,7 +113,7 @@ ok("every hand tick in the web code calls playTaskTick", () => {
     ["views/DimensionX.tsx", 2],     // Dimension X: the AI Inbox and Priorities cards
     ["views/DimxLists.tsx", 2],      // Dimension X Lists: tick and untick
     ["views/Today.tsx", 2],          // the website's Today page
-    ["views/Todo.tsx", 1],           // the iOS web app's list and the PS main window list
+    ["views/Todo.tsx", 1],           // the iOS web app's list and the Master main window list
     ["gos/PhoneIsland.tsx", 2],      // the phone's island: tick and Undo
     ["clients/rowfx.ts", 2],         // the CRM's tasks: tick and untick
     ["mailcards.ts", 1],             // Mark done on a message from an AI (Mac card, phone notification)
@@ -132,7 +132,7 @@ ok("Dimension X Lists: an untick never plays the tick (1.86 played it both ways)
   assert.match(src("views/DimxLists.tsx"), /if \(done\) \{ playTaskTick\(c\.id, \{ undo: true \}\); sfx\.click\(\); \} else playTaskTick\(c\.id\);/);
 });
 ok("the data layer and the paths that arrive from elsewhere never play", () => {
-  for (const p of ["core/actions.ts", "core/vault.ts", "ps.ts", "taskapi.ts", "core/importer.ts", "core/clientsact.ts"]) {
+  for (const p of ["core/actions.ts", "core/vault.ts", "master.ts", "taskapi.ts", "core/importer.ts", "core/clientsact.ts"]) {
     assert.doesNotMatch(src(p), /playTaskTick|sfx\.done\(|tickOut\(/, p);
   }
 });
@@ -142,13 +142,13 @@ ok("the Mac's island and Welcome back are silent in the page (the Mac plays them
   assert.match(isl, /const tick = tickIsland\(st\);/);
   assert.match(isl, /bar: barState\(st\), tick \}, force\);/);
 });
-ok("one function reads the setting from the vault each time and hands PS the task's id", () => {
+ok("one function reads the setting from the vault each time and hands Master the task's id", () => {
   const t = src("ui/ticksfx.ts");
   assert.match(t, /settingsData\(vaultStore\.get\(\)\)/);
   assert.match(t, /tickSoundDecide\(/);
   assert.match(src("ui/sfx.ts"), /type: "sfx", name, vol, tick: key \?\? ""/);
 });
-// ---------- PS 1.88 (review finding 12): Undo by keyboard, the Undo button, a toast or a batch ----------
+// ---------- Master 1.88 (review finding 12): Undo by keyboard, the Undo button, a toast or a batch ----------
 ok("tick, Undo, tick again within the second: the last tick plays, for every kind of Undo", () => {
   const cases: [string, boolean, string][] = [["t1", true, "t1"], ["mini:t1/s2", false, "t1/s2"], ["all:t1:3", false, "all:3:t1"]];
   for (const [undoId, tick, key] of cases) {

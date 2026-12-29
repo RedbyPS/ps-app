@@ -8,7 +8,7 @@
 //  - the canvas is drawn at no more than 1.5x the screen's pixels.
 // The storm's lightning is a soft flash of one plain layer (Web Animations), a few times a minute at most.
 import { useEffect, useRef } from "react";
-import { useOverlayShown } from "../ps";
+import { useOverlayShown } from "../master";
 import { FRAME_MS, rainRuns, rainSpec, type RainId, type RainSpec } from "../core/rain";
 import "./rain.css";
 
@@ -47,7 +47,7 @@ function dropSprite(rgb: [number, number, number]): HTMLCanvasElement {
 type Falling = { x: Float32Array; y: Float32Array; z: Float32Array; len: Float32Array; v: Float32Array };
 type Beads = { x: Float32Array; y: Float32Array; r: Float32Array; vy: Float32Array; top: Float32Array; a: Float32Array; wob: Float32Array };
 
-/** PS 1.87 (views/LookFx.tsx): a small surface (the Routines widget, the island preview) tunes the drops to its size
+/** Master 1.87 (views/LookFx.tsx): a small surface (the Routines widget, the island preview) tunes the drops to its size
  *  (core/lookfx.ts fxTune) and draws fewer frames. */
 export function Rain({ kind, amount, standalone = false, tune, frameMs = FRAME_MS }: { kind: RainId; amount: number; standalone?: boolean; tune?: (s: RainSpec, h: number) => RainSpec; frameMs?: number }) {
   const cv = useRef<HTMLCanvasElement>(null), flash = useRef<HTMLDivElement>(null);

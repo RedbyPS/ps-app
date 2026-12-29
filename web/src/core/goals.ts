@@ -1,5 +1,5 @@
 // The goals timeline's rules, shared by the Timeline (views/Goals.tsx) and the AI task API (core/taskapi.ts, /v1/goals).
-// Jan, 21 Nov 2026 (PS 1.72): "make sure that you can edit this with API as well, add and delete", and "right now when
+// Jan, 21 Nov 2026 (Master 1.72): "make sure that you can edit this with API as well, add and delete", and "right now when
 // you just click once it already creates a task". So a click only shows a ghost of where the goal would go (spanAt), and
 // a goal closed with nothing typed in it is not kept (blankGoal).
 // Goals live in the encrypted settings record (settings.goals), like everything else in the vault.

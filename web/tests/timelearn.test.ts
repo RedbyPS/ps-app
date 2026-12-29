@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/timelearn.test.ts
-// PS 1.77 (the developer, 23 Nov 2026): PS learns a task's expected time from how long it really took (src/core/timeest.ts learnFrom,
+// Master 1.77 (the developer, 23 Nov 2026): Master learns a task's expected time from how long it really took (src/core/timeest.ts learnFrom,
 // learnedFor, relearn, estOwner): at least 5 clean finishes; under 2 minutes is a quick tick and left out; a time more than 3 times
 // the middle (or under a third of it) is far from the rest and left out; the newest 20 clean finishes; their middle, rounded. A time
 // he picks or types (or No time set picked) always wins; the learned time counts as the task's expected time (it drives the island's
@@ -105,18 +105,18 @@ ok("a learned time drives the island timer and the time up; No time set picked h
 // ---------- the words and the wiring ----------
 ok("the words", () => {
   assert.equal(T.TE_WORDS.learned(7, 40), "Learned from your last 7 times: 40 min");
-  assert.equal(T.TE_WORDS.learnsAfter(3), "Vogel learns the expected time after 5 times (3 so far)");
+  assert.equal(T.TE_WORDS.learnsAfter(3), "Master learns the expected time after 5 times (3 so far)");
   assert.equal(T.outWords([{ m: 1, why: "quick" }, { m: 300, why: "far" }]), "1 min (too quick), 5 h (far from the rest)");
   assert.ok(!/[–—]/.test(JSON.stringify([T.TE_WORDS.learnIt, T.TE_WORDS.leftOut, T.TE_WORDS.quick, T.TE_WORDS.far, T.TE_WORDS.learnedTip, T.TE_WORDS.past, T.TE_WORDS.learned(5, 40), T.TE_WORDS.learnsAfter(1)])));
 });
-ok("new tasks, every finish, and the vault opening relearn; his own pick is marked so PS never learns over it", () => {
+ok("new tasks, every finish, and the vault opening relearn; his own pick is marked so Master never learns over it", () => {
   const ts = read("../src/core/timesave.ts");
   assert.match(ts, /T\.learnedFor\(T\.allDone\(/, "a new task: 5 clean finishes or none");
   assert.match(ts, /await relearnIn\(vaultStore\.get\(\)\);/, "after a finish");
   assert.match(ts, /RELEARN_EVERY_MS/, "when the vault opens, then every 6 hours at most");
   assert.match(read("../src/views/TaskMap.tsx"), /patch\.estBy = est === null \? "off" : null/);
   assert.match(read("../src/views/TimeEstimate.tsx"), /estBy: m === null \? "off" : null/);
-  assert.match(read("../src/ps.ts"), /p\?\.estBy === "off"/);
+  assert.match(read("../src/master.ts"), /p\?\.estBy === "off"/);
   assert.match(read("../src/views/TimeEstimate.tsx"), /T\.TE_WORDS\.learned\(past\.length, learned\.min\)/, "Edit shows what was learned");
 });
 console.log(`\n${n} passed`);

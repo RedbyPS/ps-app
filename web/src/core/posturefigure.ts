@@ -1,4 +1,4 @@
-// The stick figure of the Posture reminder (PS 1.65): one picture, drawn once here and used by both pop-ups (the website's
+// The stick figure of the Posture reminder (Master 1.65): one picture, drawn once here and used by both pop-ups (the website's
 // views/PosturePopup.tsx, and the Mac's card, which gets these two strings from the page: Sources/Posture.swift).
 // It sits at a desk side on, slouches forward, holds it a moment, then sits up straight and stays that way. Plain SVG and
 // CSS (transform only), no images, nothing loaded. With reduced motion there is no animation and it is simply straight.

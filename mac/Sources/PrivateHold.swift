@@ -12,7 +12,7 @@ final class PrivateHold {
   var on: Bool { s.on }
 
   func watch(_ f: @escaping () -> Void) { watchers.append(f) }
-  /// PS 1.89: told each time private mode goes off (the restart notice waits for this instead of a timer).
+  /// Master 1.89: told each time private mode goes off (the restart notice waits for this instead of a timer).
   private var offWatchers: [() -> Void] = []
   func watchOff(_ f: @escaping () -> Void) { offWatchers.append(f) }
 

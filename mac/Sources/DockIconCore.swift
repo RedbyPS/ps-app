@@ -1,6 +1,6 @@
 import Foundation
 
-// PS 1.61 (the developer, after updating to 1.60: the new logo was in the app but the Dock kept showing the old one). The Dock
+// Master 1.61 (the developer, after updating to 1.60: the new logo was in the app but the Dock kept showing the old one). The Dock
 // and Launch Services keep their own copy of an app's icon and do not always notice a new one after an update swaps
 // the app in place. The developer fixed it by hand: touch the app, lsregister -f, killall Dock. The updater now does the same by
 // itself, gently, once per update (DockIcon.swift):
@@ -31,7 +31,7 @@ enum DockIconCore {
     }
   }
   /// Did the icon really change? Only when both files are there and differ.
-  /// PS 1.74 (no old icon may linger after an update): also when both Info.plists name their icon file and the names
+  /// Master 1.74 (no old icon may linger after an update): also when both Info.plists name their icon file and the names
   /// differ. Since 1.72 the name is the picture's own hash (build.sh), so another name is another picture, even when the
   /// replaced build's icon file cannot be read any more; a build before 1.72 says AppIcon, the old white icon's name.
   /// Unknown names (a missing Info.plist) never restart the Dock by themselves.
@@ -40,7 +40,7 @@ enum DockIconCore {
     guard let n = new, let o = old, !n.isEmpty, !o.isEmpty else { return false }
     return n != o
   }
-  /// PS 1.72: the bundle's icon file is what its Info.plist names (CFBundleIconFile). build.sh names it after its own
+  /// Master 1.72: the bundle's icon file is what its Info.plist names (CFBundleIconFile). build.sh names it after its own
   /// content (AppIcon-<hash>), so a new picture is a file Finder and the Dock have never cached; builds before 1.72 have
   /// AppIcon. ".icns" is added when the name has none; a missing or odd name means AppIcon.icns.
   static func iconFile(named name: String?) -> String {

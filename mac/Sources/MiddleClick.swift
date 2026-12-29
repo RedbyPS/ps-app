@@ -1,18 +1,18 @@
 import Cocoa
 import ServiceManagement
 
-// Force Touch middle click (the developer, 31 Oct 2026; inside PS since 1.90, the developer 14 Dec 2026: "one clear PS setting" under
-// PS's own Accessibility permission, no separate middle click app, login item or permission).
+// Force Touch middle click (the developer, 31 Oct 2026; inside Master since 1.90, the developer 14 Dec 2026: "one clear Master setting" under
+// Master's own Accessibility permission, no separate middle click app, login item or permission).
 // A firm trackpad press over a browser window becomes a middle click (a link opens in a new background tab, a press
 // on a tab closes it). The engine runs IN this process: MiddleClickTap.swift (the mouse and pressure taps, on their
 // own threads), MiddleClickMachine.swift (the click logic), MiddleClickWindows.swift and MiddleClickPanelHost.swift
 // (which windows qualify), MiddleClickRecovery.swift (pauses and failures, never a relaunch). The lifecycle rules are
 // in MiddleClickController.swift and MiddleClickCore.swift; this file is the real host that wires them to macOS.
 //
-// Until 1.89 PS shipped the engine as a helper app, "PS Middle Click.app" (com.cincee.ps.middleclick) in
+// Until 1.89 Master shipped the engine as a helper app, "PS Middle Click.app" (com.cincee.ps.middleclick) in
 // Contents/Library/LoginItems, with its own Accessibility row. A 1.90 build contains no helper, never launches or
-// registers it, and on start retires only its own old helper (MiddleClickController). PS never asks macOS for a
-// permission here and never asks for the old helper's: the Settings button opens PS's own Privacy & Security page.
+// registers it, and on start retires only its own old helper (MiddleClickController). Master never asks macOS for a
+// permission here and never asks for the old helper's: the Settings button opens Master's own Privacy & Security page.
 // The bridge shape: ~/Projects/ps-handover-notes/v190/middle-click-inproc/interface.md (engine "inProcess").
 // Info.plist PSMiddleClickInProcess = true marks such a build (for Jan's watcher and the export checks).
 // A self test copy never starts a tap, never retires anything and never touches the login item.
@@ -36,7 +36,7 @@ final class MiddleClick: MiddleClickHost {
     test = testDir != nil
     guard !test else { return }
     let ourApp = MiddleClick.canonical(Bundle.main.bundleURL)
-    let mine = PSVersion.mine
+    let mine = MasterVersion.mine
     let j = UpdateJournal.read()
     let prev = MiddleClickCore.previousApp(journalTo: j?.to, journalPrevious: j?.previous, mine: mine)
       .map { MiddleClick.canonical(URL(fileURLWithPath: $0)) }
@@ -81,7 +81,7 @@ final class MiddleClick: MiddleClickHost {
     c.start()
   }
 
-  /// PS quits: anything held is given back, with a bounded wait (never hangs the quit). The whole wait, posts and log
+  /// Master quits: anything held is given back, with a bounded wait (never hangs the quit). The whole wait, posts and log
   /// together, is at most 200 ms: the log gets only what the posts left of it (Gate 2, finding 10).
   func stop() {
     guard !test, controller != nil else { return }
@@ -153,9 +153,9 @@ final class MiddleClick: MiddleClickHost {
   func trusted() -> Bool { AXIsProcessTrusted() }
   func setTap(_ on: Bool) { MiddleClickTap.shared.setWanted(on) }
   var tapState: MiddleClickCore.TapState { MiddleClickTap.shared.state }
-  /// PS's existing permission shortcut (the Tab permission button): opens the page, no prompt.
+  /// Master's existing permission shortcut (the Tab permission button): opens the page, no prompt.
   func openPermission() { TabWatch.shared.askPermission(force: true) }
-  func log(_ s: String) { psLog(s) }
+  func log(_ s: String) { masterLog(s) }
   func changed() { onChange?() }
 
   var stored: Any? {

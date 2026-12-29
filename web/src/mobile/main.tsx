@@ -1,7 +1,7 @@
 // The mobile web app, G Squad on any phone: cincee.com/todolist-mobile, added to the Home Screen from the browser
-// (no App Store). The same app as the website, PS on the Mac and PS GOS, built and deployed with the website
+// (no App Store). The same app as the website, Master on the Mac and Master GOS, built and deployed with the website
 // (vite.config.ts input "mobile", scripts/postbuild.mjs), so a change can never ship to one and not the other.
-// It shows the PS GOS phone home (src/gos/GosLayer.tsx: List, Plan, Inbox, Gym, Vault) with the browser standing in
+// It shows the Master GOS phone home (src/gos/GosLayer.tsx: List, Plan, Inbox, Gym, Vault) with the browser standing in
 // for the phone shell (src/gos/bridge.ts startMobileWeb). Each person's list lives in their own Supabase project.
 import "./boot";   // FIRST: the mobile flag and the linked project, before the vault code (src/mobile/app.tsx) loads
 import { StrictMode, Suspense, lazy, useState } from "react";
@@ -14,6 +14,7 @@ import { InstallGuide } from "./Install";
 import { AppMark } from "./mark";
 import { ConnectScreen } from "./Connect";
 import { startNoSelect } from "../ui/noselect";
+import { startSnow } from "../boot/snow";
 
 // Nothing above may import the vault (core/vault.ts) or the phone layer: they load here, after boot.
 const MobileApp = lazy(() => import("./app"));
@@ -40,8 +41,9 @@ function localWay(go: () => void) {
   return { label: local ? "Back to my data on this phone" : "No account yet? Start now on this phone", go: () => { try { localStorage.setItem(LOCAL, "1"); } catch { /* storage off */ } go(); } };
 }
 
+const FIRST = firstStage();   // once: it uses up the Connect mark
 function Root() {
-  const [stage, setStage] = useState<Stage>(firstStage);
+  const [stage, setStage] = useState<Stage>(FIRST);
   if (stage === "guide") {
     return <InstallGuide onContinue={() => {
       try { localStorage.setItem(GUIDE_SKIP_KEY, "1"); } catch { /* storage off */ }   // "Not now": remembered on this phone
@@ -60,6 +62,7 @@ function Root() {
 if (FAKE) void import("./app").then(() => Promise.all([import("../dev/fake"), import("../core/vault")])).then(([f, v]) => v.__devLoad(f.fakeDocs(), false));
 // &gsquad: the fictional G Squad over it, opened as from the phone's menu (V1.47; same modes as the Tab list's).
 if (FAKE && location.search.includes("gsquad")) void import("./app").then(() => import("../dev/gsquad-fake")).then((g) => g.loadGSquadFake());
+if (FIRST === "app") startSnow({ ground: "#0D0A0E" });   // the snowy start-up scene over the app while it loads, never over the guide or Connect (src/boot/snow.ts)
 startNoSelect();   // V1.43: no stray highlighting (src/ui/noselect.ts, ui/noselect.css)
 createRoot(document.getElementById("root")!).render(<StrictMode><Root /></StrictMode>);
 

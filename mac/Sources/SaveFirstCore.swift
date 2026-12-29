@@ -1,6 +1,6 @@
 import Foundation
 
-// PS 1.74: an edit made just before PS quits or reloads a page is saved first (the developer, 22 Nov 2026: "on update it
+// Master 1.74: an edit made just before Master quits or reloads a page is saved first (the developer, 22 Nov 2026: "on update it
 // sometimes deletes the updates I made recently"). Quit (an app update and its relaunch, the Hatch scene's restart, Quit in
 // the menu) and the reload for a new web build first ask each page to save: the box being typed in, a save still waiting,
 // and a save on its way to storage (web core/savenow.ts, window.__psSaveNow).
@@ -14,7 +14,7 @@ import Foundation
 //  2. save: window.__psSaveNow() (every live editor flushed, a mini task waiting for Enter included), the other surfaces
 //     first, then the main page, which holds the vault and receives their writes;
 //  3. check: window.__psAllSaved() on every surface.
-// Each answer is read with the page's edit count (window.__psEditGen) and its identity (a token PS keeps on that page's
+// Each answer is read with the page's edit count (window.__psEditGen) and its identity (a token Master keeps on that page's
 // window, gone when it reloads). Go only when every answer is a real true, the edit count did not move between the save
 // and the check, the identity is the same in all three steps (and, for the later steps of an app update, the count and
 // identity are those of the update's first round). Anything else: quit asks
@@ -22,7 +22,7 @@ import Foundation
 // Nothing is hidden or reset before a go. Wired in main.swift (savePagesFirst) and Updater.swift. Tested in
 // tests/savefirst-test.sh.
 enum SaveFirstCore {
-  /// The page's identity: a token PS leaves on that page's window. A reloaded page has a new window, so a new token.
+  /// The page's identity: a token Master leaves on that page's window. A reloaded page has a new window, so a new token.
   static let epochJS = "(window.__psNativeEpoch || (window.__psNativeEpoch = Date.now().toString(36) + '.' + Math.random().toString(36).slice(2)))"
   static let genJS = "(typeof window.__psEditGen === 'function' ? window.__psEditGen() : null)"
   /// Step 2 (null: no hook).
@@ -100,7 +100,7 @@ enum SaveFirstCore {
     }
   }
 
-  /// Whether a web view holds one of PS's own pages (none yet, or about:blank: nothing there to save).
+  /// Whether a web view holds one of Master's own pages (none yet, or about:blank: nothing there to save).
   static func hasPage(_ url: String?) -> Bool { url?.hasPrefix("ps://app/") ?? false }
 
   /// One page's answers in a round.
@@ -151,7 +151,7 @@ enum SaveFirstWords {
   static let quitTitle = "Some changes may not be saved"
   static let quitText = "If you quit now, changes that are not saved on this Mac yet can be lost."
   /// The default button (Return, Esc and closing it do the same).
-  static let keepOpen = "Keep Vogel open"
+  static let keepOpen = "Keep Master open"
   static let quitAnyway = "Quit anyway"
   /// Cmd+R and Relaunch to finish, refused: the line that already ships (TzPeople.tsx, App.tsx Refresh).
   static let couldNotSave = "Could not save. Try again."
@@ -353,7 +353,7 @@ final class SaveFirstRun {
 }
 
 /// One quit request (applicationShouldTerminate returned .terminateLater): exactly ONE AppKit reply. First the decision
-/// (nothing is torn down yet, so Keep Vogel open leaves the meeting bridge, alarms, reminders and a recording running);
+/// (nothing is torn down yet, so Keep Master open leaves the meeting bridge, alarms, reminders and a recording running);
 /// only on .go does the teardown start, and only its end (or its own give up) answers true. Anything else answers false,
 /// once: the alert then offers Quit anyway, which is a NEW quit request, authorised.
 final class SaveFirstQuit {
@@ -373,7 +373,7 @@ final class SaveFirstQuit {
   }
   /// The decision's own safety net: still deciding means unknown, never permission.
   func decisionTimedOut() { if step == .deciding { answer(false); onAsk() } }
-  /// The teardown finished, or its six second give up passed (as in 1.74): only now may PS go.
+  /// The teardown finished, or its six second give up passed (as in 1.74): only now may Master go.
   func tornDown() { if step == .teardown { answer(true) } }
 
   private func answer(_ ok: Bool) {

@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.91 Vogel Intelligence, the Mac's pure half: the page and Mac bridge, version 1 (pinned contract
+// Master 1.91 Master Intelligence, the Mac's pure half: the page and Mac bridge, version 1 (pinned contract
 // ~/Projects/ps-handover-notes/v191/intel-bridge-contract.md; its source of truth is web src/core/intelbridge.ts and
 // tests/fixtures/intel-bridge/samples.json, copied byte for byte to tests/fixtures/intel-bridge-samples.json here).
 // Pure values only (tests/intel-core-test.sh): no window, no clock of its own, no sound. IntelCard.swift runs it with the island

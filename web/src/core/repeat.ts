@@ -11,8 +11,8 @@
 // reset after today.
 
 export type RepeatUnit = "day" | "week" | "month" | "year";
-/** `days` (PS 1.65, typed dates in plain words, core/nldates.ts): a weekly rule on several days of the week, 0 Sunday to
- *  6 Saturday ("every weekday" is [1, 2, 3, 4, 5]). Only with unit "week"; `from` is then the first of those days. A PS
+/** `days` (Master 1.65, typed dates in plain words, core/nldates.ts): a weekly rule on several days of the week, 0 Sunday to
+ *  6 Saturday ("every weekday" is [1, 2, 3, 4, 5]). Only with unit "week"; `from` is then the first of those days. A Master
  *  that does not know `days` reads the rule as every week (or every N weeks) on `from`'s day, which is the closest it has. */
 export interface Repeat { every: number; unit: RepeatUnit; from: string; days?: number[] }
 
@@ -99,7 +99,7 @@ export function readDailyPriority<T>(data: T): T {
 export function writeDailyPriority<T>(data: T): T {
   const task = data as DailyPriority | null;
   if (!task) return data;
-  // PS 1.92 (core/repeatp1.ts isRepeatRanked): the numbered repeat mark only stays on a repeating task that still has a number.
+  // Master 1.92 (core/repeatp1.ts isRepeatRanked): the numbered repeat mark only stays on a repeating task that still has a number.
   if (task.dailyRank !== undefined && !(task.dailyRank === true && task.type === "daily" && task.p1 !== true && task.unranked !== true
     && typeof task.prioGroup === "string" && task.prioGroup)) {
     const copy = { ...data };
@@ -192,7 +192,7 @@ export function resetPatch(t: RepeatTask, today: string): Partial<RepeatTask> | 
   const every = isEveryDay(t);
   if (t.done) {
     const p: Partial<RepeatTask> = { done: false, doneAt: null, streakTicked: false };
-    // PS 1.80 (the developer, 1 Dec 2026: "add the everyday tasks back"): the next occurrence after the one just done, but never one
+    // Master 1.80 (the developer, 1 Dec 2026: "add the everyday tasks back"): the next occurrence after the one just done, but never one
     // before today. It used to be the first one strictly after today, so a Reset made after midnight (the developer works nights) skipped
     // today's occurrence of a weekday rule: a CRM task on weekdays ticked Tuesday came back on Thursday, not Wednesday.
     if (!every && t.repeat) {
@@ -206,7 +206,7 @@ export function resetPatch(t: RepeatTask, today: string): Partial<RepeatTask> | 
   return null;
 }
 
-/** Does this Reset end the task's round (PS 1.68, for its mini tasks' streaks, core/subtasks.ts resetSubs)? Done, or
+/** Does this Reset end the task's round (Master 1.68, for its mini tasks' streaks, core/subtasks.ts resetSubs)? Done, or
  *  missed (an every day task not done, a longer one whose date is before today). A longer repeat not due yet: no. */
 export function roundOver(t: RepeatTask, today: string): boolean {
   if (!isRepeating(t)) return false;
@@ -216,7 +216,7 @@ export function roundOver(t: RepeatTask, today: string): boolean {
 /** The feature switch for the streak badges (features.json, Settings, Your list). */
 export const STREAK_FEATURE = "task-streaks";
 
-/** The streak's hover words (PS 1.68, feature "task-streaks"): "7 days in a row", "3 weeks in a row", "4 times in a
+/** The streak's hover words (Master 1.68, feature "task-streaks"): "7 days in a row", "3 weeks in a row", "4 times in a
  *  row" for the other rules (every other day, weekdays, chosen days), plus the best when it is higher. */
 export function streakWords(n: number, r?: Repeat | null, best?: number): string {
   const k = Math.max(0, Math.round(n || 0));

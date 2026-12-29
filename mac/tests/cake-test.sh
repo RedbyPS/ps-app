@@ -1,6 +1,6 @@
 #!/bin/bash
 # Unit tests for the Cake boot animation and logo reveal rules (Sources/CakeCore.swift). Pure values only: no window
-# opens, no sound plays, PS is never started.
+# opens, no sound plays, Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

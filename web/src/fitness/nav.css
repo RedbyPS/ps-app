@@ -1,4 +1,4 @@
-/* PS Fitness navigation and home (V1.43, Nav.tsx, Home.tsx, Bests.tsx, Exercises.tsx, FitnessApp.tsx).
+/* Master Fitness navigation and home (V1.43, Nav.tsx, Home.tsx, Bests.tsx, Exercises.tsx, FitnessApp.tsx).
    Tokens only (--f-*), so every look in light and dark draws it. Only transform and opacity animate.
    Prefixes: fit-head / fit-donut / fit-menu / fit-rail / fit-look (shell), fn- (home and the two lists), fl- (look previews). */
 

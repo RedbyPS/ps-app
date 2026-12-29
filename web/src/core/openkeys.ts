@@ -2,12 +2,12 @@
 // shortcuts or change shortcuts, if someone doesn't want the Tab button to open the overlay. People with keyboards in
 // different languages won't have the same keys in the same place, so I want to be able to pick different keys. Also
 // hold down a key and then press another key, for example hold P then press O and the overlay pops up. Make it so you
-// can create your own rhythm for how you open PS.")
+// can create your own rhythm for how you open Master.")
 //
 // The page's half: the same rules as ps-mac Sources/OpenKeysCore.swift (which checks the list again before it saves
 // it and is the one that matches keys), the names of keys, and the recorder that turns the keys someone presses into
 // a shortcut. Every shortcut is kept by macOS key code (the physical key), so any keyboard layout works; the label is
-// what that key types on the layout in use, sent by the Mac (PsSettings.shortcuts.labels). Pure: no React, no DOM.
+// what that key types on the layout in use, sent by the Mac (MasterSettings.shortcuts.labels). Pure: no React, no DOM.
 
 export type OpenKind = "hold" | "combo" | "chord";
 export type ModName = "cmd" | "ctrl" | "opt" | "shift";
@@ -57,7 +57,7 @@ const CODE: Record<string, number> = {
   F14: 107, F10: 109, ContextMenu: 110, F12: 111, F15: 113, Insert: 114, Help: 114, Home: 115, PageUp: 116, Delete: 117,
   F4: 118, End: 119, F2: 120, PageDown: 121, F1: 122, ArrowLeft: 123, ArrowRight: 124, ArrowDown: 125, ArrowUp: 126,
 };
-/** The Mac key code of a KeyboardEvent.code (the physical key), or undefined for a key PS cannot use. */
+/** The Mac key code of a KeyboardEvent.code (the physical key), or undefined for a key Master cannot use. */
 export const macKeyCode = (code: string): number | undefined => CODE[code];
 
 // ---------- names ----------
@@ -102,7 +102,7 @@ export const KIND_NAME: Record<OpenKind, string> = { hold: "Hold a key", combo: 
 export function refusal(s: OpenShortcut): string | null {
   const k = s.key;
   if (!Number.isInteger(k) || k < 0 || k > 127) return "That key cannot be used.";
-  if (k === ESC || s.first === ESC) return "Esc always closes Vogel, so it cannot open it.";
+  if (k === ESC || s.first === ESC) return "Esc always closes Master, so it cannot open it.";
   if (k === CAPS || s.first === CAPS) return "Caps Lock cannot be used.";
   const repeats = (c: number) => c === RETURN || c === ENTER || c === DELETE || c === FWD_DELETE || ARROWS.has(c);
   if (s.kind === "hold") return repeats(k) ? "You hold this key to repeat it, so it cannot be a hold key." : null;
@@ -157,7 +157,7 @@ export function warning(s: OpenShortcut): string | null {
   const sys = systemClash(s);
   if (sys) return sys;
   if (s.kind === "hold" && isTyping(s.key))
-    return "Holding a letter or other typing key slows typing a little: Vogel waits a moment to see if you are holding it. Quick taps still type it. A modifier like Right Option, or a key you rarely use (F13 to F19), works better.";
+    return "Holding a letter or other typing key slows typing a little: Master waits a moment to see if you are holding it. Quick taps still type it. A modifier like Right Option, or a key you rarely use (F13 to F19), works better.";
   if (s.kind === "hold" && isLeftModifier(s.key))
     return "You hold this key for other shortcuts, so the list may pop up when you only meant a shortcut. The right side keys are safer.";
   if (s.kind === "chord" && isTyping(s.first ?? -1))
@@ -176,7 +176,7 @@ export function problems(list: OpenShortcut[]): Problem[] {
     if (r) { out.push({ index: i, error: true, text: r }); return; }
     const j = list.findIndex((o, n) => n < i && !refusal(o) && clash(o, s));
     if (j >= 0) {
-      out.push({ index: i, error: true, text: same(list[j], s) ? "This shortcut is already in the list." : `This clashes with shortcut ${j + 1}: Vogel could not tell which you meant.` });
+      out.push({ index: i, error: true, text: same(list[j], s) ? "This shortcut is already in the list." : `This clashes with shortcut ${j + 1}: Master could not tell which you meant.` });
       return;
     }
     const w = warning(s);
@@ -186,7 +186,7 @@ export function problems(list: OpenShortcut[]): Problem[] {
 }
 export const canSave = (list: OpenShortcut[]) => !problems(list).some((p) => p.error);
 
-/** Whether macOS itself can match it (a hotkey), so it works over 1Password and Signal, where PS reads no key at all.
+/** Whether macOS itself can match it (a hotkey), so it works over 1Password and Signal, where Master reads no key at all.
  *  Holds only for Tab and the F keys: a hotkey on a key that types would take that key from the app. */
 export function worksOverProtected(s: OpenShortcut): boolean {
   if (refusal(s)) return false;

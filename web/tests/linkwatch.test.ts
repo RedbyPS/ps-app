@@ -1,4 +1,4 @@
-// PS 1.89 link, the engine (src/core/linkwatch.ts), on its own: a fake vault port and a virtual clock, so an hour of
+// Master 1.89 link, the engine (src/core/linkwatch.ts), on its own: a fake vault port and a virtual clock, so an hour of
 // silent recovery or a busy afternoon of saves runs in a moment. Review fixes (findings-fable.md):
 // - M3: "look now" is paced (one per burst, at most one per LOOK_EVERY_MS per device, the last save always carried),
 //   only for what a person edits (never the machine written kinds), and only while another device is here now; an

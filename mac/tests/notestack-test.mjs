@@ -1,5 +1,5 @@
-// Unit tests for stacked notifications (PS 1.65): the page's stack model, read straight out of Sources/Toast.swift between
-// its ">>> stack model" and "<<< stack model" lines, so this checks the code PS ships. No window, no page, no clock (time is
+// Unit tests for stacked notifications (Master 1.65): the page's stack model, read straight out of Sources/Toast.swift between
+// its ">>> stack model" and "<<< stack model" lines, so this checks the code Master ships. No window, no page, no clock (time is
 // passed in). Run: node tests/notestack-test.mjs
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -134,7 +134,7 @@ const main = readFileSync(join(here, "..", "Sources", "main.swift"), "utf8");
   const esc = main.slice(main.indexOf("func escKey()"), main.indexOf("guard shown else { escapeOut()", main.indexOf("func escKey()")));
   ok("the app's Esc reaches the notification list before anything else of the list's", esc.includes("Toast.shared.escapeStack()"));
   const local = main.slice(main.indexOf("func localEsc"), main.indexOf("func localEsc") + 1200);
-  ok("a focused PS window's Esc reaches it too", local.includes("Toast.shared.escapeStack()"));
+  ok("a focused Master window's Esc reaches it too", local.includes("Toast.shared.escapeStack()"));
   ok("Toast sets and clears the open flag the tap reads", swift.includes("NoteStackCore.watch.set(") && swift.includes("static var stackOpenNow") && swift.includes("stackOpen = NoteStackCore.open(from: msg)"));
   ok("the page tells Swift when the list is open, not only pinned", swift.includes("post({type:'stack',pinned:stkPin,open:stkOpen})"));
   // The whole chain on the model: open by hover only, no click, no focus: the key tap asks the page, the page closes it.

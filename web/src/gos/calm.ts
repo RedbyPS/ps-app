@@ -1,7 +1,7 @@
-// PS GOS: no frames for animations nobody can see (the 1 Nov 2026 freeze, "PS isn't responding" on
+// Master GOS: no frames for animations nobody can see (the 1 Nov 2026 freeze, "Master isn't responding" on
 // the Inbox pane with Screen time open).
 //
-// The WebView draws on PS's own render thread, and Android's main thread waits for it on every
+// The WebView draws on Master's own render thread, and Android's main thread waits for it on every
 // frame. The pulses, glows and sheens that loop forever (Coming up, meeting notes, New tasks, Be
 // aware...) made the page draw a new frame 60 times a second even with nothing moving on screen:
 // in the panes slid off to the side and under the Screen time sheet too. On the emulator that kept
@@ -68,6 +68,6 @@ export function startCalm() {
   addEventListener("animationstart", soon, { capture: true, passive: true });
   document.addEventListener("visibilitychange", touched);
   // New elements with an endless animation show up without any of the above (a meeting starts).
-  lpInterval("checks", calmPass, 1500);   // PS 1.65: asleep in Low power mode, one catch up on wake (core/lowpower.ts)
+  lpInterval("checks", calmPass, 1500);   // Master 1.65: asleep in Low power mode, one catch up on wake (core/lowpower.ts)
   soon();
 }

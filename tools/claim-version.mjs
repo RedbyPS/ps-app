@@ -1,4 +1,4 @@
-// Claims the next PS version number for everyone (V1.58, multiple developers).
+// Claims the next Master version number for everyone (V1.58, multiple developers).
 // One number for all builds: V1.59, V1.60, ... The claim is an annotated git tag v<version> on the shared repo
 // (RedbyPS/ps-app). A tag that already exists cannot be pushed again (this never uses --force), so two people can
 // never get the same number: the one who pushes second is refused, fetches again and takes the next number.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# PS 1.90 Tab consent (the developer, 13 Dec 2026): "Use Tab with PS" kept per running process, bounded hotkey recovery, and the
+# Master 1.90 Tab consent (the developer, 13 Dec 2026): "Use Tab with Master" kept per running process, bounded hotkey recovery, and the
 # restored card with Give Tab and Keep Tab. Pure core tests (Sources/SafePeekCore.swift, Sources/TabBlockedCore.swift)
 # plus offline checks that SafePeek.swift, TabBlocked.swift and main.swift make the same calls.
 # No window opens, no hotkey is registered, no key is read or sent. Safe while someone uses the Mac.

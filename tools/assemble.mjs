@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Core + one layer -> one build tree (PS V1.58, layers/README.md).
+// Core + one layer -> one build tree (Master V1.58, layers/README.md).
 //
 //   node tools/assemble.mjs [--layer <layer.json>] [--profile <profile.json>] [--out <dir>]
 //                           [--root web=<dir>] [--root mac=<dir>] [--root phone=<dir>] [--repin] [--quiet]
@@ -53,7 +53,7 @@ function expand(root, pattern) {
 }
 
 /**
- * PS 1.71 (three releases never blended): what is wrong with a person's own build's update channel (null: nothing).
+ * Master 1.71 (three releases never blended): what is wrong with a person's own build's update channel (null: nothing).
  * A layer build must follow a channel of its own, named in its profile: "local" (it never updates by itself; they
  * install each build), "url" (their own https folder) or "folder" (a folder in their own ~/Library/Application Support/,
  * where tools/follow.mjs stages each new version). With none, or "gsquad", the Mac app follows the G Squad channel and

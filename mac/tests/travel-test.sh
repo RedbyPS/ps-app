@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for Travel mode's rules (Sources/TravelCore.swift, PS 1.80) and, with the restart helper's own engine
+# Unit tests for Travel mode's rules (Sources/TravelCore.swift, Master 1.80) and, with the restart helper's own engine
 # (Helper/RebootCore.swift, compiled as shipped), what the helper does with the settings Travel mode gives it.
 # No radio is read or switched, no helper is asked, nothing restarts, no window opens.
 set -euo pipefail

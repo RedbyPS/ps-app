@@ -1,5 +1,5 @@
-// PS Fitness light and dark (V1.29, the developer: a sun / moon button at the top of Fitness, readable in bright sunlight).
-// Fitness only: the rest of PS keeps its own theme. Remembered PER DEVICE (localStorage "fit.theme"), never synced:
+// Master Fitness light and dark (V1.29, the developer: a sun / moon button at the top of Fitness, readable in bright sunlight).
+// Fitness only: the rest of Master keeps its own theme. Remembered PER DEVICE (localStorage "fit.theme"), never synced:
 // the phone in a bright gym and the Mac at night each keep their own choice, and it costs no vault traffic.
 // No choice yet: Chalk (already the white high contrast look) starts light, Volt and Pulse start dark.
 import { useSyncExternalStore } from "react";
@@ -13,7 +13,7 @@ function read(): FitTheme | null {
 }
 let cur: FitTheme | null = typeof window === "undefined" ? null : read();
 if (typeof window !== "undefined") {
-  // PS's Tab list and its main page share this storage: a switch in one shows in the other.
+  // Master's Tab list and its main page share this storage: a switch in one shows in the other.
   window.addEventListener("storage", (e) => { if (e.key === KEY) { cur = read(); subs.forEach((f) => f()); } });
 }
 /** The light or dark picked on this device, or null when nobody picked one yet (the setup menu, V1.40). */

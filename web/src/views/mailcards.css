@@ -1,4 +1,4 @@
-/* Client email cards on the website (views/MailCards.tsx): the same look as PS's pop-up cards. */
+/* Client email cards on the website (views/MailCards.tsx): the same look as Master's pop-up cards. */
 .mc { position: fixed; top: calc(70px + var(--safe-top, 0px)); right: 16px; z-index: 70; width: min(380px, calc(100vw - 32px)); display: grid; gap: calc(10px * var(--k-dn, 1));
   max-height: calc(100vh - 110px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .mc-card { padding: calc(12px * var(--k-dn, 1)) calc(14px * var(--k-dn, 1)) calc(13px * var(--k-dn, 1)); border-radius: calc(18px * var(--k-rd, 1)); color: var(--k-fg, #FFFFFF); border: 1.5px solid color-mix(in srgb, var(--k-acc, #EC4E86) 55%, transparent);
@@ -33,7 +33,7 @@
 @keyframes mc-tick-down { from { opacity: .25; transform: translateY(-55%); } }
 .mc-rem:hover { background: color-mix(in srgb, var(--k-acc, #EC4E86) 40%, transparent); }
 .mc-rem-ic { display: none; }
-/* PS GOS: its own row under Open in Gmail and Dismiss, thumb sized; drag up or down to change. */
+/* Master GOS: its own row under Open in Gmail and Dismiss, thumb sized; drag up or down to change. */
 html.gos #root > .mc .mc-rem { order: 3; flex: 1 0 100%; min-height: 44px; padding: 0 calc(40px * var(--k-dn, 1)); font-size: calc(14.5px * var(--k-fs, 1)); }
 html.gos #root > .mc .mc-rem-ic { display: block; position: absolute; right: 16px; top: 50%; margin-top: -7px; opacity: .7; }
 html.gos #root > .mc .mc-rem:active { background: color-mix(in srgb, var(--k-acc, #EC4E86) 40%, transparent); }

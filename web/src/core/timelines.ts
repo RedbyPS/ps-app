@@ -175,7 +175,7 @@ export function sortLines(lines: Line[], now: number, order?: string[] | null): 
 /** The next one still to come (or today's): the small Timelines pill shows it. */
 export const nextLine = (lines: Line[], now: number) => sortLines(lines, now).find((l) => phaseOf(l.at, now) !== "past") ?? null;
 
-// ---------- time left: ONE rule for the panel, the pill, the map cards and the island reminder (PS 1.90) ----------
+// ---------- time left: ONE rule for the panel, the pill, the map cards and the island reminder (Master 1.90) ----------
 // Full units of local calendar time from now to the moment: the most days d with now + d days (the same wall clock time, so
 // a 23 or 25 hour day around a clock change is one day) not past it; the same for months (the same day, or that month's last
 // day); weeks = days / 7, years = months / 12. Each unit is the TOTAL left in it ("4 months", "121 days" and "17 weeks" all at
@@ -239,7 +239,7 @@ export function progressOf(l: Pick<Line, "at" | "from">, now: number): number | 
   return Math.min(100, Math.max(0, ((now - l.from) / (l.at - l.from)) * 100));
 }
 
-// ---------- the words of a map card and an island reminder (PS 1.90, words.md, Rule Zero) ----------
+// ---------- the words of a map card and an island reminder (Master 1.90, words.md, Rule Zero) ----------
 const UNIT_WORD: Record<TwUnit, [string, string]> = { days: ["day", "days"], weeks: ["week", "weeks"], months: ["month", "months"], years: ["year", "years"] };
 export const unitWord = (u: TwUnit, n: number) => UNIT_WORD[u][n === 1 ? 0 : 1];
 /** Which units to show: main on top (the big number), more below it. */

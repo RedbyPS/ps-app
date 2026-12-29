@@ -1,9 +1,9 @@
 // Run: node --experimental-strip-types tests/gsquad-invite.test.ts
 // G Squad invite only (V1.57). The developer, 13 Nov 2026: "Yes, lock it." Two parts:
 //   1. The edge function's join rules (supabase/hub/functions/squad/gate.ts), the very file the function runs.
-//   2. PS's join code (core/squadauto.ts, squad/autoflows.ts, squad/addfriend.ts, squad/flows.ts; V1.57 only adds the
+//   2. Master's join code (core/squadauto.ts, squad/autoflows.ts, squad/addfriend.ts, squad/flows.ts; V1.57 only adds the
 //      "waiting for the admin" answer and the sealed name) against an in-memory hub that follows migration invite_001_invite_only.sql and uses gate.ts: a
-//      stranger's PS joins by itself and waits for ever, members' PS never hand it the key, a one time invite from
+//      stranger's Master joins by itself and waits for ever, members' Master never hand it the key, a one time invite from
 //      any member lets someone straight in, and the admin lets a waiting person in or turns them away.
 // The same rules in a real Postgres: scripts/gsquad-invite-check.sh. No network. Names are fictional.
 import assert from "node:assert/strict";
@@ -178,7 +178,7 @@ async function memberBefore(h: Hub, name: string, holder?: SquadRec): Promise<Sq
   assert.equal(out.state, "in", `${name} gets in`);
   return (out as { rec: SquadRec }).rec;
 }
-/** A stranger's PS (V1.49 to V1.56, unchanged): joins by itself. */
+/** A stranger's Master (V1.49 to V1.56, unchanged): joins by itself. */
 async function stranger(h: Hub, name: string, uid = S.newUuid()) {
   const p = await newPending(name);
   return (await autoJoin(await whoHash(PROJECT, uid), p, h.fetcher)).pending;
@@ -193,7 +193,7 @@ ok("everyone in before stays in and keeps working", async () => {
   assert.equal(amy.keys[0].k, red.keys[0].k, "the same squad key");
   assert.deepEqual((await api(h, amy).beat()), { n: 0, h: 0, g: 1, rk: false, q: 0, k: 0, w: 0 });
 });
-ok("a stranger's PS joins by itself and then waits: no member ever hands it the key", async () => {
+ok("a stranger's Master joins by itself and then waits: no member ever hands it the key", async () => {
   const h = memHub();
   const red = await memberBefore(h, "Owner");
   h.sq.created_by = red.memberId;
@@ -202,7 +202,7 @@ ok("a stranger's PS joins by itself and then waits: no member ever hands it the 
   assert.ok(p.memberId, "it gets a row (its Ask to join)");
   for (let i = 0; i < 3; i++) {
     assert.equal((await api(h, amy).beat()).k, 0, "members are not told anyone is waiting for the key");
-    assert.equal(await handOut(amy, api(h, amy)), 0, "Amy's PS hands nothing over");
+    assert.equal(await handOut(amy, api(h, amy)), 0, "Amy's Master hands nothing over");
     assert.equal(await handOut(red, api(h, red)), 0, "nor does the developer's");
     assert.equal((await autoCheck(p, h.fetcher)).state, "wait", "the stranger keeps waiting");
   }
@@ -233,7 +233,7 @@ ok("the old Ask to join and the V1.49+ admin's automatic Approve are refused", a
   await assert.rejects(hubCall({ member: "", priv: k.priv }, "ask", { sign: k.pub, box: (await S.newBoxPair()).pub, id: S.newUuid(), squad: h.sq.id, admin: red.box.pub, sealed: "x" }, h.fetcher),
     (e: unknown) => e instanceof HubError && e.status === 404);
 });
-ok("the admin lets a waiting person in: members' PS then hand them the key, the same as today", async () => {
+ok("the admin lets a waiting person in: members' Master then hand them the key, the same as today", async () => {
   const h = memHub();
   const red = await memberBefore(h, "Owner");
   h.sq.created_by = red.memberId;
@@ -246,9 +246,9 @@ ok("the admin lets a waiting person in: members' PS then hand them the key, the 
   assert.deepEqual(list.rows.map((r) => r.id).sort(), [p.memberId, other.memberId].sort());
   await hubCall({ member: red.memberId, priv: red.sign.priv }, "admit", { id: p.memberId }, h.fetcher);
   assert.equal((await api(h, amy).beat()).k, 1, "now members see one person waiting for the key");
-  assert.equal(await handOut(amy, api(h, amy)), 1, "Amy's PS (today's code) hands it to Sam only");
+  assert.equal(await handOut(amy, api(h, amy)), 1, "Amy's Master (today's code) hands it to Sam only");
   const out = await autoCheck(p, h.fetcher);
-  assert.equal(out.state, "in", "Sam's PS (today's code) is in");
+  assert.equal(out.state, "in", "Sam's Master (today's code) is in");
   assert.equal((out as { rec: SquadRec }).rec.keys[0].k, red.keys[0].k);
   assert.equal((await autoCheck(other, h.fetcher)).state, "wait", "Mallory still waits");
 });
@@ -261,7 +261,7 @@ ok("the admin turns someone away: their row goes, and they cannot ask again by t
   await hubCall({ member: red.memberId, priv: red.sign.priv }, "turn_away", { id: p.memberId }, h.fetcher);
   assert.equal(h.rows.has(p.memberId!), false);
   await assert.rejects(stranger(h, "Mallory", uid), (e: unknown) => e instanceof HubError && e.status === 403 && /removed/.test(e.message));
-  assert.equal(sayAuto(403, "removed").problem, "removed", "today's PS stops trying by itself");
+  assert.equal(sayAuto(403, "removed").problem, "removed", "today's Master stops trying by itself");
 });
 ok("a waiting person gives up: the row goes, nobody re-keys", async () => {
   const h = memHub();
@@ -338,7 +338,7 @@ ok("V1.57 asker: autoCheck says waiting for the admin; the name goes up sealed; 
   assert.equal(kept?.pending?.asked, box);
   assert.equal(cleanJoinRec({ v: 1, pending: { ...p, asked: "nope" } })?.pending?.asked, undefined);
 });
-ok("an ask from PS before V1.57 (no name) or with keys that do not match: Decline only", async () => {
+ok("an ask from Master before V1.57 (no name) or with keys that do not match: Decline only", async () => {
   const h = memHub();
   const red = await memberBefore(h, "Owner");
   h.sq.created_by = red.memberId;

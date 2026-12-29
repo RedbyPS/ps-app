@@ -1,4 +1,4 @@
-/* Screen time (To-do card, Map day panel, PS Settings) */
+/* Screen time (To-do card, Map day panel, Master Settings) */
 .st-card { display: grid; gap: calc(14px * var(--k-dn, 1)); }
 .st-head { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(12px * var(--k-dn, 1)); flex-wrap: wrap; }
 .st-total { display: grid; justify-items: end; gap: calc(2px * var(--k-dn, 1)); }
@@ -37,7 +37,7 @@
 @keyframes st-in-left { from { opacity: 0; transform: translateX(-18px); } }
 .st-none { display: flex; gap: calc(10px * var(--k-dn, 1)); align-items: flex-start; padding: calc(12px * var(--k-dn, 1)) calc(14px * var(--k-dn, 1)); border-radius: calc(12px * var(--k-rd, 1)); background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(5% * var(--k-ia, 1))), transparent); border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(8% * var(--k-ia, 1))), transparent); color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(70% * var(--k-ia, 1))), transparent); font-size: calc(13px * var(--k-fs, 1)); line-height: 1.45; }
 .st-none svg { flex: none; margin-top: 1px; color: var(--k-acc-t, #F9A8D4); }
-/* Screen time is off on this Mac (public PS, 7 Nov 2026): the note with its Turn on button. */
+/* Screen time is off on this Mac (public Master, 7 Nov 2026): the note with its Turn on button. */
 .st-none.st-off { align-items: center; }
 .st-none.st-off .st-off-on { flex: none; }
 html.gos .st-dev button { height: 40px; min-width: 112px; font-size: calc(14px * var(--k-fs, 1)); }

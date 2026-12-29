@@ -1,11 +1,11 @@
 // The token guide's rules (V1.49, the developer, 12 Nov 2026: everyone finds connecting Supabase complicated and does not
-// understand which access token to give PS app). Pure Foundation and CoreGraphics, so tests/setup-guide-test.swift
+// understand which access token to give Master app). Pure Foundation and CoreGraphics, so tests/setup-guide-test.swift
 // builds it on its own. SetupGuide.swift is the part on screen.
 //
 // What lives here:
 //  - what a Supabase access token looks like (sbp_ then letters, digits and underscores; scoped ones start sbp_fc);
 //  - the steps of the guide, their words, and where on the browser window each arrow points;
-//  - the clipboard rules: PS app looks at the clipboard ONLY while the guide is on its last step (Copy), skips
+//  - the clipboard rules: Master app looks at the clipboard ONLY while the guide is on its last step (Copy), skips
 //    anything copied while 1Password or Signal was in front, skips anything marked concealed or transient (what
 //    password managers mark their copies with), and keeps nothing but a match;
 //  - where the step card docks beside the browser window (the window's frame only, never what is in it).
@@ -17,7 +17,7 @@ enum GuideCore {
 
   // MARK: - the token
 
-  /// Longest clipboard text PS app even tries to match. Anything longer is not a token and is dropped unread.
+  /// Longest clipboard text Master app even tries to match. Anything longer is not a token and is dropped unread.
   static let maxClip = 300
   /// Exactly one Supabase access token, nothing around it.
   static func isAccessToken(_ t: String) -> Bool {
@@ -45,7 +45,7 @@ enum GuideCore {
     let stage: Stage
     let title: String
     let text: String
-    /// The exact Supabase page PS app opens when this step starts (nil: stay on the page already open).
+    /// The exact Supabase page Master app opens when this step starts (nil: stay on the page already open).
     let url: String?
   }
 
@@ -57,7 +57,7 @@ enum GuideCore {
   /// supabase/supabase apps/studio, Account/AccessTokens, 12 Nov 2026).
   /// The token is a legacy (full access) one: the same kind the setup asked for before V1.49 and that real
   /// projects were set up with. A token scoped to an organization may not see it, and then a new person with no
-  /// project could not go on. Never expiring, so later versions of PS app can still update the project.
+  /// project could not go on. Never expiring, so later versions of Master app can still update the project.
   static let all: [Step] = [
     Step(stage: .account, title: "Make your free Supabase account",
          text: "Sign up with GitHub or your email. It is free and needs no card. When you are signed in, click Next.",
@@ -66,23 +66,23 @@ enum GuideCore {
          text: "It is the green button at the top right of the Access Tokens page. A panel slides in from the right.",
          url: tokensURL),
     Step(stage: .legacy, title: "Click Create legacy token",
-         text: "It is a small link under Resource access, after Need a token with full access to your account? It makes the same kind of token Vogel has always used.",
+         text: "It is a small link under Resource access, after Need a token with full access to your account? It makes the same kind of token Master has always used.",
          url: nil),
-    Step(stage: .name, title: "Name it Vogel",
-         text: "Type Vogel in the Name box. Set Expires in to Never, so Vogel can keep your project up to date.",
+    Step(stage: .name, title: "Name it Master",
+         text: "Type Master in the Name box. Set Expires in to Never, so Master can keep your project up to date.",
          url: nil),
     Step(stage: .create, title: "Click Generate token",
          text: "It is the green button at the bottom right of the panel.",
          url: nil),
     Step(stage: .copy, title: "Click the copy button",
-         text: "It is at the right end of the box that shows your new token. Vogel comes back with it by itself.",
+         text: "It is at the right end of the box that shows your new token. Master comes back with it by itself.",
          url: nil),
   ]
 
-  /// The note on the Copy step, so nobody wonders why PS app noticed the token.
-  static let watchNote = "Vogel is watching the clipboard on this step only, for a Supabase token and nothing else. It never looks while 1Password or Signal is in front."
+  /// The note on the Copy step, so nobody wonders why Master app noticed the token.
+  static let watchNote = "Master is watching the clipboard on this step only, for a Supabase token and nothing else. It never looks while 1Password or Signal is in front."
   static let caughtTitle = "Got your token"
-  static let caughtText = "Taking you back to Vogel."
+  static let caughtText = "Taking you back to Master."
 
   /// The steps of one run: from the account step (no Supabase account yet) or straight from the token steps.
   static func steps(from start: Stage) -> [Step] {
@@ -90,7 +90,7 @@ enum GuideCore {
     return Array(all[i...])
   }
 
-  /// The only step on which PS app looks at the clipboard.
+  /// The only step on which Master app looks at the clipboard.
   static func watches(_ s: Stage) -> Bool { s == .copy }
 
   // MARK: - where the arrows point

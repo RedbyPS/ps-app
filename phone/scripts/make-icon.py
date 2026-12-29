@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PS GOS app icon. Since PS 1.72 'Cake' one script makes every PS icon from one picture: the Mac's, these launcher
+"""Master GOS app icon. Since Master 1.72 'Cake' one script makes every Master icon from one picture: the Mac's, these launcher
 layers and the phone web app's. It lives with the picture in the Mac app's folder (icon/make-icons.py and
 icon/source.png there); this runs it for this folder.
 
@@ -8,6 +8,7 @@ icon/source.png there); this runs it for this folder.
 Writes app/src/main/res/mipmap-*/ic_cake_front.png (the disc inside the 66 dp safe circle) and ic_cake_mono.png
 (the knight's silhouette, for themed icons). The background layer is the colour ic_cake_back in values/colors.xml.
 A new picture gets new names (ic_<name>_*), so no launcher or system cache keeps the old one.
+The icon in use now, ic_master_*, comes from icon/make-master-icons.mjs in that same folder (plain Node).
 """
 import os
 import subprocess

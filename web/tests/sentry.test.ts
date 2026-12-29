@@ -51,7 +51,7 @@ ok("the lid (V1.49): on by default, kept off only when the person switched it of
   const off = cleanSentry({ ...SENTRY_DEFAULTS, lid: false, lidSet: true });
   assert.deepEqual(cleanSentry(JSON.parse(JSON.stringify(off))), off);
   assert.equal(planOf(SENTRY_DEFAULTS).lid, true);
-  assert.equal(WORDS.lidHelperNeeded, "Keeping awake with the lid closed needs the Vogel helper. Set it up in Security.");
+  assert.equal(WORDS.lidHelperNeeded, "Keeping awake with the lid closed needs the Master helper. Set it up in Security.");
 });
 ok("the plan sent to the Mac holds only what it needs", () => {
   assert.deepEqual(Object.keys(planOf(SENTRY_DEFAULTS)).sort(), ["lid", "lowPct", "lowStop", "restartH"]);
@@ -80,7 +80,7 @@ ok("the words: plain, no em or en dashes", () => {
   assert.equal(WORDS.button, "AI");
 });
 ok("the Sentry screen's words: a fixed headline and the Dim Screen button", () => {
-  assert.equal(WORDS.coverTitle, "Protected by Vogel");
+  assert.equal(WORDS.coverTitle, "Protected by Master");
   assert.equal(WORDS.coverSub, "Sentry mode engaged");
   assert.equal(WORDS.dimButton, "Dim Screen");
   assert.equal(WORDS.dimLine, "Battery saver, dims screen to save on battery life");
@@ -190,7 +190,7 @@ ok("V1.49 sentryPrefs: what the Mac's restart helper pop up needs (restartH, 8 b
   assert.deepEqual(sentryPrefsMsg({ sentry: { restartH: 5, restartSleepH: 0 } }), { restartH: 8 });
   const shell = readFileSync(new URL("../src/sentryprefs.ts", import.meta.url), "utf8");
   assert.ok(shell.includes("type: \"sentryPrefs\""), "the shell sends sentryPrefs");
-  assert.ok(readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8").includes("startSentryPrefs(psPost)"), "ps.ts starts it");
+  assert.ok(readFileSync(new URL("../src/master.ts", import.meta.url), "utf8").includes("startSentryPrefs(masterPost)"), "master.ts starts it");
   const alertMain = `${mac}/Sources/main.swift`, alertCore = `${mac}/Sources/HelperAlertCore.swift`;
   if (existsSync(alertCore)) {
     assert.ok(readFileSync(alertMain, "utf8").includes("case \"sentryPrefs\""), "the Mac takes sentryPrefs (main.swift)");
@@ -260,10 +260,10 @@ ok("FileVault: the title and lines say what is wrong, the restart lines only whe
   assert.equal(RESTART_WARN.openFileVault, "Open FileVault settings");
   assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(RESTART_WARN)), "no em or en dashes");
 });
-ok("FileVault: PS only opens System Settings there, never changes it (no fdesetup enable or disable anywhere)", () => {
+ok("FileVault: Master only opens System Settings there, never changes it (no fdesetup enable or disable anywhere)", () => {
   assert.equal(FILEVAULT_PANE, "x-apple.systempreferences:com.apple.preference.security?FileVault");
   const v = readFileSync(new URL("../src/views/Sentry.tsx", import.meta.url), "utf8");
-  assert.ok(v.includes('psPost({ type: "sentry:fileVault" })'), "the button asks the Mac to open the pane");
+  assert.ok(v.includes('masterPost({ type: "sentry:fileVault" })'), "the button asks the Mac to open the pane");
   assert.ok(v.includes("checkTitle(check)"));
   const all = v + readFileSync(new URL("../src/core/sentry.ts", import.meta.url), "utf8");
   assert.ok(!/fdesetup\s+(enable|disable)/.test(all));
@@ -321,7 +321,7 @@ ok("V1.52 sleep: where the button sits, left centre by default", () => {
   assert.deepEqual(Object.values(SENTRY_SPOT_NAMES), ["Left centre", "Right centre", "Bottom left", "Bottom right", "Hidden"]);
   assert.ok(okSpot("hidden") && !okSpot("middle") && !okSpot(undefined));
 });
-ok("V1.52 sleep: the words are plain, the shield says exactly Protected by PS, no em or en dashes", () => {
+ok("V1.52 sleep: the words are plain, the shield says exactly Protected by Master, no em or en dashes", () => {
   assert.equal(SLEEP_SENTRY_WORDS.on, WORDS.coverTitle);
   assert.equal(SLEEP_SENTRY_WORDS.button, "AI Sentry mode");
   assert.ok(SLEEP_SENTRY_WORDS.batteryStop.includes("{pct}"));
@@ -336,7 +336,7 @@ ok("V1.52 sleep: the page saves what the sleep screen's panels change, and opens
   const e = readFileSync(new URL("../src/sleepmode/engine.ts", import.meta.url), "utf8");
   assert.ok(v.includes("__psSentryAsk") && !v.includes('"warned"') && v.includes('what === "restartOn") save(p, { restartSleepH: RESTART_ON_SLEEP_HOURS })'));
   assert.ok(v.includes('addEventListener("ps-sentry-security"') && e.includes('m.stopped === "security"') && e.includes('"ps-sentry-security"'));
-  assert.ok(e.includes("onPsSettings(refreshPlan)"), "a change in the helper's state refreshes the check on the sleep screen");
+  assert.ok(e.includes("onMasterSettings(refreshPlan)"), "a change in the helper's state refreshes the check on the sleep screen");
   assert.ok(e.includes('m.stopped === "sentryBattery"'));
 });
 const sleepSwift = `${mac}/Sources/SleepSentryCore.swift`;
@@ -406,7 +406,7 @@ await (async () => {
 })();
 ok("V1.54: only a Mac that can check fresh is asked; the limit and the words", () => {
   assert.equal(checksFresh({ helper: "on", checks: 1 }), true);
-  assert.equal(checksFresh({ helper: "on" }), false, "an older PS app: decides as before");
+  assert.equal(checksFresh({ helper: "on" }), false, "an older Master app: decides as before");
   assert.equal(checksFresh(undefined), false);
   assert.equal(HELPER_CHECK.words, "Checking the restart helper");
   assert.ok(!/[\u2013\u2014]/.test(HELPER_CHECK.words));

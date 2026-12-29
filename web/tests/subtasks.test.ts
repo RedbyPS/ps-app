@@ -51,7 +51,7 @@ ok("sealed ops find the parent by the words of its title", () => {
   assert.ok(!titleMatches("Follow-ups", "follow-ups week"));
   assert.ok(!titleMatches("Anything", ""));
 });
-// ---------- PS 1.68 streaks on mini tasks (feature task-streaks) ----------
+// ---------- Master 1.68 streaks on mini tasks (feature task-streaks) ----------
 ok("a tick under a repeating task adds one to that mini task's streak, an untick takes it back, once per round", () => {
   let l = applySubOp(three(), { op: "tick", id: "a" }, T, true);
   assert.deepEqual([l[0].streak, l[0].streakTicked, l[0].bestStreak], [1, true, 1]);

@@ -89,18 +89,18 @@ check("button-settings", HelperAlertCore.button(.switchedOff) == "Open System Se
 check("action-register-then-open", HelperAlertCore.action(.notSetUp) == "setup" && HelperAlertCore.action(.switchedOff) == "setup" && HelperAlertCore.action(.offByUpdate) == "setup")
 check("action-open-only", HelperAlertCore.action(.notAnswering) == "settings")
 check("action-update", HelperAlertCore.action(.wrongPin) == "update")
-check("renamed-app-in-steps", HelperAlertCore.steps(.switchedOff, app: "My PS")[1] == "Find My PS under Allow in the Background." && HelperAlertCore.steps(.switchedOff, app: "My PS")[2] == "Switch My PS on. If it already looks on, switch it off and then on again.")
+check("renamed-app-in-steps", HelperAlertCore.steps(.switchedOff, app: "My Master")[1] == "Find My Master under Allow in the Background." && HelperAlertCore.steps(.switchedOff, app: "My Master")[2] == "Switch My Master on. If it already looks on, switch it off and then on again.")
 check("three-numbered-steps", HelperAlertCore.allSteps().allSatisfy { $0.count == 3 })
-check("first-step-names-the-button", HelperProblem.allCases.allSatisfy { HelperAlertCore.steps($0, app: "PS")[0] == "Click \(HelperAlertCore.button($0))." })
+check("first-step-names-the-button", HelperProblem.allCases.allSatisfy { HelperAlertCore.steps($0, app: "Master")[0] == "Click \(HelperAlertCore.button($0))." })
 var words = [HelperAlertCore.title, HelperAlertCore.later, HelperAlertCore.backOn, HelperAlertCore.waitingNote]
 for a in [true, false] { for s in [true, false] where a || s { words += [HelperAlertCore.line(autoReboot: a, sentry: s), HelperAlertCore.backOnSub(autoReboot: a, sentry: s)] } }
-for p in HelperProblem.allCases { words += [HelperAlertCore.reason(p, app: "PS"), HelperAlertCore.button(p)] + HelperAlertCore.steps(p, app: "PS") }
+for p in HelperProblem.allCases { words += [HelperAlertCore.reason(p, app: "Master"), HelperAlertCore.button(p)] + HelperAlertCore.steps(p, app: "Master") }
 check("no-em-or-en-dashes-in-words", !words.contains { $0.contains("\u{2014}") || $0.contains("\u{2013}") })
 for f in ["Sources/HelperAlertCore.swift", "Sources/HelperAlert.swift"] {
   let s = (try? String(contentsOfFile: "\(here)/\(f)", encoding: .utf8)) ?? ""
   check("no-dashes-\(f)", !s.isEmpty && !s.contains("\u{2014}") && !s.contains("\u{2013}"))
 }
-// The panel: PS's own, never an app modal alert, never the keyboard, above the Tab list.
+// The panel: Master's own, never an app modal alert, never the keyboard, above the Tab list.
 let ui = (try? String(contentsOfFile: "\(here)/Sources/HelperAlert.swift", encoding: .utf8)) ?? ""
 check("panel-not-nsalert", !ui.contains("NSAlert") && ui.contains("nonactivatingPanel") && ui.contains("canBecomeKey: Bool { false }"))
 check("panel-above-tab-list", ui.contains("statusBar.rawValue + 1"))

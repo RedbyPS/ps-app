@@ -1,4 +1,4 @@
-// G Squad message notifications (PS 1.60, PR 10, feature "gsquad-notify"). A message from someone else in the squad chat
+// G Squad message notifications (Master 1.60, PR 10, feature "gsquad-notify"). A message from someone else in the squad chat
 // pops up as a card you can Reply to from the card itself, like a client email card (src/mailcards.ts): the Mac's card stack
 // (top right), a card in the corner of the website, a notification on the phone (no words on the lock screen).
 //
@@ -18,7 +18,7 @@ import { cleanLedger, ledgerDecide, type Ledger } from "./maildedupe.ts";
 import { dndMutes, type Dnd } from "./dnd.ts";
 
 export const NOTIFY_FEATURE = "gsquad-notify";
-/** PS 1.63: the Mac's Dynamic Island shows the message as a card you can Reply to (its own switch: it is a separate look, and
+/** Master 1.63: the Mac's Dynamic Island shows the message as a card you can Reply to (its own switch: it is a separate look, and
  *  the people who want the plain corner card keep it). */
 export const ISLAND_FEATURE = "gsquad-island-reply";
 /** The one chat today; the island collapses a burst from one chat into "3 new messages". */
@@ -124,7 +124,7 @@ export function noteCard(m: NoteMsg, o: NoteCardOpts = {}) {
   return {
     id: `${NOTE_PREFIX}${m.id}`.slice(0, 40), rev: m.id, tone: "squad", icon: "chat", title: oneLine(m.name || "Someone", NOTE_NAME_MAX) || "Someone",
     sub: "G Squad", body: m.t.trim().slice(0, NOTE_BODY_MAX), at: m.at, discreetText: NOTE_DISCREET, reply: true,
-    // PS 1.63: the Mac's island reads these (SquadIslandCore.parse); the old card ignores them.
+    // Master 1.63: the Mac's island reads these (SquadIslandCore.parse); the old card ignores them.
     ...(o.island ? { island: true, chat: NOTE_CHAT, sound: o.sound !== false, ...(o.group ? { group: oneLine(o.group, 40) } : {}) } : {}),
   };
 }

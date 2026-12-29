@@ -1,5 +1,5 @@
 /* V1.55 small screens (the developer, 12 Nov 2026: "optimize it for smaller screens as well ... Thirteen inch MacBook Air M1").
-   PS zooms the page on a screen under 1440 x 860 points (core/screenfit.ts, ps-mac ScreenFit.swift, never under 0.8),
+   Master zooms the page on a screen under 1440 x 860 points (core/screenfit.ts, ps-mac ScreenFit.swift, never under 0.8),
    so the page itself is never shorter than about 800 px: a 13 inch Air at its default 1440 x 900 or 1280 x 800 lays out
    on 1440 x 900, at 1024 x 640 on 1280 x 800. These rules only start under 920 px tall, so a 14 inch (982), a 16 inch
    (1117), the developer's 1710 x 1112, every big display and the phone (html.gos) look exactly as before. They only tighten the
@@ -16,7 +16,7 @@
   /* The side columns: a little less room between their cards. */
   html:not(.gos) .tm-overlay:not(.tm-docked) .tm-side { gap: calc(10px * var(--k-dn, 1)); }
 }
-/* Still shorter (only a page PS has not zoomed, or "Larger text" with Accessibility Zoom): the bottom of the list keeps
+/* Still shorter (only a page Master has not zoomed, or "Larger text" with Accessibility Zoom): the bottom of the list keeps
    less empty room, the side columns start higher. */
 @media (max-height: 760px) {
   html:not(.gos) .tm-overlay:not(.tm-docked) .tm-inner { padding-bottom: calc(64px * var(--k-dn, 1)); }

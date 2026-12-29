@@ -5,7 +5,7 @@
 // from here; your project's function does that.
 // Usage: node scripts/whatsapp-connect.mjs --project <your project ref>
 //   needs ~/.ps-whatsapp/enroll-code (the one time code whose sha256 is in public.whatsapp_enroll; Settings, WhatsApp settings shows the steps)
-//   --unlink  only prints what to do (Settings, WhatsApp settings, Unlink does it from PS)
+//   --unlink  only prints what to do (Settings, WhatsApp settings, Unlink does it from Master)
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -48,6 +48,6 @@ try {
 } catch { say("Could not reach your project. Check the project ref and that whatsapp-send is deployed."); process.exit(1); }
 let j = {};
 try { j = await res.json(); } catch { /* not json */ }
-if (res.ok && j.ok) { rmSync(CODE, { force: true }); say(`Linked: ${j.number}. The code is used up. Go back to PS and press Test connection.`); process.exit(0); }
+if (res.ok && j.ok) { rmSync(CODE, { force: true }); say(`Linked: ${j.number}. The code is used up. Go back to Master and press Test connection.`); process.exit(0); }
 say(`Not linked: ${j.error || res.status}`);
 process.exit(1);

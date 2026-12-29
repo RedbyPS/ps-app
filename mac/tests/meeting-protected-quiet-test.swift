@@ -1,11 +1,11 @@
 import Foundation
 
-// PS 1.90 Gate 2 round 3 (finding 2): the real MeetingReminders (Sources/MeetingReminders.swift) with in-memory stand
-// ins for its app dependencies. psLog is the in-memory log sink. The activation callback is replayed as main.swift's
+// Master 1.90 Gate 2 round 3 (finding 2): the real MeetingReminders (Sources/MeetingReminders.swift) with in-memory stand
+// ins for its app dependencies. masterLog is the in-memory log sink. The activation callback is replayed as main.swift's
 // Protected.onChange calls it (MeetingReminders.shared.contextChanged()). No app, window, sound or input is used.
 
 var logged: [String] = []
-func psLog(_ s: String) { logged.append(s) }
+func masterLog(_ s: String) { logged.append(s) }
 
 enum Protected {
   static var front = false

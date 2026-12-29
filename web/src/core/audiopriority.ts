@@ -1,7 +1,7 @@
-// Audio priority (PS 1.65, feature "audio-priority", the developer's friend, 17 Nov 2026): "We want to select the ORDER in
+// Audio priority (Master 1.65, feature "audio-priority", the developer's friend, 17 Nov 2026): "We want to select the ORDER in
 // which we want to use the microphones, and same for speakers."
 // The volume mixer shows two ordered lists, Speakers and Microphones, of every device this Mac has ever seen. Drag one
-// to change the order; PS always uses the top one that is connected (ps-mac Sources/AudioPriority.swift does the
+// to change the order; Master always uses the top one that is connected (ps-mac Sources/AudioPriority.swift does the
 // switching and keeps the order on that Mac, by device id, forever). A device that is not connected shows dimmed with
 // "not connected" and can be forgotten. A click on a connected device uses it now.
 // Pure: no React, no DOM, no clock. tests/audiopriority.test.ts checks it; views/AudioPriority.tsx draws it.
@@ -17,9 +17,9 @@ export interface APState {
   on: boolean;
   speakers: APRow[];
   mics: APRow[];
-  /** The person picked the one in use themselves (in macOS, or with a click here): PS leaves it. */
+  /** The person picked the one in use themselves (in macOS, or with a click here): Master leaves it. */
   held: Record<APSide, boolean>;
-  /** A call is on: PS switches this list when it ends. */
+  /** A call is on: Master switches this list when it ends. */
   waiting: APSide[];
 }
 
@@ -45,7 +45,7 @@ const cleanRows = (v: unknown): APRow[] => {
   return out.map((r) => { if (r.using && seen) return { ...r, using: false }; if (r.using) seen = true; return r; });
 };
 
-/** The Mac's message, checked (it comes from PS's own shell, but the page never trusts shapes). */
+/** The Mac's message, checked (it comes from Master's own shell, but the page never trusts shapes). */
 export function cleanAPState(v: unknown): APState | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
@@ -125,13 +125,13 @@ export const AP_WORDS = {
   drag: (name: string) => `${name}. Drag to change the order`,
   empty: "No devices yet.",
   unnamed: "Unnamed device",
-  waiting: "A call is on. Vogel switches when it ends.",
-  heldSpeaker: "You picked this one yourself, so Vogel keeps it until a device higher up connects.",
-  heldMic: "You picked this one yourself, so Vogel keeps it until a microphone higher up connects.",
+  waiting: "A call is on. Master switches when it ends.",
+  heldSpeaker: "You picked this one yourself, so Master keeps it until a device higher up connects.",
+  heldMic: "You picked this one yourself, so Master keeps it until a microphone higher up connects.",
   apps: "Apps",
 };
 
-/** The soft sounds (PS plays its own copy by the same name, ps-mac Sfx.swift "ap-*", the same numbers).
+/** The soft sounds (Master plays its own copy by the same name, ps-mac Sfx.swift "ap-*", the same numbers).
  *  lift: a row picked up. slot: it passes a place. drop: it settles. use: a device used now. forget: one forgotten. */
 export interface APTone { f: number; to?: number; dur: number; peak: number; wave: 0 | 1; at: number }
 export const AP_TONES: Record<"lift" | "slot" | "drop" | "use" | "forget", APTone[]> = {

@@ -19,7 +19,7 @@ export interface ResetPlan {
   today: string;
   /** Ticks to add to the day logs, by day. */
   logs: Map<string, DayLogItem[]>;
-  /** PS 1.65: the day this Reset closes and what was still open for it (core/taskhist.ts). The automatic Reset closes the day
+  /** Master 1.65: the day this Reset closes and what was still open for it (core/taskhist.ts). The automatic Reset closes the day
    *  before `today`; one you press closes the work day set by "Your work day ends at", like its ticks. */
   missedDay: string;
   missed: MissedItem[];
@@ -44,7 +44,7 @@ export function planReset(list: Doc<Todo>[], o: { at: string; tz: string; atMin:
   for (const d of list) {
     if (fresh(d.data.doneAt)) continue;   // ticked today (auto): it stays as it is until the next reset
     const rp = resetPatch(d.data, today);
-    // Mini tasks: a repeating task's all untick with it (PS 1.68: keeping or ending each one's streak, and left as they are
+    // Mini tasks: a repeating task's all untick with it (Master 1.68: keeping or ending each one's streak, and left as they are
     // while a longer repeat waits for its date); an unfinished one-off drops its done ones.
     const subs = d.data.type === "once" && d.data.done ? d.data.subtasks
       : keepFresh(d.data.subtasks, resetSubs(d.data.subtasks, isRepeating(d.data), roundOver(d.data, today) ? "over" : "wait"), fresh);

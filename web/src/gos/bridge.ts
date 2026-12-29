@@ -1,4 +1,4 @@
-// PS GOS bridge between this page and the GrapheneOS shell (~/Projects/ps/phone).
+// Master GOS bridge between this page and the GrapheneOS shell (~/Projects/ps/phone).
 //   page  -> shell: window.gosNative.postMessage(json)   (WebViewCompat.addWebMessageListener, only
 //                   for https://appassets.androidplatform.net, so no other page can reach the shell)
 //   shell -> page:  the same object's onmessage
@@ -9,7 +9,7 @@ import { useSyncExternalStore } from "react";
 import { phoneScreenTimeOn } from "../core/offswitches";
 import { localKeyMessage } from "../core/localholders";
 import { fileSavedMessage } from "../localfirst";
-import { gosPhoneCheck, lock, setOnPhoneRemoved, setPsKeepOpen, setPsRememberHook, sb, serverTime, sync, syncedProbe, syncRetry, unlockOnDevice, vaultStore } from "../core/vault";
+import { gosPhoneCheck, lock, setOnPhoneRemoved, setMasterKeepOpen, setMasterRememberHook, sb, serverTime, sync, syncedProbe, syncRetry, unlockOnDevice, vaultStore } from "../core/vault";
 import { pulseDoneMessage, type SyncedProbe } from "./pulsedone";
 import { saveScreenLine, saveScreenTime } from "../core/actions";
 import { cleanTimeline } from "../core/stline";
@@ -43,7 +43,7 @@ import { startIsland } from "../island";
 import { isRedAccount } from "../core/account";
 
 export const GOS = import.meta.env.MODE === "gos";
-/** The mobile web app (cincee.com/todolist-mobile, src/mobile/): the same phone home as PS GOS in a phone's browser
+/** The mobile web app (cincee.com/todolist-mobile, src/mobile/): the same phone home as Master GOS in a phone's browser
  *  or installed to its Home Screen, with no shell. src/mobile/boot.ts sets the flag before any of this runs. */
 export const MWEB = !GOS && (globalThis as { __psMobile?: unknown }).__psMobile === true;
 
@@ -100,7 +100,7 @@ let state: GosState = {
 const subs = new Set<() => void>();
 function set(p: Partial<GosState>) {
   state = { ...state, ...p };
-  if (p.prefs) setPsKeepOpen(p.prefs.stay !== false);   // Stay signed in: the vault never locks itself after idle time
+  if (p.prefs) setMasterKeepOpen(p.prefs.stay !== false);   // Stay signed in: the vault never locks itself after idle time
   subs.forEach((f) => f());
 }
 export function useGos() {
@@ -130,7 +130,7 @@ async function pulse(m: Record<string, unknown>) {
       await unlockOnDevice(m.username, m.auth, m.kek);
     }
     await sync();
-    // PS 1.89: what this sync brought the copy up to date with, taken now. What moves on the server during the wait
+    // Master 1.89: what this sync brought the copy up to date with, taken now. What moves on the server during the wait
     // below is then not in it, so the shell's next check sees it and wakes this page again (gos/pulsedone.ts).
     synced = syncedProbe();
     refreshMeetingReminders();
@@ -139,7 +139,7 @@ async function pulse(m: Record<string, unknown>) {
     remWake();                                       // the reminders' plan (a Yes on the Mac clears the notification here)
     await new Promise((r) => setTimeout(r, 3500));   // mail cards wait 400 ms, meeting alerts 1.5 s after a change
     sendSchedule();
-    await taps.idle(10_000);                         // PS 1.89 taps189: a kept tap being saved finishes before the lock
+    await taps.idle(10_000);                         // Master 1.89 taps189: a kept tap being saved finishes before the lock
     // Review L5: a part of this check that failed (the inbox; a package can also fail during the wait), said so the shell
     // wakes this page again at its next check instead of keeping a mark that leaves that part out. Asked before the lock.
     retry = syncRetry();
@@ -179,9 +179,9 @@ function sendSchedule() {
 let lastTasks = "";
 function sendTasks() {
   const s = vaultStore.get();
-  // PS 1.75: while "scheduled-tasks" is on, a task waiting for a later day (or a client task before its do date) is not counted
+  // Master 1.75: while "scheduled-tasks" is on, a task waiting for a later day (or a client task before its do date) is not counted
   // until its day (core/scheduled.ts). Off: as in 1.74.
-  // PS 1.90: a task Send to marked for a later day is left out with the switch off too (core/scheduled.ts mayWait).
+  // Master 1.90: a task Send to marked for a later day is left out with the switch off too (core/scheduled.ts mayWait).
   const on = scheduledOn(), day = landDayNow(s);
   const open = todos(s).filter((d) => !d.data.done && !d.data.clearedAt && d.data.type === "once" && d.data.aiInbox !== true && !(mayWait(d.data, on) && waitsToLand(d.data, day)))   // the AI Inbox is on no list
     .sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
@@ -211,7 +211,7 @@ function screenTime(m: Record<string, unknown>) {
 }
 
 
-// PS 1.89 taps189: a tap the shell keeps on its disk (ps-gos Taps.kt) comes with its id, the account it belongs to and when
+// Master 1.89 taps189: a tap the shell keeps on its disk (ps-gos Taps.kt) comes with its id, the account it belongs to and when
 // it was tapped. Applied only in that account's open vault; the shell lets it go only on {type:"tap:ack"}, sent once every
 // part of it is saved (core/phonetaps.ts, src/phonetaps.ts). Logs never carry the tap.
 const taps = phoneTaps({
@@ -239,10 +239,15 @@ function onMessage(m: Record<string, unknown>) {
     case "perms": set({ perms: m.perms as GosPerms }); break;
     case "update": set({ update: m.update as GosUpdate }); break;
     case "net": set({ online: m.online !== false }); break;
-    case "lowpowerOs": {   // PS 1.65: Battery Saver (src/lowpower.ts); kept for a page that starts Low power mode later
+    case "lowpowerOs": {   // Master 1.65: Battery Saver (src/lowpower.ts); kept for a page that starts Low power mode later
       const w = window as Window & { __psLowPowerOs?: (on: unknown) => void; __psLowPowerOsNow?: boolean };
       w.__psLowPowerOsNow = m.on === true;
       w.__psLowPowerOs?.(m.on === true);
+      break;
+    }
+    case "islandRoom": {   // 2.00: GrapheneOS draws the island itself and says how far down it comes (0: it takes no room); only gos/master/master.css reads it
+      const b = Number(m.bottom) > 0 && Number(m.bottom) < 200 ? Number(m.bottom) : 0, r = document.documentElement;
+      r.toggleAttribute("data-native-isl", b > 0); r.style.setProperty("--gos-isl-b", `${b}px`);
       break;
     }
     case "visible": set({ visible: m.on === true }); if (m.on === true) { void sync(); calRefreshIfStale(); } break;
@@ -263,7 +268,7 @@ function onMessage(m: Record<string, unknown>) {
     case "remember":
       // Derived keys from the Keystore after the fingerprint, in memory only.
       if (typeof m.username === "string" && typeof m.auth === "string" && typeof m.kek === "string") {
-        // PS 1.80: how long the open took and when, for the shell's log (timings only, never data; ps-gos StartAhead.kt).
+        // Master 1.80: how long the open took and when, for the shell's log (timings only, never data; ps-gos StartAhead.kt).
         const t0 = performance.now();
         void unlockOnDevice(m.username, m.auth, m.kek).then(() => { gosPost({ type: "log", text: `fingerprint sign in: ok (open ${Math.round(performance.now() - t0)} ms, ${Math.round(performance.now())} ms after the page started)` }); gosPhoneCheck(String(m.username)); }).catch((e: unknown) => {
           const msg = e instanceof Error ? e.message : "";
@@ -276,7 +281,7 @@ function onMessage(m: Record<string, unknown>) {
     case "cardAction": if (!mailCardMessage(m as { type?: string; id?: string; action?: string })) chatCardMessage(m as { type?: string; id?: string; action?: string }); break;   // a G Squad message card (g:) goes to the chat
     case "screentime": screenTime(m); break;
     case "gymAck": gymShellMessage(m); break;   // Acknowledge on the ring or a gym notification (ps-gos Gym.kt)
-    case "dayAct": dayShellMessage(m as { act?: unknown; key?: unknown }); break;   // PS 1.70 End day now? or a time left reminder answered in a notification (ps-gos DayEnd.kt)
+    case "dayAct": dayShellMessage(m as { act?: unknown; key?: unknown }); break;   // Master 1.70 End day now? or a time left reminder answered in a notification (ps-gos DayEnd.kt)
     case "remAct": remShellMessage(m); break;   // a reminder notification answered: Yes or Remind me in (ps-gos Remind.kt)
     case "rem:ready": remWake(true); break;     // the shell started again: send it the plan as it is
   }
@@ -289,21 +294,21 @@ export function startGos() {
   started = true;
   document.documentElement.classList.add("gos");
   setPhoneAsk(() => gosPost({ type: "screentime:get" }));   // the screen time pop-up asks for a fresh count when it opens
-  startTgBot();   // Add Telegram Bot (V1.47): reads this person's own bot while PS runs, key in the Keystore (src/tgbot.ts)
+  startTgBot();   // Add Telegram Bot (V1.47): reads this person's own bot while Master runs, key in the Keystore (src/tgbot.ts)
   const p = port();
   if (p) p.onmessage = (e) => { try { const m = JSON.parse(String(e.data)); if (m && typeof m === "object") onMessage(m); } catch { /* not ours */ } };
   // Sign in once: the derived keys (never the passphrase) go to the phone's Keystore behind the fingerprint.
-  setPsRememberHook((username, auth, kek) => gosPost({ type: "remember:save", username, auth, kek }));
+  setMasterRememberHook((username, auth, kek) => gosPost({ type: "remember:save", username, auth, kek }));
   // V1.55: a phone signed in from the Mac and then removed there forgets its Keystore keys (core/vault.ts phoneStillLinked).
   setOnPhoneRemoved(() => { clearPhoneMeetingReminders(); gosPost({ type: "remember:forget" }); });
   // The shell's own tiny vault_probe call needs the current access token (never the refresh token).
   sb.auth.onAuthStateChange((_e, session) => gosPost({ type: "session", access: session?.access_token ?? null, exp: session?.expires_at ?? 0 }));
-  // Cards: client emails and meeting alerts become notifications. A lock hides PS's Mac cards; here a
+  // Cards: client emails and meeting alerts become notifications. A lock hides Master's Mac cards; here a
   // lock (after a background check) must not take the notifications away again.
   const card = (m: object) => {
     const t = (m as { type?: string }).type;
     if (t === "cardHide" && vaultStore.get().status !== "unlocked") return;
-    // PS 1.89 taps189: a card names the account whose vault made it; its notification's buttons answer for that account only.
+    // Master 1.89 taps189: a card names the account whose vault made it; its notification's buttons answer for that account only.
     if (t === "meetCard") { const s = vaultStore.get(); gosPost({ ...m, account: s.status === "unlocked" && s.role === "owner" ? s.userId : null }); return; }
     if (t === "cardHide" || t === "aysMeeting") gosPost(m);
   };
@@ -313,7 +318,7 @@ export function startGos() {
     const s = vaultStore.get(), st = `${s.status}|${s.role}|${s.userId}`;
     if (st === lastStatus) return;
     lastStatus = st;
-    // PS 1.89 taps189: whose vault is open, so the shell sends a kept tap only to the account it belongs to.
+    // Master 1.89 taps189: whose vault is open, so the shell sends a kept tap only to the account it belongs to.
     gosPost({ type: "status", unlocked: s.status === "unlocked", busy: s.status === "busy", owner: s.role === "owner", account: s.status === "unlocked" && s.role === "owner" ? s.userId ?? null : null });
     if (s.status === "unlocked" && s.role === "owner" && phoneScreenTimeOn(state.prefs?.screenTime)) gosPost({ type: "screentime:get" });
   };
@@ -337,10 +342,10 @@ export function startGos() {
         startDnd(gosPost, "phone");   // Do Not Disturb: the shell's own call alarms follow it too (Notifier.kt)
         startGymWatch(gosPost);   // the gym plan: the shell notifies and rings by itself (src/gymwatch.ts, ps-gos Gym.kt)
         startRemWatch(gosPost);   // the Annoying 15 min reminders: the shell notifies by itself (src/remwatch.ts, ps-gos Remind.kt)
-        startDayCount(gosPost, "phone");   // PS 1.70 the day countdown: the shell notifies by itself while PS is closed (src/daycount.ts, ps-gos DayEnd.kt)
-        startSquad();   // G Squad (V1.40): the phone counts as working while PS runs on it, and shares tasks (src/squad/engine.ts)
+        startDayCount(gosPost, "phone");   // Master 1.70 the day countdown: the shell notifies by itself while Master is closed (src/daycount.ts, ps-gos DayEnd.kt)
+        startSquad();   // G Squad (V1.40): the phone counts as working while Master runs on it, and shares tasks (src/squad/engine.ts)
         startGymSquad();   // G Squad Fitness (V1.40): your Fitness and Sleep cards and the boards (src/squad/gym.ts)
-        startCalRefresh(() => state.visible);   // the calendar every 2 minutes, only while PS is on screen; the server reads Google every minute (src/calrefresh.ts)
+        startCalRefresh(() => state.visible);   // the calendar every 2 minutes, only while Master is on screen; the server reads Google every minute (src/calrefresh.ts)
         // V1.59 the phone's Dynamic island (ps-gos Island.kt): the same island state the Mac gets (src/island.ts), drawn by
         // the shell around the camera over every app. Locked or signed out, it is told "off" and shows nothing of the vault.
         startIsland(gosPost);
@@ -383,7 +388,7 @@ export function startMobileWeb() {
   if (!MWEB || started) return;
   started = true;
   document.documentElement.classList.add("gos", "mweb");
-  state = { ...state, ready: true, prefs: webPrefs(), version: __PS_VERSION__.name, keyword: __PS_VERSION__.keyword,
+  state = { ...state, ready: true, prefs: webPrefs(), version: __MASTER_VERSION__.name, keyword: __MASTER_VERSION__.keyword,
     visible: document.visibilityState !== "hidden", online: navigator.onLine !== false };
   subs.forEach((f) => f());
   const seen = () => {
@@ -398,16 +403,16 @@ export function startMobileWeb() {
   addEventListener("pageshow", seen);
   addEventListener("online", () => { state = { ...state, online: true }; subs.forEach((f) => f()); });
   addEventListener("offline", () => { state = { ...state, online: false }; subs.forEach((f) => f()); });
-  // PS 1.66: the island drawn inside the app (gos/PhoneIsland.tsx) reads the same island state; there is no shell to post it to.
+  // Master 1.66: the island drawn inside the app (gos/PhoneIsland.tsx) reads the same island state; there is no shell to post it to.
   startIsland(() => {});
-  startDayCount(null, "web");   // PS 1.70 the day countdown's card, drawn inside the page (views/DayCountdown.tsx)
+  startDayCount(null, "web");   // Master 1.70 the day countdown's card, drawn inside the page (views/DayCountdown.tsx)
 }
 
 // ---------- asks from the page ----------
 export const gos = {
   setPrefs: (p: Partial<GosPrefs>) => gosPost({ type: "prefs:set", prefs: p }),
   openPermission: (which: keyof GosPerms) => gosPost({ type: "perm", which }),
-  /** PS 1.60: PS app's own settings page (the camera switch, and the three dots with Allow restricted settings). */
+  /** Master 1.60: Master app's own settings page (the camera switch, and the three dots with Allow restricted settings). */
   openAppSettings: () => gosPost({ type: "perm", which: "app" }),
   checkUpdate: () => gosPost({ type: "update:check" }),
   installUpdate: () => gosPost({ type: "update:install" }),

@@ -14,7 +14,7 @@ import {
 let n = 0;
 // Client emails is on for these accounts (core/mailswitch.ts via core/mailflag.ts): the panel is theirs, not the developer's.
 (await import("../src/core/mailflag.ts")).setMailAllowed(true);
-// PS 1.65: Second Computer is everyone's once its switch is on (core/secondswitch.ts via core/mailflag.ts), so its panel is too.
+// Master 1.65: Second Computer is everyone's once its switch is on (core/secondswitch.ts via core/mailflag.ts), so its panel is too.
 (await import("../src/core/mailflag.ts")).setSecondAllowed(true);
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", name); };
 const AT = "2026-11-12T22:00:00.000Z";
@@ -22,7 +22,7 @@ let seed = 1;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const P2 = "pg2abc", P3 = "pg3xyz";
 const pages = new Set([MAIN_PAGE, P2, P3]);
-const allOriginals = SLOTS.filter((s) => !s.inner && !s.off && !s.optIn && !s.menu).map((s) => s.id);   // PS 1.70: menu ones live in the top right menu
+const allOriginals = SLOTS.filter((s) => !s.inner && !s.off && !s.optIn && !s.menu).map((s) => s.id);   // Master 1.70: menu ones live in the top right menu
 
 // ---------- migration: a layout from before V1.55 ----------
 ok("a V1.54 layout reads exactly as before: every panel on the main page, moved ones where they were, removed ones removed", () => {
@@ -37,7 +37,7 @@ ok("a V1.54 layout reads exactly as before: every panel on the main page, moved 
   assert.deepEqual(onPage(l, P2, true, pages), [], "a new page starts empty");
   const g = gallery(l, MAIN_PAGE, true, true, pages);
   assert.ok(g.find((x) => x.kind === "overdue")!.removed, "removed ones wait in the gallery");
-  // PS 1.70: the Morning brief lives in the top right menu now, so an old removal of it no longer counts.
+  // Master 1.70: the Morning brief lives in the top right menu now, so an old removal of it no longer counts.
   assert.ok(!g.find((x) => x.kind === "brief")!.removed && g.find((x) => x.kind === "brief")!.menu, "the brief is in the menu");
   assert.equal(pageOf(l, "meetings"), MAIN_PAGE);
   assert.equal(sizeOf(l, "meetings"), 1);
@@ -143,13 +143,13 @@ ok("the gallery hides a suspended Activity Monitor and restores its existing pla
       setBuildForTests({ features: [{ ...activity, suspended }] });
       const kinds = new Set(gallery(l, P2, false, true).map((x) => x.kind));
       for (const s of SLOTS) {
-        assert.equal(kinds.has(s.id), !(s.off || s.keep || s.red || s.feature || (s.id === "activity" && suspended)), s.id);   // PS 1.87: a feature piece only while its feature is On
+        assert.equal(kinds.has(s.id), !(s.off || s.keep || s.red || s.feature || (s.id === "activity" && suspended)), s.id);   // Master 1.87: a feature piece only while its feature is On
       }
       assert.equal(onPage(l, P2, false, pages).includes(copy), !suspended);
       assert.equal(!!addPanel(l, "activity", P2, AT, undefined, rnd).id, !suspended);
       assert.deepEqual(cleanLayout(l).pos[copy], position, "suspension preserves the saved copy");
       assert.ok(gallery(l, MAIN_PAGE, true, true).some((x) => x.kind === "brief"));
-      assert.ok(!gallery(l, MAIN_PAGE, true, false).some((x) => x.kind === "islandsw"), "the island switch only in PS on a Mac");
+      assert.ok(!gallery(l, MAIN_PAGE, true, false).some((x) => x.kind === "islandsw"), "the island switch only in Master on a Mac");
     }
   } finally {
     setBuildForTests(undefined);
@@ -209,7 +209,7 @@ ok("the record stays small (change only) with pages, copies, sizes and settings"
   for (let i = 0; i < 30; i++) { const r = addPanel(l, SLOTS[i % 20].id, i % 2 ? P2 : P3, AT, { x: 0.3, y: 0.6, w: 300, h: 200 }, rnd); l = setSize(r.layout, r.id ?? "sleep", 1.3, AT); }
   assert.ok(JSON.stringify(l).length < 6000, String(JSON.stringify(l).length));
 });
-ok("the PS Tab list's op carries the whole new record, checked again", () => {
+ok("the Master Tab list's op carries the whole new record, checked again", () => {
   let l = addPanel(emptyLayout(), "sleep", P2, AT, undefined, rnd).layout;
   l = setSize(l, "dimx", 1.5, AT);
   const op = cleanLayoutOp({ op: "put", id: "abcdefgh1234", kind: "tablayout", data: l });

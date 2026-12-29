@@ -16,16 +16,16 @@ import androidx.work.WorkManager
 
 /**
  * The rule book's nuke (the developer, 28 Oct 2026, "Ride or DIE"). A rule marked Failed in the end of day rule
- * check (web views/RuleBook.tsx) removes PS from the phone at once: the phone's saved sign in,
- * its background copy and the fingerprint key go, the page locks, then the system uninstall of PS starts.
+ * check (web views/RuleBook.tsx) removes Master from the phone at once: the phone's saved sign in,
+ * its background copy and the fingerprint key go, the page locks, then the system uninstall of Master starts.
  * GrapheneOS shows its own confirm for that. "No way back": once nuked, this install stays nuked, so
- * Cancel on that confirm leaves only the Gone screen (every way into PS lands there and asks again), and
+ * Cancel on that confirm leaves only the Gone screen (every way into Master lands there and asks again), and
  * nothing runs in the background. A fresh install from Drive starts clean (uninstalling clears the flag).
- * The vault on the server is never touched: the developer comes back by installing PS again and signing in with his
+ * The vault on the server is never touched: the developer comes back by installing Master again and signing in with his
  * passphrase. One plain log line, never the rule's words.
  */
 object Nuke {
-    const val LINE = "PS nuke: a rule was failed, PS removed itself"
+    const val LINE = "Master nuke: a rule was failed, Master removed itself"
     private const val FLAG = "nuked"
 
     fun done(c: Context) = c.getSharedPreferences("ps", Context.MODE_PRIVATE).getBoolean(FLAG, false)
@@ -41,7 +41,7 @@ object Nuke {
         stop(c)
     }
 
-    /** Nothing of PS keeps running: the quiet notification, the watcher and the background checks. */
+    /** Nothing of Master keeps running: the quiet notification, the watcher and the background checks. */
     fun stop(c: Context) {
         runCatching { c.stopService(Intent(c, WatchService::class.java)) }
         runCatching { WorkManager.getInstance(c).cancelAllWork() }
@@ -58,11 +58,11 @@ object Nuke {
 
     fun uninstall(a: Activity) {
         runCatching { a.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:" + a.packageName))) }
-            .onFailure { Plog.i("PS nuke: could not start the uninstall") }
+            .onFailure { Plog.i("Master nuke: could not start the uninstall") }
     }
 }
 
-/** All that is left of a nuked PS: one line, one button, and the uninstall asked again each time it opens. */
+/** All that is left of a nuked Master: one line, one button, and the uninstall asked again each time it opens. */
 class GoneActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -73,16 +73,16 @@ class GoneActivity : Activity() {
             setPadding((32 * dp).toInt(), 0, (32 * dp).toInt(), 0)
         }
         col.addView(TextView(this).apply {
-            text = "A rule was failed. Vogel is gone."
+            text = "A rule was failed. Master is gone."
             setTextColor(Color.parseColor("#E6E6E6")); setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); gravity = Gravity.CENTER
         })
         col.addView(Button(this).apply {
-            text = "Remove Vogel"; isAllCaps = false
+            text = "Remove Master"; isAllCaps = false
             setTextColor(Color.parseColor("#0A0A0A")); setBackgroundColor(Color.parseColor("#D9D9D9"))
             setOnClickListener { Nuke.uninstall(this@GoneActivity) }
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (28 * dp).toInt() })
         setContentView(col)
     }
-    // Every time PS is opened (Cancel on the confirm only pauses this screen, so it does not loop).
+    // Every time Master is opened (Cancel on the confirm only pauses this screen, so it does not loop).
     override fun onStart() { super.onStart(); Nuke.stop(this); Nuke.uninstall(this) }
 }

@@ -26,7 +26,7 @@ function ac(): AudioContext | null {
   } catch { return null; }
 }
 
-/** Wake the audio before the first hover: on Tab, on the PS list showing, on the page becoming
+/** Wake the audio before the first hover: on Tab, on the Master list showing, on the page becoming
  *  visible. A silent blip unlocks it, so the very first hover tick plays straight away. */
 export function primeSfx() {
   // V1.47: on the phone, making the audio engine the first time took the whole tap (the Gym button's pop up waited
@@ -62,7 +62,7 @@ export function setSfxVolume(percent: number) { volume = Math.max(0, Math.min(1,
 /** V1.56: the shared audio context and the volume, for sounds made elsewhere (ui/phonesfx.ts, the phone editor's zoom). */
 export function sfxAudio(): { a: AudioContext | null; v: number } { return { a: volume > 0 ? ac() : null, v: volume }; }
 
-// Inside PS the Mac app plays the sounds itself: a floating window that never takes focus is
+// Inside Master the Mac app plays the sounds itself: a floating window that never takes focus is
 // exactly where browser audio refuses to start, so the page just asks the app.
 type W = Window & { webkit?: { messageHandlers?: { ps?: { postMessage(m: string): void } } } };
 const native = () => (import.meta.env.MODE === "ps" ? (window as W).webkit?.messageHandlers?.ps : undefined);
@@ -125,7 +125,7 @@ export function editSfx(name: EditSound, preview = false) {
   }
 }
 
-/** PS 1.65: a named sound made of tones (the Activity monitor's, core/activitymon.ts AM_SOUNDS). Inside PS the Mac plays it by name
+/** Master 1.65: a named sound made of tones (the Activity monitor's, core/activitymon.ts AM_SOUNDS). Inside Master the Mac plays it by name
  *  (Sfx.swift has the same numbers); the website plays the tones. The Tab list's sound volume applies, 0 is off. */
 export function toneSfx(name: string, tones: readonly EditTone[]) {
   if (volume <= 0) return;
@@ -136,7 +136,7 @@ export function toneSfx(name: string, tones: readonly EditTone[]) {
   }
 }
 
-/** PS 1.80: the End day and CRM row sounds. Each is one of the named sounds the Mac already has (ps-mac Sources/Sfx.swift), so PS
+/** Master 1.80: the End day and CRM row sounds. Each is one of the named sounds the Mac already has (ps-mac Sources/Sfx.swift), so Master
  *  plays it there and the website and phones play the same tones. Mute (volume 0) and Do Not Disturb keep it silent. */
 export function fxSfx(name: string, tones: readonly EditTone[]) {
   if (editCtx.dndMutesSounds) return;
@@ -153,7 +153,7 @@ function playTick(id: TickSoundId) {
   for (const t of tonesOf(id)) tone(t.f, t.dur, t.peak, t.wave === 0 ? "sine" : t.wave === 1 ? "triangle" : "square", t.at, t.to);
 }
 
-/** PS 1.87: one task tick at `vol` (0 to 1), after ui/ticksfx.ts playTaskTick decided it may play. PS on the Mac plays it by name
+/** Master 1.87: one task tick at `vol` (0 to 1), after ui/ticksfx.ts playTaskTick decided it may play. Master on the Mac plays it by name
  *  and checks again itself (1Password or Signal in front, the same tick twice: ps-mac Sources/TickSound.swift), so `tick` names it. */
 export function tickOut(id: TickSoundId, vol: number, key: string | null) {
   const name = nativeTickName(id);
@@ -163,8 +163,8 @@ export function tickOut(id: TickSoundId, vol: number, key: string | null) {
   for (const t of tonesOf(id)) tone(t.f, t.dur, t.peak, t.wave === 0 ? "sine" : t.wave === 1 ? "triangle" : "square", t.at, t.to, vol);
 }
 
-/** PS 1.87: a task unticked (or an Undo) here: PS forgets its last tick, so the next tick of it plays again even within its
- *  1.2 second same tick window (ps-mac TickSound.swift taskUnticked). Nothing to do outside PS. */
+/** Master 1.87: a task unticked (or an Undo) here: Master forgets its last tick, so the next tick of it plays again even within its
+ *  1.2 second same tick window (ps-mac TickSound.swift taskUnticked). Nothing to do outside Master. */
 export function untickOut(key: string | null) {
   const h = native();
   if (!h || !key) return;
@@ -190,7 +190,7 @@ export const sfx = {
   done() { playTick(tickSound); },
   /** Settings: hear one tick sound (the play button beside each). */
   tickPreview(id: TickSoundId) { primeSfx(); playTick(id); },
-  /** Settings, Notifications: hear one card sound (PS plays its own copy by the native name, core/notelook.ts). */
+  /** Settings, Notifications: hear one card sound (Master plays its own copy by the native name, core/notelook.ts). */
   notePreview(id: NoteSoundId) {
     primeSfx();
     if (viaApp(noteSampleName(id))) return;
@@ -204,24 +204,24 @@ export const sfx = {
     tone(420, 0.11, 0.32, "sine", 0, 140);
     tone(900, 0.03, 0.08, "triangle", 0.005, 600);
   },
-  /** The island timers (V1.58, core/islandtimers.ts): "done" with the green tick, "start" as a takeover begins. PS plays its own copy. */
+  /** The island timers (V1.58, core/islandtimers.ts): "done" with the green tick, "start" as a takeover begins. Master plays its own copy. */
   island(kind: "done" | "start") {
     primeSfx();
     if (viaApp(`island-${kind}`)) return;
     for (const t of ISLAND_TONES[kind]) tone(t.f, t.dur, t.peak, t.wave === 0 ? "sine" : "triangle", t.at, t.to);
   },
-  /** Time zones (V1.65, core/tzfocus.ts): a soft chime as a zone opens tall, a soft note back, a light tick per 30 minutes. PS plays its own copy. */
+  /** Time zones (V1.65, core/tzfocus.ts): a soft chime as a zone opens tall, a soft note back, a light tick per 30 minutes. Master plays its own copy. */
   tz(kind: "open" | "back" | "up" | "down") {
     if (viaApp(`tz-${kind}`)) return;
     for (const t of TZ_TONES[kind]) tone(t.f, t.dur, t.peak, t.wave === 0 ? "sine" : "triangle", t.at, t.to);
   },
-  /** Audio priority (PS 1.65, core/audiopriority.ts): soft sounds as a device row is picked up, passes a place, settles,
-   *  is used now or forgotten. PS plays its own copy. */
+  /** Audio priority (Master 1.65, core/audiopriority.ts): soft sounds as a device row is picked up, passes a place, settles,
+   *  is used now or forgotten. Master plays its own copy. */
   ap(kind: "lift" | "slot" | "drop" | "use" | "forget") {
     if (viaApp(`ap-${kind}`)) return;
     for (const t of AP_TONES[kind]) tone(t.f, t.dur, t.peak, t.wave === 0 ? "sine" : "triangle", t.at, t.to);
   },
-  /** Voice capture (PS 1.65, core/voicecapture.ts): a soft rising pair as it starts listening, falling as it stops. PS plays its own copy. */
+  /** Voice capture (Master 1.65, core/voicecapture.ts): a soft rising pair as it starts listening, falling as it stops. Master plays its own copy. */
   voice(kind: "start" | "stop") {
     primeSfx();
     if (viaApp(`voice-${kind}`)) return;
@@ -231,7 +231,7 @@ export const sfx = {
   test() { this.hover(); window.setTimeout(() => this.click(), 160); },
 };
 
-// ---------- thunder for the lightning backgrounds (website; PS plays its own, see Sfx.swift) ----------
+// ---------- thunder for the lightning backgrounds (website; Master plays its own, see Sfx.swift) ----------
 // Filtered noise: a crack (close strikes), a roll, or a far rumble. Never more than one at a time,
 // never sudden (it swells in), never louder than the volume the developer set, capped well below full.
 let thunderUntil = 0;
@@ -264,11 +264,3 @@ export function thunder(name: string, vol: number) {
   thunderUntil = t0 + spec.dur;
 }
 
-// PS 1.65 Settings assistant (website and phone, and a Mac with the island off; on a Mac with the island the Mac plays its own): a gentle
-// two note chime when it answers, three tiny notes going up when a setting is done. Short and quiet, at PS's own volume; `on` false (the
-// Tab list's mute) keeps it silent. Original tones made here, no file.
-export function assistSound(kind: "chime" | "happy", on: boolean) {
-  if (!on || volume <= 0) return;
-  if (kind === "chime") { tone(880, 0.16, 0.07, "sine", 0); tone(1318, 0.28, 0.06, "sine", 0.09); return; }
-  tone(988, 0.07, 0.07, "sine", 0); tone(1318, 0.07, 0.07, "sine", 0.07); tone(1760, 0.14, 0.06, "sine", 0.14);
-}

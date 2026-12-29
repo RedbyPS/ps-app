@@ -1,10 +1,10 @@
-// G Squad chat (V1.40): THE HOOK for other parts of PS to open the chat with a message about something.
+// G Squad chat (V1.40): THE HOOK for other parts of Master to open the chat with a message about something.
 // The gym boards chat adds a "Message" button on someone's gym log ("What are you doing?"):
 //
 //   import { chatCan, openSquadChat } from "../squad/chatopen";
 //   if (chatCan("squad")) openSquadChat({ about: { kind: "gym", label: "Incline bench press, 80 kg x 8", whose: memberId }, draft: "What are you doing? " });
 //
-// It opens the G Squad pop-up on its Chat tab (in PS), or the chat pop-up (website), with the draft in the box and a
+// It opens the G Squad pop-up on its Chat tab (in Master), or the chat pop-up (website), with the draft in the box and a
 // small "About" chip above it. The chip travels inside the sealed message (core/squadchat.ts ChatAbout), so the
 // others see what it was about; the hub sees nothing of it. Nothing is sent until the person presses Send.
 //

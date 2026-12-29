@@ -3,14 +3,14 @@
 // index.ts (the `squad` function is two files now).
 //
 // A member row is either admitted (in, or let in: everyone who was in on 13 Nov 2026, anyone who joined with a one
-// time invite, anyone the admin let in) or waiting (a PS that joined by itself: that is its Ask to join). The database
+// time invite, anyone the admin let in) or waiting (a Master that joined by itself: that is its Ask to join). The database
 // already refuses a key, a key drop or a card for a waiting row; these rules keep a waiting row from doing anything
 // else either, so it never sees who is in, what they share or how much.
 
 export interface Row { id: string; admitted: boolean }
 
 /** What a waiting row may do: ask whether it got in (auto_key), leave its name for the admin (auto_ask), give up
- *  (leave, itself only). Everything else is refused with 403 "not let in" (never "not a member", which makes a PS
+ *  (leave, itself only). Everything else is refused with 403 "not let in" (never "not a member", which makes a Master
  *  start over). */
 const WAITING_ACTS = new Set(["auto_key", "auto_ask", "leave"]);
 export function allowedWhileWaiting(act: string, me: string, target: unknown): boolean {
@@ -38,7 +38,7 @@ export function leaveRoute(me: Row, target: Row | null): LeaveRoute {
   return target.admitted ? "remove" : "turn_away";
 }
 
-/** The pulse's counts. k: admitted people waiting for the squad key (only for a member who holds it, so their PS hands
+/** The pulse's counts. k: admitted people waiting for the squad key (only for a member who holds it, so their Master hands
  *  it over). w: people asking to join (the admin only; V1.57+ shows them). Strangers never count towards k. */
 export function pulseCounts(me: { has_key: boolean; admin: boolean }, keyWaiting: number, asking: number) {
   return { k: me.has_key ? keyWaiting : 0, w: me.admin ? asking : 0 };

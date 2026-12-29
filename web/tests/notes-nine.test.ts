@@ -1,4 +1,4 @@
-// PS 1.88: the developer approved nine What's new lines. Every place that reads release notes keeps all nine: the What's new panel
+// Master 1.88: the developer approved nine What's new lines. Every place that reads release notes keeps all nine: the What's new panel
 // (Mac, website, iPhone, phone), the Mac update card as the page sees it, the phone's grouped notes across versions,
 // and the G Squad phone note written by the release workflow (core-root/.github/scripts/gsquad-sign-phone.sh here, .github/
 // in the public repo), where a nine line earlier version must stay in the history. At six the last three lines were cut.

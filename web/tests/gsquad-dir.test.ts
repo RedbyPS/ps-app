@@ -55,7 +55,7 @@ ok("listing lock: claims use a hash and directory discovery reads the config wit
   assert.match(m, /if not exists \(select 1 from public\.dir_config where id and listed_squad = p_squad\) then raise exception 'unlisted'/, "only the listed squad takes asks");
 });
 const noComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-ok("V1.49: no Create The G Squad and no claim code anywhere in PS (the hub makes it, auto_001 spends the claim)", () => {
+ok("V1.49: no Create The G Squad and no claim code anywhere in Master (the hub makes it, auto_001 spends the claim)", () => {
   const e = read("src/squad/direngine.ts");
   assert.ok(!/createListed|listable|lookListed/.test(e), "the claim step and the the developer only set up card are gone");
   assert.match(e, /canCreate: false,/);
@@ -64,7 +64,7 @@ ok("V1.49: no Create The G Squad and no claim code anywhere in PS (the hub makes
   assert.ok(!/isRedAccount/.test(g), "the pop-up itself has no the developer gate");
   assert.match(read("supabase/hub/migrations/auto_001_one_squad.sql"), /update public\.dir_config set claim_hash = null, listed_squad = sid, listed_at = now\(\) where id;/);
 });
-ok("the directory shows only slots PS knows, with a valid admin key", async () => {
+ok("the directory shows only slots Master knows, with a valid admin key", async () => {
   const box = (await S.newBoxPair()).pub;
   assert.deepEqual(cleanDir([{ id: SQ.toUpperCase(), slot: "gsquad", admin_box: box }]), [{ id: SQ, name: "The G Squad", adminBox: box }]);
   assert.deepEqual(cleanDir([{ id: SQ, slot: "evil", admin_box: box }]), [], "an unknown slot is not shown");
@@ -206,7 +206,7 @@ ok("V1.57 invite only: nothing is let in by itself; the admin's Approve (admit) 
   assert.match(e, /if \(o\.op === "approve"\) await api\.admit\(a\.id\); else await api\.turnAway\(a\.id\);/, "Approve and Decline are the admin's buttons");
   assert.match(e, /if \(o\.op === "approve" && !a\.ok\) return;/, "a request that does not check out can only be declined");
   assert.match(e, /showCards\(v\.in \? v\.name \|\| LISTED_NAME : LISTED_NAME, mine\);/, "the Approve card on the Mac");
-  assert.match(e, /a\.state === "open" \? cancelAsk\(a\)/, "your own old request is called off (PS joins by itself)");
+  assert.match(e, /a\.state === "open" \? cancelAsk\(a\)/, "your own old request is called off (Master joins by itself)");
 });
 ok("no em or en dashes in anything the directory added", () => {
   for (const p of ["src/core/squaddir.ts", "src/squad/dirflows.ts", "src/squad/direngine.ts", "supabase/hub/migrations/dir_001_directory.sql", "scripts/gsquad-dir-hub-check.ts", "src/views/GSquad.tsx", "src/views/gsquad.css", "supabase/hub/functions/squad/index.ts", "supabase/hub/migrations/auto_001_one_squad.sql", "supabase/hub/migrations/invite_001_invite_only.sql", "supabase/hub/functions/squad/gate.ts"]) {

@@ -1,12 +1,12 @@
 import Cocoa
 
-// The remote screen's hold key (PS 1.69 part 2): hold it (default §) to see the second Mac, let go to put it away, the same
-// way holding Tab brings up the Tab list. It lives inside PS's own keyboard tap (main.swift TabWatch.handleLocked calls
+// The remote screen's hold key (Master 1.69 part 2): hold it (default §) to see the second Mac, let go to put it away, the same
+// way holding Tab brings up the Tab list. It lives inside Master's own keyboard tap (main.swift TabWatch.handleLocked calls
 // `tap` first), so it follows every tap rule: its own thread, never waiting on main (the timer and the window go through
 // main with async), nothing at all while 1Password or Signal is in front (the tap is off then, and `armed` is false), the
 // watchdog sends a held key on if main is stuck. The rules themselves are RSHold (RemoteScreenCore.swift, unit tested).
 // A held key is never typed: not here, not on the second Mac (its repeats and its key up are swallowed). A quick press is a
-// normal key press, sent on in order with PS's own mark (MAGIC) so the tap lets it through.
+// normal key press, sent on in order with Master's own mark (MAGIC) so the tap lets it through.
 
 final class RSHoldTap {
   static let shared = RSHoldTap()
@@ -37,7 +37,7 @@ final class RSHoldTap {
   /// From the keyboard tap's thread (under its lock). `tabIdle`: the Tab hold is not in the middle of something.
   func tap(_ type: CGEventType, _ e: CGEvent, tabIdle: Bool) -> Answer {
     guard type == .keyDown || type == .keyUp else { return .notMine }
-    if e.getIntegerValueField(.eventSourceUserData) == MAGIC { return .notMine }   // one PS sent on itself
+    if e.getIntegerValueField(.eventSourceUserData) == MAGIC { return .notMine }   // one Master sent on itself
     mu.lock(); defer { mu.unlock() }
     let code = e.getIntegerValueField(.keyboardEventKeycode)
     let mods = !e.flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]).isEmpty

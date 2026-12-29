@@ -1,4 +1,4 @@
-// The Second Computer switch (PS 1.65). Second Computer was the developer's alone (V1.42 to V1.64); since 1.65 it is in
+// The Second Computer switch (Master 1.65). Second Computer was the developer's alone (V1.42 to V1.64); since 1.65 it is in
 // core for everyone, behind this one switch: Settings, Second Computer, On or Off. It is the feature "second-computer" in
 // core's features.json, stored per person in settings.squadFeatures like Client emails, so it follows the person to every
 // device (the Mac, the phone's Your Macs).

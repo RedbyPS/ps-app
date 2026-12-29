@@ -1,4 +1,4 @@
-// Screen recorder, the recording orb inside the island and its recorder panel (PS 1.90 Nebula). Pure rules, Foundation only: no
+// Screen recorder, the recording orb inside the island and its recorder panel (Master 1.90 Nebula). Pure rules, Foundation only: no
 // window, no clock of its own, no sound, no capture. tests/screenrec-orb-test.sh checks every rule with a fake recorder that FAILS
 // the test if anything but pause, resume or stop is called. ScreenRecIsland.swift is the thin part that draws.
 //

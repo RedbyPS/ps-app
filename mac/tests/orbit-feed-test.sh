@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the Dynamic Orb's feed (Sources/OrbitFeedCore.swift, PS 1.88): the hook script run for real with made
+# Unit tests for the Dynamic Orb's feed (Sources/OrbitFeedCore.swift, Master 1.88): the hook script run for real with made
 # up events, the state machine, the installer on made up settings, the launch fallback's quoting and History's search.
 # Temp folders only: the real ~/.claude, ~/.codex and ~/Library/PS are never touched, no window opens, nothing is sent,
 # no Apple event goes to any app. Safe while someone uses the Mac.
@@ -18,7 +18,7 @@ echo "core-is-pure=ok"
 # OrbitSearchCore: no log call, no print, no file write, no network, no UserDefaults
 awk '/^enum OrbitSearchCore/{on=1} on{print}' "$C" > "$OUT/search.swift"
 [ -s "$OUT/search.swift" ] || fail search-core-found
-! grep -nE 'psLog|NSLog|print\(|os_log|Logger\(|\.write\(|createFile|FileHandle\(forWriting|UserDefaults|URLSession|NSPasteboard' "$OUT/search.swift" >/dev/null || fail search-writes-and-logs-nothing
+! grep -nE 'masterLog|NSLog|print\(|os_log|Logger\(|\.write\(|createFile|FileHandle\(forWriting|UserDefaults|URLSession|NSPasteboard' "$OUT/search.swift" >/dev/null || fail search-writes-and-logs-nothing
 echo "search-writes-and-logs-nothing=ok"
 # the script reads nothing but the named fields: every plutil extraction in it is one of these
 want="agent_id cwd hook_event_name notification_type reason session_id session_title source thread-id tool_name type"
@@ -27,12 +27,12 @@ got="$(awk '/static func hookScript/{on=1} on&&/"""#/{exit} on{print}' "$C" | gr
 echo "script-reads-only-named-fields=ok"
 if [ -f "$F" ]; then
   # no log line in the feed carries a chat's name, a folder, a search or a snippet: only fixed words and counts
-  ! grep -nE 'psLog\(.*\\\((q|query|title|snippet|cwd|folder|text|name|hit|chat)' "$F" >/dev/null || fail feed-logs-no-names
+  ! grep -nE 'masterLog\(.*\\\((q|query|title|snippet|cwd|folder|text|name|hit|chat)' "$F" >/dev/null || fail feed-logs-no-names
   echo "feed-logs-no-names=ok"
   # search never runs while 1Password or Signal is in front, and the keyboard tap's counter checks it first
   grep -q 'guard !Protected.front' "$F" || fail feed-protected
   echo "feed-protected=ok"
-  # Gate 2 (Astra 5): 1Password or Signal forward, the orb off, PS stopping and the hooks taken down each cancel every click
+  # Gate 2 (Astra 5): 1Password or Signal forward, the orb off, Master stopping and the hooks taken down each cancel every click
   # at work, and every app brought forward goes through the one checked step
   grep -q 'if Protected.front { cancelJobs();' "$F" && grep -q 'if !on { cancelJobs();' "$F" && [ "$(grep -c '^    cancelJobs()$' "$F")" = "2" ] || fail feed-cancels-clicks
   # round 2 finding 9: no activate script at all; the one native activation runs in the main block that checks the click
@@ -50,7 +50,7 @@ echo "no-dashes=ok"
 want="Lets the AirPods button hand play, pause and volume back to Spotify or Music, and lets the Dynamic Orb bring a chat's tab in the CLI app forward or launch a closed chat in the CLI app. Only when you click."
 [ "$(plutil -extract NSAppleEventsUsageDescription raw "$HERE/Info.plist")" = "$want" ] || fail q10-terminal-text
 echo "q10-terminal-text=ok"
-# Q11 (1.88 orbfix): nothing in PS turns the Orca plugin route on. The switch key is only ever READ (string(forKey:)),
+# Q11 (1.88 orbfix): nothing in Master turns the Orca plugin route on. The switch key is only ever READ (string(forKey:)),
 # never set, and no other file names it.
 SRC="$HERE/Sources"
 [ "$(grep -rl 'orbit.orcaPlugin' "$SRC" | xargs -n1 basename | sort -u | tr '\n' ' ')" = "OrbitFeedCore.swift " ] || fail q11-key-named-once

@@ -1,5 +1,5 @@
-// The developer's own background videos, from his vault, for his phone (PS GOS) and his Macs (PS).
-// Private: never in an app file, never public, never on anyone else's PS (27 Oct 2026: PS is
+// The developer's own background videos, from his vault, for his phone (Master GOS) and his Macs (MASTER_MAC).
+// Private: never in an app file, never public, never on anyone else's Master (27 Oct 2026: Master is
 // handed to other people too, so the videos left the app and its Drive folder for good).
 //
 // How they are stored (works with the vault as it is, no server change):
@@ -13,7 +13,7 @@
 //    costs about 27 MB once per device.
 //  - Automatic portrait crop: when a video is added, a few frames are sampled and the 9:16 window
 //    with the most detail is picked; the phone plays it filling the screen around that spot.
-//  - the developer's Mac: the silent copies PS makes from his Google Drive folder ("older") are put into the
+//  - the developer's Mac: the silent copies Master makes from his Google Drive folder ("older") are put into the
 //    vault once, piece by piece through the shell, so his other Macs and his phone get them too.
 //  - The Drive folder sync (4 Nov 2026, ps-mac Backgrounds.swift, rules in ./bgsync.ts): a new video in
 //    the folder goes into the vault once; a changed one replaces its old version (new id, the picked
@@ -105,7 +105,7 @@ export function dismissBgProblem() {
 export function bgProblemReport(): string {
   const p = snap.problem;
   if (!p) return "";
-  const v = typeof __PS_VERSION__ === "object" ? `${__PS_VERSION__.name}` : "?";
+  const v = typeof __MASTER_VERSION__ === "object" ? `${__MASTER_VERSION__.name}` : "?";
   return report(p, { device: onPhone() ? "Phone" : "Mac", version: v, at: new Date(), videos: snap.list.length, here: snap.local, lastOk: store$(LAST_OK) });
 }
 
@@ -234,7 +234,7 @@ async function store(buf: Uint8Array, name: string, type: string, from?: string,
     if (replaced && (settingsData(vaultStore.get()) as { tmBg?: string }).tmBg === `video:${replaced.id}`) patch.tmBg = `video:${id}`;
     // V1.47: the phone's own pick and its crop (core/bgcrop.ts) follow the new copy too.
     if (replaced) Object.assign(patch, followReplaced(settingsData(vaultStore.get()) as Settings, replaced.id, id));
-    // PS 1.65: a device whose own pick was the old copy follows it too (core/devicebg.ts).
+    // Master 1.65: a device whose own pick was the old copy follows it too (core/devicebg.ts).
     if (replaced) { const fp = followPicks((settingsData(vaultStore.get()) as Settings).tmBgDev, `video:${replaced.id}`, `video:${id}`); if (fp) patch.tmBgDev = fp; }
     // A video the developer just added on the phone becomes the background (it plays there as soon as the shell has it): the
     // phone's own background when it has one, else the shared one as before.
@@ -518,5 +518,5 @@ export function startBgVault(b: BgBridge) {
   });
   // Every 12 hours: the device makes sure it has every video in the vault (the phone's own refresh;
   // the Mac with the folder also runs its full check on its own clock).
-  lpInterval("backgrounds", () => { nextDown = 0; ask(); }, 12 * 3600_000, { catchUp: false });   // PS 1.65: asleep in Low power mode
+  lpInterval("backgrounds", () => { nextDown = 0; ask(); }, 12 * 3600_000, { catchUp: false });   // Master 1.65: asleep in Low power mode
 }

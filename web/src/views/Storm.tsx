@@ -2,10 +2,10 @@
 // A layer of its own behind everything: rows and panels get solid backings while it is on, so
 // the list itself never flickers. Nothing runs between strikes (no frame loop): each strike is a
 // path drawn once and faded with the Web Animations API, scheduled with setTimeout. It only runs
-// while the list is actually showing (PS keeps its window alive while hidden), and thunder plays
+// while the list is actually showing (Master keeps its window alive while hidden), and thunder plays
 // at most one at a time, only then, and never louder than the volume the developer set.
 import { useEffect, useRef } from "react";
-import { PS, psOverlayShown, psPost, useOverlayShown } from "../ps";
+import { MASTER_MAC, masterOverlayShown, masterPost, useOverlayShown } from "../master";
 import { thunder } from "../ui/sfx";
 import { PREVIEW_STRIKES_MS } from "../core/looksample";
 import "./storm.css";
@@ -100,7 +100,7 @@ export function Storm({ kind, intensity, frequency, sound, volume, soon }: {
         f.style.setProperty("--fx", `${fx.toFixed(1)}%`);
         f.style.setProperty("--fy", `${fy.toFixed(1)}%`);
         f.dataset.kind = k;
-        s.parentElement!.dataset.strikes = String(Number(s.parentElement!.dataset.strikes || 0) + 1);   // counted for PS's self test
+        s.parentElement!.dataset.strikes = String(Number(s.parentElement!.dataset.strikes || 0) + 1);   // counted for Master's self test
         const slow = k === "storm-rumble" ? 1.8 : k === "storm-sheet" ? 1.3 : 1;
         if (boltPeak > 0) s.animate([{ opacity: 0 }, { opacity: boltPeak, offset: 0.05 }, { opacity: boltPeak * 0.2, offset: 0.13 }, { opacity: boltPeak * 0.85, offset: 0.2 }, { opacity: 0 }], { duration: 700, easing: "ease-out" });
         f.animate([{ opacity: 0 }, { opacity: flashPeak, offset: 0.06 }, { opacity: flashPeak * 0.25, offset: 0.16 }, { opacity: flashPeak * 0.8, offset: 0.25 }, { opacity: 0 }], { duration: 1000 * slow, easing: "ease-out" });
@@ -108,9 +108,9 @@ export function Storm({ kind, intensity, frequency, sound, volume, soon }: {
         if (snd && vol > 0) {
           const spec = SOUND[k];
           window.setTimeout(() => {
-            if (stopped || (PS && !psOverlayShown())) return;
+            if (stopped || (MASTER_MAC && !masterOverlayShown())) return;
             const v = (vol / 100) * spec.loud * (0.6 + 0.4 * i);
-            if (PS) psPost({ type: "thunder", name: spec.name, vol: Math.round(v * 100) / 100 });
+            if (MASTER_MAC) masterPost({ type: "thunder", name: spec.name, vol: Math.round(v * 100) / 100 });
             else thunder(spec.name, v);
           }, rnd(spec.delay[0], spec.delay[1]));
         }

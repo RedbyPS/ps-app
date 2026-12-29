@@ -1,4 +1,4 @@
-// PS 1.80 island timers (the developer, 1 Dec 2026): the timer or stopwatch beside the task on the Dynamic Island.
+// Master 1.80 island timers (the developer, 1 Dec 2026): the timer or stopwatch beside the task on the Dynamic Island.
 //
 // What it does:
 //  - While a task is being worked on, the closed island shows its clock on the far right: a TIMER (time left, only on a task
@@ -11,7 +11,7 @@
 //
 // Stored as settings.islandClock, a key of its own (older builds never read it, and a whole settings save keeps a key it does not
 // know, core/cardsync.ts settingsWrite). Inside it, fields this build does not know are carried on every write (clockWrite), so a
-// newer PS's choices survive this one (core/keepunknown.ts rule). Pure: no clock, no vault, no DOM. ps-mac IslandClockCore.swift has
+// newer Master's choices survive this one (core/keepunknown.ts rule). Pure: no clock, no vault, no DOM. ps-mac IslandClockCore.swift has
 // the same rules (tests/island-clock-test.sh); tests/islandclock.test.ts checks every rule here.
 
 export type TimerDesign = "ring" | "cw" | "sand" | "text" | "line" | "bar" | "pie" | "dot" | "battery" | "candle";
@@ -20,11 +20,11 @@ export type ClockKind = "timer" | "watch";
 
 /** The clock's own spot off the island: its centre as fractions of its screen's visible area, x from the left, y from the top. */
 export interface ClockDock { x: number; y: number }
-/** on: null shows a timer on a task with an expected time and nothing on one without (as PS 1.77 did); true shows the picked
+/** on: null shows a timer on a task with an expected time and nothing on one without (as Master 1.77 did); true shows the picked
  *  family (a timer falls back to the stopwatch on a task with no expected time); false shows nothing ("Turn on timer"). */
 export interface ClockPrefs {
   on: boolean | null; kind: ClockKind; timer: TimerDesign; watch: WatchDesign; dock: ClockDock | null;
-  /** PS 1.80 (the developer, 1 Dec 2026): check-ins come through Do Not Disturb by default, calmly and with no sound. True only when the
+  /** Master 1.80 (the developer, 1 Dec 2026): check-ins come through Do Not Disturb by default, calmly and with no sound. True only when the
    *  person switched "Hold check-ins" on in the Do Not Disturb settings (views/DndSettings.tsx): then DND holds them. */
   dndHold: boolean;
 }

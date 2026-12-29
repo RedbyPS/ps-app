@@ -2,7 +2,7 @@
 // the project from the code, before the page restarts on it: it talks to that project's relay with its public key only
 // (two database functions, ps_link_claim and ps_link_poll, migration 029), shows the six digit code, waits for Allow
 // on the Mac, opens what the Mac sealed for this phone, and hands it over. Nothing here is logged or kept except by the
-// caller (src/core/phonekeys.ts on the iPhone, the Keystore on PS GOS).
+// caller (src/core/phonekeys.ts on the iPhone, the Keystore on Master GOS).
 import { useEffect, useRef, useState } from "react";
 import { POLL_MS, ALLOW_MS, linkCode, newPhoneKey, openOnPhone, revealOk, type LinkPayload, type Offer } from "../core/phonepair";
 import type { DbSchema } from "../core/project";
@@ -33,7 +33,7 @@ const SAY: Record<Exclude<Phase["k"], "code">, string> = {
   used: "This code was already used or has run out. Show a new code on your Mac and scan again.",
   gone: "Your Mac did not allow it, or it took too long. Show a new code on your Mac and scan again.",
   wrong: "Something is not right with this code. Do not press Allow on your Mac. Show a new code and scan again.",
-  old: "Your Vogel project needs the latest Vogel on your Mac first. Update Vogel on your Mac, or type your passphrase.",
+  old: "Your Master project needs the latest Master on your Mac first. Update Master on your Mac, or type your passphrase.",
   offline: "No connection. Connect to the internet and scan again.",
 };
 

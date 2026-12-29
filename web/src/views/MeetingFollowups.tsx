@@ -7,7 +7,7 @@ import { allTodos, calendarSnap, meetings } from "../core/select";
 import { plusDays } from "../core/repeat";
 import { homeTz } from "../core/tz";
 import { vaultStore } from "../core/vault";
-import { PS } from "../ps";
+import { MASTER_MAC } from "../master";
 import { fmtDateTime, Modal, toast, useVault } from "../ui/kit";
 import "./meeting-followups.css";
 
@@ -98,7 +98,7 @@ function ReviewCall({ meeting, plan, account }: { meeting: Doc<Meeting>; plan?: 
   const slotIdentity = slots?.map((x) => x.start + "/" + x.end).join(",");
   const next = plan?.alreadyBooked;
   useEffect(() => {
-    if (!PS) return;
+    if (!MASTER_MAC) return;
     const disconnect = installBridge();
     askStatus();
     return disconnect;
@@ -119,7 +119,7 @@ function ReviewCall({ meeting, plan, account }: { meeting: Doc<Meeting>; plan?: 
       setSelected(pick);
     });
   };
-  const canAsk = PS && status && status.pick !== "apple" && (status.providers[status.pick]?.ready ||
+  const canAsk = MASTER_MAC && status && status.pick !== "apple" && (status.providers[status.pick]?.ready ||
     (status.backup && status.providers[status.pick === "claude" ? "chatgpt" : "claude"]?.ready));
   const items = meeting.data.actionItems.filter((item) => !meeting.data.addedToTodo?.includes(item));
   const known = allTodos(s).map((d) => d.data);
@@ -140,7 +140,7 @@ function ReviewCall({ meeting, plan, account }: { meeting: Doc<Meeting>; plan?: 
         : !slots?.length ? <p className="muted">Refresh your calendar to check for available times.</p>
         : <>
           {canAsk && <div className="stack tight">
-            <p className="muted small">Your AI receives the available time options. Call notes and guests stay in Vogel.</p>
+            <p className="muted small">Your AI receives the available time options. Call notes and guests stay in Master.</p>
             <button type="button" className="btn ghost" disabled={thinking} onClick={ask}>{thinking ? "Finding a time…" : "Ask AI to choose a time"}</button>
             {error && <p role="status">{error}</p>}
           </div>}

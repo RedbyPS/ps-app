@@ -1,4 +1,4 @@
-// PS Fitness (i) cards (V1.47, the developer: "Everywhere, if you hover over anything, or little info icons, there should be a lot
+// Master Fitness (i) cards (V1.47, the developer: "Everywhere, if you hover over anything, or little info icons, there should be a lot
 // more information about what it means, so it's easy to understand for everybody.")
 // A small round (i) next to a setting or a word. A tap opens a little card: what it is, an example and why it matters,
 // all from the one glossary (glossary.ts). With a mouse (the Mac, the website) resting on the (i) opens the same card,

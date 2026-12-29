@@ -5,7 +5,7 @@
 // 10 after. This file only keeps those windows and answers with this Mac's own clock: is a meeting on now, when
 // did the last one end, and which part of a stretch was outside meetings.
 // Users: Afk.swift (no AFK card in a meeting, and the clock starts again when it ends) and ScreenTime.swift
-// (meeting time is not away; it shows as "Meetings"). Calendar only: PS never looks at which app uses the
+// (meeting time is not away; it shows as "Meetings"). Calendar only: Master never looks at which app uses the
 // microphone or camera for this. The switch is the AFK timer's "Stay off during meetings" (on unless switched off).
 // Read from the AFK queue and the main thread, so a lock guards the state. Never blocks: no I/O here.
 import Foundation

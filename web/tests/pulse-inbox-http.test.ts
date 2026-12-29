@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/pulse-inbox-http.test.ts
-// PS 1.89 gospush, review fixes 2 (Astra High 7): a phone background check whose inbox read failed over HTTP must say
+// Master 1.89 gospush, review fixes 2 (Astra High 7): a phone background check whose inbox read failed over HTTP must say
 // so in pulse:done, so the phone's shell wakes the page again. Until this fix the vault cleared its inbox retry before
 // the read and never set it again when the read failed: the check said ok, named no inbox part and no retry, and the
 // shell then ignored inbox only changes (new mail) until a forced wake or the 6 hour look.
@@ -145,9 +145,9 @@ const { outputFiles } = await build({ absWorkingDir: root, nodePaths: [here + "n
   ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
   loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty", ".jpg": "empty", ".woff2": "empty" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: "gos", DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
-    __PS_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
-    __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-    __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+    __MASTER_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
+    __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+    __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
 });
 
 const posted: Record<string, unknown>[] = [];

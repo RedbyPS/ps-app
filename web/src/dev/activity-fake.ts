@@ -1,5 +1,5 @@
 // The dev server only: a made up Mac for the Activity monitor (views/ActivityMonitor.tsx), so its screens can be tried and
-// photographed without PS. It stands in for PS's side of the bridge (window.webkit.messageHandlers.ps): it answers "open" with
+// photographed without Master. It stands in for Master's side of the bridge (window.webkit.messageHandlers.ps): it answers "open" with
 // the island's place, sends a fictional snapshot every sample, answers App history, Startup apps and End task. Every name and
 // number is invented. Never shipped (src/dev is left out of release builds).
 import { __amDev } from "../views/ActivityMonitor";
@@ -21,7 +21,7 @@ const PROCS: P[] = [
   { pid: 451, n: "Sample Chat Helper", id: "com.example.chat", g: 450, cpu: 0.4, mem: 160 * MB },
   { pid: 460, n: "Sample Mail", id: "com.example.mail", app: true, cpu: 0.3, mem: 210 * MB, net: 1e4 },
   { pid: 470, n: "Finder", id: "com.apple.finder", app: true, sys: true, end: false, cpu: 0.1, mem: 140 * MB },
-  { pid: 480, n: "PS", id: "com.cincee.ps", app: true, ps: true, end: false, cpu: 0.4, mem: 230 * MB },
+  { pid: 480, n: "Master", id: "com.cincee.ps", app: true, ps: true, end: false, cpu: 0.4, mem: 230 * MB },
   { pid: 481, n: "WebKit WebContent", id: "", g: 480, sys: true, end: false, cpu: 0.3, mem: 180 * MB },
   { pid: 500, n: "WindowServer", id: "", sys: true, end: false, cpu: 7, mem: 610 * MB, w: 1.1 },
   { pid: 510, n: "mds_stores", id: "", sys: true, end: false, cpu: 2.2, mem: 95 * MB, io: 6e6 },
@@ -58,7 +58,7 @@ function snap(t: number, gone: Set<number>, first: boolean): Snap {
   };
 }
 
-/** Pretend to be PS: answer what the page asks, feed a snapshot every `speed` seconds while open. */
+/** Pretend to be Master: answer what the page asks, feed a snapshot every `speed` seconds while open. */
 export function startActivityFake(opts: { place?: boolean; ticks?: number } = {}) {
   let timer = 0, t0 = performance.now() / 1000, first = true, speed = 1;
   const gone = new Set<number>();

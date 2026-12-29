@@ -1,7 +1,7 @@
 #!/bin/bash
-# Unit tests for the island's grey bar (PS 1.80, Sources/IslandGhostBarCore.swift): when it shows, its menus, the mode
-# Turn on goes back to, and where it sits (kept across a restart). Pure values only: no window opens, no sound plays, PS
-# is never started. The restart check uses a throwaway defaults domain, never PS's own.
+# Unit tests for the island's grey bar (Master 1.80, Sources/IslandGhostBarCore.swift): when it shows, its menus, the mode
+# Turn on goes back to, and where it sits (kept across a restart). Pure values only: no window opens, no sound plays, Master
+# is never started. The restart check uses a throwaway defaults domain, never Master's own.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

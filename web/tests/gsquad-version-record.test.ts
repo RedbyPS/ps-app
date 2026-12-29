@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/gsquad-version-record.test.ts
-// PS 1.88 (review finding 14): the G Squad release packs ONE version record ({"version","name","keyword","by"}) into both the app
+// Master 1.88 (review finding 14): the G Squad release packs ONE version record ({"version","name","keyword","by"}) into both the app
 // archive and the web zip. Before, the app's web files had none and the web zip got the whole source catalog (web/ps-version.json:
 // every name, the note, listFrom). This runs the workflow's own pack script (core-root/.github/workflows/release.yml) on a fake
 // build in a temp folder, the stamp script and scripts/ps-version.mjs on a fake core, and reads mac/build.sh. Nothing leaves the
@@ -27,7 +27,7 @@ function packScript(): string {
 }
 const RECORD = JSON.stringify({ version: "1.88", name: "V1.88", keyword: "Wisdom", by: "red", shared: true });
 function fakeBuild(o: { appRec?: string | null; webRec?: string | null }) {
-  const d = mkdtempSync(join(tmpdir(), "ps-pack-"));
+  const d = mkdtempSync(join(tmpdir(), "master-pack-"));
   const app = join(d, ".build/gsquad/mac/build/PS.app/Contents/Resources/web"), web = join(d, ".build/gsquad/web/dist-ps");
   mkdirSync(app, { recursive: true }); mkdirSync(web, { recursive: true }); mkdirSync(join(d, "web/scripts"), { recursive: true });
   writeFileSync(join(web, "index.html"), "<html>web</html>"); writeFileSync(join(app, "index.html"), "<html>web</html>");
@@ -66,7 +66,7 @@ ok("the pack step stops when the record is missing, differs between the two, or 
   }
 });
 ok("the stamped core makes a record with the claimed version, its keyword and who made it", () => {
-  const d = mkdtempSync(join(tmpdir(), "ps-stamp-"));
+  const d = mkdtempSync(join(tmpdir(), "master-stamp-"));
   mkdirSync(join(d, "web/scripts"), { recursive: true });
   cpSync(join(here, "../scripts/ps-version.mjs"), join(d, "web/scripts/ps-version.mjs"));
   cpSync(join(here, "../scripts/ps-keywords.json"), join(d, "web/scripts/ps-keywords.json"));

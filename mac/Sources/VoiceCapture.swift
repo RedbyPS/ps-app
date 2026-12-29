@@ -1,8 +1,8 @@
-// Voice capture (PS 1.65), the real world: the microphone (AVAudioEngine), Apple's speech recognition ON THIS MAC ONLY
+// Voice capture (Master 1.65), the real world: the microphone (AVAudioEngine), Apple's speech recognition ON THIS MAC ONLY
 // (requiresOnDeviceRecognition: nothing is sent to Apple's servers; where this Mac cannot recognise the language on device,
 // it says so and does not listen), the two permissions (asked only on the first click of the microphone button), the
 // 1Password and Signal rule (never listens while one is in front, stops at once if one comes to the front), Apple's on
-// device model to split the words into tasks (the Settings assistant's own provider, AssistProviders.swift), and the bridge
+// device model to split the words into tasks (AssistAppleProvider, AssistProviders.swift), and the bridge
 // to the page (window.__psVoice). The rules are in VoiceCaptureCore.swift (tests/voice-test.sh, fakes only).
 //
 // Nothing here runs on the main thread except taking a message from the page and the one call that opens System Settings.
@@ -102,7 +102,7 @@ final class VoiceCapture {
         let (mic, speech) = Self.auth()
         let perm = VoiceRules.perm(mic: mic, speech: speech)
         let block = VoiceRules.block(featureOn: on, perm: perm, onDevice: perm == .ready && Self.onDevice(), protectedFront: front, test: test)
-        if block == nil { psLog("PS voice capture: listening") }   // never the words
+        if block == nil { masterLog("Master voice capture: listening") }   // never the words
         core.start(block: block)
       }
     case "voice:stop": queue.async { [self] in core.stop() }
@@ -157,7 +157,7 @@ final class VoiceCapture {
   /// The first click: macOS asks for the microphone, then for speech recognition (each only if never asked). The page shows
   /// the one plain line why while it does.
   private func ask() {
-    psLog("PS voice capture: asking for the microphone and speech recognition")
+    masterLog("Master voice capture: asking for the microphone and speech recognition")
     let after = { [weak self] in
       self?.queue.async {
         let (mic, speech) = Self.auth()
@@ -181,7 +181,7 @@ final class VoiceCapture {
     frontWatch = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: callbacks) { [weak self] n in
       // Only whether the app now in front IS one of them (Protected.swift): never its name, window or anything else.
       if Protected.matches(n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication) {
-        psLog("PS voice capture: stopped, a protected app came to the front")
+        masterLog("Master voice capture: stopped, a protected app came to the front")
         self?.core.protectedFront()
       }
     }
@@ -192,7 +192,7 @@ final class VoiceCapture {
       guard Protected.front || Protected.matches(NSWorkspace.shared.frontmostApplication) else { return }
       self?.queue.async {
         guard let self, self.frontWatch != nil else { return }
-        psLog("PS voice capture: stopped, a protected app was already in front")
+        masterLog("Master voice capture: stopped, a protected app was already in front")
         self.core.protectedFront()
       }
     }

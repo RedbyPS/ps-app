@@ -1,4 +1,4 @@
-// PS 1.89 link: the Mac's card (contract-189 C2). A healthy link is silent. A broken one is one calm line in the Tab
+// Master 1.89 link: the Mac's card (contract-189 C2). A healthy link is silent. A broken one is one calm line in the Tab
 // list at once (views/LinkLine.tsx); only when it has stayed broken for 10 minutes while this Mac is online does this
 // raise one card under the island, with Sign in again (or Lock, when the server refused the login) and Dismiss.
 // One card per break: dismissed, it stays away until the link has worked again and breaks anew. It leaves by itself

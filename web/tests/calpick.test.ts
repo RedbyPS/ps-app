@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/calpick.test.ts
-// Which calendars PS works with (src/core/calpick.ts, 15 Nov 2026): Meetings, Show only, Off per calendar; defaults for unknown
+// Which calendars Master works with (src/core/calpick.ts, 15 Nov 2026): Meetings, Show only, Off per calendar; defaults for unknown
 // calendars and old events; a renamed calendar keeps its choice; a removed calendar's choice is harmless and dropped later;
 // the Mac's answer carries the calendar; and every consumer of meetings asks the choice. FICTIONAL calendars only.
 import assert from "node:assert/strict";
@@ -36,7 +36,7 @@ ok("an old event with no calendar (or a null one) is always a meeting, even with
   assert.deepEqual(P.meetingEvents([old, ev("e", null)], every).map((e) => e.id), ["d", "e"]);
   assert.deepEqual(P.shownEvents([old, ev("e", null)], every).length, 2);
 });
-ok("a calendar PS has never seen is a meeting (a new calendar defaults to Meetings)", () => {
+ok("a calendar Master has never seen is a meeting (a new calendar defaults to Meetings)", () => {
   const fresh = ev("f", "cal-new");
   assert.equal(P.calUse(ch, "cal-new"), "meeting");
   assert.deepEqual(P.meetingEvents([fresh], ch), [fresh]);
@@ -112,7 +112,7 @@ ok("every consumer of meetings asks the choice (source check)", () => {
     ["../src/meetwatch.ts", /calendarMeetings\(s, true\)\.some/],        // Are you sure mode, Reminders
     ["../src/meetwatch.ts", /afkMeetWindows\(calEvents/],                  // AFK timer
     ["../src/island.ts", /calendarMeetings\(s\)/],                       // next meeting bubble, Join, Disappear for this meeting
-    ["../src/psstatus.ts", /meetingEvents\(calendarSnap/],            // the status the Mac island shows
+    ["../src/masterstatus.ts", /meetingEvents\(calendarSnap/],            // the status the Mac island shows
     ["../src/notescard.ts", /calendarMeetings\(s\)/],                     // meeting notes pop up
     ["../src/views/Tips.tsx", /afkMeetWindows\(meetingEvents\(/],
     ["../src/views/NewPopups.tsx", /afkMeetWindows\(meetingEvents\(/],
@@ -124,7 +124,7 @@ ok("every consumer of meetings asks the choice (source check)", () => {
     ["../src/gos/bridge.ts", /meetingEvents\(/],                      // the phone's meeting alarms
     ["../src/gos/PhoneEditMode.tsx", /meetingEvents\(/],
     ["../src/core/select.ts", /shownDoc\(mainCalendar/],              // every list of events: Off is left out
-    ["../src/ps.ts", /cleanChoices\(p\.calChoices\)/],
+    ["../src/master.ts", /cleanChoices\(p\.calChoices\)/],
   ];
   for (const [f, re] of need) assert.match(read(f), re, f + " " + re);
 });

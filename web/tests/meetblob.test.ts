@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/meetblob.test.ts
-// The meeting countdown's look (core/meetbubble.ts, PS 1.60): small blob by default, the long pill when chosen, reaches the Mac.
+// The meeting countdown's look (core/meetbubble.ts, Master 1.60): small blob by default, the long pill when chosen, reaches the Mac.
 import { MEET_BUBBLE_DEFAULT, meetBubblePrefs, meetIsland } from "../src/core/meetbubble.ts";
 
 let fails = 0, n = 0;

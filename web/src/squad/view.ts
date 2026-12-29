@@ -11,7 +11,7 @@ import type { P1Person } from "../core/squadp1board.ts";
 
 export interface SquadMember {
   id: string; name: string; me: boolean; creator: boolean; working: boolean;
-  /** PS 1.64 members list (core/squadpresence.ts memberStatus): last beat, last gym time, whether the hub sends these
+  /** Master 1.64 members list (core/squadpresence.ts memberStatus): last beat, last gym time, whether the hub sends these
    *  (known), and whether this member shares "working" at all (false: no status shown, never a guess). */
   seen?: string | null; gym?: string | null; known?: boolean; shares?: boolean;
 }
@@ -39,9 +39,9 @@ export interface SquadView {
   auto?: { stage: AutoStage; error?: string | null; /** V1.57 asked: the check code the admin sees too */ code?: string | null } | null;
   friend?: FriendView | null;    // V1.44 Add friend: the QR code's link (made fresh each time the page opens)
   ai?: AiView | null;            // V1.62 Link my AI (squad/devlink.ts): your linked AIs and the code just made
-  p1b?: P1Person[];              // PS 1.68 the Squad Priority 1 board, one row per person, ranked (core/squadp1board.ts), you included
-  p1since?: string;              // PS 1.68 when this PS started counting the board
-  p1?: P1Row[];                  // PS 1.63 the squad's Priority 1 tasks for the side panel (core/squadp1.ts p1Rows), others only, never a key
+  p1b?: P1Person[];              // Master 1.68 the Squad Priority 1 board, one row per person, ranked (core/squadp1board.ts), you included
+  p1since?: string;              // Master 1.68 when this Master started counting the board
+  p1?: P1Row[];                  // Master 1.63 the squad's Priority 1 tasks for the side panel (core/squadp1.ts p1Rows), others only, never a key
 }
 /** V1.62 Link my AI. code: the one the Tab list just copied (it made it); state of registering it with the hub. */
 export interface AiView {
@@ -60,7 +60,7 @@ export function cleanAiView(v: unknown): AiView | null {
     ? { id: s(c.id, 40), state: c.state as "busy" | "ready" | "error", expiresAt: typeof c.expiresAt === "string" ? c.expiresAt.slice(0, 40) : null } : null;
   return { list, code, error: typeof o.error === "string" ? o.error.slice(0, 200) : null };
 }
-/** Where the automatic join stands, as the Tab list may take it from PS (squad/mirror.ts). V1.57: "asked" with its
+/** Where the automatic join stands, as the Tab list may take it from Master (squad/mirror.ts). V1.57: "asked" with its
  *  check code (the code only for that stage). */
 const AUTO_STAGES = new Set(["joining", "asked", "left", "removed", "full", "error", "off"]);
 export function cleanAutoView(v: unknown): SquadView["auto"] {
@@ -79,7 +79,7 @@ export type FriendView =
 /** V1.42 squad directory, as the Tab list sees it. */
 export interface DirView {
   list: { id: string; name: string }[] | null;   // null: not looked yet or loading
-  canCreate: boolean;            // The developer's PS only, and only while nothing is listed: Create The G Squad
+  canCreate: boolean;            // The developer's Master only, and only while nothing is listed: Create The G Squad
   ask: { squadId: string; name: string; me: string; state: "open" | "declined" | "cancelled"; code: string; at: string; againAt: string | null } | null;
   busy: string | null;
   error: string | null;
@@ -99,7 +99,7 @@ export type SquadOp =
   | { op: "create"; name: string; me: string } | { op: "join"; link: string; me: string }
   | { op: "invite" } | { op: "clearLink" } | { op: "leave" } | { op: "remove"; member: string }
   | { op: "share"; piece: SharePiece; on: boolean }
-  | { op: "p1show"; on: boolean }   // PS 1.63 "Show the squad's Priority 1 tasks"
+  | { op: "p1show"; on: boolean }   // Master 1.63 "Show the squad's Priority 1 tasks"
   | { op: "task"; id: string; sqOff?: boolean; sqOn?: boolean; sqAnon?: boolean | null }
   | { op: "hand"; id: string; to: string } | { op: "answer"; id: string; accept: boolean } | { op: "cancel"; id: string }
   // V1.42 squad directory

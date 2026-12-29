@@ -218,7 +218,7 @@ do {
   let f = SRFolder.plan(custom: SRFolderState(exists: true, writable: true, freeBytes: 10), fallback: def, needed: need)
   ok("a nearly full folder falls back", f.useDefault && f.reason == .nearlyFull)
   let w = SRFolder.plan(custom: SRFolderState(exists: true, writable: false, freeBytes: big), fallback: def, needed: need)
-  ok("a folder PS cannot write falls back", w.reason == .notWritable)
+  ok("a folder Master cannot write falls back", w.reason == .notWritable)
   let both = SRFolder.plan(custom: SRFolderState(exists: true, writable: true, freeBytes: 5), fallback: SRFolderState(exists: true, writable: true, freeBytes: 5), needed: need)
   ok("no room anywhere: says so", both.noRoom)
   let (ctl, p, c) = on(); p.screenState = .granted; p.micState = .granted
@@ -232,13 +232,13 @@ do {
 
 // ---- leave out list ----
 do {
-  ok("PS itself is always left out", SRLeaveOut.excluded(chosen: [], own: "example.ps") == ["example.ps"])
-  ok("the list plus PS, sorted, no repeats", SRLeaveOut.excluded(chosen: ["com.spotify.client", "com.spotify.client", " "], own: "example.ps") == ["com.spotify.client", "example.ps"])
+  ok("Master itself is always left out", SRLeaveOut.excluded(chosen: [], own: "example.ps") == ["example.ps"])
+  ok("the list plus Master, sorted, no repeats", SRLeaveOut.excluded(chosen: ["com.spotify.client", "com.spotify.client", " "], own: "example.ps") == ["com.spotify.client", "example.ps"])
   ok("toggle adds and removes", SRLeaveOut.toggle([], id: "a.b") == ["a.b"] && SRLeaveOut.toggle(["a.b"], id: "a.b") == [])
   ok("the list is capped", SRLeaveOut.clean((0..<200).map { "app.\($0)" }).count == 60)
   let (ctl, p, c) = on { $0.leftOut = ["com.spotify.client"] }; p.screenState = .granted; p.micState = .granted
   _ = ctl.start()
-  ok("the plan carries the list and PS", c.started[0].excludedApps == ["com.spotify.client", "example.ps"])
+  ok("the plan carries the list and Master", c.started[0].excludedApps == ["com.spotify.client", "example.ps"])
 }
 
 // ---- the plan has the real numbers ----
@@ -474,7 +474,7 @@ do {
   let all: [String?] = ["com.apple.Safari", "com.1password.1password", "com.agilebits.onepassword7", "org.whispersystems.signal-desktop", "us.zoom.xos", nil, "com.1password.1password-launcher", "org.signal.Signal"]
   let ex = SRProtect.excludedAppIDs(running: all, chosen: ["us.zoom.xos"], own: "example.ps")
   ok("1Password and Signal are always excluded from the picture and the sound", ["com.1password.1password", "com.agilebits.onepassword7", "org.whispersystems.signal-desktop", "com.1password.1password-launcher", "org.signal.Signal"].allSatisfy { ex.contains($0) })
-  ok("PS itself and the person's choice stay", ex.contains("example.ps") && ex.contains("us.zoom.xos"))
+  ok("Master itself and the person's choice stay", ex.contains("example.ps") && ex.contains("us.zoom.xos"))
   ok("an ordinary app is not excluded by the rule", !ex.contains("com.apple.Safari"))
   ok("even with nothing chosen and no own id", SRProtect.excludedAppIDs(running: all, chosen: [], own: nil).contains("org.signal.Signal"))
   ok("excluded in both builds: the rule has no build switch", SRProtect.excludedAppIDs(running: ["com.1password.1password"], chosen: [], own: nil) == ["com.1password.1password"])

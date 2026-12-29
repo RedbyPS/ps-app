@@ -4,7 +4,7 @@ import WebKit
 // Self test for Do Not Disturb (DND.swift, web src/core/dnd.ts and src/views/Dnd.tsx). FICTIONAL
 // data. Real mouse events into the parked overlay: the moon off, one click turns it on at once with no
 // pop-up, a second click opens the pop-up (every toggle muted, the duration chips), a toggle and a chip
-// work, Turn off Do Not Disturb turns it off. Native side: a muted PS card (End my day) is held and comes
+// work, Turn off Do Not Disturb turns it off. Native side: a muted Master card (End my day) is held and comes
 // up when DND ends, a VPN alarm is never held, card sounds are muted but the Tab list's own sounds are not,
 // the island lights up instead of popping, the 2 am card's kinds map right. PS_SELFTEST_ONLY=dnd.
 // Pictures: dnd-off.png, dnd-on.png, dnd-popover.png, dnd-popover-toggled.png, dnd-released.png.
@@ -87,7 +87,7 @@ extension SelfTest {
                                 later(0.8) {
                                   js(state) { v3 in
                                     let s3 = obj(v3)
-                                    // The second row: Client emails on the developer's PS, Dynamic Island pop on anyone else's.
+                                    // The second row: Client emails on the developer's Master, Dynamic Island pop on anyone else's.
                                     if Owner.red { r.append(("toggle-lets-email-through", (s3["mail"] as? Bool) == true)) }
                                     else { r.append(("toggle-lets-island-through", (s3["island"] as? Bool) == true)) }
                                     r.append(("one-hour-chip", (s3["chip"] as? String) == "1 hour"))
@@ -129,7 +129,7 @@ extension SelfTest {
       t.showCard(["id": "eod", "title": "Shall I end my day now?", "actions": [["id": "yes", "label": "Yes"]]])
       t.showMeet(["id": "net-vpn", "tone": "bad", "icon": "shield", "title": "VPN is OFF", "sub": "Fictional test"])
       t.showMeet(["id": "mb:test1", "tone": "booked", "title": "Fictional Lead just booked a call", "sub": "Tomorrow 15:00"])
-      r.append(("ps-card-held", t.heldIds.contains("eod") && t.heldIds.contains("mb:test1")))
+      r.append(("master-card-held", t.heldIds.contains("eod") && t.heldIds.contains("mb:test1")))
       r.append(("vpn-alarm-never-held", !t.heldIds.contains("net-vpn")))
       r.append(("card-sounds-muted", DND.shared.mutes("sounds") && DND.cardSounds.contains("chime") && !DND.cardSounds.contains("click")))
       r.append(("kinds-map", DND.kind(id: "m:x", tone: "mail") == "mail" && DND.kind(id: "c:x", tone: "done") == "chats" && DND.kind(id: "n:x", tone: "lead") == "leads"

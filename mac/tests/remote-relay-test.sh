@@ -1,5 +1,5 @@
 #!/bin/bash
-# Remote screen from anywhere (PS 1.77): the relay's bytes and rules, and a whole relayed session end to end on this Mac
+# Remote screen from anywhere (Master 1.77): the relay's bytes and rules, and a whole relayed session end to end on this Mac
 # through a STAND-IN relay on 127.0.0.1 (never Cloudflare). No screen capture, no input posted, no window, no sound, no key.
 # See tests/remote-relay-test.swift.
 set -euo pipefail

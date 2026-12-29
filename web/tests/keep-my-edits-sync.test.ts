@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/keep-my-edits-sync.test.ts
-// PS 1.74 keep my edits, break-it round 1 (21 Nov 2026). Each case asserts the CORRECT outcome. The vault model below copies
+// Master 1.74 keep my edits, break-it round 1 (21 Nov 2026). Each case asserts the CORRECT outcome. The vault model below copies
 // put(), mergeInto() and the pull/flush steps of core/vault.ts line for line, with the real helpers from core/keepedits.ts
 // and fake async crypto (no network, no Supabase). fixed=false is the first 1.73 cut (37ea776), so every loss is shown
 // reproduced first. The last cases check that core/vault.ts really has the fixed lines. FICTIONAL data only.
@@ -249,7 +249,7 @@ ok("S2 tick (answer lost), untick whose send fails offline, pull: the untick sta
   await v.pull(); v.flush();
   assert.equal(v.serverData("t").done, false);
 });
-ok("S3 tick (answer lost), untick, PS reloads, pull: the untick stays (kept with the outbox)", async () => {
+ok("S3 tick (answer lost), untick, Master reloads, pull: the untick stays (kept with the outbox)", async () => {
   const v = vault();
   await v.seed("t", "todo", task());
   await v.put("todo", "t", { ...v.docs.get("t")!.data, done: true });

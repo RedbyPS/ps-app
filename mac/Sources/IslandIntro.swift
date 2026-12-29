@@ -1,6 +1,6 @@
 import Cocoa
 
-// The window and system side of the feature intros (PS 1.60). The rules are in IslandIntroCore.swift (tested). Nothing here waits:
+// The window and system side of the feature intros (Master 1.60). The rules are in IslandIntroCore.swift (tested). Nothing here waits:
 // the process list is read from the kernel in memory (one sysctl, no helper program, no pause), so the main thread never blocks.
 enum IslandIntro {
   /// True when a screen sharing helper is running. The process list is read from the kernel in memory (one sysctl, no helper program, no

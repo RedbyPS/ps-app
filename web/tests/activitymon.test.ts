@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/activitymon.test.ts
-// The Activity monitor's page rules (core/activitymon.ts, PS 1.65): merging what PS sends, helpers under their app, sorting, search,
+// The Activity monitor's page rules (core/activitymon.ts, Master 1.65): merging what Master sends, helpers under their app, sorting, search,
 // holding the order under the pointer, heat, the End task steps, graphs, App history, startup items, the burst box, the words.
 // The Mac half (CPU from two samples, memory sums, reading, the End task rules) is mac/tests/activity-test.sh. Made up data only.
 import { readFileSync } from "node:fs";
@@ -16,16 +16,16 @@ const meta = (n: string, o: Partial<Meta> = {}): Meta => ({ n, id: "", g: 0, app
 const row = (pid: number, cpu = 0, mem = 0, o: Partial<{ dr: number; dw: number; nr: number; nt: number; w: number; thr: number }> = {}): RowNums =>
   [pid, cpu, mem, o.dr ?? 0, o.dw ?? 0, o.nr ?? -1, o.nt ?? -1, o.w ?? 0, o.thr ?? 4];
 
-// ---- merging what PS sends
+// ---- merging what Master sends
 const first = applySnap(new Map(), {
   meta: { 10: meta("Sample Browser", { id: "com.example.browser", app: true }), 11: meta("Sample Browser Helper", { g: 10 }), 12: meta("Sample Browser Helper (GPU)", { g: 10 }),
           20: meta("Sample Notes", { id: "com.example.notes", app: true }), 30: meta("syncagent"), 40: meta("1Password", { app: true }), 41: meta("x", { id: "org.whispersystems.signal-desktop" }),
-          50: meta("WindowServer", { sys: true, end: false }), 60: meta("PS", { app: true, ps: true, end: false }) },
+          50: meta("WindowServer", { sys: true, end: false }), 60: meta("Master", { app: true, ps: true, end: false }) },
   rows: [row(10, 4, 4e8), row(11, 6, 2e8, { nr: 1000, nt: 50 }), row(12, 2, 1e8), row(20, 1, 9e7), row(30, 0.2, 2e7, { dr: 5e6 }), row(40, 9, 9e8), row(41, 9, 9e8), row(50, 3, 3e8), row(60, 0.3, 1e8), row(99, 1, 1)],
   gone: [],
 });
 ok("rows join their meta", first.procs.length === 7);
-ok("a row PS never described is left out", !first.procs.some((p) => p.pid === 99));
+ok("a row Master never described is left out", !first.procs.some((p) => p.pid === 99));
 ok("1Password and Signal are dropped again on the page, name or bundle", !first.procs.some((p) => p.pid === 40 || p.pid === 41) && !first.known.has(40) && !first.known.has(41));
 const second = applySnap(first.known, { meta: {}, rows: [row(10, 5, 4e8), row(30, 0.1, 2e7)], gone: [11, 12] });
 ok("the next sample needs no meta for known rows", second.procs.length === 2 && second.procs[0].n === "Sample Browser");
@@ -111,7 +111,7 @@ ok("a quit that worked never offers a force quit", e.s === "done");
 e = { s: "idle" }; step({ t: "start", p: brave }); step({ t: "cancel" });
 ok("Cancel (or Esc) at the question ends it with nothing sent", e.s === "idle");
 e = { s: "idle" }; step({ t: "start", p: brave }); step({ t: "confirm" }); step({ t: "ended", pid: 10, ok: false, alive: true });
-ok("PS refused: failed, no force offered", e.s === "failed" && !endWords(e)?.button);
+ok("Master refused: failed, no force offered", e.s === "failed" && !endWords(e)?.button);
 e = { s: "idle" }; step({ t: "start", p: brave }); step({ t: "confirm" }); step({ t: "ended", pid: 10, ok: true, alive: true }); step({ t: "confirm" }); step({ t: "ended", pid: 10, ok: true, alive: true });
 ok("still there after a force quit: failed, nothing more", e.s === "failed");
 e = { s: "idle" }; step({ t: "start", p: brave }); step({ t: "confirm" }); step({ t: "timeout" });
@@ -120,10 +120,10 @@ e = { s: "idle" }; step({ t: "start", p: brave }); step({ t: "confirm" }); step(
 ok("no answer to a force quit: failed", e.s === "failed");
 e = { s: "idle" }; step({ t: "start", p: brave }); step({ t: "timeout" });
 ok("a late timeout at the question changes nothing", e.s === "ask");
-const sysP = procs.find((p) => p.pid === 50)!, psP = procs.find((p) => p.pid === 60)!;
+const sysP = procs.find((p) => p.pid === 50)!, masterP = procs.find((p) => p.pid === 60)!;
 ok("never offered for macOS's own processes", !canEnd(sysP) && (e = { s: "idle" }, step({ t: "start", p: sysP }) === null && e.s === "idle"));
-ok("never offered for PS", !canEnd(psP) && (e = { s: "idle" }, step({ t: "start", p: psP }), e.s === "idle"));
-ok("never offered when PS said no", !canEnd({ ...brave, end: false }));
+ok("never offered for Master", !canEnd(masterP) && (e = { s: "idle" }, step({ t: "start", p: masterP }), e.s === "idle"));
+ok("never offered when Master said no", !canEnd({ ...brave, end: false }));
 ok("never for a protected name, even if a row slipped through", !canEnd({ ...brave, n: "1Password" }) && !canEnd({ ...brave, id: "org.whispersystems.signal-desktop" }));
 ok("a background process of the person's own can be ended", canEnd(procs.find((p) => p.pid === 30)!));
 
@@ -228,7 +228,7 @@ ok("the button is gated by the feature and the person's switch", /feature\(ACTIV
 // ---- Esc, Reduce Motion, clicks only (source checks: the window itself is drawn by React)
 const view = readFileSync(new URL("../src/views/ActivityMonitor.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/views/activitymonitor.css", import.meta.url), "utf8");
-ok("Esc closes it (the key and PS's own Esc hook), a pop up inside first", /e\.key === "Escape"/.test(view) && /__psDimxClose = escape/.test(view) && /if \(inner\.current\(\)\) return true; close\(\)/.test(view));
+ok("Esc closes it (the key and Master's own Esc hook), a pop up inside first", /e\.key === "Escape"/.test(view) && /__psDimxClose = escape/.test(view) && /if \(inner\.current\(\)\) return true; close\(\)/.test(view));
 ok("it opens on a click only, never on hover", /onClick=\{\(e\) => \{ if \(e\.button === 0\) click\(\); \}\}/.test(view) && !/onMouseEnter=\{[^}]*open/.test(view) && !/onPointerEnter=\{[^}]*open/.test(view));
 ok("Reduce Motion turns the glides, slides and drawing in off", /@media \(prefers-reduced-motion: reduce\)/.test(css) && /\.am-tr, \.am-sec/.test(css.slice(css.indexOf("prefers-reduced-motion"))) && /reduced\(\)/.test(view));
 ok("nothing animates forever (no infinite animation but the small wait spinner)", (css.match(/infinite/g) || []).length === 2 && /am-spin \.9s linear infinite/.test(css) && /am-breathe 1\.2s ease-in-out infinite/.test(css));

@@ -1,7 +1,7 @@
 // Minecraft mode (the developer, 4 Nov 2026): the pure rules behind the offline translator panel (views/Minecraft.tsx).
 // What has to happen for a pair of languages, the local history, sizes in words the developer reads. No network.
 
-/** Minecraft mode on or off (V1.32, the developer 4 Nov 2026: out of PS for now, kept so it can come back with almost no work).
+/** Minecraft mode on or off (V1.32, the developer 4 Nov 2026: out of Master for now, kept so it can come back with almost no work).
  *  Off: no pop up, no bubble, no window.__psOpenMinecraft, no card in the gear's Settings, so no way in at all; every
  *  piece (views/Minecraft.tsx, views/minecraft/*) and its tests stay as they are. To bring it back set this to true
  *  AND MINECRAFT_ENABLED in ps-mac Sources/MinecraftSwitch.swift (the native half: power watch, translator, torch). */

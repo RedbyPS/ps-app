@@ -17,8 +17,8 @@
   --mct-gold: var(--mcm-gold, #f2c230);
   --mct-focus: var(--mcm-focus, #ffd23a);
   --mct-warn: var(--mcm-ruby, #d8413a);
-  --mct-font: var(--mcm-font, "PS Pixelify", "PS Silkscreen", ui-monospace, Menlo, monospace);
-  --mct-font-head: var(--mcm-font-head, "PS Silkscreen", "PS Pixelify", ui-monospace, Menlo, monospace);
+  --mct-font: var(--mcm-font, "Master Pixelify", "Master Silkscreen", ui-monospace, Menlo, monospace);
+  --mct-font-head: var(--mcm-font-head, "Master Silkscreen", "Master Pixelify", ui-monospace, Menlo, monospace);
   --mct-notch: polygon(
     var(--mct-px) 0, calc(100% - var(--mct-px)) 0, calc(100% - var(--mct-px)) var(--mct-px), 100% var(--mct-px),
     100% calc(100% - var(--mct-px)), calc(100% - var(--mct-px)) calc(100% - var(--mct-px)), calc(100% - var(--mct-px)) 100%,

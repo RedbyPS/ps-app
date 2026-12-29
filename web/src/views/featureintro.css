@@ -13,7 +13,7 @@
 .fi-mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; animation: fi-swoop .8s .12s var(--fi-spring) both; }
 .fi-head { font-size: 15px; font-weight: 800; letter-spacing: -.01em; animation: fi-text .45s .22s ease both; }
 .fi-ask { margin: 0; font-size: 13.5px; line-height: 1.4; color: rgba(245, 245, 247, .78); animation: fi-text .45s .55s ease both; }
-/* PS 1.65 a calm choice card with switches (the Auto approve notice): softer words, one hairline group of rows, a thin switch in the
+/* Master 1.65 a calm choice card with switches (the Auto approve notice): softer words, one hairline group of rows, a thin switch in the
    Sentry shield's blue to violet, a quiet white main button instead of the green. */
 .fi-card.calm { padding: 16px 18px 18px; gap: 12px; }
 .fi-card.calm .fi-head { font-weight: 700; line-height: 1.3; }
@@ -45,7 +45,7 @@
 /* the mark swoops in from the side and above, turning as it lands, on the spring */
 @keyframes fi-swoop { from { opacity: 0; transform: translate(-90px, -46px) rotate(-35deg) scale(.3); } 25% { opacity: 1; } }
 @keyframes fi-text { from { opacity: 0; transform: translateY(5px); } }
-/* PS 1.65 the "where things live" tour: one step at a time inside the same card. Only opacity and transform animate. */
+/* Master 1.65 the "where things live" tour: one step at a time inside the same card. Only opacity and transform animate. */
 .fi-tour { display: grid; gap: 4px; animation: fi-text .3s ease both; }
 .fi-count { margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: rgba(245, 245, 247, .5); }
 .fi-step { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }

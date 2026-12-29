@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the audio editor's rules (Sources/AudioEditCore.swift, PS 1.90). Pure values: no media, no window, no sound.
+# Unit tests for the audio editor's rules (Sources/AudioEditCore.swift, Master 1.90). Pure values: no media, no window, no sound.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

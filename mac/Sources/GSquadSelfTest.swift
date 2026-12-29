@@ -3,7 +3,7 @@ import WebKit
 
 // Self test for G Squad in the Tab list (V1.40, web src/views/GSquad.tsx, src/squad/*). FICTIONAL squad
 // "Northside Crew": you ("Alex"), "Sam Fox" (working) and "Kit Lane" (not working), two working in all, Sam has
-// handed you a task. The squad view goes into the test state the way PS's main page sends it (it holds no keys
+// handed you a task. The squad view goes into the test state the way Master's main page sends it (it holds no keys
 // here, and a test copy never reaches the hub: zero network). Real mouse events into the parked overlay:
 //   the icon sits in the top right, just left of the moon, with the count 2;
 //   hovering it says "2 people are working right now" (never "online");
@@ -66,7 +66,7 @@ extension SelfTest {
         later(0.09) { if let u = ev(.leftMouseUp) { a.panel.sendEvent(u) }; f(true) }
       }
     }
-    /// Real mouse moves (PS's MouseFeed turns them into mouseover/mousemove on the page): first onto an empty part
+    /// Real mouse moves (Master's MouseFeed turns them into mouseover/mousemove on the page): first onto an empty part
     /// of the list 40 px below the element, then onto the element, the way a pointer arrives.
     func hover(_ sel: String, _ f: @escaping () -> Void) {
       at(sel) { inWin, page in

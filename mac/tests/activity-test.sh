@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the Activity monitor's pure rules (Sources/ActivityCore.swift, PS 1.65). Pure values only: no process is read,
+# Unit tests for the Activity monitor's pure rules (Sources/ActivityCore.swift, Master 1.65). Pure values only: no process is read,
 # nothing is ended, no window opens.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

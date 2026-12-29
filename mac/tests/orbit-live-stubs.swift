@@ -1,4 +1,4 @@
-// The few pieces of PS that Sources/OrbitFeed.swift touches, stood in for tests/orbit-live-test.sh: a log that is kept
+// The few pieces of Master that Sources/OrbitFeed.swift touches, stood in for tests/orbit-live-test.sh: a log that is kept
 // in memory (so the test can read every line), the 1Password and Signal flag, and no Low power mode. Nothing here opens
 // a window, asks macOS anything or reads a key.
 import Cocoa
@@ -6,7 +6,7 @@ import Cocoa
 let IS_TEST_COPY = false
 let logLock = NSLock()
 var LOG: [String] = []
-func psLog(_ s: String) { logLock.lock(); LOG.append(s); logLock.unlock() }
+func masterLog(_ s: String) { logLock.lock(); LOG.append(s); logLock.unlock() }
 enum Protected {
   static var front = false
   static func matches(_ id: String?) -> Bool { OrbitFeedCore.protected(id ?? "") }

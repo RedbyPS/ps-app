@@ -85,8 +85,8 @@ Make the folder next to the clone and ask the person before making a GitHub repo
   only if they ask, and never the G Squad channel.) Since V1.71 a `folder` channel on their own Mac gets them their
   own copy of every new version, waiting for their click: "Your own copy of every new version" below.
 - Every own build names a channel of its own (`local`, `url` or `folder`). Since V1.71 `tools/build.mjs` stops a
-  layer build that does not: such a PS would follow the G Squad channel and the next G Squad release would replace
-  it. A PS signed by neither the owner nor the G Squad that has no profile at all takes no updates.
+  layer build that does not: such a Master would follow the G Squad channel and the next G Squad release would replace
+  it. A Master signed by neither the owner nor the G Squad that has no profile at all takes no updates.
 - `othersShared` `off`: features other people shared stay off in their build until they switch each one on in
   "From the squad". `on` would switch them all on, as in the G Squad build. Their choice; `off` is the safe default.
 - `rules`: the two 1Password and Signal rules, kept separate, copied from `profiles/gsquad.json`. A profile can only
@@ -173,7 +173,7 @@ Is a feature on?
 3. Build: `node tools/build.mjs ../ps-<release name>-layer/layer.json all` (or only the parts that changed). The Mac
    app lands in `.build/<release name>/mac/build/PS.app`, signed with the person's own signing identity if
    `build.sh` finds one, ad hoc otherwise. Nothing is installed.
-4. Install on their own machine only on their yes (it replaces the PS they are running; quit it first, one PS at a
+4. Install on their own machine only on their yes (it replaces the Master they are running; quit it first, one Master at a
    time). The phone APK is signed with their own keystore if they set one up, otherwise it is unsigned and must be
    signed before it installs.
 5. Put `web/ps-version.json` back: `git restore web/ps-version.json`. That change was for their build only and
@@ -206,7 +206,7 @@ that on their Mac: a small watcher (a LaunchAgent, plain node, no AI), installed
    node tools/follow.mjs run --version <the newest version> --dry-run
    ```
 
-3. One real run, on their yes: `node tools/follow.mjs run --version <v>`. Their PS shows Update available and waits
+3. One real run, on their yes: `node tools/follow.mjs run --version <v>`. Their Master shows Update available and waits
    for their click.
 4. Switch it on, on their yes: `node tools/follow.mjs on` (`off` and `status` too).
 
@@ -260,7 +260,7 @@ new words for that number from `web/ps-notes.json`, but only if `web/ps-public-a
    gives the next number and a free name. Use `--floor <last released version>` (for example 1.67), never the
    version in `web/ps-version.json` after your release pull request has bumped it, or the claim skips a number.
 3. **The release pull request** (branch `<release name>/release-<version>`), editing ONLY these three files, the way
-   the owner's own releases do (see the owner's last release commit, for example `git show <its sha> -- web/ps-*.json`):
+   the owner's own releases do (see the owner's last release commit, for example `git show <its sha> -- web/master-*.json`):
    - `web/ps-version.json`: `"version"` to the new number, `names["<version>"]` the name, and
      `releases["<version>"] = {"by": "<release name>", "shared": true}`.
    - `web/ps-notes.json`: the new version's What's new lines, short, plain words, no dashes.
@@ -297,7 +297,7 @@ new words for that number from `web/ps-notes.json`, but only if `web/ps-public-a
   offered "Intuition", used by 1.11). Check `names` in `web/ps-version.json` and pass your own keywords file.
 - **Check the downloads after publish:** `gh release download v<version> --repo RedbyPS/ps`, then `codesign --verify
   --deep --strict` on the app in `PS.dmg` and in `PS-app-*.zip`, the zip's sha256 against `ps-update.json`, and
-  `apksigner verify --print-certs` on the APK (signer "PS G Squad").
+  `apksigner verify --print-certs` on the APK (signer "Master G Squad").
 
 ### Lessons from the first friend release (1.68, 18 Nov 2026)
 

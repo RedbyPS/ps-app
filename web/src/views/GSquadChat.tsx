@@ -1,8 +1,8 @@
-// G Squad chat (V1.40), the developer 7 Nov 2026: the Chat tab in the G Squad pop-up (PS), and on the website a chat button in
+// G Squad chat (V1.40), the developer 7 Nov 2026: the Chat tab in the G Squad pop-up (MASTER_MAC), and on the website a chat button in
 // the To-do page's top bar with the same panel. End to end encrypted: the words are opened on the page that holds
-// the vault (squad/chatengine.ts) and arrive here as plain lines; this window holds no key in PS.
+// the vault (squad/chatengine.ts) and arrive here as plain lines; this window holds no key in Master.
 // Text only, smooth and simple. Your own messages: Edit and Delete (for everyone). New messages: a small badge on the
-// G Squad icon; no sound unless switched on here (Mac). History votes: a pop-up with Yes and No (a PS card on the
+// G Squad icon; no sound unless switched on here (Mac). History votes: a pop-up with Yes and No (a Master card on the
 // Mac, a pop-up on the website) and the same question at the top of this tab until answered.
 import { holdChatOpen } from "../squad/chathold";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -30,7 +30,7 @@ import { bubbleShape, nearBottom } from "../core/gsmsg";
 import "./gschat.css";
 import "./gssignal.css";
 
-const PS = import.meta.env.MODE === "ps";
+const MASTER_MAC = import.meta.env.MODE === "ps";
 
 const when = clockTime;   // the time in a bubble: the day is on the day line above the messages
 
@@ -54,7 +54,7 @@ export function VoteBox({ v }: { v: ChatVoteView }) {
 // V1.43, the messenger look: messages from one person in a row are one group; others' groups carry their picture at
 // the bottom and their name (in their colour) at the top; the last bubble of a group has a small tail.
 interface Extras { onReact: (id: string, e: string) => void; onMore: (id: string, el: HTMLElement) => void; onMedia: () => void }
-/** PS 1.64 replies: Reply on hover and in the right click menu; a click on a quote goes to the original. */
+/** Master 1.64 replies: Reply on hover and in the right click menu; a click on a quote goes to the original. */
 interface Replies { onReply: (l: ChatLine) => void; onMenu: (l: ChatLine, at: { x: number; y: number }) => void; onJump: (id: string, gone: boolean) => void }
 const ReplyIcon = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 6.5L4.5 11.5l5 5" /><path d="M4.8 11.5h9.2c3.2 0 5.5 2.3 5.5 5.5v1" /></svg>;
 export const NOT_AVAILABLE = "Original message not available";
@@ -66,7 +66,7 @@ function Line({ l, first, last, onEdit, x, rp }: { l: ChatLine; first: boolean; 
   const gif = x ? parseGifMessage(l.t) : null;
   const big = x && !gif ? emojiSize(emojiOnly(l.t)) : "";
   const live = !!x && !l.sending && !l.failed;   // a message not on the hub yet cannot be reacted to
-  const v3 = v3On();                             // PS 1.65: Read more, and the hover buttons never move the message
+  const v3 = v3On();                             // Master 1.65: Read more, and the hover buttons never move the message
   const canReply = !l.sending && !l.failed;      // the same for a reply: it needs the original's hub id
   useEffect(() => {
     if (!bar) return;
@@ -159,7 +159,7 @@ export function ChatPanel({ hold = true, convKey }: { hold?: boolean; convKey?: 
     onMedia: () => { const el = list.current; if (el && atBottom.current) el.scrollTop = el.scrollHeight; },
   } : undefined;
 
-  // ---------- PS 1.64 replies ----------
+  // ---------- Master 1.64 replies ----------
   const [menu, setMenu] = useState<{ l: ChatLine; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const waitJump = useRef<string | null>(null);
@@ -213,7 +213,7 @@ export function ChatPanel({ hold = true, convKey }: { hold?: boolean; convKey?: 
   })();
 
   // Open while on screen: the page that holds the keys pulls every 5 s and marks what you see as read.
-  useEffect(() => (hold ? holdChatOpen() : undefined), [hold]);   // PS 1.65: counted, so a chat piece and this window never close each other (squad/chathold.ts)
+  useEffect(() => (hold ? holdChatOpen() : undefined), [hold]);   // Master 1.65: counted, so a chat piece and this window never close each other (squad/chathold.ts)
   // Stay at the newest message when it comes in, unless you scrolled up to read.
   const placed = useRef(false);
   useLayoutEffect(() => {
@@ -267,7 +267,7 @@ export function ChatPanel({ hold = true, convKey }: { hold?: boolean; convKey?: 
       {pick?.k === "gif" && <GifPicker className="dock" onClose={() => setPick(null)} onPick={(url) => { sendChat(url); atBottom.current = true; setPick(null); }} />}
       <ChatComposer c={c} ready={v.ready} loaded={v.loaded} box={words.box}
         extras={sig ? { emoji: pick?.k === "box", gif: v.gif.on === true ? pick?.k === "gif" : null, onEmoji: () => setPick(pick?.k === "box" ? null : { k: "box" }), onGif: () => setPick(pick?.k === "gif" ? null : { k: "gif" }) } : undefined} />
-      {PS && (
+      {MASTER_MAC && (
         <button type="button" role="switch" aria-checked={v.sound} className={`gc-sound${v.sound ? " on" : ""}`} onClick={() => { sfx.click(); chatOp({ op: "sound", on: !v.sound }); }}>
           <i className="gs-tog" aria-hidden="true"><b /></i>Sound for new messages
         </button>

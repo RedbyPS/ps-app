@@ -1,6 +1,6 @@
 // Offline test for Sources/IslandAwayCore.swift (V1.58, the island's right click menu): Disappear for this meeting
 // (its end, moved or longer meetings, gone meetings), Disappear for a time (typed, scrolled, kept between 1 minute and 24
-// hours), and the hide kept across a restart. Never starts PS, never opens a window.
+// hours), and the hide kept across a restart. Never starts Master, never opens a window.
 //   mkdir -p build/islandaway && cp tests/island-away-test.swift build/islandaway/main.swift && swiftc build/islandaway/main.swift Sources/IslandAwayCore.swift -o build/islandaway/test && build/islandaway/test
 import Foundation
 

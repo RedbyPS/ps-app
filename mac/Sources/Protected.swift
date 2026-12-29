@@ -1,12 +1,12 @@
 import Cocoa
 
-// THE DEVELOPER'S GOLDEN RULE: PS never looks at or touches 1Password or Signal. Not their names, not their
-// time, not their keystrokes, never brings them forward. The only thing PS ever checks is whether
+// THE DEVELOPER'S GOLDEN RULE: Master never looks at or touches 1Password or Signal. Not their names, not their
+// time, not their keystrokes, never brings them forward. The only thing Master ever checks is whether
 // the app in front IS one of them (its bundle id, at the moment it comes to the front), so it can
 // step aside completely. Matching is broad on purpose: any 1Password or Signal build or helper.
-// While one of them is in front the keyboard tap is switched OFF (macOS hands PS none of its keys).
-// Whether the Tab list (SafePeek, one macOS hotkey for plain Tab, so PS still never sees a key typed in either app)
-// and the floating island may show over them is decided per BUILD since PS 1.71 (BuildRules.swift, Profile.allows):
+// While one of them is in front the keyboard tap is switched OFF (macOS hands Master none of its keys).
+// Whether the Tab list (SafePeek, one macOS hotkey for plain Tab, so Master still never sees a key typed in either app)
+// and the floating island may show over them is decided per BUILD since Master 1.71 (BuildRules.swift, Profile.allows):
 // yes in the G Squad build for every account, never in the developer's own build. A build that says nothing: per account as in
 // V1.58 (yes for everyone except the developer).
 enum Protected {
@@ -28,9 +28,9 @@ enum Protected {
   private(set) static var signalFront = false
   /// Runs on the main thread whenever either flag changes.
   static var onChange: (() -> Void)?
-  /// PS 1.90 Gate 2 round 4 (finding 2): the closed state the middle click's admissions and its log read
+  /// Master 1.90 Gate 2 round 4 (finding 2): the closed state the middle click's admissions and its log read
   /// (MiddleClickGate.protected is this one). Published inside this file's own transition, before onChange runs any
-  /// subscriber, so nothing of the middle click is let in once PS has seen 1Password or Signal come forward, whichever
+  /// subscriber, so nothing of the middle click is let in once Master has seen 1Password or Signal come forward, whichever
   /// observer macOS calls first. start() sets it from the app in front too.
   static let closure = ProtectedClosure()
   static func start() {
@@ -51,7 +51,7 @@ enum Protected {
   static func simulate(front f: Bool, signal s: Bool) { closure.set(f); front = f; signalFront = s; onChange?() }
 }
 
-/// A closed state under its own leaf lock (PS 1.90 Gate 2 round 3 and 4): reading or setting it never waits for anything
+/// A closed state under its own leaf lock (Master 1.90 Gate 2 round 3 and 4): reading or setting it never waits for anything
 /// else, so it may be read under any other lock. generation counts how often closing began, so work that started
 /// before a closing can tell, even when the state is open again by the time it looks (MiddleClickWindows).
 final class ProtectedClosure {

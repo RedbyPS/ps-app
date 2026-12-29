@@ -1,10 +1,10 @@
-// Sentry mode's lid closed keep awake (V1.48), PS's half. The Mac really stays awake with the lid closed (also on
+// Sentry mode's lid closed keep awake (V1.48), Master's half. The Mac really stays awake with the lid closed (also on
 // battery) only through the restart helper (Helper/rebootd.swift, root): it sets the kernel's clamshell switch (closing
 // the lid does not sleep the Mac; kernel memory only, nothing on disk), and its rules live in Helper/LidCore.swift.
-// PS's own no idle sleep assertion (Sentry.swift) keeps it from idle sleep meanwhile.
+// Master's own no idle sleep assertion (Sentry.swift) keeps it from idle sleep meanwhile.
 //
-// PS only asks, and keeps asking: set(enabled: true) starts a session and renews it every 30 s; the helper turns it
-// off by itself 90 s after the last renewal (PS quit, crashed or hung), at every helper start and boot, when the
+// Master only asks, and keeps asking: set(enabled: true) starts a session and renews it every 30 s; the helper turns it
+// off by itself 90 s after the last renewal (Master quit, crashed or hung), at every helper start and boot, when the
 // battery is at or below the floor (10% unless `sentry.lidBatteryFloor` says 5 to 50) on battery power, and when the
 // Mac is seriously hot. When the helper stops it, or the helper is not set up, onAutoStop says why on the main
 // thread: helperMissing means the UI should offer "Set up the helper" (Security, the restart helper).
@@ -12,8 +12,8 @@
 // V1.54 (the developer: "on 1.53, it still shows the text about ... sleep when lid closed in yellow"): onAutoStop means the lid
 // keep awake has truly stopped. The helper not switched on, not reachable, or answering "failed" is first retried for
 // up to 90 s (every 5 s, a fresh session each time, since the helper never turns a stopped session on again): right
-// after an update that pins a new helper, the helper of the previous PS keeps running and answering (with its old
-// code) until PS is switched on again in Login Items, and a helper switched on a moment ago needs a moment too.
+// after an update that pins a new helper, the helper of the previous Master keeps running and answering (with its old
+// code) until Master is switched on again in Login Items, and a helper switched on a moment ago needs a moment too.
 // Problems with the Sentry restart deadline go to onRestartProblem, never onAutoStop: they say nothing about the lid.
 //
 // V1.54 (the developer: "before you even engage sentry mode it should come up saying that. And you should be able to fix it
@@ -23,9 +23,9 @@
 //
 // Sentry restart (the developer, V1.48): armRestart(after:) when Sentry mode engages (if his setting is on) asks the helper to
 // restart the Mac at that deadline, back to the FileVault password, unless cancelRestart() comes first (only after a
-// real Touch ID or password unlock). The helper keeps the deadline itself: it fires even if PS is killed, hangs or
+// real Touch ID or password unlock). The helper keeps the deadline itself: it fires even if Master is killed, hangs or
 // crashes, and the restart clears it (never a boot loop). A cancel is sent again until the helper confirms it.
-// restartDeadline is the helper's own deadline, for the countdown; a PS that starts again reads it from the helper.
+// restartDeadline is the helper's own deadline, for the countdown; a Master that starts again reads it from the helper.
 //
 // Nothing here runs on the main thread: every helper call, macOS's helper status and the renewals run on one
 // queue of their own, and set(enabled:), armRestart and cancelRestart return at once. A test copy never reaches the real helper (IS_TEST_COPY):
@@ -57,7 +57,7 @@ final class SentryLid {
   var restartDeadline: Date? { lock.lock(); defer { lock.unlock() }; return deadline }
 
   /// What the check before engaging found: the helper is not on (not set up, switched off or not answering), or macOS
-  /// did not take it (also the previous PS's helper right after an update). Nil: it works.
+  /// did not take it (also the previous Master's helper right after an update). Nil: it works.
   enum Gap: String { case helper, refused }
   /// V1.54: turns the lid keep awake on and straight back off to see it really works, trying again every second for a
   /// few seconds first (a helper switched on a moment ago needs a moment). `done` once, on the main thread. While a
@@ -85,15 +85,15 @@ final class SentryLid {
 
   private let probeFor: Double, probeEvery: Double
 
-  /// Tests pass a fake link and short times; PS uses the real helper and 30 s, 90 s, 10 s, and probes for 5 s, every 1 s.
+  /// Tests pass a fake link and short times; Master uses the real helper and 30 s, 90 s, 10 s, and probes for 5 s, every 1 s.
   init(link: SentryLidLink = SentryLidXPC(), renewEvery: Double = 30, giveUpAfter: Double = 90, replyWithin: Double = 10,
        probeFor: Double = 5, probeEvery: Double = 1) {
     self.link = link; self.renewEvery = renewEvery; self.giveUpAfter = giveUpAfter; self.replyWithin = replyWithin
     self.probeFor = probeFor; self.probeEvery = probeEvery
-    q.async { self.readDeadline() }   // a PS started again learns of a deadline armed before it quit or crashed
+    q.async { self.readDeadline() }   // a Master started again learns of a deadline armed before it quit or crashed
   }
 
-  /// Retries of an arm or a cancel: every 5 s in PS.
+  /// Retries of an arm or a cancel: every 5 s in Master.
   private var retryEvery: Double { renewEvery / 6 }
 
   /// Seconds on a clock that counts sleep and ignores clock changes (Darwin's CLOCK_MONOTONIC).
@@ -102,7 +102,7 @@ final class SentryLid {
   private func setActive(_ on: Bool) { lock.lock(); active = on; lock.unlock() }
   private func setDeadline(_ d: Date?) { lock.lock(); deadline = d; lock.unlock() }
   private func notify(_ r: StopReason) {
-    psLog("sentry restart: \(SentryLidCore.describe(r))")
+    masterLog("sentry restart: \(SentryLidCore.describe(r))")
     DispatchQueue.main.async { self.onRestartProblem?(r) }
   }
 
@@ -114,7 +114,7 @@ final class SentryLid {
     call(SentryLidCore.restartBody(.read), restart: true) { a in
       guard self.restartGen == g, case .deadline(let d) = SentryLidCore.restartOutcome(a) else { return }
       self.setDeadline(d); self.hadDeadline = d != nil
-      if d != nil { psLog("sentry restart: the helper has a deadline armed") }
+      if d != nil { masterLog("sentry restart: the helper has a deadline armed") }
     }
   }
 
@@ -131,12 +131,12 @@ final class SentryLid {
       switch SentryLidCore.restartOutcome(a) {
       case .deadline(let d):
         self.setDeadline(d); self.hadDeadline = d != nil
-        psLog("sentry restart: armed")
+        masterLog("sentry restart: armed")
       case .refused(let r): self.notify(r)
       case .missing: self.notify(.helperMissing)
       case .retry(let e):
         if self.now() - started >= self.giveUpAfter { return self.notify(.other("The helper did not take the Sentry restart time")) }
-        psLog("sentry restart: arm not answered (\(e)), trying again")
+        masterLog("sentry restart: arm not answered (\(e)), trying again")
         self.q.asyncAfter(deadline: .now() + self.retryEvery) { if self.restartGen == g { self.armTry(secs, g, started: started) } }
       }
     }
@@ -155,7 +155,7 @@ final class SentryLid {
       var again: Double?
       switch o {
       case .deadline:
-        if self.hadDeadline || self.restartDeadline != nil { psLog("sentry restart: cancelled") }
+        if self.hadDeadline || self.restartDeadline != nil { masterLog("sentry restart: cancelled") }
         self.setDeadline(nil); self.hadDeadline = false
       case .refused(let r):
         if case .other(let why) = r, why == SentryLidCore.safeModeText { self.setDeadline(nil); self.hadDeadline = false }   // an inert helper never fires
@@ -166,7 +166,7 @@ final class SentryLid {
       case .retry: again = self.retryEvery
       }
       if let w = again {
-        psLog("sentry restart: cancel not confirmed yet, trying again")
+        masterLog("sentry restart: cancel not confirmed yet, trying again")
         self.q.asyncAfter(deadline: .now() + w) { if self.restartGen == g { self.cancelTry(g) } }
       }
     }
@@ -176,7 +176,7 @@ final class SentryLid {
 
   private func probeTry(started: Double, _ done: @escaping (Gap?) -> Void) {
     func finish(_ g: Gap?) {
-      psLog("sentry lid: the check before engaging: \(g.map { $0 == .helper ? "the helper is not on" : "macOS said no" } ?? "it works")")
+      masterLog("sentry lid: the check before engaging: \(g.map { $0 == .helper ? "the helper is not on" : "macOS said no" } ?? "it works")")
       DispatchQueue.main.async { done(g) }
     }
     func again(_ g: Gap) {
@@ -241,7 +241,7 @@ final class SentryLid {
       if case .helperMissing = r { return finish(s, r, tellHelper: false) }
       return finish(s, r, tellHelper: true)
     }
-    if !retryLogged { retryLogged = true; psLog("sentry lid: \(what), trying again every \(Int(retryEvery.rounded())) s") }
+    if !retryLogged { retryLogged = true; masterLog("sentry lid: \(what), trying again every \(Int(retryEvery.rounded())) s") }
     let n = UUID().uuidString
     session = n; retryWaiting = true
     q.asyncAfter(deadline: .now() + retryEvery) { [weak self] in
@@ -258,7 +258,7 @@ final class SentryLid {
     setActive(false)
     // Best effort: if this never arrives, the helper's 90 s lease turns it off anyway.
     link.send(SentryLidCore.body(on: false, session: s, battery: SentryLidCore.batteryFloor())) { _ in }
-    if was { psLog("sentry lid: off") }
+    if was { masterLog("sentry lid: off") }
   }
 
   private func send(_ s: String) {
@@ -270,12 +270,12 @@ final class SentryLid {
     switch SentryLidCore.outcome(a) {
     case .active:
       lastGood = now(); everGood = true; retryLogged = false
-      if !isActive { psLog("sentry lid: on") }
+      if !isActive { masterLog("sentry lid: on") }
       setActive(true)
     case .stopped(.helperMissing):
       trouble(s, .helperMissing, "the restart helper is not reachable")
     case .stopped(.refused):
-      // Also what the helper of the previous PS answers right after an update, until PS is switched on again.
+      // Also what the helper of the previous Master answers right after an update, until Master is switched on again.
       trouble(s, .refused, "macOS did not let the helper keep the Mac awake")
     case .stopped(let r):
       finish(s, r, tellHelper: true)
@@ -285,7 +285,7 @@ final class SentryLid {
       if now() - since >= giveUpAfter {
         finish(s, everGood ? .other("The helper stopped answering") : .helperMissing, tellHelper: true)
       } else {
-        psLog("sentry lid: helper did not answer (\(e)), trying again")
+        masterLog("sentry lid: helper did not answer (\(e)), trying again")
       }
     }
   }
@@ -295,7 +295,7 @@ final class SentryLid {
     session = nil; timer?.cancel(); timer = nil; retryWaiting = false
     setActive(false)
     if tellHelper { link.send(SentryLidCore.body(on: false, session: s, battery: SentryLidCore.batteryFloor())) { _ in } }
-    psLog("sentry lid: stopped, \(SentryLidCore.describe(r))")
+    masterLog("sentry lid: stopped, \(SentryLidCore.describe(r))")
     DispatchQueue.main.async { self.onAutoStop?(r) }
   }
 }
@@ -307,7 +307,7 @@ enum SentryLidAnswer {
   case error(String)       // it did not answer this time
 }
 
-/// How SentryLid reaches the helper: XPC to rebootd in PS, a fake in tests/sentrylid-test.swift.
+/// How SentryLid reaches the helper: XPC to rebootd in Master, a fake in tests/sentrylid-test.swift.
 protocol SentryLidLink: AnyObject {
   /// Whether the restart helper is set up and switched on. Called on SentryLid's queue, never the main thread.
   func helperReady() -> Bool
@@ -390,7 +390,7 @@ enum SentryLidCore {
     switch why {
     case "battery": return .batteryLow
     case "hot": return .tooHot
-    case "lease": return .other("Vogel did not renew in time, so the helper turned it off")
+    case "lease": return .other("Master did not renew in time, so the helper turned it off")
     case "failed": return .refused   // macOS did not take it (the helper's log has the IOReturn)
     case "notAllowed": return .other("Only the user signed in on this Mac's screen can turn it on")
     case "safeMode": return .other(safeModeText)

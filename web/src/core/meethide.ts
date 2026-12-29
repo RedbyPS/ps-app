@@ -1,5 +1,5 @@
 // Hidden meetings (the developer, 2 Nov 2026: "Even if they're on my calendar, I want you to be able to delete them
-// off my panel"). The X on a meeting in the Meetings panel hides it from PS only: Google Calendar and every
+// off my panel"). The X on a meeting in the Meetings panel hides it from Master only: Google Calendar and every
 // other calendar are never touched (calendar-inbox is read only). The list lives in settings.meetHidden,
 // encrypted with the rest of the settings, so a meeting hidden on the Mac is hidden on the phone too.
 // The key is the event id plus its start: Google gives each occurrence of a repeating event its own id

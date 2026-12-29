@@ -1,6 +1,6 @@
-// PS 1.73 swipe leak (the rule is core/edgeguard.ts): tells the GrapheneOS shell where PS's own swipeable pages are, so a sideways
+// Master 1.73 swipe leak (the rule is core/edgeguard.ts): tells the GrapheneOS shell where Master's own swipeable pages are, so a sideways
 // swipe starting near a side edge over them stays a page swipe instead of Android's Back. Looks again only when the page changes
-// (a layer opens or closes, the window resizes, PS comes to the front or goes away) and once a second as a safety net; sends only
+// (a layer opens or closes, the window resizes, Master comes to the front or goes away) and once a second as a safety net; sends only
 // when the answer changes. The iPhone web app has no shell (gosPost ignores it there).
 import { gosPost, gosState, onShell } from "./bridge";
 import { panelOpen, shown } from "../core/phonepanels";

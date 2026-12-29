@@ -8,7 +8,7 @@
 // slide to it, so it is clear what it changes.
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Settings } from "../core/model";
-import {
+import { DEFAULT_LOOK,
   ACCENT_PRESETS, DENSITIES, WORK_STYLES, workStyle, FONTS, offeredLooks, NOTEBOOK_IDS, TEXT_SIZES, buildTokens, contrast, fontCss, hexRgb, lookById, resolveAppearance,
   rgbHex, type Appearance, type Density, type LookGroup, type LookSpec,
 } from "../core/looks";
@@ -17,10 +17,11 @@ import { setLookPreview, setWorkPreview } from "./engine";
 import { looksOption, type LooksPart } from "../core/looksoptions";
 import { PinnedPreview } from "../ui/PinnedPreview";
 import { sampleVars } from "../core/looksample";
+import { useNewSettings } from "../master/settings/on";
 import "./settings.css";
 
 const GROUPS: { id: LookGroup; label: string; note: string }[] = [
-  { id: "classic", label: "Vogel", note: "The looks Vogel has always had" },
+  { id: "classic", label: "Master", note: "The looks Master has always had" },
   { id: "notebook", label: "Notebook", note: "Paper, drawn by hand" },
   { id: "productivity", label: "Productivity", note: "From the research: palettes, type and density for how you work" },
 ].filter((g) => NOTEBOOK_ON || g.id !== "notebook") as { id: LookGroup; label: string; note: string }[];   // Notebook: core/features.ts
@@ -45,13 +46,13 @@ export function AppearanceSection({ st, set, preview }: { st: Settings; set: (p:
   );
 }
 const validFor = (st: Settings, id: string) => st.lookAccent?.[id] ?? null;
-// The names the PS self test clicks (ps-mac main.swift pickLook and the More settings check): theme / notebook / look.
+// The names the Master self test clicks (ps-mac main.swift pickLook and the More settings check): theme / notebook / look.
 const kindOf = (l: LookSpec) => (l.group === "classic" ? "theme" : l.group === "notebook" ? "notebook" : "look");
 
 /** One look: a small drawing in its own colours and type, its name and what it is for. */
 /** The looks themselves, in their three columns (V1.43: the Look row of Settings, Appearance). */
 export function LookPicker({ st, set, preview }: { st: Settings; set: (p: Partial<Settings>) => void; preview: Preview }) {
-  const a = resolveAppearance(st);
+  const a = resolveAppearance(st), fresh = useNewSettings();
   const pick = (l: LookSpec) => set({
     look: l.id,
     // older settings kept in step, so a phone or Mac on an older page still shows something close
@@ -63,7 +64,7 @@ export function LookPicker({ st, set, preview }: { st: Settings; set: (p: Partia
         <div key={g.id} className={`ap-col ap-${g.id}`} role="radiogroup" aria-label={`${g.label} looks`}>
           <div className="ap-col-h"><b>{g.label}</b><span>{g.note}</span></div>
           {offeredLooks().filter((l) => l.group === g.id).map((l) => (
-            <LookRow key={l.id} l={l} on={a.look === l.id} accent={validFor(st, l.id)}
+            <LookRow key={l.id} l={fresh && l.id === DEFAULT_LOOK ? { ...l, ...FRESH_LOOK } : l} on={a.look === l.id} accent={validFor(st, l.id)}
               onPick={() => pick(l)}
               onPreview={() => preview(l.label, () => setLookPreview({ look: l.id }), () => setLookPreview(null), "look")} />
           ))}
@@ -73,6 +74,8 @@ export function LookPicker({ st, set, preview }: { st: Settings; set: (p: Partia
     </div>
   );
 }
+/** 2.00: the usual look is the new design's dark red (master/mac/mac.css, gos/master/tokens.css): its picture shows that, not the old pink. */
+const FRESH_LOOK = { note: "The new design, dark red.", base: "#140405", surface: "#240B0D", fg: "#FBF5F4", acc: "#E3291F", own: true };
 /** The accent, Working on and Layout and text cards, each on its own (V1.43: their own rows in Settings, Appearance). */
 export function AccentPart({ st, set }: { st: Settings; set: (p: Partial<Settings>) => void }) {
   return <AccentCard st={st} set={set} look={lookById(resolveAppearance(st).look)} />;
@@ -87,7 +90,7 @@ export function TypePart({ st, set }: { st: Settings; set: (p: Partial<Settings>
 
 function LookRow({ l, on, accent, onPick, onPreview }: { l: LookSpec; on: boolean; accent: string | null; onPick: () => void; onPreview: () => void }) {
   const t = buildTokens({ look: l.id, accent, density: "comfortable", text: 100, font: null });
-  const acc = t["--k-acc"] ?? l.acc, accT = t["--k-acc-t"] ?? l.acc;
+  const own = "own" in l && !accent, acc = own ? l.acc : t["--k-acc"] ?? l.acc, accT = own ? "#FF9A90" : t["--k-acc-t"] ?? l.acc;
   const style = { "--s-base": l.base, "--s-surf": l.surface, "--s-fg": l.fg, "--s-acc": acc, "--s-acct": accT, "--s-font": fontCss(l.font) } as CSSProperties;
   return (
     <div className={`ap-look${on ? " on" : ""}`} data-look-id={l.id}>
@@ -126,7 +129,7 @@ function hueOf(hex: string): number {
 
 function AccentCard({ st, set, look }: { st: Settings; set: (p: Partial<Settings>) => void; look: LookSpec }) {
   const saved = st.lookAccent?.[look.id] ?? null;
-  const own = look.acc;
+  const own = useNewSettings() && look.id === DEFAULT_LOOK ? FRESH_LOOK.acc : look.acc;
   const current = saved ?? own;
   const [hue, setHue] = useState(hueOf(current));
   const [moved, setMoved] = useState(false);
@@ -137,7 +140,7 @@ function AccentCard({ st, set, look }: { st: Settings; set: (p: Partial<Settings
     set({ lookAccent: next });
   };
   const shown = buildTokens({ look: look.id, accent: saved, density: "comfortable", text: 100, font: null });
-  const shownAcc = shown["--k-acc"] ?? current;
+  const shownAcc = saved ? shown["--k-acc"] ?? current : own;
   const adjusted = saved && shownAcc.toUpperCase() !== saved.toUpperCase();
   const custom = hsl(hue, 0.72, 0.56);
   // The picture: the colour being pointed at, else the one being slid to, else the saved one (null = the look's own).
@@ -267,8 +270,10 @@ function TypeCard({ st, set }: { st: Settings; set: (p: Partial<Settings>) => vo
  *  selected task with its priority, and a switch. `mark` says which part the card changes: the accent ("accent": the
  *  button, tick, selection and switch are labelled) or the words and spacing ("type"). */
 function LiveSample({ a, mark }: { a: Appearance; mark: "accent" | "type" }) {
+  const fresh = useNewSettings() && a.look === DEFAULT_LOOK;
+  const vars = fresh ? { ...sampleVars(a), "--s-base": FRESH_LOOK.base, "--s-surf": FRESH_LOOK.surface, "--s-fg": FRESH_LOOK.fg, ...(a.accent ? {} : { "--s-acc": FRESH_LOOK.acc, "--s-acct": "#FF9A90", "--s-onacc": "#FFFFFF" }) } : sampleVars(a);
   return (
-    <div className={`ap-live m-${mark}`} style={sampleVars(a) as CSSProperties} aria-hidden="true">
+    <div className={`ap-live m-${mark}`} style={vars as CSSProperties} aria-hidden="true">
       <div className="ap-live-h"><b>Mission agenda</b><i className="ap-live-add">+</i></div>
       <div className="ap-live-row done"><i className="ap-live-tick on" /><span>Call Jo back</span></div>
       <div className="ap-live-row sel"><i className="ap-live-tick" /><span>Send the proposal</span><em className="ap-live-p">P1</em></div>

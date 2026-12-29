@@ -136,7 +136,7 @@ function canvas(){
 }
 const icon = new Image();
 
-// Map the demo sound cues to PS's existing local effects.
+// Map the demo sound cues to Master's existing local effects.
 const cue = name => () => {
   if (playing && update && !reduced) post({ type: 'sfx', name: 'hatch-' + name });
 };
@@ -370,7 +370,7 @@ async function anim2(id){
     ctx.font = "700 " + Math.floor(S / 2) + "px system-ui";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("PS", S / 2, S / 2);
+    ctx.fillText("M", S / 2, S / 2);
   }, { w: S, h: S }, cx - S / 2, cy - S / 2, step);
   const groups = new Map();
   ps.forEach(p => {
@@ -581,7 +581,7 @@ async function anim3(id, options){
     '<path class="crest" fill="none" stroke="#fff" stroke-width=".9" stroke-opacity=".85" stroke-linecap="round"/></g></svg><div class="outline"></div></div>' +
     '<div class="face back"><div class="shine"></div></div></div>';
   const back = scene.querySelector('.back');
-  mk('div', 'bl', back).textContent = (update ? 'Updated to PS ' : 'PS ') + NEW;
+  mk('div', 'bl', back).textContent = (update ? 'Updated to Master ' : 'Master ') + NEW;
   mk('strong', 'bv', back, {fontSize: px(S * .17)}).textContent = headline;
   const flow = options.from?.x < 0 ? -1 : 1;
   const flip = scene.querySelector('.flip'), lp = scene.querySelector('.lp'), crest = scene.querySelector('.crest'), bub = scene.querySelector('.bub');
@@ -996,12 +996,12 @@ async function showUpdate(options) {
   playing = true;
   reduced = options.reduce === true;
   update = options.afterUpdate !== false;
-  $('#ver .lbl').textContent = update ? 'Updated to' : 'PS';
+  $('#ver .lbl').textContent = update ? 'Updated to' : 'Master';
   document.body.style.opacity = '';
   document.documentElement.classList.toggle('liquid', options.scene === 7);
   $('#desk').classList.toggle('liquid', options.scene === 7);
   NEW = options.ver?.match(/\b\d+\.\d{2}\b/)?.[0] ?? '';
-  headline = typeof options.headline === 'string' ? options.headline.slice(0, 20) : 'PS';
+  headline = typeof options.headline === 'string' ? options.headline.slice(0, 20) : 'Master';
   $('#ver .headline').textContent = headline;
   $('#desk').classList.toggle('snowstorm', options.scene === 9);
   setTarget(options.target);

@@ -31,7 +31,7 @@ import org.json.JSONObject
 import java.util.Calendar
 import kotlin.math.abs
 
-/** The quiet notification: a silent PS line in the shade that opens the list (or Add task). */
+/** The quiet notification: a silent Master line in the shade that opens the list (or Add task). */
 object Quiet {
     const val ID = 11
     // Set from the bridge thread, read on the main thread.
@@ -47,14 +47,14 @@ object Quiet {
     fun locked(c: Context) { locked = true; refresh(c) }
 
     fun build(c: Context): Notification {
-        val title = when { locked -> "Vogel"; working.isNotEmpty() -> "Working on: $working"; else -> "Vogel" }
+        val title = when { locked -> "Master"; working.isNotEmpty() -> "Working on: $working"; else -> "Master" }
         val text = when { locked -> "Tap to open your list"; count == 0 -> "Nothing on your list"; count > 0 -> "$count open${if (top.isNotEmpty() && working.isEmpty()) " · next: $top" else ""}"; else -> "Tap to open your list" }
         return Notification.Builder(c, Notifier.QUIET)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#EC4E86"))
             .setContentTitle(title).setContentText(text)
             .setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(Notification.Builder(c, Notifier.QUIET).setSmallIcon(R.drawable.ic_stat_ps).setContentTitle("Vogel").build())
+            .setPublicVersion(Notification.Builder(c, Notifier.QUIET).setSmallIcon(R.drawable.ic_stat_master).setContentTitle("Master").build())
             .setContentIntent(Notifier.openIntent(c, "list", 1))
             .addAction(Notification.Action.Builder(null, "Add task", Notifier.openIntent(c, "add", 2)).build())
             .build()
@@ -89,7 +89,7 @@ class WatchService : Service() {
     companion object {
         @Volatile var running = false
         @Volatile private var self: WatchService? = null
-        /** PS itself came to the front: the bubble goes at once, not on the next one second tick. */
+        /** Master itself came to the front: the bubble goes at once, not on the next one second tick. */
         fun ownFront() { self?.let { s -> s.h.post { s.front = s.packageName; s.hideBubble() } } }
         fun sync(c: Context) {
             val want = !Nuke.done(c) && ((Prefs.bubble(c) && Settings.canDrawOverlays(c)) || (Prefs.ays(c) && Prefs.hasUsage(c) && Settings.canDrawOverlays(c)))
@@ -131,7 +131,7 @@ class WatchService : Service() {
     }
 
     // The read is a call into the system, so it runs on the work thread and only its answer comes back
-    // here: this service shares PS's main thread, where a slow read held up every tap (1 Nov 2026).
+    // here: this service shares Master's main thread, where a slow read held up every tap (1 Nov 2026).
     private var reading = false
     private val next = Runnable { tick() }
     private fun tick() {
@@ -187,7 +187,7 @@ class WatchService : Service() {
         val d = resources.displayMetrics.density
         val size = (54 * d).toInt()
         val v = TextView(this).apply {
-            text = "PS"; setTextColor(Color.WHITE); textSize = 15f; gravity = Gravity.CENTER
+            text = "M"; setTextColor(Color.WHITE); textSize = 15f; gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#EC4E86"), Color.parseColor("#C8366B"))).apply { shape = GradientDrawable.OVAL }
             elevation = 10 * d

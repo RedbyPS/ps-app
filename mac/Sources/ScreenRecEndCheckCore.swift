@@ -1,4 +1,4 @@
-// PS 1.90 Nebula: the meeting end check. When a take that was started from a calendar meeting reaches that meeting's end in the
+// Master 1.90 Nebula: the meeting end check. When a take that was started from a calendar meeting reaches that meeting's end in the
 // calendar, the island asks once: "Want to finish the recording?" Yes stops and saves (the normal Stop, once). Anything else leaves
 // the recording as it is. Pure rules only: Foundation, no clock of its own, no window, no recorder. ScreenRecEndCheck.swift is the
 // thin part that feeds it the island's calendar plan and the recorder's state; tests/screenrec-endcheck-test.sh checks every rule.

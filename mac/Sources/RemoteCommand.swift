@@ -26,7 +26,7 @@ final class RemoteCommand {
   func run(action: String, id: String, from: String, at: Double? = nil, done: @escaping (Bool, String?) -> Void) {
     let at = at.map { $0 / 1000 }
     let who = String(from.unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7F }.prefix(40).map(Character.init))
-    psLog("remote command \(action) from \(who)")
+    masterLog("remote command \(action) from \(who)")
     switch action {
     case "lock":
       if IS_TEST_COPY { testDid.append("lock"); return done(true, nil) }
@@ -34,16 +34,16 @@ final class RemoteCommand {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { let ok = RemoteCommand.screenLocked(); done(ok, ok ? nil : "The screen did not lock") }
     case "postpone":
       AutoReboot.shared.postpone(from: who) { done($0 == nil, $0) }
-    case "sentry":   // PS 1.69: Sentry mode from the main Mac (the Dock app's menu, the remote screen's menu), with the default plan
+    case "sentry":   // Master 1.69: Sentry mode from the main Mac (the Dock app's menu, the remote screen's menu), with the default plan
       if IS_TEST_COPY { testDid.append("sentry"); return done(true, nil) }
       if RemoteCommand.screenLocked() { return done(false, "This Mac is locked. Sentry mode starts only while it is unlocked.") }
       Sentry.shared.handle("sentry:start", ["plan": [String: Any]()])
       done(true, nil)
     case _ where SecondIdentity.autoRebootSet(action) != nil:
       let s = SecondIdentity.autoRebootSet(action)!
-      // PS 1.80: refused while Travel mode is on (AutoReboot.setFromMain refuses it too), and the sender is told why
+      // Master 1.80: refused while Travel mode is on (AutoReboot.setFromMain refuses it too), and the sender is told why
       // instead of an OK for a change that was not made.
-      if !TravelCore.postponeAllowed(Travel.stateNow()) { psLog("reboot: settings from \(who) refused, Travel mode is on"); return done(false, TravelCore.refusedSettings) }
+      if !TravelCore.postponeAllowed(Travel.stateNow()) { masterLog("reboot: settings from \(who) refused, Travel mode is on"); return done(false, TravelCore.refusedSettings) }
       AutoReboot.shared.setFromMain(mode: s.mode, minutes: s.minutes, from: who)
       done(true, nil)
     case "cancel":
@@ -94,7 +94,7 @@ final class RemoteCommand {
     guard let p = pending else { return }
     timer?.invalidate(); timer = nil; pending = nil
     Toast.shared.hideCard(cardId(p.id))
-    psLog("remote \(p.action) from \(p.from): \(why)")
+    masterLog("remote \(p.action) from \(p.from): \(why)")
     p.done(ok, why)
   }
 

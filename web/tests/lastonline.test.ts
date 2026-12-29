@@ -48,7 +48,7 @@ ok("grouped by local day, newest first", () => {
   assert.equal(g[0].drops[0].cause, "dns");
 });
 
-ok("unknown causes from an older or newer PS show as Unknown, never crash", () => {
+ok("unknown causes from an older or newer Master show as Unknown, never crash", () => {
   assert.equal(L.causeOf("vpn"), "vpn");
   assert.equal(L.causeOf("solar-flare"), "unknown");
   assert.equal(L.causeOf(undefined), "unknown");

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # A fake mail server for tests/proton-transport-test.sh. Listens on 127.0.0.1 only, on a free port, speaks just enough IMAP
-# (STARTTLS, LOGIN, EXAMINE, SEARCH, FETCH) or SMTP to exercise PS's connection code, with a throwaway self signed certificate.
+# (STARTTLS, LOGIN, EXAMINE, SEARCH, FETCH) or SMTP to exercise Master's connection code, with a throwaway self signed certificate.
 # It is not a real mail server and nothing in it is a real account. Usage: proton-fake-server.py imap|smtp CERT KEY PORTFILE
 import socket, ssl, sys, threading, time
 

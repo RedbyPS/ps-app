@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The PS app icon (PS 1.72 'Cake'), for every build: the Mac app, PS GOS and the phone web app.
+"""The Master app icon (Master 1.72 'Cake'), for every build: the Mac app, Master GOS and the phone web app.
 
-  python3 icon/make-icons.py [--phone <PS GOS folder>] [--web <web folder>]
+  python3 icon/make-icons.py [--phone <Master GOS folder>] [--web <web folder>]
 
 Made from one picture, icon/source.png (the developer's knight on a neon globe, 1254 x 1254, round, transparent
 outside). It is used as it is: only cropped to its disc, scaled, padded and masked; nothing is redrawn. The picture
@@ -17,7 +17,7 @@ Mac (this repo):
                         build.sh makes the app's icns from it (Dock, Finder, the DMG, About).
   icon/hatch-1024.png   the same rounded square without the margin and shadow: the Hatch update and start scenes
                         build the icon in a fixed box (build.sh makes Resources/hatch-icon.png from it).
-PS GOS (--phone):
+Master GOS (--phone):
   app/src/main/res/mipmap-*/ic_cake_front.png   the disc inside the 66 dp safe circle of the 108 dp canvas
   app/src/main/res/mipmap-*/ic_cake_mono.png    the knight's silhouette, for themed icons (the launcher tints it)
                         The background layer is the colour ic_cake_back in res/values/colors.xml, the same as BG here.
@@ -29,7 +29,7 @@ Phone web app (--web), served at /todolist-mobile/:
   todolist-mobile/static/icon-cake-maskable-512.png   opaque, the disc inside the 80 % safe circle
                         New file names with each new icon, so no browser, service worker or Home Screen cache can
                         serve the old one (manifest.webmanifest and scripts/postbuild.mjs name them).
-Website (--web, PS 1.74), served at /client/:
+Website (--web, Master 1.74), served at /client/:
   public/icon-cake-*.png   the same four (index.html, public/manifest.webmanifest, public/sw.js and the download page)
   src/assets/cake-icon.png the rounded square without the margin, 168 px (twice the 84 px it is shown at): the logo in the sign in window and the logo intro
 """
@@ -43,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "source.png")
 NAME = "cake"                                   # in the phone and web file names: change it with the picture
 BG_IN, BG_OUT = (34, 12, 40), (9, 3, 11)        # deep plum, darker than the globe's own dark (42, 3, 43)
-BG = (21, 8, 24)                                # the flat one (PS GOS background layer, ic_cake_back): #150818
+BG = (21, 8, 24)                                # the flat one (Master GOS background layer, ic_cake_back): #150818
 
 
 def arg(name, *defaults):
@@ -134,7 +134,7 @@ wrote.append(out(os.path.join(HERE, "icon-1024.png"), icon))
 hatch = plate.crop((x0, y0, x0 + body, y0 + body)).resize((S, S), Image.LANCZOS)
 wrote.append(out(os.path.join(HERE, "hatch-1024.png"), hatch))
 
-# ---------- PS GOS ----------
+# ---------- Master GOS ----------
 if PHONE:
     knight = knight_mask()
     res = os.path.join(PHONE, "app", "src", "main", "res")
@@ -162,9 +162,9 @@ if WEB:
         im.alpha_composite(disc_at(dd), ((size - dd) // 2, (size - dd) // 2))
         return im.convert("RGB")
 
-    # PS 1.74: the same four for the website (web/public, served at /client/: index.html, manifest.webmanifest, sw.js and
+    # Master 1.74: the same four for the website (web/public, served at /client/: index.html, manifest.webmanifest, sw.js and
     # the download page name them), and the logo the website and the app show (src/assets/cake-icon.png: the sign in
-    # window and the logo intro). Nothing of the old white PS icon is left in the code.
+    # window and the logo intro). Nothing of the old white Master icon is left in the code.
     pub = os.path.join(WEB, "public")
     for folder in [st] + ([pub] if os.path.isdir(pub) else []):
         wrote.append(out(os.path.join(folder, f"icon-{NAME}-180.png"), opaque(180, 0.86)))
@@ -176,5 +176,5 @@ if WEB:
         wrote.append(out(os.path.join(assets, f"{NAME}-icon.png"), hatch.resize((168, 168), Image.LANCZOS)))
 
 print("make-icons: wrote\n  " + "\n  ".join(wrote))
-if not PHONE: print("make-icons: no PS GOS folder found, phone icons skipped (--phone)")
+if not PHONE: print("make-icons: no Master GOS folder found, phone icons skipped (--phone)")
 if not WEB: print("make-icons: no web folder found, web icons skipped (--web)")

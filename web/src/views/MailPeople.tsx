@@ -3,7 +3,7 @@
 // me" lists everyone who wrote in the last 30 days across all his Gmail accounts, with whether they would pop up
 // and why. Only sender, account, time and subject are shown, never a body. Read only towards Gmail.
 // Drawn on the website (Settings, where the vault is open) and in the Tab list's Mac settings window (overlay: no
-// keys there, so every button goes to the main page as a "looks" patch, src/ps.ts).
+// keys there, so every button goes to the main page as a "looks" patch, src/master.ts).
 import { handDraft } from "../core/drafts";
 import { useMemo, useState } from "react";
 import type { ClientRec, Doc } from "../core/model";
@@ -11,7 +11,7 @@ import { accountLabel, buildMatcher } from "../core/mail";
 import { cleanRuleEntry, ownAccounts, ruleList, searchRows, senderRows, type RuleList, type SenderRow, type Why } from "../core/mailrules";
 import { settingsData } from "../core/select";
 import { addMatchAddr, setMailRule } from "../core/actions";
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { toast, useVault } from "../ui/kit";
 import { relTime } from "./Todo";
 import "./mailpeople.css";
@@ -37,12 +37,12 @@ export function MailPeople({ overlay }: { overlay?: boolean }) {
   const notify = ruleList(rules, "notify"), mute = ruleList(rules, "mute");
 
   const rule = (entry: string, list: RuleList, done: string) => {
-    if (overlay) { psPost({ type: "looks", patch: { mailRuleOp: { entry, list } } }); toast(done); return; }
+    if (overlay) { masterPost({ type: "looks", patch: { mailRuleOp: { entry, list } } }); toast(done); return; }
     void setMailRule(entry, list).then(() => toast(done)).catch((e) => toast(String(e.message || e)));
   };
   const link = (email: string, clientId: string) => {
     const done = `${email} linked to ${name.get(clientId) || "the client"}`;
-    if (overlay) { psPost({ type: "looks", patch: { mailRuleOp: { entry: email, clientId } } }); toast(done); return; }
+    if (overlay) { masterPost({ type: "looks", patch: { mailRuleOp: { entry: email, clientId } } }); toast(done); return; }
     void addMatchAddr(clientId, email).then(() => toast(done)).catch((e) => toast(String(e.message || e)));
   };
   const typed = add.trim() ? cleanRuleEntry(add) : null;

@@ -12,7 +12,7 @@ import com.googlecode.tesseract.android.TessBaseAPI
 import org.json.JSONObject
 
 /*
- * Gym scan (V1.59, the developer: "a text scan for the gym... PS reads the text on the phone"). The page (web
+ * Gym scan (V1.59, the developer: "a text scan for the gym... Master reads the text on the phone"). The page (web
  * src/fitness/Scan.tsx, src/gos/gymscan.ts) takes one still from its own camera view, crops it to the frame and turns it
  * grey, and sends it here as a data URL. Tesseract (Tesseract4Android, Apache 2.0) reads it on the phone with the
  * German and English "fast" models bundled in assets/tessdata, and the text goes back to the page, which puts it into

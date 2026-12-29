@@ -17,7 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
  * never leave the chip and never leave the phone.
  *  - FINGER: opens the remembered vault keys. Each use needs the fingerprint (or the phone PIN);
  *    a new fingerprint enrolled on the phone destroys it.
- *  - DEVICE: no prompt. Used only by PS's own background code: the copy of the vault keys for
+ *  - DEVICE: no prompt. Used only by Master's own background code: the copy of the vault keys for
  *    background checks (only while that setting is on), the short lived access token, the meeting
  *    schedule and the developer's background videos. Usable after the phone's first unlock since boot.
  * Never on the main thread: every call here waits on keystore2, which can take seconds when the phone is
@@ -27,7 +27,7 @@ object Keys {
     private const val FINGER = "ps_gos_finger"
     private const val DEVICE = "ps_gos_device"
 
-    /** Every Keystore call in PS goes through this gate: one at a time, never on the main thread (Bridge.kt). */
+    /** Every Keystore call in Master goes through this gate: one at a time, never on the main thread (Bridge.kt). */
     val gate = KeyGate({ android.os.Looper.getMainLooper().isCurrentThread }, BuildConfig.DEBUG) { Plog.i(it) }
 
     // The handles are references to keys that stay in the chip (never key material), so keeping them

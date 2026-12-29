@@ -1,11 +1,11 @@
 import AppKit
 import QuartzCore
 // Run: bash tests/orbit-frames.sh [folder]. The Dynamic Orb's proof pictures, made with no window and nothing on screen: this
-// builds the same layer tree PS shows (Sources/OrbitScene.swift) over a made up desktop, moves it with the same engine
+// builds the same layer tree Master shows (Sources/OrbitScene.swift) over a made up desktop, moves it with the same engine
 // (Sources/OrbitEngine.swift) on a made up clock, and draws key frames into PNG files with CALayer.render(in:).
 // For every run of frames it also compares neighbours pixel by pixel: whatever changed must lie inside the area that was
 // moving at that moment (worked out from the engine's own springs), so nothing else on screen shimmers or jumps.
-// No sound plays, no key or mouse event is made, PS is never started.
+// No sound plays, no key or mouse event is made, Master is never started.
 setvbuf(stdout, nil, _IONBF, 0)
 let outDir = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : NSTemporaryDirectory() + "orbit-frames"
 try? FileManager.default.createDirectory(atPath: outDir, withIntermediateDirectories: true)
@@ -31,14 +31,14 @@ func drawDesktop(_ ctx: CGContext, _ z: OrbZones) {
   OrbPaint.linear(ctx, [OrbPaint.gray(0x12, 0x0d, 0x1c), OrbPaint.gray(0x1b, 0x12, 0x24), OrbPaint.gray(0x2c, 0x12, 0x22)], [0, 0.55, 1], from: .zero, to: CGPoint(x: 0, y: H))
   ctx.setFillColor(OrbPaint.gray(20, 16, 24, 0.6)); ctx.fill(CGRect(x: 0, y: 0, width: W, height: z.mb))
   NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
-  OrbPaint.text("PS    File    Edit    View    Window    Help", 13, 500, OrbPaint.white(0.9)).draw(at: CGPoint(x: 18, y: (z.mb - 16) / 2))
+  OrbPaint.text("Master    File    Edit    View    Window    Help", 13, 500, OrbPaint.white(0.9)).draw(at: CGPoint(x: 18, y: (z.mb - 16) / 2))
   NSGraphicsContext.restoreGraphicsState()
   if let nch = z.notch {
     ctx.setFillColor(OrbPaint.black(1))
     ctx.addPath(CGPath(roundedRect: CGRect(x: nch.l, y: -14, width: nch.w, height: nch.h + 14), cornerWidth: 12, cornerHeight: 12, transform: nil)); ctx.fillPath()
   }
   if let isl = z.island {
-    // the island as PS draws it: black, flat on top under a notch, a pill below the menu bar otherwise
+    // the island as Master draws it: black, flat on top under a notch, a pill below the menu bar otherwise
     let r = z.notch != nil ? CGRect(x: isl.l, y: -16, width: isl.w, height: isl.h + 16) : isl.cg
     ctx.setFillColor(OrbPaint.black(1)); ctx.addPath(CGPath(roundedRect: r, cornerWidth: 16, cornerHeight: 16, transform: nil)); ctx.fillPath()
     ctx.setStrokeColor(OrbPaint.white(0.07)); ctx.setLineWidth(1); ctx.addPath(CGPath(roundedRect: r.insetBy(dx: -0.5, dy: -0.5), cornerWidth: 16.5, cornerHeight: 16.5, transform: nil)); ctx.strokePath()
@@ -438,7 +438,7 @@ do {
   save(a0, "dots-orbit-a")
   d.t += 2.0; d.e.step(now: d.t)
   save(d.picture(dv), "dots-orbit-b")
-  notes.append("- `dots-orbit-a`, `dots-orbit-b`: Dots two seconds apart: the dots circle the orb slowly (live, the window server moves them; PS asks for no frames).")
+  notes.append("- `dots-orbit-a`, `dots-orbit-b`: Dots two seconds apart: the dots circle the orb slowly (live, the window server moves them; Master asks for no frames).")
   ok("Dots: while they circle the engine asks for no frames (the scene's own animation moves them)", !d.e.step(now: d.t + 0.01) && d.e.orbiting)
   if let p3 = d.e.pill("c2") {
     d.e.hover("c2", now: d.t); d.settle()

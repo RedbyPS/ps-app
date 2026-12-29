@@ -1,4 +1,4 @@
-// PS 1.92 review round 2 (Astra, NO GO): (1) a CRM one-off made repeating must keep both its own number and its neighbour's when their
+// Master 1.92 review round 2 (Astra, NO GO): (1) a CRM one-off made repeating must keep both its own number and its neighbour's when their
 // order values tie; (2) Completed and Scheduled Edit keep one-offs on the 1.91 editor (no false number), repeats get their real one.
 // REAL app modules bundled with tests/fakevault-bundle.ts (only storage in memory; its put runs the real write normaliser, as
 // core/vault.ts put does); the Completed check renders the real views/Completed.tsx. FICTIONAL data, no network.

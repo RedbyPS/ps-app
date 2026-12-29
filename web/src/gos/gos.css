@@ -1,10 +1,10 @@
-/* PS GOS: the phone layer. Everything is scoped to html.gos, so the website and PS on the Mac
+/* Master GOS: the phone layer. Everything is scoped to html.gos, so the website and Master on the Mac
    never see a line of this. Insets come from the shell (--gos-top / --gos-bottom), with the
    browser's own safe areas as a fallback. */
 html.gos {
   --gos-top: var(--gos-inset-top, env(safe-area-inset-top, 0px));   /* V1.56: + the navbar when it is at the top (phonepages.css) */
   --gos-bottom: env(safe-area-inset-bottom, 0px);
-  /* PS 1.60: the real status bar height, for every full screen panel (never the navbar's extra room). Inside the Android
+  /* Master 1.60: the real status bar height, for every full screen panel (never the navbar's extra room). Inside the Android
      WebView env(safe-area-inset-top) is always 0, so panels that asked for it drew their top bar under the clock. */
   --sat: var(--gos-inset-top, env(safe-area-inset-top, 0px));
   --safe-top: var(--sat);
@@ -146,6 +146,14 @@ html.gos .bgx-zoom input { flex: 1; }
 }
 .gos-offline { position: fixed; z-index: 61; left: 50%; bottom: calc(var(--gos-bottom) + var(--gos-dock-h) + 16px); transform: translateX(-50%); padding: calc(7px * var(--k-dn, 1)) calc(14px * var(--k-dn, 1)); border-radius: calc(99px * var(--k-rd, 1)); background: color-mix(in srgb, var(--k-surface, #281E0A) 92%, transparent); color: var(--k-warn-t, #FFD27A); font: 600 calc(12px * var(--k-fs, 1))/1 var(--k-font, Inter, system-ui, sans-serif); border: 1px solid color-mix(in srgb, var(--k-warn-t, #FFD27A) 35%, transparent); animation: gos-rise .4s var(--gos-ease) both; }
 
+/* ---------- short messages (ui/phonetoasts.tsx): over everything, above the bottom bar, and a touch goes through them ---------- */
+.phone-toasts { position: fixed; z-index: 2147483640; left: 50%; bottom: calc(var(--gos-bottom) + 24px); transform: translateX(-50%); width: max-content; max-width: min(calc(100vw - 32px), 420px); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+html.gos:has(.gos-dock) .phone-toasts { bottom: calc(var(--gos-dock-h) + var(--gos-bottom) + 24px); }
+html.gos.gos-kb-up .phone-toasts { bottom: calc(var(--gos-kb-end, 0px) + 12px); }
+.phone-toast { box-sizing: border-box; max-width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px; background: var(--k-fg, #FBF5F4); color: var(--k-base, #140405); font: 600 calc(15px * var(--k-fs, 1))/1.4 var(--k-font, "Inter Variable", Inter, system-ui, sans-serif); text-align: center; box-shadow: 0 10px 34px rgba(0, 0, 0, .5); animation: gos-fade-in .18s ease both; }
+.phone-toast button { pointer-events: auto; min-height: 44px; margin: -8px -8px -8px 0; padding: 0 14px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--k-base, #140405) 12%, transparent); color: inherit; font: inherit; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .phone-toast { animation: none; } }
+
 /* ---------- fingerprint button on the sign in screen ---------- */
 .gos-finger {
   position: fixed; z-index: 70; left: 50%; bottom: calc(var(--gos-bottom) + 28px); transform: translateX(-50%);
@@ -249,7 +257,7 @@ html.gos .bgx-zoom input { flex: 1; }
 }
 html.gos .gos-home .tm-rail { display: none; }   /* the phone scrolls with the finger; no mouse rail */
 /* The lifted row is solid, so the rows it passes over never show through it. */
-/* Rules (the developer's rule book): the same white glowing PS mark as the button in the Plan pane, small. */
+/* Rules (the developer's rule book): the same white glowing Master mark as the button in the Plan pane, small. */
 .gos-dock-rb {
   display: inline-grid; place-items: center; height: 22px; min-width: 34px; padding: 0 calc(7px * var(--k-dn, 1)); border-radius: calc(99px * var(--k-rd, 1));
   font: 900 calc(10px * var(--k-fs, 1))/1 var(--k-font, Inter, system-ui, sans-serif); letter-spacing: .14em; text-indent: .14em; color: var(--k-fg, #FFFFFF);
@@ -316,7 +324,7 @@ html.gos .gos-home .tm-tr { visibility: hidden; pointer-events: none; }
 html.gos .gos-home .tm-tr :is(.tm-pop, .tm-st-pop) { visibility: visible; pointer-events: auto; }
 /* The Plan pane shows Meetings only. Its other panels (time zones, timelines, the series map, numerology, Dimension X,
    campaigns, the rule book and Fitness buttons) render out of the way, unseen, for the menu to open. The iPhone web app
-   wraps each in an Edit mode slot (views/EditMode.tsx Slot, data-slot), PS GOS does not: both are matched. */
+   wraps each in an Edit mode slot (views/EditMode.tsx Slot, data-slot), Master GOS does not: both are matched. */
 html.gos .gos-home .tm-left > :not(.tm-meet, [data-slot="meetings"]) { position: absolute !important; left: 0; right: 0; top: 0; visibility: hidden; pointer-events: none; }
 /* A slot is display: contents, so its panel is the one taken out of the flow. */
 html.gos .gos-home .tm-left > [data-slot]:not([data-slot="meetings"]) > * { position: absolute !important; left: 0; right: 0; top: 0; }
@@ -406,7 +414,7 @@ html.gos .nt-launch { bottom: calc(var(--gos-dock-h) + var(--gos-bottom) + 22px)
 /* The + at the top of the list moved under the thumb; the list's own copies of Undo and the New tasks bubble stay in Inbox. */
 html.gos .gos-home .tm-head .tm-add { display: none; }
 /* Every pane can scroll its last row clear of the thumb row (60 px high, 18 px over the dock). The
-   Plan and Inbox panes ended 24 to 32 px above the dock, so Dimension X and the PS rule book
+   Plan and Inbox panes ended 24 to 32 px above the dock, so Dimension X and the Master rule book
    button at the end of Plan sat under Undo and the moon for good (the developer, 1 Nov 2026). */
 html.gos .gos-home { --gos-thumb-clear: 100px; }
 html.gos .gos-home .tm-inner, html.gos .gos-home .tm-side.tm-side { padding-bottom: var(--gos-thumb-clear); }
@@ -434,12 +442,12 @@ html.gos body .tm-add-layer .tm-add-foot { position: sticky; bottom: calc(-1 * (
   background: var(--k-surface, #1A1016); border-top: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(6% * var(--k-ia, 1))), transparent); }
 html.gos.gos-kb-up body .tm-add-layer .tm-add-foot { padding-bottom: calc(12px * var(--k-dn, 1)); margin-bottom: calc(-1 * (var(--gos-bottom) + 16px)); }
 
-/* The PS version and its keyword: "V1.07 · Wisdom", the keyword a little softer than the number. */
+/* The Master version and its keyword: "V1.07 · Wisdom", the keyword a little softer than the number. */
 .gos-kw { font-weight: 500; opacity: .62; letter-spacing: .01em; }
 .gos-ver b { font-weight: 700; color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(62% * var(--k-ia, 1))), transparent); }
 .gos-build { opacity: .7; }
 
-/* ---------- PS Fitness (src/fitness): the Gym button's screen, full height under the dock ---------- */
+/* ---------- Master Fitness (src/fitness): the Gym button's screen, full height under the dock ---------- */
 html.gos .gos-gym { position: fixed; inset: 0; z-index: 55; overflow: hidden; animation: gos-rise .45s var(--gos-ease) both; }
 html.gos .gos-gym .fit { --fit-top: var(--gos-top); --fit-bottom: calc(var(--gos-bottom) + var(--gos-dock-h) + 18px); }
 /* A workout is open: the dock slides down out of the way (Back, or Finish, brings it back). */
@@ -465,7 +473,7 @@ html.gos body:has(.gos-gym) .gos-offline { display: none; }
 .gos-mac .gos-dot.on { color: var(--k-ok-bg, #15803D); opacity: 1; }
 .gos-mac-b { display: flex; flex-wrap: wrap; gap: calc(8px * var(--k-dn, 1)); }
 
-/* ---------- PS 1.60 phone fixes ---------- */
+/* ---------- Master 1.60 phone fixes ---------- */
 /* The dots pill (views/ListPager.tsx) sits above the navbar: the list and the thumb row make room for it. */
 html.gos:has(.tl-dots) { --gos-dots-h: 52px; }
 html.gos:has(.tl-dots) .gos-thumb { bottom: calc(var(--gos-dock-h) + var(--gos-bottom) + 18px + var(--gos-dots-h, 0px)); }
@@ -482,7 +490,7 @@ html.gos .fit-bar-b, html.gos .fit-chrome-b, html.gos .fit-bar-back { min-width:
 .gos-upd-t { overflow-wrap: anywhere; }
 .sc-open { min-height: 44px; align-self: center; margin: 4px auto 8px; }
 
-/* ---------- PS 1.66 safe area (the developer's photos, 17 Nov 2026: the Purchases header and the tour card sat under the clock) ----------
+/* ---------- Master 1.66 safe area (the developer's photos, 17 Nov 2026: the Purchases header and the tour card sat under the clock) ----------
    Inside the phone's WebView env(safe-area-inset-top) is always 0, so the panels below now read --sat (the shell's real status bar
    height) and every centred pop-up keeps clear of the status bar and the home indicator however tall it grows. */
 html.gos :is(.chk-layer, .wn-layer, .af-layer, .gc-modal, .wt-layer, .trm-layer, .slp-layer, .sn-warn-layer, .isw-back, .wa-guide, .lk-ask-wrap) {
@@ -501,7 +509,7 @@ html.gos .rs-sheet { max-height: 100%; }
 html.gos .rs-x:not(.sm) { width: 44px; height: 44px; }
 html.gos .rs-x.sm { width: 36px; height: 36px; }
 
-/* ---------- PS 1.66 the round Add task button (the developer: "the whole point of this is to add a task") ----------
+/* ---------- Master 1.66 the round Add task button (the developer: "the whole point of this is to add a task") ----------
    Bottom right on every page and panel, above the navbar and the home indicator, where the List's big + was (that one steps
    aside so there is one). Over full screen panels too; away while typing, while a full screen camera is open, while Add task
    itself is open and over a bottom sheet. Settings, This phone, Add task button switches it off (gos/phoneprefs.ts). */

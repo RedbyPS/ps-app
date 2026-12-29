@@ -1,4 +1,4 @@
-// PS Fitness: History. The week at a glance (seven day dots, "3 of 4 this week", the streaks), every
+// Master Fitness: History. The week at a glance (seven day dots, "3 of 4 this week", the streaks), every
 // workout by week (tap one for every set, fix a mistake, add a note, delete it) and progress per exercise
 // (a hand drawn line chart of best weight, estimated max or volume). Phone: one screen at a time inside the
 // History sheet, the phone's back gesture steps back. Desk: the list on the left, the detail on the right.

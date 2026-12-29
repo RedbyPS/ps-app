@@ -12,7 +12,7 @@ import { b64, sha256hex } from "./crypto.ts";
 import { cleanName, currentKey, type Card, type SquadRec } from "./squadrec.ts";
 import type { KeyPairB64 } from "./squadcrypto.ts";
 
-/** The listed squads PS knows by name. The hub lists ids only (it never holds a name); for now one slot. */
+/** The listed squads Master knows by name. The hub lists ids only (it never holds a name); for now one slot. */
 export const DIR_NAMES: Record<string, string> = { gsquad: "The G Squad" };
 export const LISTED_NAME = DIR_NAMES.gsquad;
 /** After a decline, the same keys may ask again after this long (the hub enforces it per key). A cancel forgets the
@@ -28,7 +28,7 @@ const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const PUB = /^[A-Za-z0-9+/]{86}[A-Za-z0-9+/=]{2}$/;
 
 export interface DirEntry { id: string; slot: string; admin_box: string; name?: string | null }
-/** One listed squad as PS shows it (unknown slots are not shown). */
+/** One listed squad as Master shows it (unknown slots are not shown). */
 export function cleanDir(v: unknown): { id: string; name: string; adminBox: string }[] {
   const list = Array.isArray(v) ? v : [];
   return list.flatMap((e) => {
@@ -93,9 +93,9 @@ export async function makeAsk(entry: { id: string; name: string; adminBox: strin
   return { rec, hub: { id: reqId, squad: entry.id, box: box.pub, admin: entry.adminBox, sealed: blob } };
 }
 
-/** V1.57 invite only: a PS that joined The G Squad by itself is waiting (its Ask to join). It leaves its name and its
+/** V1.57 invite only: a Master that joined The G Squad by itself is waiting (its Ask to join). It leaves its name and its
  *  two public keys for the admin, sealed to the admin's box key exactly like a V1.42 request, with its member id as
- *  the request id. The hub cannot open it; the admin's PS checks it names the hub row's keys before Approve. */
+ *  the request id. The hub cannot open it; the admin's Master checks it names the hub row's keys before Approve. */
 export async function sealJoinAsk(squadId: string, memberId: string, adminBox: string, me: string, sign: string, box: string): Promise<string> {
   const k = await S.newSquadKey();
   return JSON.stringify({ v: 1, k: await S.sealKeyTo(adminBox, k, aad.askKey(squadId, memberId)),
@@ -108,8 +108,8 @@ export function waitAsRequest(row: HubWaitRow, adminBox: string): HubAskRow {
   return { id: row.id, sign_pub: row.sign_pub, box_pub: row.box_pub, admin_box: row.ask_ct ? adminBox : "", sealed: row.ask_ct ?? "", created_at: row.joined_at };
 }
 
-/** An ask with no name (PS before V1.57) or one that does not check out: it can only be declined. */
-export const NO_NAME_ASK = "No name came with this request (an older PS app), so it can only be declined. To let them in, show them your Add friend code.";
+/** An ask with no name (Master before V1.57) or one that does not check out: it can only be declined. */
+export const NO_NAME_ASK = "No name came with this request (an older Master app), so it can only be declined. To let them in, show them your Add friend code.";
 
 /** A request row as the hub hands it to the admin. */
 export interface HubAskRow { id: string; sign_pub: string; box_pub: string; admin_box: string; sealed: string; created_at: string }

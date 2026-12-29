@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/refused.test.ts
-// PS 1.72 (Jan, 21 Nov 2026: lists separate on the Mac, all in one on the phone): a change the server refuses for the
+// Master 1.72 (Jan, 21 Nov 2026: lists separate on the Mac, all in one on the phone): a change the server refuses for the
 // account's storage limit is kept, waits longer before each try, never holds up the other changes, and says so in the
 // sync status. FICTIONAL ids and words only.
 import assert from "node:assert/strict";
@@ -54,7 +54,7 @@ ok("the log line names the change and the wait, never its content", () => {
   assert.equal(heldLog("settingsrec1", h, T0), "vault: the server refused change settings (Storage limit reached for this account); kept on this device, try 2 in 1 min");
 });
 
-ok("vault.ts flush holds quota refusals, and (PS 1.88 offline1) every other refusal with a login, and keeps them in the outbox", () => {
+ok("vault.ts flush holds quota refusals, and (Master 1.88 offline1) every other refusal with a login, and keeps them in the outbox", () => {
   const v = readFileSync(new URL("../src/core/vault.ts", import.meta.url), "utf8");
   const flush = v.slice(v.indexOf("async function flush()"), v.indexOf("// Local first: what the server would do on a save"));
   // Egress incident (19 Dec 2026): the batch comes from sendNow, which is sendable() over the outbox less the stale waits.
@@ -64,7 +64,7 @@ ok("vault.ts flush holds quota refusals, and (PS 1.88 offline1) every other refu
   assert.match(flush, /if \(forGood \|\| isQuotaRefusal\(e2\)\) \{[^}]*held\.set\(row\.id, h\)/);
   const perRow = flush.slice(flush.indexOf("for (const row of batch)"), flush.indexOf("for (const r of data)"));
   assert.ok(perRow.includes("refusedAgain("), "the per row refusal handling is what this checks");
-  assert.equal(perRow.match(/[^\n]*outbox\.delete[^\n]*/g), null, "PS 1.88 (offline1, Gate 2 r6): no refused row leaves the outbox");
+  assert.equal(perRow.match(/[^\n]*outbox\.delete[^\n]*/g), null, "Master 1.88 (offline1, Gate 2 r6): no refused row leaves the outbox");
   assert.doesNotMatch(flush.slice(flush.indexOf("isQuotaRefusal(e2)"), flush.indexOf("isQuotaRefusal(e2)") + 200), /outbox\.delete/);
   assert.match(flush, /syncError: heldWords\(held\)/);
   assert.doesNotMatch(flush, /emit\(\{ pendingCount: outbox\.size, syncError: null \}\)/, "a refusal is never cleared from the status by a later flush");

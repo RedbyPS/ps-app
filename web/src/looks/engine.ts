@@ -1,5 +1,5 @@
 // The appearance engine, page side (V1.31): puts a look's tokens (core/looks.ts buildTokens) on <html>, with a smooth
-// switch. Runs on every PS page (the Tab list, the Second Computer window, the Fitness test view) and on the phone, so
+// switch. Runs on every Master page (the Tab list, the Second Computer window, the Fitness test view) and on the phone, so
 // the whole app changes at once. The website's own pages (cincee.com/client in a browser) never get a look.
 // Also: the preview (More settings shows a look for 5 seconds), and whether a look other than the default is on (for
 // parts that have looks of their own, like Fitness, which then follow the app's look).

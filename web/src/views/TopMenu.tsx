@@ -1,4 +1,4 @@
-// The top right menu of the Tab list (PS 1.70, the developer 19 Nov 2026: "all these different buttons and options everywhere,
+// The top right menu of the Tab list (Master 1.70, the developer 19 Nov 2026: "all these different buttons and options everywhere,
 // they're all very unclear... simplify it, kind of like Apple does"). On the page: Screen time, this button, the gear.
 // Everything else that sat in the top right is a row in here (core/topmenu.ts): a clear icon and a plain name, no
 // description, with a switch, a short value or a dot on the right where the thing has a state.
@@ -10,16 +10,17 @@
 //   transform and opacity animate (no layout, no jitter); reduced motion: it simply appears.
 // - Keyboard: Enter or Space on the button opens it with the first row focused; Up, Down, Home, End and a row's first
 //   letter move; Enter or Space picks; Right on Do Not Disturb reaches its settings; Esc closes it (core/escape.ts: the
-//   key is marked as used, so PS keeps the list) and puts the focus back on the button. A click outside closes it too.
-// - While it is open the list stays when Tab is let go, and takes the keyboard (PS: "dimx", like the other screens).
+//   key is marked as used, so Master keeps the list) and puts the focus back on the button. A click outside closes it too.
+// - While it is open the list stays when Tab is let go, and takes the keyboard (Master: "dimx", like the other screens).
 // - A mark on the button: pink when something needs a look (Security, a new Morning brief), soft
 //   blue while a mode runs (Do Not Disturb, Low power mode, an AFK timer, the Remote screen). Its label says which.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { PS, psPost, useOverlayShown } from "../ps";
+import { MASTER_MAC, masterPost, useOverlayShown } from "../master";
 import { sfx } from "../ui/sfx";
 import { menuMark, nextRow, rowLive, topMenuItems, TOP_MENU_WORDS, type RowLive, type TopMenuId, type TopMenuItem } from "../core/topmenu";
 import { taskMapActions } from "./TaskMap";
 import { TopIcon } from "./topicons";
+import { useMacTurn } from "../master/mac/store";
 import "./topmenu.css";
 
 type Row = { item: TopMenuItem; live: RowLive; disabled: boolean };
@@ -86,9 +87,9 @@ export function TopMenu({ children }: { children: ReactNode }) {
   // it upward or from its left edge, and it never runs past the screen (it scrolls inside instead).
   const [place, setPlace] = useState<{ up: boolean; left: boolean; maxH: number }>({ up: false, left: false, maxH: 0 });
 
-  // While it is open the list stays when Tab is let go and has the keyboard (PS), like the other screens.
-  const hold = (on: boolean) => { if (PS) psPost({ type: "dimx", open: on }); else taskMapActions.editing(on); };
-  const open = (byKey: boolean, at = "") => {
+  // While it is open the list stays when Tab is let go and has the keyboard (MASTER_MAC), like the other screens.
+  const hold = (on: boolean) => { if (MASTER_MAC) masterPost({ type: "dimx", open: on }); else taskMapActions.editing(on); };
+  const open = (byKey: boolean, at = "", quiet = false) => {
     if (phaseRef.current === "open") return;
     viaKey.current = byKey;
     const r = btn.current?.getBoundingClientRect(), vh = window.innerHeight || 800;
@@ -99,7 +100,7 @@ export function TopMenu({ children }: { children: ReactNode }) {
     glide.current = false;
     lastPt.current = byKey ? "key" : at;
     setHi(-1);
-    sfx.click();
+    if (!quiet) sfx.click();
     setPhase("open");
     hold(true);
   };
@@ -109,6 +110,8 @@ export function TopMenu({ children }: { children: ReactNode }) {
     hold(false);
     if (focusBack) btn.current?.focus({ preventScroll: true });
   };
+  // The switch between the Mac designs: this menu is Everything in the new one, and the other way round.
+  useMacTurn(({ toNew, pane }) => { if (toNew) { if (phaseRef.current === "open") hold(false); setPhase("closed"); } else if (pane === "more") open(false, "", true); });
   // The closing animation, then gone.
   useEffect(() => {
     if (phase !== "closing") return;
@@ -119,7 +122,7 @@ export function TopMenu({ children }: { children: ReactNode }) {
   useEffect(() => { if (!shown && phaseRef.current !== "closed") setPhase("closed"); }, [shown]);
   useEffect(() => () => { if (phaseRef.current === "open") hold(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Esc and a click outside close it. Esc is marked as used, so PS keeps the list (core/escape.ts).
+  // Esc and a click outside close it. Esc is marked as used, so Master keeps the list (core/escape.ts).
   useEffect(() => {
     if (phase !== "open") return;
     const key = (e: KeyboardEvent) => { if (e.key !== "Escape") return; e.preventDefault(); e.stopImmediatePropagation(); close(true); };

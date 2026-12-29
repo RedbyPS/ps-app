@@ -1,12 +1,12 @@
-// Activity monitor (PS 1.65, the developer's request of 17 Nov 2026): what this Mac is doing right now. A chart button next to
+// Activity monitor (Master 1.65, the developer's request of 17 Nov 2026): what this Mac is doing right now. A chart button next to
 // Network in the Tab list opens it with a CLICK (never on hover). It bursts out of the island: the island squeezes, the window
 // unfolds from the island's black shape with a glowing frame while the graphs draw themselves in, and it folds back into the
 // island when it closes (Esc, the minimize button, or a click outside). While it is open the island shows a tiny CPU and memory
 // readout (mac/Sources/ActivityIsland.swift).
 //
-// The numbers come from PS on the Mac (mac/Sources/ActivityMonitor.swift) through the bridge, only while this window is open.
+// The numbers come from Master on the Mac (mac/Sources/ActivityMonitor.swift) through the bridge, only while this window is open.
 // Nothing here touches the vault (except the two view choices, saved with the settings), Supabase or any server. 1Password and
-// Signal never appear: PS drops them at its first read, and core/activitymon.ts drops them again.
+// Signal never appear: Master drops them at its first read, and core/activitymon.ts drops them again.
 //
 // Cost (the developer: "the animations must never make the Mac busy"): graphs slide by a transform on their own layer (no drawing
 // between samples), rows glide by a transform, numbers ease for under half a second after each sample and then stop, heat
@@ -14,7 +14,7 @@
 // the slides off. The rules live in core/activitymon.ts (tests/activitymon.test.ts); this file only draws.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { psPost, useAppIcons } from "../ps";
+import { masterPost, useAppIcons } from "../master";
 import { toneSfx } from "../ui/sfx";
 import { islandBurst } from "../ui/islandburst";
 import { islandBox, type BurstBox } from "../core/islandburst";
@@ -30,7 +30,7 @@ import "./cstats.css";
 import "./activitymonitor.css";
 import { TopIcon } from "./topicons";
 
-// ---------- what PS sends, kept outside React so the graphs keep their history across tabs ----------
+// ---------- what Master sends, kept outside React so the graphs keep their history across tabs ----------
 type Series = { cpu: number[]; mem: number[]; dr: number[]; dw: number[]; gpu: number[]; bat: number[]; cores: number[][]; net: Record<string, { rx: number[]; tx: number[] }> };
 type AmState = { snap: Snap | null; procs: Proc[]; known: MetaMap; series: Series; history: HistoryMsg | null; startup: { items: StartupItem[]; hidden: boolean } | null;
   ended: { pid: number; ok: boolean; alive: boolean; n: number } | null; place: unknown; placeN: number; hiddenN: number };
@@ -53,16 +53,16 @@ function apply(m: { kind?: string } & Record<string, unknown>) {
   else if (m.kind === "startup") am = { ...am, startup: { items: startupRows(m.items), hidden: m.hidden !== false } };
   else if (m.kind === "ended") am = { ...am, ended: { pid: Number(m.pid), ok: !!m.ok, alive: !!m.alive, n: (am.ended?.n || 0) + 1 } };
   else if (m.kind === "place") am = { ...am, place: m.place, placeN: am.placeN + 1 };
-  else if (m.kind === "hidden") am = { ...am, hiddenN: am.hiddenN + 1 };   // the Tab list went away: PS stopped reading, the window closes
+  else if (m.kind === "hidden") am = { ...am, hiddenN: am.hiddenN + 1 };   // the Tab list went away: Master stopped reading, the window closes
   else return;
   emit();
 }
 if (typeof window !== "undefined") (window as { __psActivity?: typeof apply }).__psActivity = apply;
 function useAm() { return useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => am); }
-const ask = (op: string, extra: object = {}) => psPost({ type: "activity", op, ...extra });
+const ask = (op: string, extra: object = {}) => masterPost({ type: "activity", op, ...extra });
 const play = (k: keyof typeof AM_SOUNDS) => toneSfx(k, AM_SOUNDS[k]);
 
-/** The dev page and the screenshots: hand the window made up numbers instead of PS (src/dev/activity-fake.ts). */
+/** The dev page and the screenshots: hand the window made up numbers instead of Master (src/dev/activity-fake.ts). */
 export const __amDev = { apply, reset };
 
 type Tab = "procs" | "perf" | "history" | "startup";
@@ -93,13 +93,13 @@ export function ActivityButton({ speed, cols, save }: { speed?: number; cols?: s
 
   useLayoutEffect(() => {
     if (phase === "open") {
-      psPost({ type: "dimx", open: true });          // PS pins the list and gives it the keyboard (Esc comes back here)
+      masterPost({ type: "dimx", open: true });          // Master pins the list and gives it the keyboard (Esc comes back here)
       const n0 = am.placeN;
       ask("open", { speed: sp });
       setDrawing(true);
       const t0 = performance.now();
       let raf = 0;
-      // Wait a moment for the island's place (PS answers at once); none, or too slow: grow out of the button as Network does.
+      // Wait a moment for the island's place (Master answers at once); none, or too slow: grow out of the button as Network does.
       const go = () => {
         const placed = am.placeN !== n0;
         if (!placed && performance.now() - t0 < 160) { raf = requestAnimationFrame(go); return; }
@@ -114,7 +114,7 @@ export function ActivityButton({ speed, cols, save }: { speed?: number; cols?: s
       return () => { cancelAnimationFrame(raf); clearTimeout(t); };
     }
     if (phase === "closing") {
-      psPost({ type: "dimx", open: false });
+      masterPost({ type: "dimx", open: false });
       ask("close");
       const box = from.current;
       void (box && win.current && !reduced() ? islandBurst(win.current, box, dim.current, "out", MORPH) : morph(win.current, btn.current, dim.current, "out", MORPH)).then((finished) => {
@@ -136,28 +136,28 @@ export function ActivityButton({ speed, cols, save }: { speed?: number; cols?: s
     w.__psDimxClose = escape;
     return () => { window.removeEventListener("keydown", key, true); if (w.__psDimxClose === escape) delete w.__psDimxClose; };
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The Tab list was put away with the monitor open: PS stopped reading; the window closes quietly (no stale numbers later).
+  // The Tab list was put away with the monitor open: Master stopped reading; the window closes quietly (no stale numbers later).
   const { hiddenN } = useAm();
   const seenHidden = useRef(hiddenN);
   useEffect(() => {
     if (hiddenN === seenHidden.current) return;
     seenHidden.current = hiddenN;
-    if (phaseRef.current === "open") { psPost({ type: "dimx", open: false }); setPhase("closed"); }
+    if (phaseRef.current === "open") { masterPost({ type: "dimx", open: false }); setPhase("closed"); }
   }, [hiddenN]);
-  // The list went away with the monitor open: PS stops reading by itself; this keeps the page in step.
-  useEffect(() => () => { if (phaseRef.current === "open") { ask("close"); psPost({ type: "dimx", open: false }); } }, []);
+  // The list went away with the monitor open: Master stops reading by itself; this keeps the page in step.
+  useEffect(() => () => { if (phaseRef.current === "open") { ask("close"); masterPost({ type: "dimx", open: false }); } }, []);
   // The dev page and a self test open it and pick a view without clicks.
   useEffect(() => {
     const on = (e: Event) => { const t = (e as CustomEvent).detail; startTab.current = TABS.some((x) => x.id === t) ? t as Tab : "procs"; open(); };
-    window.addEventListener("ps-activity-open", on);
-    return () => window.removeEventListener("ps-activity-open", on);
+    window.addEventListener("master-activity-open", on);
+    return () => window.removeEventListener("master-activity-open", on);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
       <button ref={btn} type="button" className={`tm-pill-btn icon am-btn${phase !== "closed" ? " on" : ""}`} onClick={(e) => { if (e.button === 0) click(); }}
         aria-expanded={phase === "open"} aria-label={AM_WORDS.button} title={AM_WORDS.buttonTitle}>
-        {/* A pulse line in a window (PS 1.70), the menu's own (views/topicons.tsx) */}
+        {/* A pulse line in a window (Master 1.70), the menu's own (views/topicons.tsx) */}
         <TopIcon id="activity" size={16} stroke={2} />
       </button>
       {phase !== "closed" && host && createPortal(

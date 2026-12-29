@@ -6,7 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * PS 1.88 Lullaby, Gate 2 round 2 (Astra 6, worker r2card): a phone whose web layer is closed still rings a non skipped
+ * Master 1.88 Lullaby, Gate 2 round 2 (Astra 6, worker r2card): a phone whose web layer is closed still rings a non skipped
  * meeting at or after the wake time. The page's plan during the sleep keeps the schedule with quietUntil (web
  * core/meetingreminder.ts phoneSleepPlan); this phone applies the cutoff at delivery (MeetingClock.steps, quietEdge, match)
  * together with its own Lullaby state (Lullaby.meetUntil). Only the plan the page sent before the sleep exists here: no

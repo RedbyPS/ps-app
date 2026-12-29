@@ -1,4 +1,4 @@
-// Moves between Dimension X's ideas (settings.dimx) and tasks (todo records), PS 1.68. The developer's friend, 18 Nov 2026: a task moved
+// Moves between Dimension X's ideas (settings.dimx) and tasks (todo records), Master 1.68. The developer's friend, 18 Nov 2026: a task moved
 // from Your tasks to Ideas "sometimes" stayed in both places, and moving things around made duplicate tasks.
 //
 // The rule: a move keeps the item's id on both sides. A task that becomes an idea gives its id to the card, a card that
@@ -59,7 +59,7 @@ export function moveLeftovers(dimx: DimxItem[], tasks: Doc<Todo>[]): { dimx: Dim
 }
 
 /**
- * Two devices (PS 1.68): device A moved a task away (to Ideas, or deleted it) while device B still held an unsent edit of
+ * Two devices (Master 1.68): device A moved a task away (to Ideas, or deleted it) while device B still held an unsent edit of
  * it, made on its older copy (a tick, an order change). Sending that edit would bring the task back, so it is in both
  * places. When the server says the task was deleted after the copy the edit was made on, the edit is dropped.
  * base: the server time of the copy the unsent edit was made on (null: made fresh, eg Undo of a delete, which stays).

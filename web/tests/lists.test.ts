@@ -171,7 +171,7 @@ ok("the spring lands on its page quickly, with a soft settle and no jump on a sl
   const slow = springStep(0, 0, -600, 0.5);
   assert.ok(slow.x > -600 && slow.x < 0, "a long frame is cut to a short one");
 });
-ok("what PS's main window saves from the Tab list window: only well formed lists, names and direction", () => {
+ok("what Master's main window saves from the Tab list window: only well formed lists, names and direction", () => {
   assert.deepEqual(cleanPagesLooks({ tmPages: [{ id: "strk1", name: "Streaks", secs: ["daily"] }, { id: "main" }], tmNames: { prio: "Today" }, tmSwipeDir: "drag" }),
     { tmPages: [{ id: "strk1", name: "Streaks", secs: ["daily"] }], tmNames: { prio: "Today" }, tmSwipeDir: "drag" });
   assert.deepEqual(cleanPagesLooks({ tmSwipeDir: "sideways", tmPages: "x" }), {}, "nothing it does not know");

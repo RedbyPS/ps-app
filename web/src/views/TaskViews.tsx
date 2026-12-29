@@ -7,7 +7,7 @@ import type { Snapshot } from "../core/vault";
 import { settingsData, todos } from "../core/select";
 import { savedViews } from "../core/smartviews";
 import { kindOf, setPiecesOn, type TabLayout } from "../core/tablayout";
-import { psInOverlay, psPost, psSleepAccountNow } from "../ps";
+import { masterInOverlay, masterPost, masterSleepAccountNow } from "../master";
 import { InlineCopies, Slot, useInSlots } from "./EditMode";
 import { PlanToday } from "./PlanToday";
 import { PinnedViews } from "./PinnedViews";
@@ -23,14 +23,14 @@ function ViewDialog({ title, close, children }: { title: string; close: () => vo
     return () => el.close();
   }, []);
   useEffect(() => {
-    if (!psInOverlay()) return;
+    if (!masterInOverlay()) return;
     const w = window as Window & { __psDimxClose?: () => boolean };
     const dismiss = () => { onClose.current(); return true; };
     w.__psDimxClose = dismiss;
-    psPost({ type: "dimx", open: true });
+    masterPost({ type: "dimx", open: true });
     return () => {
       if (w.__psDimxClose === dismiss) delete w.__psDimxClose;
-      psPost({ type: "dimx", open: false });
+      masterPost({ type: "dimx", open: false });
     };
   }, []);
   return <dialog ref={dialog} className="tv-dialog" aria-label={title}
@@ -48,14 +48,14 @@ const PLAN = [PRODUCTIVITY_PIECES["plan-today"]] as const, VIEWS = [PRODUCTIVITY
 const hasCopy = (layout: TabLayout | undefined, kind: string) => (layout?.extra ?? []).some((id) => kindOf(id) === kind);
 
 type Props = { s: Snapshot; lists: TabLists; sections: string[]; clients: { id: string; name: string }[]; day: string };
-/** PS 1.87: Plan Today and Smart views are buttons only for a person who switched the feature On in Settings and then
+/** Master 1.87: Plan Today and Smart views are buttons only for a person who switched the feature On in Settings and then
  *  added the button with Edit, then Add panel (core/tablayout.ts plantoday, smartviews). A feature switched On in 1.85 or
  *  1.86 keeps its button here with no Edit step (core/productivity.ts legacyPlaced). Where there is no Edit mode (the
  *  phone, the website's docked list) the buttons follow the same synced choice and Tab layout. */
 export function TaskViews(props: Props & { layout?: TabLayout }) {
   const { s, layout } = props;
   const slots = useInSlots();
-  const account = s.status === "unlocked" && s.role === "owner" ? (psInOverlay() ? psSleepAccountNow() : s.userId) : null;
+  const account = s.status === "unlocked" && s.role === "owner" ? (masterInOverlay() ? masterSleepAccountNow() : s.userId) : null;
   const st = settingsData(s), plan = !!account && productivityOn(st, "plan-today"), views = !!account && productivityOn(st, "smart-views");
   setPiecesOn([...(plan ? PLAN : []), ...(views ? VIEWS : [])]);   // the Add panel gallery offers a piece only while its feature is On
   if (!account || (!plan && !views)) return null;

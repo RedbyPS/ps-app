@@ -1,7 +1,7 @@
 // Which phones an account has (V1.56 phone layout editor, the developer 13 Nov 2026: "first of all I think it should detect what
 // devices you actually have connected. But if it's unsure then ask you GrapheneOS or iOS").
 //
-// Every phone that opens PS signed in (PS GOS, and the iPhone web app, whether it signed in by passphrase, by Remember
+// Every phone that opens Master signed in (Master GOS, and the iPhone web app, whether it signed in by passphrase, by Remember
 // me or by scanning the Mac) keeps one tiny encrypted vault record about itself (kind "phonedev"): which kind of phone,
 // a name ("Pixel 8"), its screen in CSS pixels (so the Mac's editor draws it at its real shape) and when it was last
 // seen. The phone writes it only when something changed or once a day (egress: change only). The Mac reads these.

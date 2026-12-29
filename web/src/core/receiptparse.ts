@@ -1,4 +1,4 @@
-// Receipts (PS 1.65): turns the text a phone read off a paper receipt into a shop, a date, a total and the items with their
+// Receipts (Master 1.65): turns the text a phone read off a paper receipt into a shop, a date, a total and the items with their
 // prices. Pure: no vault, no clock unless the caller hands one in, no DOM. The phone's reader (ps-gos ReceiptScan.kt, Tesseract with
 // the Georgian and English models) only produces text; everything that decides what that text means is here, so it is tested
 // on made up samples (tests/receiptparse.test.ts), messy ones included.
@@ -36,7 +36,7 @@ export interface OcrWord { t: string; x0: number; y0: number; x1: number; y1: nu
 /** One printed line as the reader found it: its words left to right. */
 export type OcrLine = OcrWord[];
 export interface ParseOpts {
-  /** The words with their positions (PS GOS sends them): lets each number be put under its own column heading. */
+  /** The words with their positions (Master GOS sends them): lets each number be put under its own column heading. */
   layout?: OcrLine[];
   /** The currency to use when the receipt names none (Settings). Default GEL. */
   currency?: string;

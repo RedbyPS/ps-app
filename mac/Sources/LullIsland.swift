@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// PS 1.88 Lullaby on the Mac island (the developer, 11 Dec 2026: "Clicking Sleep: the Dynamic Island morphs smoothly into a centred chooser
+// Master 1.88 Lullaby on the Mac island (the developer, 11 Dec 2026: "Clicking Sleep: the Dynamic Island morphs smoothly into a centred chooser
 // (polished animation and sound)"). The page sends {type:"lull:open", card} (web src/core/lullaby.ts lullCard) and this
 // opens the chooser out of the island on the 1.87 check-in stage (IslandCheckIn.swift: one still window, the island's own shape
 // growing into a centred card on one spring, and back into the island with its landing bounce and the soft sound):
@@ -514,7 +514,7 @@ final class LullIsland {
   private(set) var card: LullIslandCore.Card?
   /// The chooser is out and answering (false from the moment it starts going back).
   private(set) var isOpen = false
-  /// PS 1.91: one number per chooser shown, so a lost stage only ever forgets the chooser it was shown for.
+  /// Master 1.91: one number per chooser shown, so a lost stage only ever forgets the chooser it was shown for.
   private var shownNo = 0
   private var waiting: DispatchWorkItem?
   /// The restart helper's answer for this chooser (nil: not in yet; Sleep now then waits for it, Gate 2 Astra 7).
@@ -545,7 +545,7 @@ final class LullIsland {
   func handle(_ type: String, _ msg: [String: Any]) -> Bool {
     // Gate 2 round 2 (Astra 5): a card opens only when its contents come from the current unlock (the sid it names).
     if type == "lull:open" || type == "lull:woke", !LullIslandCore.fromSession(msg["sid"], session) {
-      psLog("PS lullaby: \(type == "lull:open" ? "chooser" : "wake card") not opened (made in another unlock or for another owner)")
+      masterLog("Master lullaby: \(type == "lull:open" ? "chooser" : "wake card") not opened (made in another unlock or for another owner)")
       return true
     }
     switch type {
@@ -561,30 +561,30 @@ final class LullIsland {
   func fromPage(_ v: Any?) {
     guard let c = LullIslandCore.card(v) else { return }
     // One chooser at a time; a second press while it is out changes nothing, except that the stage is looked at again: one that
-    // never reached the screen is put back, or taken down so the next press opens a fresh chooser (PS 1.91, StageWatchCore).
+    // never reached the screen is put back, or taken down so the next press opens a fresh chooser (Master 1.91, StageWatchCore).
     // A chooser still counted as out with no chooser on the stage at all is stale: it is forgotten and this press opens one.
     if isOpen {
       let ci = IslandCheckIn.shared
       if ci.isOpen && ci.kind == .lull { ci.lookAtStage("Sleep pressed again") }
-      else { cancelHold(); isOpen = false; card = nil; cardSession = nil; canHold = nil; factsFor = ""; psLog("PS lullaby: a chooser counted as out was not on the stage, forgotten") }
+      else { cancelHold(); isOpen = false; card = nil; cardSession = nil; canHold = nil; factsFor = ""; masterLog("Master lullaby: a chooser counted as out was not on the stage, forgotten") }
       if isOpen { return }
     }
     waiting?.cancel(); waiting = nil
-    guard LullIslandCore.mayOpen(session: session) else { send("cancel"); psLog("PS lullaby: chooser not opened (no unlocked owner in the vault)"); return }
+    guard LullIslandCore.mayOpen(session: session) else { send("cancel"); masterLog("Master lullaby: chooser not opened (no unlocked owner in the vault)"); return }
     tryOpen(c, tries: 14, sid: session)
   }
   /** Opens now, or once the stage is free (a progress check-in or the wake card going back), for up to about 3 seconds. The
    *  person pressed Sleep, so a progress check-in steps aside; a bedtime card waits for its own buttons. */
   private func tryOpen(_ c: LullIslandCore.Card, tries: Int, sid: String?) {
-    guard LullIslandCore.current(sid, session) else { psLog("PS lullaby: chooser not opened (the vault locked or changed owner)"); return }
-    if Protected.front || MacState.locked() { send("cancel"); psLog("PS lullaby: chooser not opened (\(Protected.front ? "1Password or Signal in front" : "the Mac is locked"))"); return }
+    guard LullIslandCore.current(sid, session) else { masterLog("Master lullaby: chooser not opened (the vault locked or changed owner)"); return }
+    if Protected.front || MacState.locked() { send("cancel"); masterLog("Master lullaby: chooser not opened (\(Protected.front ? "1Password or Signal in front" : "the Mac is locked"))"); return }
     let ci = IslandCheckIn.shared
     if ci.isOpen {
       if ci.kind == .progress { IslandProgress.shared.close(sound: false) }
       if ci.kind == .woke { closeWake(sound: false) }
-      if ci.kind == .restart { RestartNotice.shared.stepAside() }   // PS 1.89: it comes back once the chooser has gone
-      if ci.kind == .orbChoice { OrbChoice.shared.stepAside() }   // PS 1.90: the same, still pending
-      guard tries > 0 else { send("cancel"); psLog("PS lullaby: chooser not opened (the island card did not go)"); return }
+      if ci.kind == .restart { RestartNotice.shared.stepAside() }   // Master 1.89: it comes back once the chooser has gone
+      if ci.kind == .orbChoice { OrbChoice.shared.stepAside() }   // Master 1.90: the same, still pending
+      guard tries > 0 else { send("cancel"); masterLog("Master lullaby: chooser not opened (the island card did not go)"); return }
       let w = DispatchWorkItem { [weak self] in self?.tryOpen(c, tries: tries - 1, sid: sid) }
       waiting = w
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: w)
@@ -608,9 +608,9 @@ final class LullIsland {
     let ok = IslandCheckIn.shared.open(kind: .lull, card: LullIslandCore.chooserSize, calm: calm, standIn: true, content: AnyView(view),
                                        lost: { [weak self] in self?.stageLost(no) },
                                        esc: { [weak self] in self?.act(.cancel) }, double: {})
-    guard ok else { card = nil; send("cancel"); psLog("PS lullaby: chooser not opened (the island stage said no)"); return }
+    guard ok else { card = nil; send("cancel"); masterLog("Master lullaby: chooser not opened (the island stage said no)"); return }
     isOpen = true
-    psLog("PS lullaby: chooser out (\(c.meetings.count) meetings ahead, picked \(c.pick.mode) \(c.pick.how))")
+    masterLog("Master lullaby: chooser out (\(c.meetings.count) meetings ahead, picked \(c.pick.mode) \(c.pick.how))")
     if !calm { playOpen() }
     askFacts(c)
   }
@@ -623,7 +623,7 @@ final class LullIsland {
     Self.restartFacts(until: until) { [weak self] f in
       guard let self, self.isOpen, self.factsFor == c.id else { return }
       self.canHold = f.canHold
-      psLog("PS lullaby: restart helper \(f.canHold ? "can hold the restart" : "cannot hold the restart (\(f.gap ?? "unknown"))")")
+      masterLog("Master lullaby: restart helper \(f.canHold ? "can hold the restart" : "cannot hold the restart (\(f.gap ?? "unknown"))")")
       self.updateWarn()
       // Sleep now was pressed while this was on its way: it goes on now (to the warning step if the helper cannot hold).
       if self.goWait != nil { self.cancelHold(); self.act(.go) }
@@ -634,14 +634,14 @@ final class LullIsland {
     guard goWait == nil else { return }
     m.held = true
     let left = LullIslandCore.waitLeft(askedAt: askedAt, now: Date().timeIntervalSince1970)
-    psLog("PS lullaby: Sleep now waits for the restart helper (\(Int(left.rounded(.up))) s at most)")
+    masterLog("Master lullaby: Sleep now waits for the restart helper (\(Int(left.rounded(.up))) s at most)")
     let w = DispatchWorkItem { [weak self] in
       guard let self, self.isOpen, self.goWait != nil else { return }
       self.goWait = nil
       self.m.held = false
       if self.canHold == nil {
         self.canHold = false
-        psLog("PS lullaby: restart helper did not answer in time (counts as not answering)")
+        masterLog("Master lullaby: restart helper did not answer in time (counts as not answering)")
         self.updateWarn()
       }
       self.act(.go)
@@ -698,15 +698,15 @@ final class LullIsland {
       }
       guard let j = LullIslandCore.goJSON(m.flow, meetings: c.meetings, now: now, tz: c.tz, sid: cardSession) else { return }
       send("go|\(j)")
-      psLog("PS lullaby: Sleep pressed (\(m.flow.pick.mode), \(LullIslandCore.skip(c.meetings, m.flow, now: now, tz: c.tz).count) meetings silenced, AI \(m.flow.pick.ai ? "yes" : "no"))")
+      masterLog("Master lullaby: Sleep pressed (\(m.flow.pick.mode), \(LullIslandCore.skip(c.meetings, m.flow, now: now, tz: c.tz).count) meetings silenced, AI \(m.flow.pick.ai ? "yes" : "no"))")
       closeChooser(sound: true)
     case .cancel:
       send("cancel")
-      psLog("PS lullaby: chooser cancelled at step \(m.step.rawValue)")
+      masterLog("Master lullaby: chooser cancelled at step \(m.step.rawValue)")
       closeChooser(sound: true)
     case .setup:
       send(LullIslandCore.setupID(sid: cardSession))
-      psLog("PS lullaby: Set up pressed on the restart helper warning")
+      masterLog("Master lullaby: Set up pressed on the restart helper warning")
       closeChooser(sound: true)
       // Once it is back in the island, the Tab list comes up on Security (the stage never sits over the list).
       DispatchQueue.main.asyncAfter(deadline: .now() + CheckInCore.settle(CheckInCore.back, eps: 0.004) + 0.05) { [weak self] in self?.onSetup?() }
@@ -718,7 +718,7 @@ final class LullIsland {
     withTransaction(tx) { m.forward = forward }
     withAnimation(calm ? .easeOut(duration: 0.14) : .spring(response: 0.36, dampingFraction: 0.9)) { m.step = s }
   }
-  /** PS 1.91: the stage never reached the screen and was taken down (IslandCheckIn, StageWatchCore). Counts as cancelled, as
+  /** Master 1.91: the stage never reached the screen and was taken down (IslandCheckIn, StageWatchCore). Counts as cancelled, as
    *  when 1Password or Signal comes to the front: nothing changes, the page hears cancel, and a fresh Sleep press opens a new
    *  chooser. The island is already back. */
   private func stageLost(_ no: Int) {
@@ -727,7 +727,7 @@ final class LullIsland {
     cancelHold()
     isOpen = false; card = nil; cardSession = nil; canHold = nil; factsFor = ""
     send("cancel")
-    psLog("PS lullaby: chooser taken down (the island stage was not on screen)")
+    masterLog("Master lullaby: chooser taken down (the island stage was not on screen)")
   }
   private func closeChooser(sound: Bool) {
     guard isOpen else { return }
@@ -748,7 +748,7 @@ final class LullIsland {
     }
     waiting?.cancel(); waiting = nil
     guard isOpen else { return }
-    psLog("PS lullaby: chooser closed by the page")
+    masterLog("Master lullaby: chooser closed by the page")
     closeChooser(sound: false)
   }
 
@@ -768,7 +768,7 @@ final class LullIsland {
     if wakeOpen != nil { wakeOpen = nil; if ci.isOpen && ci.kind == .woke { ci.hideNow() } }
     wakeWant = nil; wakeSession = nil
     finishWakeQueue()
-    if had { psLog("PS lullaby: chooser and wake card taken away (\(why))") }
+    if had { masterLog("Master lullaby: chooser and wake card taken away (\(why))") }
   }
 
   private func send(_ id: String) { Island.shared.onAction?("lull", id) }
@@ -777,7 +777,7 @@ final class LullIsland {
     let tones = LullIslandCore.openTones(landAt: land).map { Sfx.Tone(f: $0.f, to: $0.to, dur: $0.dur, peak: $0.peak, wave: $0.wave, at: $0.at) }
     BigIslandSound.play("lull-open", tones, 0.45)   // never in a test copy, never while Do Not Disturb mutes sounds
   }
-  /** Low Power Mode (the Mac's, or PS's own Low power mode asleep) or Reduce motion: the preview's clock stands still. */
+  /** Low Power Mode (the Mac's, or Master's own Low power mode asleep) or Reduce motion: the preview's clock stands still. */
   static func still() -> Bool {
     ProcessInfo.processInfo.isLowPowerModeEnabled || LowPower.shared.on || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
   }
@@ -785,7 +785,7 @@ final class LullIsland {
   // ---------- the wake card ----------
   func wokeFromPage(_ v: Any?) {
     guard let c = LullIslandCore.wake(v), !wakeDone.contains(c.id), wakeOpen?.id != c.id else { return }
-    guard LullIslandCore.mayOpen(session: session) else { psLog("PS lullaby: wake card not kept (no unlocked owner in the vault)"); return }
+    guard LullIslandCore.mayOpen(session: session) else { masterLog("Master lullaby: wake card not kept (no unlocked owner in the vault)"); return }
     wakeWant = c
     wakeSession = session
     tryWake()
@@ -821,7 +821,7 @@ final class LullIsland {
     wakeOpen = c
     if !calm { playOpen() }
     send2("shown|\(c.id)")
-    psLog("PS lullaby: wake card shown")
+    masterLog("Master lullaby: wake card shown")
   }
   /** Escape or Close: back into the island with the bounce and the sound. `sound` false: it steps aside for the chooser. */
   func closeWake(sound: Bool) {
@@ -830,7 +830,7 @@ final class LullIsland {
     wakeDone.insert(c.id)
     if wakeWant?.id == c.id { wakeWant = nil }
     send2("closed|\(c.id)")
-    psLog("PS lullaby: wake card closed")
+    masterLog("Master lullaby: wake card closed")
     IslandCheckIn.shared.close(sound: sound) { [weak self] in self?.finishWakeQueue() }
   }
   private func send2(_ id: String) { Island.shared.onAction?("lullWoke", id) }
@@ -846,7 +846,7 @@ final class LullIsland {
         isOpen = false; card = nil; cardSession = nil
         IslandCheckIn.shared.hideNow()
         send("cancel")
-        psLog("PS lullaby: chooser gone at once (1Password or Signal in front)")
+        masterLog("Master lullaby: chooser gone at once (1Password or Signal in front)")
       }
       if let c = wakeOpen {
         IslandCheckIn.shared.hideNow()

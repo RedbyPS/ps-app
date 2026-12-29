@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65, feature "gsquad-v3"): the parts of the Signal style look that are small components. The
+// G Squad v3 (Master 1.65, feature "gsquad-v3"): the parts of the Signal style look that are small components. The
 // conversation list rows, Read more, the picture settings. The rules are in core/gsmsg.ts, gsconv.ts, gsavatar.ts.
 // The data (convs, activeConv, newDm, openConv, setAvatar) belongs to the other branch (jan/gsquad-dm); until it is merged
 // the list is built from today's one squad chat (core/gsconv.ts convsFor), so everything works with one conversation.
@@ -113,7 +113,7 @@ export function PictureEdit({ v }: { v: SquadView }) {
       const url = await fitPicture(squareOut(crop.side), encodeOn(bmp, crop));
       if (!url) { setNote("That picture could not be made small enough. Try another one."); return; }
       sfx.drop(); v3Op({ op: "setAvatar", dataUrl: url }); setNote("Done. The squad sees your new picture in a moment.");
-    } catch { setNote("That file is not a picture Vogel can read."); }
+    } catch { setNote("That file is not a picture Master can read."); }
     if (file.current) file.current.value = "";
   };
   return (

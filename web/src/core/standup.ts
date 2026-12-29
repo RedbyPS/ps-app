@@ -1,4 +1,4 @@
-// Stand-up reminders (V1.58, the developer 13 Nov 2026): every so often PS tells you to stand up. The island shows nothing until
+// Stand-up reminders (V1.58, the developer 13 Nov 2026): every so often Master tells you to stand up. The island shows nothing until
 // the last 15 seconds, when a small tab splits off its right side and counts down; then the task goes, the island opens
 // to "Stand up" with a little man standing and the stand time counting down, then a green tick and back to the task.
 // The island rules are core/islandtimers.ts (shared with Pomodoro and the next meeting bubble); ps-mac IslandTimers.swift
@@ -21,7 +21,7 @@ export interface StandPrefs {
   every: number;          // minutes between stand-ups
   len: number;            // minutes to stand
   sound: boolean;
-  hours: boolean;         // only between from and to (local time); off: whenever PS is open
+  hours: boolean;         // only between from and to (local time); off: whenever Master is open
   from: string;           // "HH:MM"
   to: string;             // "HH:MM"
 }

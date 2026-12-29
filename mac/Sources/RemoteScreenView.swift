@@ -2,12 +2,12 @@ import AppKit
 import CoreVideo
 import QuartzCore
 
-// Second Computer remote screen, the primary's side (the M4): the other Mac's screen in a PS window, scaled to fit, full screen
+// Second Computer remote screen, the primary's side (the M4): the other Mac's screen in a Master window, scaled to fit, full screen
 // capable, and every mouse, scroll and key event in it sent back. The picture is a decoded IOSurface put straight into a layer
 // (no copy, no main thread hop). The pointer is this Mac's own, wearing the other Mac's pointer shape, so it moves with no delay.
 //
 // Keys: while this window has the keyboard, every key goes to the other Mac, Command shortcuts too (Command Q quits the app over
-// there, not PS). Esc goes too; two Escs in a row close the window here (RSEscape: PS's rule that every PS screen closes on Esc,
+// there, not Master). Esc goes too; two Escs in a row close the window here (RSEscape: Master's rule that every Master screen closes on Esc,
 // without taking Esc away from the other Mac). System shortcuts macOS keeps for itself (Command Tab, Command Space, Mission
 // Control) stay on this Mac in part 1; part 2's key tap can take them while the window is full screen (`keyHook`).
 
@@ -135,7 +135,7 @@ final class RSView: NSView {
     if keyHook?(e) == true { return }
     out(.flags(code: e.keyCode, flags: UInt64(e.modifierFlags.rawValue)))
   }
-  /// Command shortcuts go to the other Mac, not to PS's menus (key down here; macOS sends the key up to keyUp).
+  /// Command shortcuts go to the other Mac, not to Master's menus (key down here; macOS sends the key up to keyUp).
   override func performKeyEquivalent(with e: NSEvent) -> Bool {
     guard window?.firstResponder === self, e.type == .keyDown else { return super.performKeyEquivalent(with: e) }
     keyDown(with: e)
@@ -167,7 +167,7 @@ final class RSWindowController: NSObject, NSWindowDelegate {
 
   var isVisible: Bool { window?.isVisible == true }
 
-  /// PS 1.77: which way the live link goes, under the window's title: "Direct" or "Through the relay" (nil: not connected).
+  /// Master 1.77: which way the live link goes, under the window's title: "Direct" or "Through the relay" (nil: not connected).
   enum Via { case direct, relay }
   var via: Via? { didSet { window?.subtitle = RSWindowController.words(via) } }
   static func words(_ v: Via?) -> String { v == .relay ? "Through the relay" : v == .direct ? "Direct" : "" }

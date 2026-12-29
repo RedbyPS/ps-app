@@ -1,4 +1,4 @@
-// PS 1.88 Lullaby (Gate 2, Astra 8): the iPhone's reminder pushes follow a sleep started on ANY device.
+// Master 1.88 Lullaby (Gate 2, Astra 8): the iPhone's reminder pushes follow a sleep started on ANY device.
 // The iPhone web app hands the server its own push queue (src/remweb.ts, supabase/migrations/040_web_push.sql push_queue:
 // a reminder id and a time per row, never words). A phone whose web app is closed cannot drop the pushes it queued before
 // the sleep, and iOS shows every push that arrives. So whichever device sees a sleep begin holds this owner's queued pushes

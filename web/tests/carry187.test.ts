@@ -1,6 +1,6 @@
-// PS 1.88 carry187: the developer's 1.87 Mac dropped new tasks the server refused for want of a login (tests/recover-import.test.ts), and
+// Master 1.88 carry187: the developer's 1.87 Mac dropped new tasks the server refused for want of a login (tests/recover-import.test.ts), and
 // the only copy is what Settings, Export my data on that running 1.87 saves. 1.87's Save panel puts that file in Downloads
-// as "PS backup YYYY-MM-DD.psbackup"; 1.88 (ps-mac Carry.swift) finds it after its first signed in unlock and the Tab list
+// as "Master backup YYYY-MM-DD.psbackup"; 1.88 (ps-mac Carry.swift) finds it after its first signed in unlock and the Tab list
 // opens the existing import screen with it chosen (core/carry.ts). This proves, with the 1.87 code's own functions building
 // the store and the export (or their recording, tests/fixtures/recover-187.json), that:
 //  - the main page asks the Mac to look once per unlock, and only once the sign in reached the server (src/carry187.ts);
@@ -8,7 +8,7 @@
 //    brings back a deletion or overwrites a newer edit, and only then tells the Mac it may put the file in the Trash;
 //  - a file of another account, a wrong passphrase or no server adds nothing and keeps the file;
 //  - the Tab list's offer opens once and lets go when left.
-// Real vault, localfirst and REAL supabase-js in the PS (Mac) build; only fetch is fictional. FICTIONAL data only.
+// Real vault, localfirst and REAL supabase-js in the Master (Mac) build; only fetch is fictional. FICTIONAL data only.
 // Silent: no audio, no browser, no window, nothing left running.
 // Run: node --experimental-strip-types tests/carry187.test.ts
 // RECOVER_187=<1.87 tree> (default ~/Projects/.worktrees/ps187-int/web) builds the 1.87 side; without it the
@@ -46,9 +46,9 @@ async function bundle(root: string, version: string, extra = "") {
   ` + extra }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: "ps", DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
-      __PS_VERSION__: JSON.stringify({ name: version, build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-      __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+      __MASTER_VERSION__: JSON.stringify({ name: version, build: "fixture" }),
+      __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+      __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
   });
   return new vm.Script(outputFiles[0].text, { filename: `recover-${version}.cjs` });
 }
@@ -188,7 +188,7 @@ async function account(seedCopy = true, from?: Recorded) {
   const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => values.set(k, v), removeItem: (k: string) => values.delete(k), key: () => null, length: 0, clear: () => values.clear(), entries: () => values.entries() };
   return { login, authPassword, raw, vk, keys, idb, net, server, srv: server.s, storage };
 }
-/** A page of PS on that Mac, running the given build. */
+/** A page of Master on that Mac, running the given build. */
 function open(a: Account, code: vm.Script, posts?: Record<string, unknown>[]) {
   const ev = new EventTarget();
   const el = () => ({ style: {}, classList: { add() {}, remove() {}, contains: () => false, toggle() {} }, dataset: {}, setAttribute() {}, appendChild() {}, remove() {}, addEventListener() {}, click() {} });
@@ -298,10 +298,10 @@ const posts: Record<string, unknown>[] = [];
 const looks = () => posts.filter((m) => m.type === "carry:look").length;
 const dones = () => posts.filter((m) => m.type === "carry:done").map((m) => m.hash);
 const noteOf = (p: ReturnType<typeof open>) => String(p.page.localView().note ?? "");
-/** The Tab list's Import, as views/LocalFirst.tsx sends it for the file PS found (through "looks" localOp). */
+/** The Tab list's Import, as views/LocalFirst.tsx sends it for the file Master found (through "looks" localOp). */
 const tabImport = async (p: ReturnType<typeof open>, text: string, filePass: string, hash: string, sid: string | null = p.v.unlockToken()) => {
   clock += 1000;   // localOp takes one ask per 300 ms
-  await p.page.localOp({ op: "import", text, pass: filePass, carry: hash, sid });   // PS 1.89 keep189: the unlock the offer was for
+  await p.page.localOp({ op: "import", text, pass: filePass, carry: hash, sid });   // Master 1.89 keep189: the unlock the offer was for
 };
 
 let p: ReturnType<typeof open>;
@@ -324,7 +324,7 @@ await check("once the sign in reaches the server, the main page asks the Mac to 
   for (let i = 0; i < 4; i++) { clock += 61_000; await p.v.sync(); await wait(20); }
   assert.equal(looks(), 1, "not again in the same unlock");
   const sid = posts.find((m) => m.type === "carry:look")?.sid;
-  assert.ok(typeof sid === "string" && sid === p.v.unlockToken(), "PS 1.89 keep189: the ask names this unlock");
+  assert.ok(typeof sid === "string" && sid === p.v.unlockToken(), "Master 1.89 keep189: the ask names this unlock");
 });
 
 await check("a new unlock asks once more (the Mac offers each file once, by its hash)", async () => {
@@ -333,7 +333,7 @@ await check("a new unlock asks once more (the Mac offers each file once, by its 
   await p.v.unlockRemembered(user, a.authPassword, a.raw);
   assert.ok(await until(() => looks() === 2), `asked ${looks()}`);
   const sids = posts.filter((m) => m.type === "carry:look").map((m) => m.sid);
-  assert.ok(sids[1] !== sids[0] && sids[1] === p.v.unlockToken(), "PS 1.89 keep189: the same account opened again is another unlock");
+  assert.ok(sids[1] !== sids[0] && sids[1] === p.v.unlockToken(), "Master 1.89 keep189: the same account opened again is another unlock");
   assert.ok(await caughtUp(a, p, () => !docsOf(p).has(ids.gone)), "caught up");
   await wait(100);
   assert.equal(looks(), 2);
@@ -361,7 +361,7 @@ await check("importing the found 1.87 file puts back only the dropped tasks, the
   assert.ok(await until(() => a.srv.records.get(ids.new1)?.deleted === false && a.srv.records.get(ids.new2)?.deleted === false && p.v.vaultStore.get().pendingCount === 0), "uploaded");
   assert.ok(!JSON.stringify([...a.srv.records.values()]).includes("Fictional new task"), "no plaintext on the server");
   assert.deepEqual(dones(), [H], "carry:done with the file's hash, once");
-  assert.equal(posts.find((m) => m.type === "carry:done")?.sid, p.v.unlockToken(), "PS 1.89 keep189: naming the unlock it was offered to");
+  assert.equal(posts.find((m) => m.type === "carry:done")?.sid, p.v.unlockToken(), "Master 1.89 keep189: naming the unlock it was offered to");
   assert.match(noteOf(p), /^Backup imported: 2 added, \d+ already here/);
 });
 
@@ -400,7 +400,7 @@ const H2 = createHash("sha256").update(otherFile).digest("hex");
 await check("a found file of another account adds nothing (same account by its settings record) and is kept", async () => {
   const asked = a.srv.log.length;
   await tabImport(p, otherFile, FILE_PASS, H2);
-  assert.equal(a.srv.log.slice(asked).filter((x) => x.path.endsWith("/records")).length, 0, "PS 1.89 keep189: the account is checked first, before the server is asked");
+  assert.equal(a.srv.log.slice(asked).filter((x) => x.path.endsWith("/records")).length, 0, "Master 1.89 keep189: the account is checked first, before the server is asked");
   assert.equal(docsOf(p).has(otherTask), false);
   assert.equal(a.srv.records.has(otherTask), false);
   assert.deepEqual(dones(), [H], "no carry:done for it");
@@ -415,7 +415,7 @@ await check("the found file again adds nothing and sends nothing", async () => {
   assert.match(noteOf(p), /^Backup imported: 0 added/);
 });
 
-// PS 1.89 import189 (manager requirement 4, coordinator msg_108a3fdb0f8e): the same owner check is for a backup picked by
+// Master 1.89 import189 (manager requirement 4, coordinator msg_108a3fdb0f8e): the same owner check is for a backup picked by
 // hand too (1.88 attempt: "works as before", it added another account's task here).
 await check("a backup of another account picked by hand adds nothing either, and never asks for the Trash", async () => {
   clock += 1000;
@@ -522,7 +522,7 @@ await check("Astra r4 8: the Tab list takes the offer only as a clean message, o
   carry.dropCarry();
 });
 
-// ---------- PS 1.89 keep189 (Astra r5 7): the unlock that asked travels through the whole offer ----------
+// ---------- Master 1.89 keep189 (Astra r5 7): the unlock that asked travels through the whole offer ----------
 await check("Astra r5 7: a delayed offer for one unlock never reaches another unlock's list, and is let go when the list moves on", async () => {
   carry.dropCarry();
   assert.equal(carry.acceptCarry({ type: "carry:file", hash: H, text: "x", sid: "unlockA" }, true, "unlockB"), false, "A's offer, B's list: not taken");
@@ -538,9 +538,9 @@ await check("Astra r5 7: a delayed offer for one unlock never reaches another un
   assert.equal(carry.carriedNow()?.sid, "unlockA", "the same unlock keeps it");
   carry.carryFor(null);   // locked
   assert.equal(carry.carriedNow(), null);
-  const ps = readFileSync(here + "src/ps.ts", "utf8");
-  assert.match(ps, /acceptCarry\(m, vaultStore\.get\(\)\.status === "unlocked", mirrorCarrySid\)/, "ps.ts names the list's unlock");
-  assert.match(ps, /carryFor\(mirrorCarrySid\)/, "ps.ts lets go on every mirror state");
+  const ps = readFileSync(here + "src/master.ts", "utf8");
+  assert.match(ps, /acceptCarry\(m, vaultStore\.get\(\)\.status === "unlocked", mirrorCarrySid\)/, "master.ts names the list's unlock");
+  assert.match(ps, /carryFor\(mirrorCarrySid\)/, "master.ts lets go on every mirror state");
   assert.match(ps, /carrySid: unlocked \? unlockToken\(\) : null/, "the main page names its unlock in the mirror state");
 });
 await check("Astra r5 7: the Mac is told the screen opened only by the main page, only in the unlock the offer was for", async () => {
@@ -578,7 +578,7 @@ await check("Astra r5 7: a found file is imported only in the unlock it was offe
   assert.ok(docsOf(q).has(rec.ids.new1) && docsOf(q).has(rec.ids.new2), "its own unlock imports it");
   q.stop();
 });
-await check("Astra fix2 Low 1: a file this PS exports names its version outside the sealed part; a 1.87 export names none, and both open as before", async () => {
+await check("Astra fix2 Low 1: a file this Master exports names its version outside the sealed part; a 1.87 export names none, and both open as before", async () => {
   const outer = (t: string) => JSON.parse(t) as { made?: unknown; format?: unknown };
   assert.equal("made" in outer(file187), false, "the 1.87 file names no version (1.87 and 1.88 never did)");
   const q = open(a, code188);

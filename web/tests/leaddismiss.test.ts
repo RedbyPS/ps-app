@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/leaddismiss.test.ts
-// PS 1.90: a single Instantly Dismiss must stick (the developer, 15 Dec 2026: a dismissed Instantly reply kept coming back). Two causes,
+// Master 1.90: a single Instantly Dismiss must stick (the developer, 15 Dec 2026: a dismissed Instantly reply kept coming back). Two causes,
 // both in Stardust too (trace: ps-handover-notes/v190/release/additions/instantly-trace.md):
 // 1. leadAnswer dropped every Dismiss mark whose reply was over 30 days old, while the feed (the newest 100 received emails,
 //    no age limit) still carried that reply: each Dismiss of any card brought back the older dismissed ones.
@@ -62,7 +62,7 @@ await ok("an older card beyond the display cap of 20 stays dismissed (3 Nov regr
   for (const id of ["n:r0", "n:r1", "n:r2", "n:r3", "n:r4", "n:r24"]) st = dismiss(st, many, id);
   assert.ok(!L.leadCards(many, st, now, Infinity).map((c: any) => c.id).includes("n:r24"));
 });
-await ok("stale sync (PS 1.68 regression): an old device's unrelated write or its own Dismiss keeps the other's Dismiss", () => {
+await ok("stale sync (Master 1.68 regression): an old device's unrelated write or its own Dismiss keeps the other's Dismiss", () => {
   const base = { ownerName: "Owner", theme: "dark", leadCards: { since } } as any;
   const server = { ...base, leadCards: dismiss(base.leadCards, feed, "n:new1") };
   assert.ok(!ids(S.mergeSettings({ ...base, theme: "light" }, server, new Set(["theme"]), base).leadCards, feed).includes("n:new1"));
@@ -140,7 +140,7 @@ await ok("the phone's kept tap and the Tab list's Done close together both stay 
   ], { red: true });
   await settle();
   const tap = M.mailCardTap({ type: "cardAction", id: "n:a1", action: "dismiss" }, "fixture-user", Date.now());
-  M.mailCardMessage({ type: "cardAction", id: "n:d1", action: "dismiss" });   // ps.ts leadDone routes here
+  M.mailCardMessage({ type: "cardAction", id: "n:d1", action: "dismiss" });   // master.ts leadDone routes here
   assert.equal(await tap, "saved");
   await settle();
   assert.deepEqual(afterRestart().sort(), ["n:b1", "n:c1"]);

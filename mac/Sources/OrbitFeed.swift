@@ -1,15 +1,15 @@
-// The Dynamic Orb's feed, PS's side (PS 1.88). The rules, the script and the file work are in OrbitFeedCore.swift; this
+// The Dynamic Orb's feed, Master's side (Master 1.88). The rules, the script and the file work are in OrbitFeedCore.swift; this
 // runs them and is the only thing the orb's view talks to:
 // - chats and history are main thread snapshots; onChange is called on main, at most once a frame.
 // - Everything else runs on queues of its own. Nothing here blocks the main thread: reading files, `orca`, `osascript`
 //   and `claude --version` all run off it, each with a short time limit.
 // - Event driven, no timer: the script's files (a folder watch), Orca's own state files (FSEvents, then one
 //   `orca agent list --json`, never more than once a second and slower while nothing changes), a chat's process ending
-//   (a kernel notice), the app in front (NSWorkspace) and keys counted by PS's keyboard tap (OrbitKeys below).
+//   (a kernel notice), the app in front (NSWorkspace) and keys counted by Master's keyboard tap (OrbitKeys below).
 // - While the Dynamic Orb is on its hooks are in Claude Code's and Codex's settings; Off takes them out again.
 // - 1Password and Signal: the keyboard tap is off while one is in front, OrbitKeys checks the flag first anyway, their
 //   bundle ids are dropped at the first read, and History's search never runs or answers while one is in front.
-// One plain log line per event of PS's own (on, off, an open), never a chat's name, a folder, a search or a snippet.
+// One plain log line per event of Master's own (on, off, an open), never a chat's name, a folder, a search or a snippet.
 // A self test copy never touches any of it (no hooks, no files, no watch).
 import Cocoa
 import CoreServices
@@ -26,7 +26,7 @@ struct OrbNote {
   let text: String
 }
 
-/// Contract O8: PS's keyboard tap tells the Dynamic Orb THAT a key went down, never which. One flag read and one
+/// Contract O8: Master's keyboard tap tells the Dynamic Orb THAT a key went down, never which. One flag read and one
 /// atomic add on the tap's thread, only while a chat app is in front and never while 1Password or Signal is.
 enum OrbitKeys {
   /// A chat app is in front (set on the main thread when the app in front changes; false while the orb is off).
@@ -81,7 +81,7 @@ enum OrbitProc {
 struct OrbitFx {
   var run: (_ path: String, _ args: [String], _ timeout: TimeInterval) -> (code: Int32, out: Data)? = { OrbitProc.run($0, $1, timeout: $2) }
   var osascript: (_ script: String, _ timeout: TimeInterval) -> String? = { OrbitProc.osascript($0, timeout: $1) }
-  /// May PS send Apple events to this app? `ask` true is the one place macOS's own question can come up (a click).
+  /// May Master send Apple events to this app? `ask` true is the one place macOS's own question can come up (a click).
   var automation: (_ bundle: String, _ ask: Bool) -> OSStatus = { AutoApprove.automation($0, ask: $1) }
   var isRunning: (_ bundle: String) -> Bool = { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
   /// Brings an app forward. Called on main right after the feed's own check (Gate 2: no second hop in between).
@@ -141,10 +141,10 @@ final class OrbitFeed {
   private var facts: [String: (app: String, agent: String, launch: Bool)] = [:]
 
   static let prefsKey = "orbit.prefs"
-  fileprivate let q = DispatchQueue(label: "PS orbit feed", qos: .utility)
-  private let actQ = DispatchQueue(label: "PS orbit actions", qos: .userInitiated)
-  private let orcaQ = DispatchQueue(label: "PS orbit orca", qos: .utility)
-  private let searchQ = DispatchQueue(label: "PS orbit search", qos: .utility, attributes: .concurrent)
+  fileprivate let q = DispatchQueue(label: "Master orbit feed", qos: .utility)
+  private let actQ = DispatchQueue(label: "Master orbit actions", qos: .userInitiated)
+  private let orcaQ = DispatchQueue(label: "Master orbit orca", qos: .utility)
+  private let searchQ = DispatchQueue(label: "Master orbit search", qos: .utility, attributes: .concurrent)
   private let test: Bool
   private let paths: OrbitPaths
   /// The home its files live in (the self test checks it is the test's own).
@@ -237,7 +237,7 @@ final class OrbitFeed {
     q.asyncAfter(deadline: .now() + seconds) { [self] in orcaCLI = cli; if running { watchOrca(); orcaDue() } }
   }
 
-  /// Stops listening (PS is quitting). The hooks stay: they belong to the switch, not to this run.
+  /// Stops listening (Master is quitting). The hooks stay: they belong to the switch, not to this run.
   func stop() {
     dispatchPrecondition(condition: .onQueue(.main))
     guard started else { return }
@@ -284,7 +284,7 @@ final class OrbitFeed {
     guard !running else { return }
     running = true
     let i = installer
-    do { try i.ensureScript() } catch { psLog("PS orbit: the script could not be written, nothing was changed"); running = false; return }
+    do { try i.ensureScript() } catch { masterLog("Master orbit: the script could not be written, nothing was changed"); running = false; return }
     if orcaPlugin { try? OrbitOrcaPlugin.write(paths) } else { OrbitOrcaPlugin.remove(paths) }   // Q11: off unless approved
     // which Claude Code is installed decides one event (Interrupt); asking it runs off this queue
     let found = i.claudeFound
@@ -295,7 +295,7 @@ final class OrbitFeed {
         var said: [String] = []
         if i.claudeFound { said.append("claude \(OrbitFeed.word(i.installClaude(interrupt: OrbitFeedCore.wantsInterrupt(claudeVersion: v))))") }
         if i.codexFound { said.append("codex \(OrbitFeed.word(i.installCodex()))") }
-        psLog("PS orbit: on (\(said.isEmpty ? "no AI tool found" : said.joined(separator: ", ")))")
+        masterLog("Master orbit: on (\(said.isEmpty ? "no AI tool found" : said.joined(separator: ", ")))")
       }
     }
     book = OrbBook()
@@ -323,14 +323,14 @@ final class OrbitFeed {
     let i = installer
     let a = i.uninstallClaude(), b = i.uninstallCodex()
     i.removeScript(after: [a, b])   // Gate 2 r2: a refused Off keeps the script a chained notify runs through
-    if log || a == .done || b == .done { psLog("PS orbit: off (claude \(OrbitFeed.word(a)), codex \(OrbitFeed.word(b)))") }
+    if log || a == .done || b == .done { masterLog("Master orbit: off (claude \(OrbitFeed.word(a)), codex \(OrbitFeed.word(b)))") }
     book = OrbBook()
     lastChats = []
     mu.lock(); hosts = []; mu.unlock()
     DispatchQueue.main.async { [self] in if !enabled { chats = []; tell(chats); onState?() } }
   }
 
-  /// PS started: each chat's last event is in its own small file. A chat whose process is gone closes at once.
+  /// Master started: each chat's last event is in its own small file. A chat whose process is gone closes at once.
   private func restore() {
     let fm = FileManager.default
     var drops: [(OrbitFeedCore.Drop, URL)] = []
@@ -367,7 +367,7 @@ final class OrbitFeed {
     guard running else { return }
     let fm = FileManager.default
     let all = ((try? fm.contentsOfDirectory(atPath: paths.inbox.path)) ?? []).filter { !$0.hasPrefix(".") }
-    // Q11: a poke from PS's Orca plugin (prepared, off until the developer approves it) carries nothing; while the route is off it
+    // Q11: a poke from Master's Orca plugin (prepared, off until the developer approves it) carries nothing; while the route is off it
     // is thrown away unread, while on it only means "ask Orca's list now"
     let pokes = all.filter { $0.hasSuffix(".poke") }
     if !pokes.isEmpty {
@@ -425,7 +425,7 @@ final class OrbitFeed {
   // MARK: on q: Orca
 
   private var orcaDir: URL { paths.home.appendingPathComponent("Library/Application Support/orca") }
-  /// Orca's own state files: a change in one of these is the only reason PS asks Orca anything.
+  /// Orca's own state files: a change in one of these is the only reason Master asks Orca anything.
   static func orcaStateFile(_ path: String) -> Bool {
     let name = (path as NSString).lastPathComponent
     return name.hasPrefix("agent-session-domain.db") || (name.hasPrefix("last-status.db") && path.contains("/agent-hooks/"))
@@ -485,7 +485,7 @@ final class OrbitFeed {
       noteHosts()
     } else {
       orcaGap = min(orcaGap * 2, 30)
-      once("orca") { psLog("PS orbit: Orca did not answer, its chats keep their last state") }
+      once("orca") { masterLog("Master orbit: Orca did not answer, its chats keep their last state") }
     }
     if orcaAgain { orcaAgain = false; orcaDue() }
   }
@@ -593,7 +593,7 @@ final class OrbitFeed {
     return Double(st.st_atimespec.tv_sec) + Double(st.st_atimespec.tv_nsec) / 1e9
   }
   /// On q: which chat is in the window in front. One chat of that app: that one. Terminal, when macOS already lets
-  /// PS ask it (never a question from here): the selected tab's tty. Else the chat last typed in, else the newest.
+  /// Master ask it (never a question from here): the selected tab's tty. Else the chat last typed in, else the newest.
   private func resolveActive(ask: Bool) {
     guard running, !frontBundle.isEmpty else { return }
     let now = Date()
@@ -665,7 +665,7 @@ final class OrbitFeed {
   private func activate(_ bundle: String, _ job: Job) {
     guard !OrbitFeedCore.protected(bundle) else { return }
     let go = { [self] in
-      guard mayActivate(job, bundle) else { psLog("PS orbit: open, the click no longer stands, nothing brought forward"); return }
+      guard mayActivate(job, bundle) else { masterLog("Master orbit: open, the click no longer stands, nothing brought forward"); return }
       fx.activate(bundle)
     }
     if Thread.isMainThread { go() } else { DispatchQueue.main.async(execute: go) }
@@ -739,13 +739,13 @@ final class OrbitFeed {
         case .terminalTab(let tty):
           how = "terminal tab"; app = OrbitFeedCore.cliName
           if isRunning(OrbitFeedCore.terminalBundle), let s = OrbitFeedCore.terminalFocusScript(tty: tty) {
-            // the first click ever: macOS asks here whether PS may control Terminal, and waits for the answer
+            // the first click ever: macOS asks here whether Master may control Terminal, and waits for the answer
             guard live(job) else { return }
             let may = fx.automation(OrbitFeedCore.terminalBundle, true)
             guard live(job) else { return }
-            if may == OSStatus(errAEEventNotPermitted) { say(.hint, id, text: OrbitFeedCore.Words.terminalBlocked); psLog("PS orbit: open, Terminal may not be controlled"); return }
+            if may == OSStatus(errAEEventNotPermitted) { say(.hint, id, text: OrbitFeedCore.Words.terminalBlocked); masterLog("Master orbit: open, Terminal may not be controlled"); return }
             if may == noErr, fx.osascript(s, 4) == "ok" { reached = true; activate(OrbitFeedCore.terminalBundle, job) }
-            else if OrbitFeed.alive(r.pid) { activate(OrbitFeedCore.terminalBundle, job); reached = true }   // it runs there, in a tab PS cannot pick (tmux)
+            else if OrbitFeed.alive(r.pid) { activate(OrbitFeedCore.terminalBundle, job); reached = true }   // it runs there, in a tab Master cannot pick (tmux)
           }
         case .itermTab(let tty):
           how = "iterm tab"; app = OrbitFeedCore.cliName
@@ -764,7 +764,7 @@ final class OrbitFeed {
         guard live(job) else { return }
         if reached {
           say(.opening, id, title: title, app: app)
-          psLog("PS orbit: open (\(how))")
+          masterLog("Master orbit: open (\(how))")
           q.async { [self] in if book.setActive(id, now: Date()) { changed() } }
         } else {
           launch(id: id, title: title, agent: r.agent, sessionId: OrbitFeed.alive(r.pid) ? "" : r.sessionId, cwd: r.cwd, orca: r.inOrca, why: how, job: job)
@@ -831,16 +831,16 @@ final class OrbitFeed {
   /// On actQ. Launch in CLI (contract O10, the developer's 1.88 orbfix addition): one AppleScript `do script` to the CLI app, a new
   /// window in the chat's own folder running `claude --resume <id>` or `codex resume <id>` (OrbLaunch.command: a checked
   /// id and a single quoted folder, nothing else). `explicit`: the person asked for it (the menu, History, the card's Try
-  /// again), so anything in the way ends in the Unable to launch card. Not explicit (a click on a chat PS could not reach
+  /// again), so anything in the way ends in the Unable to launch card. Not explicit (a click on a chat Master could not reach
   /// where it runs): a chat that still runs, or one only Orca knows, gets the old hint and is never started twice.
   private func launch(id: String, title: String, agent: String, sessionId: String, cwd: String, orca: Bool, why: String, alive: Bool = false, explicit: Bool = false, job: Job) {
     guard live(job) else { return }
     if !explicit && (sessionId.isEmpty || !(agent == "claude" || agent == "codex")) {
       if orca { activate(OrbitFeedCore.orcaBundle, job); say(.hint, id, text: OrbitFeedCore.Words.orcaReopen) } else { say(.hint, id, text: OrbitFeedCore.Words.cannotReopen) }
-      psLog("PS orbit: open (\(why)), not reachable")
+      masterLog("Master orbit: open (\(why)), not reachable")
       return
     }
-    // a cancelled click shows no card either (Gate 2): nothing of PS's comes up over 1Password or Signal
+    // a cancelled click shows no card either (Gate 2): nothing of Master's comes up over 1Password or Signal
     let fail = { [self] (f: OrbLaunch.Failure) in if live(job) { failed(f, id: id, title: title, agent: agent, sessionId: sessionId, cwd: cwd) } }
     if alive { fail(.stillRunning); return }
     guard (agent == "claude" || agent == "codex"), OrbLaunch.validId(sessionId) else { fail(.noSession); return }
@@ -864,7 +864,7 @@ final class OrbitFeed {
       activate(OrbitFeedCore.terminalBundle, job)   // the new window comes forward only if the click still stands
       guard live(job) else { return }
       say(.opening, id, title: title, app: OrbitFeedCore.cliName, fallback: true)
-      psLog("PS orbit: launch in CLI (\(why)), a new window")
+      masterLog("Master orbit: launch in CLI (\(why)), a new window")
     } else { fail(.didNotStart) }
   }
   /// On actQ: the card's facts, from the chat's own local files only (its session file is found, timed and its messages
@@ -874,11 +874,11 @@ final class OrbitFeed {
     let times = t.map(OrbLaunch.times)
     let card = OrbLaunch.Card(id: id, title: title, agent: agent, folder: cwd, sessionId: OrbLaunch.validId(sessionId) ? sessionId : "", transcript: t?.path,
                               lastRan: times?.last, firstOpened: times?.first, messages: t.flatMap { OrbLaunch.messageCount($0, agent: agent) }, failure: f)
-    psLog("PS orbit: launch in CLI (\(f.log))")
+    masterLog("Master orbit: launch in CLI (\(f.log))")
     DispatchQueue.main.async { [self] in onLaunchFailed?(card) }
   }
 
-  /// Is a tool on the person's own PATH? Asked of their login shell (PS's own PATH is the bare system one).
+  /// Is a tool on the person's own PATH? Asked of their login shell (Master's own PATH is the bare system one).
   private func onPath(_ tool: String) -> Bool {
     let shell = ProcessInfo.processInfo.environment["SHELL"].flatMap { FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil } ?? "/bin/zsh"
     guard let r = fx.run(shell, ["-lc", "command -v \(tool) >/dev/null 2>&1"], 3) else { return false }

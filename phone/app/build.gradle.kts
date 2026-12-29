@@ -14,8 +14,15 @@ val signingProps = Properties().apply {
 }
 // Version: scripts/release.sh bumps version.properties (code and name) for every release.
 val versionProps = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
+// The new phone design (approved 23 Dec 2026, for 2.00 on 1 January): the page has its own switch (web src/gos/master/on.ts,
+// VITE_MASTER_PHONE), and this is the shell's half of it: the dark behind the page (src/master200/res) and what stands above the new bar (MASTER_PHONE). On from version 1.94, or
+// with -PmasterPhone for a test build. Off, not one file of the app changes.
+// On, the person can still go back to the old design in Settings: the page says so and the shell follows (Design.kt). Only the build decides
+// whether there is a choice at all.
+val masterPhone = project.hasProperty("masterPhone") ||
+    (Regex("""^V?(\d+)\.(\d+)""").find(versionProps.getProperty("name", ""))?.groupValues?.let { (_, a, b) -> a.toInt() > 1 || (a.toInt() == 1 && b.length == 2 && b.toInt() >= 94) } ?: false)
 // Where the phone asks for updates (V1.57, the developer, 13 Nov 2026: "Remove the IP address part so I can't see their IP
-// address when [PS] asks Cincee for updates"): the public PS repo's newest GitHub release, where the release puts
+// address when [Master] asks Cincee for updates"): the public Master repo's newest GitHub release, where the release puts
 // the phone's note as gos-version.json next to the APK. Not cincee.com, and no fallback to it. A build with a profile
 // that names its own channel (psProfile below, or ps-build.json) asks that channel instead, for the same note name.
 val updateBase = (project.findProperty("updateBase") as String?) ?: "https://github.com/RedbyPS/ps/releases/latest/download/"
@@ -24,14 +31,14 @@ val updateNote = (project.findProperty("updateNote") as String?) ?: "gos-version
 // V1.58 layers (core tools/assemble.mjs): an assembled tree has ps-build.json at its top (flavour, commits, the full
 // profile). The app gets it and the profile as assets ps-build.json and profile.json. A build from the private tree as
 // in V1.57 has neither (the folder is emptied), and the app keeps its per account answers.
-val psBuildFile = rootProject.file("../ps-build.json")
-val psBuildAssets = layout.buildDirectory.dir("generated/ps-build").get().asFile
+val masterBuildFile = rootProject.file("../ps-build.json")
+val masterBuildAssets = layout.buildDirectory.dir("generated/ps-build").get().asFile
 // V1.71 (the developer's phone, 19 Nov 2026: it never got the own update channel his Macs follow since V1.69, so it kept asking the
 // G Squad channel on GitHub and refused every APK there, signed with the G Squad key): a private build made the old way
 // has no ps-build.json, so its release names the maker's layer profile itself, -PpsProfile=<file> (scripts/release.sh
 // passes web ps-layer/profile.json). The file goes in unchanged as assets/profile.json and the app follows its
 // channel (UpdateWhere.route). Anything wrong with it stops the build: never a quiet fall back to the G Squad channel.
-val psProfileFile = (project.findProperty("psProfile") as String?)?.let { File(it) }
+val masterProfileFile = (project.findProperty("psProfile") as String?)?.let { File(it) }
 fun checkedLayerProfile(f: File) {
     val why = "psProfile ${f.path}"
     check(f.isFile) { "$why: no such file" }
@@ -50,23 +57,23 @@ fun checkedLayerProfile(f: File) {
     }
 }
 // Checked as soon as Gradle reads this file, so a wrong profile stops any build at once.
-if (psBuildFile.exists()) check(psProfileFile == null) { "psProfile and ../ps-build.json both name a profile: build with one of them" }
-else if (psProfileFile != null) checkedLayerProfile(psProfileFile)
+if (masterBuildFile.exists()) check(masterProfileFile == null) { "psProfile and ../ps-build.json both name a profile: build with one of them" }
+else if (masterProfileFile != null) checkedLayerProfile(masterProfileFile)
 // Written by a task before every build, never while Gradle reads this file: `clean assembleRelease` (scripts/release.sh)
 // deletes the build folder after that, and the APK came out without its profile (found by V1.71's first test build).
 // No declared outputs, so it always runs: a build without a profile never keeps one from an earlier build.
-val psBuildAssetsTask = tasks.register("psBuildAssets") {
+val masterBuildAssetsTask = tasks.register("masterBuildAssets") {
     doLast {
-        psBuildAssets.deleteRecursively()
-        if (psBuildFile.exists()) {
-            psBuildAssets.mkdirs()
-            psBuildFile.copyTo(File(psBuildAssets, "ps-build.json"), overwrite = true)
-            val profile = (groovy.json.JsonSlurper().parse(psBuildFile) as Map<*, *>)["profile"]
-            if (profile != null) File(psBuildAssets, "profile.json").writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(profile)) + "\n")
-        } else if (psProfileFile != null) {
-            checkedLayerProfile(psProfileFile)
-            psBuildAssets.mkdirs()
-            psProfileFile.copyTo(File(psBuildAssets, "profile.json"), overwrite = true)
+        masterBuildAssets.deleteRecursively()
+        if (masterBuildFile.exists()) {
+            masterBuildAssets.mkdirs()
+            masterBuildFile.copyTo(File(masterBuildAssets, "ps-build.json"), overwrite = true)
+            val profile = (groovy.json.JsonSlurper().parse(masterBuildFile) as Map<*, *>)["profile"]
+            if (profile != null) File(masterBuildAssets, "profile.json").writeText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(profile)) + "\n")
+        } else if (masterProfileFile != null) {
+            checkedLayerProfile(masterProfileFile)
+            masterBuildAssets.mkdirs()
+            masterProfileFile.copyTo(File(masterBuildAssets, "profile.json"), overwrite = true)
         }
     }
 }
@@ -82,8 +89,9 @@ android {
         versionCode = versionProps.getProperty("code").toInt()
         versionName = versionProps.getProperty("name")
         buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
+        buildConfigField("boolean", "MASTER_PHONE", "$masterPhone")
         buildConfigField("String", "UPDATE_NOTE", "\"$updateNote\"")
-        // The keyword of this PS version (web ps-version.json), shown next to the name.
+        // The keyword of this Master version (web ps-version.json), shown next to the name.
         buildConfigField("String", "KEYWORD", "\"${versionProps.getProperty("keyword", "")}\"")
         buildConfigField("String", "SUPABASE_URL", "\"https://mxusokxekkecebwqgeru.supabase.co\"")
         // Gym scan's text reader (Tesseract) is native code: only the Pixel's arm64, plus x86_64 for the emulator.
@@ -121,7 +129,8 @@ android {
         }
     }
 
-    sourceSets["main"].assets.srcDir(psBuildAssets)
+    sourceSets["main"].assets.srcDir(masterBuildAssets)
+    if (masterPhone) for (t in listOf("debug", "release")) sourceSets[t].res.srcDir("src/master200/res")   // over main's own values
     buildFeatures { buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -144,9 +153,9 @@ val checkTesseractAar = tasks.register("checkTesseractAar") {
     }
 }
 tasks.named("preBuild") { dependsOn(checkTesseractAar) }
-tasks.named("preBuild") { dependsOn(psBuildAssetsTask) }   // the build's profile in assets (above)
+tasks.named("preBuild") { dependsOn(masterBuildAssetsTask) }   // the build's profile in assets (above)
 
-// Receipt scan (PS 1.65): the reading models bundled in assets/tessdata must be exactly the files from tesseract-ocr/tessdata_fast at
+// Receipt scan (Master 1.65): the reading models bundled in assets/tessdata must be exactly the files from tesseract-ocr/tessdata_fast at
 // commit 87416418657359cb625c412a48b6e1d6d41c29bd (docs/receipt-scan.md). Nothing is downloaded at build or run time.
 val tessdataSha256 = mapOf(
     "kat.traineddata" to "557abb6f1c68bc1b286f1bdd00bb6b82f85a427a91899807dab6c2f6c7986731",

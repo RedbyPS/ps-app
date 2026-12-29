@@ -59,7 +59,7 @@ ok("words: the sleep screen gets the same, no em or en dashes", () => {
 });
 ok("the AI button: the lid check runs with the fresh helper check (lid on only), one busy state, then one decision", () => {
   const v = readFileSync(new URL("../src/views/Sentry.tsx", import.meta.url), "utf8");
-  assert.ok(v.includes('psPost({ type: "sentry:lidCheck", id })') && v.includes("__psSentryLid"));
+  assert.ok(v.includes('masterPost({ type: "sentry:lidCheck", id })') && v.includes("__psSentryLid"));
   assert.ok(v.includes("const lidNow: Promise<LidGap | null> = pr.lid ? checkLid() : Promise.resolve(null);"), "lid off: no lid check");
   assert.ok(v.includes("void Promise.all([helperNow, lidNow])"), "both at once, never one after the other");
   assert.ok(v.includes('s.busy || checking ? " busy" : ""') && v.includes("{HELPER_CHECK.words}"), "one busy state and one Checking line for both");

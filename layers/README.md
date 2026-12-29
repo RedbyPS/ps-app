@@ -1,6 +1,6 @@
 # Layers
 
-PS is built from **core** (this repo: `web/`, `mac/`, `phone/`) and, for a person's own build, **one layer** on top.
+Master is built from **core** (this repo: `web/`, `mac/`, `phone/`) and, for a person's own build, **one layer** on top.
 
 * No layer: the **G Squad build**, everyone's shared work (profile `profiles/gsquad.json`).
 * Core + your layer: **your build**. Your layer holds what only you run. It lives in your own private repo or
@@ -55,7 +55,7 @@ node tools/build.mjs ../my-layer/layer.json mac      # your Mac app (build/PS.ap
 ```
 
 The tree is assembled in `.build/<name>/` (never committed). Each build carries `ps-build.json` (which build, the
-commits it came from, the full profile): the web page reads it as `__PS_BUILD__`, the Mac app and the phone app as
+commits it came from, the full profile): the web page reads it as `__MASTER_BUILD__`, the Mac app and the phone app as
 `ps-build.json` and `profile.json` in their resources.
 
 If you need a new export from a plug point, add it to the plug point in core (doing nothing). A layer that does

@@ -1,4 +1,4 @@
-// Screen recorder, the real capture (PS 1.60, pull request 12a). The rules and the state are in ScreenRecCore.swift (tested
+// Screen recorder, the real capture (Master 1.60, pull request 12a). The rules and the state are in ScreenRecCore.swift (tested
 // without recording); this file only plugs real macOS into its two protocols.
 //
 // OFF by default. While the person has not said yes (Settings, Screen recording, or the setup menu), nothing in here runs:
@@ -10,8 +10,8 @@
 // later) so a crash or a power cut keeps everything recorded so far. Two separate sound tracks: the first is "Me" (the mic),
 // the second "Them" (the computer sound). The mic comes from the same stream on macOS 15 and later (captureMicrophone) and
 // from an AVCaptureSession below that, and always from an AVCaptureSession when only the mic is wanted (no screen permission
-// is needed then). Every newer API sits behind #available because PS runs on macOS 13. Public Apple APIs only.
-// PS itself (its sound and its windows) is always left out, together with the apps the person ticked.
+// is needed then). Every newer API sits behind #available because Master runs on macOS 13. Public Apple APIs only.
+// Master itself (its sound and its windows) is always left out, together with the apps the person ticked.
 //
 // Nothing here records on its own, and nothing is sent anywhere. Files go to the chosen folder, or the default one
 // (~/Movies/PS Recordings) when the chosen one is missing or nearly full.
@@ -70,7 +70,7 @@ final class SRRealCapture: NSObject, SRCaptureAPI, SRAdjustableCapture, SCStream
       guard needScreen else { DispatchQueue.main.async { done(nil) }; return }
       SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true) { content, err in
         self.work.async {
-          guard let content, err == nil else { self.abortStart(err ?? SRError.msg("Vogel could not list the screens. Is screen recording allowed in System Settings?"), done); return }
+          guard let content, err == nil else { self.abortStart(err ?? SRError.msg("Master could not list the screens. Is screen recording allowed in System Settings?"), done); return }
           do { try self.startStream(plan, content: content, micFromStream: micFromStream) } catch { self.abortStart(error, done); return }
           self.stream?.startCapture { e in
             if let e { self.work.async { self.abortStart(e, done) } } else { DispatchQueue.main.async { done(nil) } }
@@ -107,7 +107,7 @@ final class SRRealCapture: NSObject, SRCaptureAPI, SRAdjustableCapture, SCStream
       let v = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: p.codec == .hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
                                                                       AVVideoWidthKey: p.width, AVVideoHeightKey: p.height, AVVideoCompressionPropertiesKey: comp])
       v.expectsMediaDataInRealTime = true
-      guard w.canAdd(v) else { throw SRError.msg("Vogel could not set up the picture.") }
+      guard w.canAdd(v) else { throw SRError.msg("Master could not set up the picture.") }
       w.add(v); video = v
     }
     func audio(_ channels: Int) -> AVAssetWriterInput {
@@ -117,19 +117,19 @@ final class SRRealCapture: NSObject, SRCaptureAPI, SRAdjustableCapture, SCStream
       return a
     }
     // Track order is part of the file's meaning: the first sound track is "Me", the second "Them".
-    if p.micOn { let a = audio(1); guard w.canAdd(a) else { throw SRError.msg("Vogel could not set up the sound.") }; w.add(a); me = a }
-    if p.computerSound { let a = audio(2); guard w.canAdd(a) else { throw SRError.msg("Vogel could not set up the sound.") }; w.add(a); them = a }
-    guard w.startWriting() else { throw w.error ?? SRError.msg("Vogel could not start the file.") }
+    if p.micOn { let a = audio(1); guard w.canAdd(a) else { throw SRError.msg("Master could not set up the sound.") }; w.add(a); me = a }
+    if p.computerSound { let a = audio(2); guard w.canAdd(a) else { throw SRError.msg("Master could not set up the sound.") }; w.add(a); them = a }
+    guard w.startWriting() else { throw w.error ?? SRError.msg("Master could not start the file.") }
     writer = w
   }
 
   private func startMicSession(_ p: SRPlan) -> Error? {
     let dev = p.micUID.flatMap { AVCaptureDevice(uniqueID: $0) } ?? AVCaptureDevice.default(for: .audio)
-    guard let dev, let input = try? AVCaptureDeviceInput(device: dev) else { return SRError.msg("Vogel could not open the microphone.") }
+    guard let dev, let input = try? AVCaptureDeviceInput(device: dev) else { return SRError.msg("Master could not open the microphone.") }
     let s = AVCaptureSession()
     let out = AVCaptureAudioDataOutput()
     out.setSampleBufferDelegate(self, queue: work)
-    guard s.canAddInput(input), s.canAddOutput(out) else { return SRError.msg("Vogel could not open the microphone.") }
+    guard s.canAddInput(input), s.canAddOutput(out) else { return SRError.msg("Master could not open the microphone.") }
     s.addInput(input); s.addOutput(out)
     micSession = s
     DispatchQueue.global(qos: .userInitiated).async { s.startRunning() }
@@ -143,14 +143,14 @@ final class SRRealCapture: NSObject, SRCaptureAPI, SRAdjustableCapture, SCStream
     let out = Set(SRProtect.excludedAppIDs(running: content.applications.map { $0.bundleIdentifier }, chosen: p.excludedApps, own: own))
     let apps = content.applications.filter { out.contains($0.bundleIdentifier) }
     let display = content.displays.first(where: { p.source.kind == "display" && $0.displayID == p.source.id }) ?? content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first
-    guard let display else { throw SRError.msg("Vogel could not find a screen to record.") }
+    guard let display else { throw SRError.msg("Master could not find a screen to record.") }
     let cfg = SCStreamConfiguration()
     var filter: SCContentFilter
     if p.mode == .audioOnly {
       filter = SCContentFilter(display: display, excludingApplications: apps, exceptingWindows: [])
       cfg.width = 16; cfg.height = 16; cfg.minimumFrameInterval = CMTime(value: 1, timescale: 1)   // the picture is thrown away
     } else if p.source.kind == "window", let win = content.windows.first(where: { $0.windowID == p.source.id }), !SRProtect.mayRecordWindow(ownerBundle: win.owningApplication?.bundleIdentifier) {
-      throw SRError.msg("Vogel cannot record that window. Choose another one.")   // 1Password, Signal or an owner PS cannot check: never recorded
+      throw SRError.msg("Master cannot record that window. Choose another one.")   // 1Password, Signal or an owner Master cannot check: never recorded
     } else if p.source.kind == "window", let win = content.windows.first(where: { $0.windowID == p.source.id }), !leave.contains(win.owningApplication?.bundleIdentifier ?? "") {
       filter = SCContentFilter(desktopIndependentWindow: win)
       var w = Double(win.frame.width) * 2, h = Double(win.frame.height) * 2
@@ -363,7 +363,7 @@ final class ScreenRec {
     controller.onChange = { [weak self] snap in
       if snap.state == .starting { self?.noteUsed(snap.fileName) }
       self?.push(); ScreenRecIsland.shared.recorderChanged()
-      SRMeetingButtons.shared.refresh()   // PS 1.90: Record Audio and Record Video beside Join hide or come back with the recorder
+      SRMeetingButtons.shared.refresh()   // Master 1.90: Record Audio and Record Video beside Join hide or come back with the recorder
     }
     ScreenRecIsland.shared.attach(controller: controller, capture: capture)   // 12b: builds the island side; starts no clock while the gate is closed
     ScreenRecIsland.shared.sync()
@@ -453,14 +453,14 @@ final class ScreenRec {
   private func chooseFolder() {
     let p = NSOpenPanel()
     p.canChooseFiles = false; p.canChooseDirectories = true; p.canCreateDirectories = true; p.allowsMultipleSelection = false
-    p.prompt = "Choose folder"; p.message = "Where should Vogel save your recordings?"
+    p.prompt = "Choose folder"; p.message = "Where should Master save your recordings?"
     NSApp.activate(ignoringOtherApps: true)
     guard p.runModal() == .OK, let u = p.url, let data = try? u.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) else { return }
     defaults.set(data, forKey: bookmarkKey)
     var s = controller.settings; s.folderName = u.lastPathComponent; save(s)
   }
   private func resetFolder() { defaults.removeObject(forKey: bookmarkKey); var s = controller.settings; s.folderName = nil; save(s) }
-  /// PS 1.90, read only (the orb, the opened meeting panel): the folder the running or last take is saved in. The chosen folder's
+  /// Master 1.90, read only (the orb, the opened meeting panel): the folder the running or last take is saved in. The chosen folder's
   /// name, or "PS Recordings" when none is chosen or the take fell back to the default (snapshot.folderNote says why).
   var saveFolderName: String {
     guard let c = controller else { return SRMeetingWords.defaultFolder }
@@ -479,7 +479,7 @@ final class ScreenRec {
       DispatchQueue.main.async { then(v) }
     }
   }
-  /// 12b: "Play" on the Saved card opens the last file in the Mac's own player until PS's own player (part 7) takes over.
+  /// 12b: "Play" on the Saved card opens the last file in the Mac's own player until Master's own player (part 7) takes over.
   func playLast() { ScreenRecCloud.shared.playLast() }
   /// The app is quitting or restarting: finish a recording's file first. True when it has to wait (`done` runs once the file is closed).
   func finishForQuit(_ done: @escaping () -> Void) -> Bool {
@@ -534,7 +534,7 @@ final class ScreenRec {
     case "start": _ = controller.start(meeting: (m["meeting"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     case "pause": controller.pause()
     case "resume": controller.resume()
-    case "stop": SRStopIntent.mark(controller.snapshot.fileName); controller.stop()   // PS 1.90: the page's Record button, a stop the person chose
+    case "stop": SRStopIntent.mark(controller.snapshot.fileName); controller.stop()   // Master 1.90: the page's Record button, a stop the person chose
     case "switchMic": let u = (m["uid"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(200)) }; controller.switchMic(u); save(controller.settings)
     case "test": runTest()
     case "list": if controller.gateOpen { sendList() }

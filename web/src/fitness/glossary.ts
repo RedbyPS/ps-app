@@ -1,4 +1,4 @@
-// PS Fitness glossary (V1.47, the developer: "There are a lot of settings where, if you're not the one who created them or you're
+// Master Fitness glossary (V1.47, the developer: "There are a lot of settings where, if you're not the one who created them or you're
 // not experienced in fitness, you don't know what they mean. Everywhere, if you hover over anything, or little info
 // icons, there should be a lot more information about what it means, so it's easy to understand for everybody.")
 //

@@ -31,11 +31,11 @@ import androidx.activity.ComponentActivity
 
 /**
  * "Are you sure" over YouTube or Netflix, as on the Mac: wait 10 seconds and Continue (a 30 minute
- * pass), or type "I am sure, I swear on PS" to go straight in. "Not now" goes home. Never shown
+ * pass), or type "I am sure, I swear on Master" to go straight in. "Not now" goes home. Never shown
  * during a call or meeting (checked before it opens).
  */
 class AysActivity : ComponentActivity() {
-    private val phrase = "I am sure, I swear on PS"
+    private val phrase = "I am sure, I swear on Master"
     private val waitMs = 10_000L
 
     override fun onCreate(b: Bundle?) {

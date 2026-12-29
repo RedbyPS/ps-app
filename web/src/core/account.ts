@@ -1,4 +1,4 @@
-// Who is signed in, for switching features on and off (multi-owner PS, 27 Oct 2026).
+// Who is signed in, for switching features on and off (multi-owner Master, 27 Oct 2026).
 // * "red": the primary owner. The only account the sealed feeds (Gmail, Telegram, Fireflies,
 //   Instantly, calendar, follow-up radar, Morning brief, Claude's packages) are sealed to.
 // * "owner": anyone who joined through one of the developer's "Invite someone" links. Their own vault,
@@ -38,7 +38,7 @@ export function ownsVault(s: Pick<Snapshot, "status" | "role" | "userId">, userI
 
 /** Features that stay on the developer's account only. Everyone else never sees them. Meetings, their alerts, the Dynamic
  *  Island and Do Not Disturb are everyone's since 7 Nov 2026 (anyone else's meetings come from their Mac's Calendar,
- *  core/localcal.ts); Numerology and the PS rules stay the developer's because he asked (5 and 7 Nov 2026). */
+ *  core/localcal.ts); Numerology and the Master rules stay the developer's because he asked (5 and 7 Nov 2026). */
 export const RED_ONLY = [
   "gmail", "mailcards", "telegram", "fireflies", "radar", "followupCard",
   "instantly", "brief", "claude", "airpods", "backgroundVideos",

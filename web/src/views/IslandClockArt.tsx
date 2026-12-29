@@ -1,4 +1,4 @@
-// PS 1.80 island timers: the 20 designs drawn small for Settings (views/IslandClockSettings.tsx). Pure drawing: the same designs
+// Master 1.80 island timers: the 20 designs drawn small for Settings (views/IslandClockSettings.tsx). Pure drawing: the same designs
 // ps-mac IslandTimerDock.swift ClockFace draws on the island. No vault, no state.
 import * as C from "../core/islandclock";
 import "./islandclock.css";

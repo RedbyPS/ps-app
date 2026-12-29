@@ -198,7 +198,7 @@ final class OrbitEngine {
   private(set) var chipRight = false
   /// Zero gravity (the developer's addition, 1.88 orbfix; OrbitFree.swift): chats placed by hand, and the chat under the pointer.
   private(set) var free = OrbFree()
-  /// Kept across a restart (1.88 orbpersist): the arrangement from before PS started, for the chats that have not come back
+  /// Kept across a restart (1.88 orbpersist): the arrangement from before Master started, for the chats that have not come back
   /// yet; what was last kept (so only a change is written); and when the first chats came (a kept chat not back
   /// `OrbFreeSaved.comeBack` seconds later, and not running, is gone).
   private(set) var kept: OrbFreeSaved?
@@ -316,7 +316,7 @@ final class OrbitEngine {
     if res.chipRight != chipRight { chipRight = res.chipRight; for p in list { p.version += 1 } }
     dotColumn = layout == .dots && res.horiz == true
     if !free.custom, let k = kept, res.items.contains(where: { k.place($0.id) != nil }) {
-      // kept from before PS restarted: the arrangement comes back round the circle where it is now (1.88 orbpersist)
+      // kept from before Master restarted: the arrangement comes back round the circle where it is now (1.88 orbpersist)
       free.restore(res.items.map { (id: $0.id, x: $0.cx - c.x, y: $0.cy - c.y, w: $0.w, h: $0.h) }, from: k, now: now)
       orbitBase = 0; orbitSince = now
     }
@@ -1033,7 +1033,7 @@ final class OrbitEngine {
     dirty = true
   }
   private func exitFree() { free.exit(); draggingPill = false; pillHold = nil; orbitBase = 0; orbitSince = now; kept = nil; keepFree() }
-  /// PS started: the arrangement kept from before (OrbFreeSaved.load; nil: none, or one that did not read back). It comes
+  /// Master started: the arrangement kept from before (OrbFreeSaved.load; nil: none, or one that did not read back). It comes
   /// back, relative to the circle, as each of its chats shows again; until then the layout places them.
   func restoreFree(_ s: OrbFreeSaved?) { kept = s; lastKept = s; keptFrom = nil }
   /// Writes the arrangement (with the kept chats still to come back) when it differs from what is kept. Never mid drag.

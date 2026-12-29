@@ -1,7 +1,7 @@
 // The Meetings panel's refresh (the developer, 2 Nov 2026; made live 4 Nov 2026). The server reads Google Calendar every
 // minute (calendar-inbox cron) and stores a new sealed copy only when an event changed; the vault's Realtime inbox
 // INSERT and vault_probe bring that copy here, so new, moved and cancelled meetings land within about a minute.
-// This page also asks: when the refresh icon is pressed (always, straight to Google), every 2 minutes while PS
+// This page also asks: when the refresh icon is pressed (always, straight to Google), every 2 minutes while Master
 // runs (Mac) or is on screen (phone), when the Tab list opens or the Mac wakes on data over a minute old, and
 // right after unlocking. Every answer goes into calStatus (src/core/calstatus.ts): "Updated X ago", "Google not
 // linked", the spin. A read that finds nothing new moves a few hundred bytes. Never on the main thread's way:
@@ -23,8 +23,8 @@ function clearLocalTimeout() { if (localTimeout !== null) clearTimeout(localTime
 // Never from the fictional dev page (/dev): only the developer's real, unlocked vault asks the server.
 const allowed = () => { const s = vaultStore.get(); return s.status === "unlocked" && s.role === "owner" && !!s.red && s.userId !== "dev"; };
 
-// Everyone else (the public PS, 7 Nov 2026): the meetings come from the Calendar app on their Mac (ps-mac
-// LocalCalendar.swift through ps.ts), never from the developer's server. Only PS on a Mac sets a reader; the website and the
+// Everyone else (the public Master, 7 Nov 2026): the meetings come from the Calendar app on their Mac (ps-mac
+// LocalCalendar.swift through master.ts), never from the developer's server. Only Master on a Mac sets a reader; the website and the
 // phone show the copy the Mac keeps in the vault. `ask`: macOS may ask for Calendar access (once per Mac), only
 // when the panel is about to show (Tab held) or the refresh icon was pressed.
 let localReader: ((ask: boolean, session: string) => void) | null = null;
@@ -99,13 +99,13 @@ export function calRefreshNow(pressed = false, ask = pressed): Promise<unknown> 
   if (local) {
     if (!pressed && Date.now() - askedAt < CAL_REFRESH.minGap) return Promise.resolve();
     askedAt = Date.now();
-    if (pressed) calStatus.set({ busy: true });   // the Mac's answer (ps.ts "localCal") stops the spin
+    if (pressed) calStatus.set({ busy: true });   // the Mac's answer (master.ts "localCal") stops the spin
     clearLocalTimeout();
     localTimeout = setTimeout(() => {
       if (!localCalReplyOwner(local.session)) return;
       localTimeout = null;
       grantedSession = null;
-      calStatus.set({ connected: null, checkedAt: null, error: "Calendar did not respond. Try Refresh or update Vogel.", busy: false, doneAt: Date.now() });
+      calStatus.set({ connected: null, checkedAt: null, error: "Calendar did not respond. Try Refresh or update Master.", busy: false, doneAt: Date.now() });
     }, 45_000);
     localReader!(calMayAsk(local.mode, ask), local.session);
     return Promise.resolve();
@@ -145,11 +145,11 @@ export async function calLinkNow(url: string, feed?: string): Promise<{ ok: bool
 }
 
 let started = false;
-/** Every 2 minutes while `active()` (the phone: only while PS is on screen). */
+/** Every 2 minutes while `active()` (the phone: only while Master is on screen). */
 export function startCalRefresh(active: () => boolean = () => true) {
   if (started) return;
   started = true;
-  lpInterval("calendar", () => { if (active()) calRefreshIfStale(CAL_REFRESH.every); }, 30_000);   // PS 1.65: asleep in Low power mode, one catch up on wake (core/lowpower.ts)
+  lpInterval("calendar", () => { if (active()) calRefreshIfStale(CAL_REFRESH.every); }, 30_000);   // Master 1.65: asleep in Low power mode, one catch up on wake (core/lowpower.ts)
   let wasServer = false;
   const check = () => {
     const prior = localSession, local = syncLocalSession(), server = allowed();

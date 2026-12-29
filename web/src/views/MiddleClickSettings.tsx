@@ -1,20 +1,20 @@
-// PS > Settings > Force Touch middle click (the developer, 31 Oct 2026): a firm trackpad press on a link in a browser opens it
+// Master > Settings > Force Touch middle click (the developer, 31 Oct 2026): a firm trackpad press on a link in a browser opens it
 // in a new background tab. On by default for everyone (the developer, 16 Nov 2026); an explicit off stays off.
-// PS 1.90 (the developer, 14 Dec 2026): it runs inside PS itself (ps-mac MiddleClick*.swift) under PS's own Accessibility
-// permission, so there is one PS setting and no separate middle click app or permission. The permission button is
-// PS's existing shortcut (tab:permission): it only opens the page, never prompts. A helper based PS (1.89 and older)
-// still gets the helper card (src/core/middleclick.ts decides; contract in the v190 interface.md). PS never changes a
+// Master 1.90 (the developer, 14 Dec 2026): it runs inside Master itself (ps-mac MiddleClick*.swift) under Master's own Accessibility
+// permission, so there is one Master setting and no separate middle click app or permission. The permission button is
+// Master's existing shortcut (tab:permission): it only opens the page, never prompts. A helper based Master (1.89 and older)
+// still gets the helper card (src/core/middleclick.ts decides; contract in the v190 interface.md). Master never changes a
 // system setting: it says what to switch and opens the right page.
-import { psPost, usePsSettings, type PsSettings } from "../ps";
+import { masterPost, useMasterSettings, type MasterSettings } from "../master";
 import { appName, macListHint } from "../core/appname";
 import { middleClickView, type McView } from "../core/middleclick";
 
 export function MiddleClickSettings() {
-  const st = usePsSettings() as (PsSettings & { middleClick?: unknown }) | null;
+  const st = useMasterSettings() as (MasterSettings & { middleClick?: unknown }) | null;
   const view = middleClickView(st?.middleClick, !!st);
   if (view?.kind === "hidden") return null;
   const m = view;
-  const set = (on: boolean) => { if (m && m.on !== on) psPost({ type: "middleClick", op: "set", on }); };
+  const set = (on: boolean) => { if (m && m.on !== on) masterPost({ type: "middleClick", op: "set", on }); };
   return (
     <section className="panel stack" aria-labelledby="mc-h">
       <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -59,7 +59,7 @@ function InProcessState({ m }: { m: InProc }) {
             One step left: switch on {ps}{macListHint()} in System Settings › Privacy &amp; Security › {m.pane}. This is
             {" "}{ps}'s own entry, not a separate one for middle click. Middle click starts by itself once it is on.
           </p>
-          <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => psPost({ type: "tab:permission" })}>
+          <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => masterPost({ type: "tab:permission" })}>
             Open Privacy &amp; Security
           </button>
         </div>
@@ -100,7 +100,7 @@ function InProcessState({ m }: { m: InProc }) {
   );
 }
 
-// A helper based PS (1.89 and older): the helper card as it was (6925365c). On that PS these words are true.
+// A helper based Master (1.89 and older): the helper card as it was (6925365c). On that Master these words are true.
 function LegacyAbout() {
   return (
     <p className="muted small" style={{ margin: 0 }}>
@@ -121,7 +121,7 @@ function LegacyState({ m }: { m: Legacy }) {
             One step left: switch on <b>PS Middle Click</b> in System Settings › Privacy &amp; Security › Device Control and
             Data Access (called Accessibility on older macOS). It needs this to see trackpad clicks.
           </p>
-          <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => psPost({ type: "middleClick", op: "accessibility" })}>
+          <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => masterPost({ type: "middleClick", op: "accessibility" })}>
             Open Privacy &amp; Security
           </button>
         </div>

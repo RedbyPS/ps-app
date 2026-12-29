@@ -1,6 +1,6 @@
 // How bright the developer's own background video is (V1.33, the developer: "make the background video have a brightness toggle
 // in settings so I can turn down and up the brightness"). Settings, Looks, Background: a slider from 0 to 100,
-// default 100 (the video as it is). Synced like the other looks (settings.tmBgVideoBright, cleaned in ps.ts
+// default 100 (the video as it is). Synced like the other looks (settings.tmBgVideoBright, cleaned in master.ts
 // cleanLooks). The list draws it as a black layer over the video (TaskMap BgVideoLayer): one opacity, no
 // filter on the video itself, so it costs nothing on the Mac or the phone.
 export const BG_BRIGHT_DEFAULT = 100;

@@ -6,7 +6,7 @@ import org.json.JSONObject
  * The gym reminder's timing on the phone, with no Android in it (unit tested in src/test). The page
  * (web src/core/gym.ts, src/gymwatch.ts) sends a plan: the gym times for the next 8 days, the
  * days the developer already acknowledged, and the minutes before (120, 60, 30, 10 notify; 16 rings). From that
- * the shell works out every step itself, so the reminders and the ring come on time while PS sleeps.
+ * the shell works out every step itself, so the reminders and the ring come on time while Master sleeps.
  * A step more than its grace late (the phone was off) is skipped, never fired late in a pile.
  *
  * V1.57 (the developer, 13 Nov 2026):
@@ -17,7 +17,7 @@ import org.json.JSONObject
  *  - Alarms at any time (Settings, Annoying 15 min reminder, Alarms): the plan's `alarms`, each a ring with its own
  *    title, words, stop button and colours. They ring with the same ring (GymRing with key "a:<id>"), the same
  *    10 minutes, the same Later and the same missed notice. Acknowledge is the reminder's "done" for that day.
- *  - PS 1.73: the Priority 1 alarm (web core/duealerts.ts) is one of these alarms with `one`: a single button,
+ *  - Master 1.73: the Priority 1 alarm (web core/duealerts.ts) is one of these alarms with `one`: a single button,
  *    "I acknowledge", and no Later, and with `word` ("yes"): the button only stops it once that word is typed (any case), the
  *    Annoying reminder's own rule (RemRing). Its words carry the task's name and the time left, so they may be up to 160 long.
  */
@@ -64,7 +64,7 @@ object GymClock {
     const val MAX_ALARMS = 40
     private fun line(s: String, max: Int) = s.replace(Regex("[\\u0000-\\u001f\\u007f]"), "").trim().take(max)
 
-    /** PS 1.73: may this typed text stop the alarm? Always when it has no word; else only the word, any case, spaces trimmed. */
+    /** Master 1.73: may this typed text stop the alarm? Always when it has no word; else only the word, any case, spaces trimmed. */
     fun confirms(a: AlarmItem?, typed: String?): Boolean = a == null || a.word.isEmpty() || (typed ?: "").trim().equals(a.word.trim(), ignoreCase = true)
 
     fun parse(s: String?): GymPlan? = runCatching { from(JSONObject(s ?: return null)) }.getOrNull()

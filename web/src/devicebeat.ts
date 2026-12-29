@@ -1,4 +1,4 @@
-// Backgrounds per device (PS 1.65): this device tells the account it exists, so Settings, Looks can list it by name
+// Backgrounds per device (Master 1.65): this device tells the account it exists, so Settings, Looks can list it by name
 // (core/devicebg.ts). One tiny encrypted record, written when new, changed, or once a day: nothing polls. Only on the page
 // that holds the vault (the website, the Mac's main page, the phone), only signed in and unlocked, only with the feature on.
 import { docs, put, remove, vaultStore } from "./core/vault";
@@ -14,7 +14,7 @@ let hint = "";
 let recheck: (() => void) | null = null;
 export function setDeviceNameHint(name: string) { if (name === hint) return; hint = name; recheck?.(); linkNamed(); }   // a name that arrives later (the Mac) is written too
 
-// ---------- PS 1.89 link: "last seen syncing" (core/linkhealth.ts) ----------
+// ---------- Master 1.89 link: "last seen syncing" (core/linkhealth.ts) ----------
 // Each Mac and phone keeps one tiny encrypted record (kind "linkdev": its kind, its name, when it last synced while in
 // use), so the other device can say "Phone seen 2 h ago" even when the two were never open at the same time. Written
 // when new, and after that at most once an hour and only if the device was used since: nothing polls, and an idle Mac
@@ -71,7 +71,7 @@ let started = false, timer: number | undefined, done = "", doneAt = 0;
 export function startDeviceBeat(): void {
   if (started) return;
   started = true;
-  startLinkBeat();   // PS 1.89 link
+  startLinkBeat();   // Master 1.89 link
   const check = () => {
     const s = vaultStore.get();
     if (s.status !== "unlocked" || s.role !== "owner" || !s.lastSync || !deviceBgOn() || document.visibilityState === "hidden") return;

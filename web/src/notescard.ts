@@ -1,4 +1,4 @@
-// Meeting notes pop-up in PS (main window only, where the vault is open). Runs core/notescard.ts
+// Meeting notes pop-up in Master (main window only, where the vault is open). Runs core/notescard.ts
 // every 15 s and on every vault change, and hands the card to the native top left window
 // (Sources/NotesCard.swift) through the pop-up bridge: {type:"meetCard"} with tone "notes" shows
 // it, {type:"cardHide"} takes it away. Its buttons come back as cardAction "nc:...":
@@ -81,11 +81,11 @@ export function notesCardMessage(m: { type?: string; id?: string; action?: strin
   return true;
 }
 
-/** PS main window only. */
+/** Master main window only. */
 export function startNotesCard(p: Post) {
   post = p;
   let t = 0;
   vaultStore.subscribe(() => { clearTimeout(t); t = window.setTimeout(sync, 400); });
-  lpInterval("checks", sync, 15_000);   // PS 1.65: asleep in Low power mode, one catch up on wake (core/lowpower.ts)
+  lpInterval("checks", sync, 15_000);   // Master 1.65: asleep in Low power mode, one catch up on wake (core/lowpower.ts)
   sync();
 }

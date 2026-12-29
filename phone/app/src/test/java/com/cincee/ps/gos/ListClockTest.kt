@@ -64,7 +64,7 @@ class ListClockTest {
         val id = "0123456789abcdef"
         assertTrue(ListClock.pieceOk(id, "mp3", 0, 3, 0, 0, 1000))
         assertFalse(ListClock.pieceOk(id, "mp3", 2, 3, 1, 1000, 1000))            // a piece skipped
-        assertFalse(ListClock.pieceOk(id, "exe", 0, 3, 0, 0, 1000))               // not a kind PS takes
+        assertFalse(ListClock.pieceOk(id, "exe", 0, 3, 0, 0, 1000))               // not a kind Master takes
         assertTrue(ListClock.pieceOk(id, "flac", 0, 3, 0, 0, 1000))
         assertFalse(ListClock.pieceOk("../../etc/passwd", "mp3", 0, 1, 0, 0, 10))  // never a path
         assertFalse(ListClock.pieceOk(id, "mp3", 0, 1, 0, 0, ListClock.PIECE + 1)) // too big a piece
@@ -73,7 +73,7 @@ class ListClockTest {
     }
 
     @Test fun theIdIsTheStartOfTheSha256() {
-        val f = File.createTempFile("ps-test-list", ".mp3")
+        val f = File.createTempFile("master-test-list", ".mp3")
         f.writeBytes(ByteArray(300_000) { (it % 251).toByte() })
         val want = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).take(8).joinToString("") { "%02x".format(it) }
         assertEquals(want, ListClock.idOf(f))

@@ -2,7 +2,7 @@
 // A stand in for api.supabase.com on 127.0.0.1 that drives a LOCAL Supabase (supabase start, under Colima):
 // SQL goes to the local database through psql inside its container, a deployed function's files are written
 // into the local project's supabase/functions folder (where `supabase functions serve` picks them up).
-// PS's real setup code (ps-mac tests/project-e2e.swift, the same Swift files the app uses) talks to it.
+// Master's real setup code (ps-mac tests/project-e2e.swift, the same Swift files the app uses) talks to it.
 // It never talks to any real Supabase service.
 //   node supabase/tests/own-project/mgmt-adapter.mjs <local project folder> <db container> <anon key> [port]
 import { createServer } from "node:http";
@@ -60,7 +60,7 @@ createServer((req, res) => {
       return send(res, 201, { ref: REF, id: REF, name: j.name, organization_slug: j.organization_slug, region: "local", status: "COMING_UP" });
     }
     if (req.method === "GET" && p === `/v1/projects/${REF}`) return send(res, 200, { ref: REF, name: "ps-vault", status: ++polls > 1 ? "ACTIVE_HEALTHY" : "COMING_UP" });
-    // The Data API's schema list (7 Nov 2026, PS in its own schema ps). The local config.toml must already list ps.
+    // The Data API's schema list (7 Nov 2026, Master in its own schema ps). The local config.toml must already list ps.
     if (req.method === "GET" && p === `/v1/projects/${REF}/postgrest`) return send(res, 200, { db_schema: dbSchema });
     if (req.method === "PATCH" && p === `/v1/projects/${REF}/postgrest`) { dbSchema = String(JSON.parse(body.toString() || "{}").db_schema || dbSchema); log.push(`db_schema=${dbSchema}`); return send(res, 200, { db_schema: dbSchema }); }
     if (req.method === "GET" && p === `/v1/projects/${REF}/functions`) return send(res, 200, []);

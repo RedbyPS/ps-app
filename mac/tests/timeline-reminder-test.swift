@@ -1,9 +1,9 @@
 import Foundation
 import CoreGraphics
-// Run: bash tests/timeline-reminder-test.sh. PS 1.90 Timeline widgets, the Mac's pure half (Sources/TimelineReminderCore.swift):
+// Run: bash tests/timeline-reminder-test.sh. Master 1.90 Timeline widgets, the Mac's pure half (Sources/TimelineReminderCore.swift):
 // the page's messages, the ledger (dedupe), the reminder state machine (shown versus queued, restart, edits, the clock and time
 // zone, sleep and wake, gates, calm, the chime's intent), the card's layout and the desktop card's rules. Pure values only: no
-// window, no sound, no clock read except the fixed ones below, PS never started.
+// window, no sound, no clock read except the fixed ones below, Master never started.
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
 typealias T = TlwCore
@@ -364,7 +364,7 @@ var dcs = RJ.step(inp(onSpace: false), why: "shown")
 ok("just ordered in and not yet on this desktop: it waits for macOS to settle", dcs.action == .wait)
 tnow += 0.7; dcs = RJ.step(inp(onSpace: false), why: "check")
 ok("visible but off this desktop: put back once (one quiet line)", dcs.action == .rejoin && dcs.logs.count == 1)
-ok("its lines are the desktop card's", T.deskLog(dcs.logs[0]).hasPrefix("PS timeline desk: missing from this desktop"))
+ok("its lines are the desktop card's", T.deskLog(dcs.logs[0]).hasPrefix("Master timeline desk: missing from this desktop"))
 tnow += 0.7; dcs = RJ.step(inp(onSpace: false), why: "check")
 ok("still missing: a new window", dcs.action == .rebuild)
 tnow += 0.7; dcs = RJ.step(inp(onSpace: true), why: "check")

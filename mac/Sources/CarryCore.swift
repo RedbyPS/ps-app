@@ -1,9 +1,9 @@
 import Foundation
 
-// PS 1.88 carry187: a 1.87 "Export my data" file brought into 1.88 after its first unlock. 1.87 could drop new tasks the
+// Master 1.88 carry187: a 1.87 "Export my data" file brought into 1.88 after its first unlock. 1.87 could drop new tasks the
 // server refused for want of a login (web tests/recover-import.test.ts), and the only copy left was the running
 // 1.87 page's list, which Settings, Export my data saves. 1.87 saved that file with its Save panel, which opens on
-// Downloads with the name "PS backup YYYY-MM-DD.psbackup" (web core/backup.ts backupFileName, main.swift
+// Downloads with the name "Master backup YYYY-MM-DD.psbackup" (web core/backup.ts backupFileName, main.swift
 // download(_:decideDestinationUsing:)). 1.88 looks there, and only there, for that exact name, and hands the newest file it
 // has not offered before to the Tab list, which opens the existing import screen with it chosen (web
 // core/carry.ts). The page imports it with the safe import (only records the server never had, same account only); a
@@ -21,7 +21,7 @@ enum CarryCore {
   static let sinceDefault = "carry187.since"
   /// UserDefaults: the SHA-256 of every file already offered (offered once per file).
   static let offeredKey = "carry187.offered"
-  /// PS 1.89 review fix 2 (Astra Low 1): no age limit any more. The first launch of this build is not when 1.87 ended (a Mac
+  /// Master 1.89 review fix 2 (Astra Low 1): no age limit any more. The first launch of this build is not when 1.87 ended (a Mac
   /// can run 1.88 for weeks first), so a cut off tied to it could hide the genuine 1.87 rescue export. Every unstamped file
   /// saved before that launch is tried, newest first, each offered once; at most this many per look.
   static let maxTried = 50
@@ -43,7 +43,7 @@ enum CarryCore {
       .sorted { $0.mtime != $1.mtime ? $0.mtime > $1.mtime : $0.name > $1.name }.map(\.name).prefix(maxTried))
   }
 
-  /// PS 1.89 review fix 2 (Astra Low 1): the PS version a backup names as the one that wrote it (web
+  /// Master 1.89 review fix 2 (Astra Low 1): the Master version a backup names as the one that wrote it (web
   /// core/backup.ts `made`, outside the sealed part), or nil. 1.87 and 1.88 never wrote it, so a file that names any
   /// version is never a 1.87 rescue export and is not offered. Only a version name counts.
   static func madeBy(_ text: String) -> String? {
@@ -52,7 +52,7 @@ enum CarryCore {
     return m
   }
   static func validHash(_ s: String) -> Bool { s.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil }
-  /// PS 1.89 keep189 (Astra r5 7): the id of the unlock that asked (web core/vault.ts unlockToken), new at every
+  /// Master 1.89 keep189 (Astra r5 7): the id of the unlock that asked (web core/vault.ts unlockToken), new at every
   /// unlock. It travels with the offer, and only that same unlock can take the file or have it counted as offered.
   static func validSid(_ s: String) -> Bool { s.range(of: #"^[A-Za-z0-9_-]{1,64}$"#, options: .regularExpression) != nil }
   static func hex<S: Sequence>(_ bytes: S) -> String where S.Element == UInt8 { bytes.map { String(format: "%02x", $0) }.joined() }

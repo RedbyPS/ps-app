@@ -1,9 +1,9 @@
 // Reply from the Tab overlay (the developer, 10 Nov 2026: "I still don't see the ability to reply to emails in the tab overlay").
 // Until now the only ways into the reply panel were the Reply button on the email pop up cards (top right) and
-// Settings, Reply from PS. Once a card was dismissed, the Tab list's email panel had Open (Gmail) and Done only.
+// Settings, Reply from Master. Once a card was dismissed, the Tab list's email panel had Open (Gmail) and Done only.
 // This file holds the rules for that panel, kept apart from the views so they can be tested:
 //  - the rows: client emails not dealt with yet (Gmail "reply" records) plus open lead replies (Instantly), newest first;
-//  - when the Reply button shows (PS on the Mac, the developer's account, an email PS can answer);
+//  - when the Reply button shows (Master on the Mac, the developer's account, an email Master can answer);
 //  - the card id a Reply or a lead's Done carries to the main page (the same ids the pop up cards use).
 // Nothing here sends. Reply only opens the panel; the developer writes the words and presses Send himself (hard rule 7).
 import { kindOpts, leadCards, type IRep, type LeadCard } from "./leadcards.ts";
@@ -25,7 +25,7 @@ export interface MailRow {
   /** Open: the Gmail thread, or the email in Instantly's Unibox. */
   url: string;
   count: number;
-  /** PS 1.89 human or automated (core/mailkind.ts): a machine sent it, so it sits in the quieter list. from: the sender, for
+  /** Master 1.89 human or automated (core/mailkind.ts): a machine sent it, so it sits in the quieter list. from: the sender, for
    *  "This is a person". by: who decided (the row's small print). */
   auto?: boolean;
   from?: string;
@@ -43,14 +43,14 @@ export function cleanReplyCardId(v: unknown): string | null {
 /** The card id for a Gmail reply record, exactly as the pop up card makes it (core/mailcards.ts). */
 export const gmailCardId = (replyId: string) => `m:${replyId}`.slice(0, 40);
 
-/** Where the Reply button shows: only PS on the Mac (it sends from the Mac's Keychain sign ins), only with Client emails on
- *  (core/mailswitch.ts), and only for an email PS can answer. The website and the phone keep Open. */
+/** Where the Reply button shows: only Master on the Mac (it sends from the Mac's Keychain sign ins), only with Client emails on
+ *  (core/mailswitch.ts), and only for an email Master can answer. The website and the phone keep Open. */
 export function replyButtonShows(o: { mode: string; mail: boolean; cardId: string | null | undefined }): boolean {
   return o.mode === "ps" && o.mail && !!cleanReplyCardId(o.cardId);
 }
 
 /**
- * What a Reply click on a panel row does (PS 1.65, the developer, 17 Nov 2026: "I want that same interface to pop up when you
+ * What a Reply click on a panel row does (Master 1.65, the developer, 17 Nov 2026: "I want that same interface to pop up when you
  * click Reply on a client email in the client emails panel"). On the Mac, Reply opens the SAME reply window the email pop up
  * cards open (a Gmail, Instantly or Proton row, from the main page or the Tab list). Nothing is sent by the click: the window
  * sends only on Send, with Undo. On the website and the phone there is no reply window, so the small box inside the row stays.
@@ -79,17 +79,17 @@ export function leadRows(cards: LeadCard[], max = 6): LeadRow[] {
     ...(c.kind === "auto" ? { auto: true, ...(c.from ? { from: c.from } : {}), ...(c.kindBy ? { by: c.kindBy } : {}) } : {}),   // only a quiet row carries more
   }));
 }
-/** PS 1.89: the lead rows of both lists, people first, then the quieter list (each row says which with `auto`). */
+/** Master 1.89: the lead rows of both lists, people first, then the quieter list (each row says which with `auto`). */
 export function leadRowsBoth(feed: { replies?: IRep[]; sent?: IRep[] } | null | undefined, st: { leadCards?: LeadCardState; mailKind?: MailKindState; mailKindOff?: boolean },
   now = Date.now(), max = 6): LeadRow[] {
   return [...leadRows(leadCards(feed, st.leadCards, now, 20, kindOpts(st)), max), ...leadRows(leadCards(feed, st.leadCards, now, 20, kindOpts(st, { want: "auto" })), max)];
 }
-/** PS 1.89: how many lead replies each list holds in all (the rows above stop at six each). */
+/** Master 1.89: how many lead replies each list holds in all (the rows above stop at six each). */
 export function leadCounts(feed: { replies?: IRep[]; sent?: IRep[] } | null | undefined, st: { leadCards?: LeadCardState; mailKind?: MailKindState; mailKindOff?: boolean },
   now = Date.now()): { people: number; quiet: number } {
   return { people: leadCards(feed, st.leadCards, now, 20, kindOpts(st)).length, quiet: leadCards(feed, st.leadCards, now, 20, kindOpts(st, { want: "auto" })).length };
 }
-/** PS 1.89: the panel's Gmail emails by who wrote them. people: as before. quiet: a machine's, for a week; older ones leave by themselves. */
+/** Master 1.89: the panel's Gmail emails by who wrote them. people: as before. quiet: a machine's, for a week; older ones leave by themselves. */
 export function splitReplies<T extends { data: ReplyLike & { date: string } }>(open: readonly T[], mk: MailKindState | undefined, on: boolean, now = Date.now()): { people: T[]; quiet: (T & { by: MailKindBy })[] } {
   const people: T[] = [], quiet: (T & { by: MailKindBy })[] = [];
   const oldest = new Date(now - QUIET_DAYS * 864e5).toISOString();
@@ -106,7 +106,7 @@ export function cleanLeadRows(v: unknown, max = 6): LeadRow[] {
   if (!Array.isArray(v)) return [];
   const str = (x: unknown, n: number) => (typeof x === "string" ? x.slice(0, n) : "");
   const out: LeadRow[] = [];
-  let people = 0, quiet = 0;   // PS 1.89: six of each list (people, and the quieter list)
+  let people = 0, quiet = 0;   // Master 1.89: six of each list (people, and the quieter list)
   for (const r of v) {
     if (!r || typeof r !== "object") continue;
     const o = r as Record<string, unknown>;

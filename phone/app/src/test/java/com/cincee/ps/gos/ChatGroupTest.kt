@@ -16,11 +16,11 @@ class ChatGroupTest {
     }
 
     @Test fun twoChatsBundleNewestFirst() {
-        val rows = ChatGroup.rows(listOf(row("c:a", "PS app manager chat", t0)), posted = row("c:b", "Fictional login fix", t0 + 5_000))
+        val rows = ChatGroup.rows(listOf(row("c:a", "Master app manager chat", t0)), posted = row("c:b", "Fictional login fix", t0 + 5_000))
         val s = ChatGroup.summary(rows, private = false)!!
         assertEquals("2 Claude chats finished", s.title)
-        assertEquals(listOf("Fictional login fix", "PS app manager chat"), s.lines)
-        assertEquals("Fictional login fix, PS app manager chat", s.text)
+        assertEquals(listOf("Fictional login fix", "Master app manager chat"), s.lines)
+        assertEquals("Fictional login fix, Master app manager chat", s.text)
     }
 
     @Test fun theSameChatAgainIsOneRow() {

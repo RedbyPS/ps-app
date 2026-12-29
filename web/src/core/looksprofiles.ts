@@ -4,7 +4,7 @@
 // appearances as well."
 //
 // One store in the vault settings (settings.looksSaved), synced like every setting, with a list per device kind:
-// "mac" (PS on a Mac and the website's Tab list, which share one layout), "gos" (the GrapheneOS app) and "ios" (the
+// "mac" (Master on a Mac and the website's Tab list, which share one layout), "gos" (the GrapheneOS app) and "ios" (the
 // iPhone web app). Each device only ever reads and writes its own kind. What a look holds is up to that device
 // (core/maclook.ts for the Mac); this module only keeps, names, swaps and backs them up, so the phones' Edit modes use
 // it unchanged. Every function is pure: it takes the store and returns a new one.

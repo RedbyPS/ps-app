@@ -9,7 +9,7 @@
 //
 // V1.43: any clock can be renamed ("Central European" to "CET", "Pacific" to "Mum"). The new name is the zone's
 // `label`, so everything that names a zone (the clocks, the top bar, the converter, people on that clock) shows
-// it; `orig` keeps the name it had, for Reset name. An old copy of PS that rewrites the list keeps the new name
+// it; `orig` keeps the name it had, for Reset name. An old copy of Master that rewrites the list keeps the new name
 // and drops `orig` (Reset name then has nothing to go back to, and the name just stays).
 import { ZONES, allZones, isRenamed, validTz, type Zone } from "./tz.ts";
 export { isRenamed, tagOf } from "./tz.ts";
@@ -54,7 +54,7 @@ export function zonesOf(rec: TzZones | null | undefined): Zone[] {
 export const sameZones = (a: Zone[], b: Zone[]) =>
   a.length === b.length && a.every((z, i) => z.id === b[i].id && z.label === b[i].label && z.short === b[i].short && (z.orig ?? "") === (b[i].orig ?? ""));
 
-// PS: the Tab list holds no keys, so its saves travel to the main page as one of these (ps.ts runs them).
+// Master: the Tab list holds no keys, so its saves travel to the main page as one of these (master.ts runs them).
 export type TzZonesOp = { op: "put"; id: string; data: TzZones } | { op: "remove"; id: string };
 const okId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9-]{8,64}$/.test(v);
 export function cleanTzZonesOp(v: unknown): TzZonesOp | null {

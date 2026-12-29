@@ -1,15 +1,15 @@
 // The Soundboard's state on this device (V1.47; the developer's words and the rules in core/soundboard.ts).
 // Where the files are:
-//  - PS on the Mac: ps-mac Sources/Soundboard.swift keeps them in a folder (Music > PS Soundboard, or one you pick) and
+//  - Master on the Mac: ps-mac Sources/Soundboard.swift keeps them in a folder (Music > PS Soundboard, or one you pick) and
 //    serves them at ps://app/client/media/<id>.<ext>. Messages "sb:*", answers through window.__psSb.
-//  - PS on the phone: ps-gos Soundboard.kt, PS's own folder or one you pick through the phone's file access, served at
+//  - Master on the phone: ps-gos Soundboard.kt, Master's own folder or one you pick through the phone's file access, served at
 //    /client/media/<id>.<ext>. Answers as {type:"sb", ...}.
 //  - The website (and the phone's browser): the browser's own private storage (OPFS), or a folder you pick where the
 //    browser can (showDirectoryPicker). Timed plays there only play while the page is open.
 // The full contract is in the shared notes (v147-soundboard-contract.md). Nothing here ever goes to the vault.
 import { lullHush } from "../core/lullhush";
 import { useSyncExternalStore } from "react";
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { GOS, gosPost, onShell } from "../gos/bridge";
 import {
   ACCEPT, cleanLib, cleanPrefs, dropGone, emptyPrefs, freeName, newId, planFor, planImport, dueBetween, soonest, kindOf, extOf, baseName,
@@ -17,7 +17,7 @@ import {
 } from "../core/soundboard";
 
 export type Where = "mac" | "phone" | "web";
-// The build mode, not ps.ts's PS: ps.ts imports G Squad sharing, which imports this file (a loop at load time).
+// The build mode, not master.ts's Master: master.ts imports G Squad sharing, which imports this file (a loop at load time).
 export const WHERE: Where = import.meta.env.MODE === "ps" ? "mac" : import.meta.env.MODE === "gos" ? "phone" : "web";
 const FAKE = import.meta.env.DEV && typeof location !== "undefined" && location.search.includes("sbfake");
 
@@ -66,7 +66,7 @@ export function say(text: string, bad = false) {
 }
 
 // ---------- the shells ----------
-function post(m: Record<string, unknown>) { if (WHERE === "mac") psPost(m); else if (WHERE === "phone") gosPost(m); }
+function post(m: Record<string, unknown>) { if (WHERE === "mac") masterPost(m); else if (WHERE === "phone") gosPost(m); }
 function fromShell(m: Record<string, unknown>) {
   switch (m.ev) {
     case "lib": {
@@ -119,7 +119,7 @@ function afterLib() {
 }
 let lastPlan = "";
 let passive = false;
-/** PS's main page on the Mac only reads and writes files for G Squad sharing: the Tab list owns the timed plays. */
+/** Master's main page on the Mac only reads and writes files for G Squad sharing: the Tab list owns the timed plays. */
 export function setPassive() { passive = true; start(); }
 function sendPlan() {
   if (!st.ready || passive) return;
@@ -367,7 +367,7 @@ const web = {
     for (const f of found) {
       if (ignored.has(f.path)) continue;
       const known = byPath.get(f.path);
-      // A file PS did not put here (you copied it into the folder): adopted, never deleted by PS.
+      // A file Master did not put here (you copied it into the folder): adopted, never deleted by Master.
       const rec = known ? { ...known, own: known.own ?? !this.custom } : { id: newId(), path: f.path, name: baseName(f.path), added: Date.now(), own: false };
       next.items.push(rec);
       const parts = f.path.split("/"); parts.pop();
@@ -390,7 +390,7 @@ const web = {
   },
   async add(list: { file: File; path: string }[], into = "") {
     const root = await this.getRoot();
-    if (!root) { say("This browser cannot keep files. Use Vogel on the Mac or the phone.", true); return; }
+    if (!root) { say("This browser cannot keep files. Use Master on the Mac or the phone.", true); return; }
     const top = into || (list.length && list[0].path.includes("/") ? list[0].path.split("/")[0] : "");
     const strip = !into && top ? `${top}/` : "";
     const plan = planImport(list.map((x) => ({ path: x.path.startsWith(strip) ? x.path.slice(strip.length) : x.path, size: x.file.size })), top, st.lib.items.length);
@@ -414,7 +414,7 @@ const web = {
   async remove(ids: string[]) {
     const root = await this.getRoot();
     if (!root) return;
-    // PS deletes only files it put there; a file you put in the folder yourself is only hidden from the Soundboard.
+    // Master deletes only files it put there; a file you put in the folder yourself is only hidden from the Soundboard.
     const ignored = new Set(this.index.ignored ?? []);
     for (const id of ids) {
       const x = this.index.items.find((y) => y.id === id);
@@ -467,7 +467,7 @@ const web = {
       for (const p of moved) { const at = await splitPath(to, p, false); if (at) await at.dir.removeEntry(at.file).catch(() => {}); }
       set({ busy: null }); say("Could not move the files. Nothing was changed.", true); return;
     }
-    // Only PS's own copies leave the old place; files you put there yourself stay untouched. Every copy here is PS's.
+    // Only Master's own copies leave the old place; files you put there yourself stay untouched. Every copy here is Master's.
     const kept = this.index.items.filter((x) => x.own === false);
     for (const x of this.index.items) if (x.own !== false) { const at = await splitPath(from, x.path, false); if (at) await at.dir.removeEntry(at.file).catch(() => {}); }
     this.index = { v: 1, items: this.index.items.map((x) => ({ ...x, own: true })), ignored: [] };
@@ -516,7 +516,7 @@ function look() {
   const due = dueBetween(st.prefs.plays, lastLook, now, deviceTz());
   lastLook = now;
   const last = due[due.length - 1];
-  if (last && !lullHush(now)) {   // PS 1.88 Lullaby D4b: a timed play inside a quiet sleep is skipped
+  if (last && !lullHush(now)) {   // Master 1.88 Lullaby D4b: a timed play inside a quiet sleep is skipped
     set({ ring: { plan: last.play.id, media: last.play.media, name: last.play.name, by: "page" } });
     window.dispatchEvent(new CustomEvent<TimedPlay>("ps-sb-ring", { detail: last.play }));
   }

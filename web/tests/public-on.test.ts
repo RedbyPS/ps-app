@@ -2,10 +2,10 @@
 // V1.62: every feature Jan made is on for everyone in the public G Squad build, each with its switch in Settings, From the
 // squad (the developer, 15 Nov 2026: "Why isn't the emails panel still not in the g squad release???? COME ON MAN").
 // What a friend runs today is the developer's own release: one build for everyone, made from his private tree with no assembled
-// profile, carrying only `own` (vite.config.ts psBuild). Before 1.62 that build answered "off" for every one of Jan's 13
+// profile, carrying only `own` (vite.config.ts masterBuild). Before 1.62 that build answered "off" for every one of Jan's 13
 // features on a friend's account (core/features.ts whoFor(null, "other")), and Client emails was "default": "off".
 // Here: a friend gets every one on, Client emails included; the email panel shows even before Gmail is connected, with a
-// Connect Gmail prompt; a person's own Off still wins; the developer's own build is exactly as 1.61 left it; Numerology, PS Rules
+// Connect Gmail prompt; a person's own Off still wins; the developer's own build is exactly as 1.61 left it; Numerology, Master Rules
 // and Second Computer stay the developer's only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -108,7 +108,7 @@ ok("Screen recording keeps its own opt in: on as a feature, nothing records unti
   assert.equal(SR.settingsShows({ ps: true, st }), true, "its setup is offered in Settings");
 });
 
-ok("Numerology and PS Rules stay out of the public build; Second Computer is everyone's behind its switch (PS 1.65)", () => {
+ok("Numerology and Master Rules stay out of the public build; Second Computer is everyone's behind its switch (Master 1.65)", () => {
   for (const f of ["numerology", "rules"] as const) {
     assert.ok((A.RED_ONLY as readonly string[]).includes(f), f);
     assert.equal(A.canUse({ status: "unlocked", role: "owner", red: false }, f), false, `${f} on a friend's account`);
@@ -119,7 +119,7 @@ ok("Numerology and PS Rules stay out of the public build; Second Computer is eve
   assert.match(ids, /\bsecond-computer\b/, "Second Computer is a core feature with its own switch");
   const tm = file("src/views/TaskMap.tsx");
   assert.match(tm, /\{red && <Slot id="numerology"><Numerology /);
-  assert.match(tm, /\{red && <Slot id="rules"><PsRuleButton /);
+  assert.match(tm, /\{red && <Slot id="rules"><MasterRuleButton /);
   assert.match(tm, /\{secondOnSnap\(s\) && <Slot id="second"><SecondButton /);
 });
 
@@ -163,7 +163,7 @@ ok("the new words are plain, with no dashes, and say only what is true", () => {
   const ce = file("src/views/ClientEmailsSettings.tsx");
   assert.match(ce, /export const CE_LINE = "Show emails from your clients' Gmail and your Instantly replies as cards and in the email panel\. On until you switch it off\.";/);
   assert.doesNotMatch(ce, /Off until you switch it on/);
-  assert.match(file("src/views/WhatsAppSettings.tsx"), /Reply to WhatsApp messages from PS\. Nothing shows until you link your number\./);
+  assert.match(file("src/views/WhatsAppSettings.tsx"), /Reply to WhatsApp messages from Master\. Nothing shows until you link your number\./);
   for (const f of ["src/core/mailempty.ts", "src/views/gmailknown.ts", "src/views/ClientEmailsSettings.tsx", "src/core/features.ts", "src/core/mailswitch.ts", "src/core/waswitch.ts"]) {
     assert.doesNotMatch(file(f), /[–—]/, f);
   }

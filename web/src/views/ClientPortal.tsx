@@ -9,7 +9,7 @@ import { clientNeeds } from "../core/select";
 import type { Approval, Doc, PlannedDate, Preview, Stage, Update } from "../core/model";
 import { GATE_LABEL, currentStage, plannedDates, progressPct, stageState, typeLabel } from "../core/model";
 import { approveStage, tickTask } from "../core/actions";
-import { playTaskTick } from "../ui/ticksfx";   // PS 1.87: the same tick sound as every other hand tick
+import { playTaskTick } from "../ui/ticksfx";   // Master 1.87: the same tick sound as every other hand tick
 import { DueText, Icon, Ring, daysFromToday, fmtDate, fmtDateTime, greeting, money, sumMoney, toISODate, toast } from "../ui/kit";
 import { StageArt } from "./illus/StageArt";
 import { ABTest } from "./illus/ABTest";

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/keep-my-edits-doubt.test.ts
-// PS 1.74 keep my edits, break-it round 3 (21 Nov 2026): sends in doubt (sent copies on the outbox row, inDoubtBase). Each
+// Master 1.74 keep my edits, break-it round 3 (21 Nov 2026): sends in doubt (sent copies on the outbox row, inDoubtBase). Each
 // case asserts the CORRECT outcome. The model copies put(), mergeInto(), pull and flush of core/vault.ts as in
 // tests/keep-my-edits-sync.test.ts (fixed path only), with the send split into request and answer. FICTIONAL data only.
 import { readFileSync } from "node:fs";
@@ -219,7 +219,7 @@ ok("X8 same, but S1 reached the server before B: both changes stay", async () =>
   assert.deepEqual([s.title, s.subtasks[0].done, s.done], ["Morning routine", true, true]);
 });
 
-// Round 4: PS 1.73 writes (delete one mini task and its Undo, p1Since, the Clients checklist) through the merge.
+// Round 4: Master 1.73 writes (delete one mini task and its Undo, p1Since, the Clients checklist) through the merge.
 const T0 = "2026-11-21T09:00:00.000Z";
 const ids = (v: ReturnType<typeof vault>) => v.serverData("t").subtasks.map((x: any) => `${x.id}${x.done ? "+" : ""}:${x.title}`).join(" ");
 ok("R1 a mini task deleted here, ticked and renamed on another device: it stays deleted, the rest of the task is kept", async () => {

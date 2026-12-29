@@ -1,8 +1,8 @@
-// PS 1.73 swipe leak on the phone (the developer, 21 Nov 2026: "I had the same problem on the GOS app as well when swiping left and right
-// when you're using the PS app"). A sideways swipe that starts near the left or right edge of the screen is taken by Android as
-// Back before PS sees it: an open layer closes, or with nothing open PS drops to the background. While PS's own pages can be
+// Master 1.73 swipe leak on the phone (the developer, 21 Nov 2026: "I had the same problem on the GOS app as well when swiping left and right
+// when you're using the Master app"). A sideways swipe that starts near the left or right edge of the screen is taken by Android as
+// Back before Master sees it: an open layer closes, or with nothing open Master drops to the background. While Master's own pages can be
 // swiped (the home pages, no panel or pop-up over them), the page tells the GrapheneOS shell where they are, and the shell asks
-// Android to leave a strip of each side edge over them to PS (setSystemGestureExclusionRects, gos MainActivity.kt EdgeGuard.kt).
+// Android to leave a strip of each side edge over them to Master (setSystemGestureExclusionRects, gos MainActivity.kt EdgeGuard.kt).
 // Android allows at most 200 dp of each edge, so Back keeps working above and below the strip, and everywhere the moment a
 // panel, sheet, menu or pop-up opens (the strips are cleared). What Back does is not changed.
 //
@@ -19,7 +19,7 @@ export const OVER_SELECTOR = OVER_PAGES.join(", ");
 export const MIN_AREA = 48;
 
 export type Snapshot = {
-  /** The home pages are on screen (the swipe area exists) and PS is the app in front. */
+  /** The home pages are on screen (the swipe area exists) and Master is the app in front. */
   home: boolean;
   /** A panel, sheet, menu, pop-up or dialog is open over them (Back must close it from anywhere on the edge). */
   over: boolean;
@@ -29,7 +29,7 @@ export type Snapshot = {
   vh: number;
 };
 
-/** The part of the page whose side edges belong to PS's own swipes, or null: no strips, Back owns every edge. */
+/** The part of the page whose side edges belong to Master's own swipes, or null: no strips, Back owns every edge. */
 export function guardArea(s: Snapshot): { top: number; bottom: number } | null {
   if (!s.home || s.over) return null;
   if (![s.top, s.bottom, s.vh].every(Number.isFinite) || s.vh <= 0) return null;

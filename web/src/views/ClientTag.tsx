@@ -1,4 +1,4 @@
-// PS 1.77: the client tag on a task row (core/clienttag.ts has the rules). Just left of the P badge, in the client's tab colour,
+// Master 1.77: the client tag on a task row (core/clienttag.ts has the rules). Just left of the P badge, in the client's tab colour,
 // a long name cut short with "...". Nothing for a task with no client. On a narrow list (a phone, the website at phone width)
 // there is no room beside the badge without squeezing the title to a few letters, so there it rides on the title's own line,
 // next to "Today" (`at="line"`); taskmap.css shows one of the two.

@@ -5,12 +5,12 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * PS 1.89 taps189: the one box of kept notification taps (TapBox.kt has the rules) and its wiring to the page.
+ * Master 1.89 taps189: the one box of kept notification taps (TapBox.kt has the rules) and its wiring to the page.
  * Every call here does disk work: call it from a work thread (a receiver's goAsync with `work`, the bridge thread, or
  * the Gym, Remind and DayEnd threads), never the main one. Logs never carry a card, a reminder or an account.
  */
 object Taps {
-    private val ex = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "ps-taps") }
+    private val ex = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "master-taps") }
     @Volatile private var box: TapBox? = null
     private fun box(c: Context): TapBox = box ?: synchronized(this) {
         box ?: TapBox(FileTapDisk(File(c.applicationContext.filesDir, "kept-taps.json"))).also { box = it }

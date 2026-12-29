@@ -1,6 +1,6 @@
 // Live check of the G Squad chat on the hub (V1.40): node --experimental-strip-types scripts/gsquad-chat-hub-check.ts
 // Talks ONLY to the hub project (zxhvchchfrkfqxuyorqo) with three fictional members ("Alex", "Sam", "Kit"), runs the
-// same steps PS runs (src/squad/chatflows.ts), checks the history vote and that a newcomer cannot open older messages
+// same steps Master runs (src/squad/chatflows.ts), checks the history vote and that a newcomer cannot open older messages
 // without a yes, then everyone leaves, which deletes the test squad and every chat row with it. Never touches any
 // vault project. Prints the bytes each act moved (the egress estimate).
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ const a = new ChatSession(A);
 let b: ChatSession, c: ChatSession;
 const oldRows: { id: string; member_id: string; epoch: number; ct: string }[] = [];
 try {
-  await step("first period: Alex's PS makes it (only Alex in), nothing to vote on", async () => {
+  await step("first period: Alex's Master makes it (only Alex in), nothing to vote on", async () => {
     assert.equal((await a.tick()).rot, true);
     assert.equal(await a.rotateIfDue(), true);
     assert.equal(a.status!.epoch, 1);
@@ -56,7 +56,7 @@ try {
     await rejects(a.api.post(id, 1, await sealMessage(raw, A.squadId, 1, A.memberId, id, { t: "sneaky" })), 409, /epoch/);
   });
   b = new ChatSession(B);
-  await step("Sam's PS makes period 2 for Alex and Sam; the hub opens a history vote for Sam", async () => {
+  await step("Sam's Master makes period 2 for Alex and Sam; the hub opens a history vote for Sam", async () => {
     assert.equal((await b.tick()).rot, true);
     assert.equal(await b.rotateIfDue(), true);
     assert.equal(b.status!.epoch, 2);
@@ -104,7 +104,7 @@ try {
     const v = b.votes.find((x) => x.j === C.memberId)!;
     assert.deepEqual({ voter: v.voter, n: v.n, msgs: v.msgs, from: v.from }, { voter: true, n: 2, msgs: 4, from: 2 });
   });
-  await step("Alex says Yes to Sam: decided at once (Alex was the only one asked); Alex's PS hands Sam period 1", async () => {
+  await step("Alex says Yes to Sam: decided at once (Alex was the only one asked); Alex's Master hands Sam period 1", async () => {
     const vid = b.myVote()!.id;
     await a.vote(vid, true);
     await a.tick();

@@ -12,7 +12,7 @@ ok("unset is exactly today: chats and leads chime Glass, emails and other alerts
   assert.deepEqual(p.lead, { color: null, on: true, sound: "glass" });
   assert.deepEqual(p.meet, { color: null, on: true, sound: "kind" });
   assert.deepEqual(p.other, { color: null, on: false, sound: "glass" });
-  assert.equal(noteSoundName(p.done), "chime");            // the same sound PS played before
+  assert.equal(noteSoundName(p.done), "chime");            // the same sound Master played before
   assert.equal(noteSoundName(p.lead), "chime");
   assert.equal(noteSoundName(p.mail), null);
   assert.equal(noteSoundName(p.meet, "meet-alert"), "meet-alert");
@@ -31,7 +31,7 @@ ok("sound off plays nothing, whatever sound is picked", () => {
   assert.equal(pickChime([{ at: "2026-11-05T10:00:00Z", name: null }, { at: "2026-11-05T10:01:00Z", name: null }]), null);
   assert.equal(noteLookMsg({ noteLook: { other: { on: false, sound: "ding" } } }).otherSound, null);
 });
-ok("a picked sound plays by its PS name; meetings can pick one for every meeting card", () => {
+ok("a picked sound plays by its Master name; meetings can pick one for every meeting card", () => {
   assert.equal(noteSoundName(notePref({ noteLook: { done: { sound: "harp" } } }, "done")), "note-harp");
   assert.equal(noteSoundName(notePref({ noteLook: { mail: { on: true } } }, "mail")), "chime");
   assert.equal(noteSoundName(notePref({ noteLook: { meet: { sound: "ding" } } }, "meet"), "meet-alert"), "note-ding");

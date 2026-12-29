@@ -30,7 +30,7 @@ export interface PairView { phase: PairPhase; part: string }
 export class QuotaStop extends Error { constructor() { super("quota"); } }
 export const PAIR_OFF: PairView = { phase: { k: "off" }, part: "" };
 
-/** What the engine needs from the outside world. The Mac's PS gives it the project's relay and the vault's sealing. */
+/** What the engine needs from the outside world. The Mac's Master gives it the project's relay and the vault's sealing. */
 export interface PairDeps {
   /** This window holds the keys to sign a phone in right now. */
   can(): boolean;
@@ -147,7 +147,7 @@ export class PairEngine {
     try {
       const sealed = await this.d.seal(m, p.phone);
       if (this.cur !== m) return;
-      if (!(await this.d.store(m.offer.id, sealed))) throw new Error("Vogel could not reach your project. Try again.");
+      if (!(await this.d.store(m.offer.id, sealed))) throw new Error("Master could not reach your project. Try again.");
       this.set({ k: "sent" });
     } catch (e) { if (this.cur === m) this.set({ k: "error", text: (e as Error).message || "That did not work. Try again." }); }
   }

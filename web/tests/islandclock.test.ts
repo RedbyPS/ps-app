@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/islandclock.test.ts
-// PS 1.80 island timers (core/islandclock.ts): the 10 timer and 10 stopwatch designs, what shows on which task, the menu's
-// changes, the spot off the island, keeping fields a newer PS wrote, and the numbers the designs draw. ps-mac
+// Master 1.80 island timers (core/islandclock.ts): the 10 timer and 10 stopwatch designs, what shows on which task, the menu's
+// changes, the spot off the island, keeping fields a newer Master wrote, and the numbers the designs draw. ps-mac
 // tests/island-clock-test.swift checks the Mac's copy of the same rules.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -50,7 +50,7 @@ ok("the Mac's changes: JSON or an object, only known fields with good values", (
   assert.equal(C.clockChange({ evil: 1 }), null);
   assert.equal(C.clockChange([1]), null);
 });
-ok("keep unknown: a newer PS's fields in the stored object survive every write here", () => {
+ok("keep unknown: a newer Master's fields in the stored object survive every write here", () => {
   const stored = { on: true, timer: "pie", glow: "neon", future: { a: 1 } };
   const out = C.clockWrite(stored, { timer: "dot", dock: { x: 0.5, y: 0.5 } });
   assert.deepEqual(out, { on: true, timer: "dot", glow: "neon", future: { a: 1 }, dock: { x: 0.5, y: 0.5 } });
@@ -59,7 +59,7 @@ ok("keep unknown: a newer PS's fields in the stored object survive every write h
   // Its own key: older builds never read it, and a whole settings save keeps keys it does not know (core/cardsync.ts).
   assert.match(read("../src/core/cardsync.ts"), /\{ \.\.\.defaults, \.\.\.base, \.\.\.patch \}/);
   assert.match(read("../src/core/model.ts"), /islandClock\?: Record<string, unknown>/);
-  assert.match(read("../src/ps.ts"), /o\.islandClock = clockWrite\(settings\(vaultStore\.get\(\)\)\?\.data\.islandClock, c\)/);
+  assert.match(read("../src/master.ts"), /o\.islandClock = clockWrite\(settings\(vaultStore\.get\(\)\)\?\.data\.islandClock, c\)/);
 });
 ok("the island state's clock part", () => {
   const c = C.clockIsland(C.clockPrefs({ on: true, kind: "watch" }), { id: "t1", since: 1000.4, est: 0 })!;

@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types tests/tzzones.test.ts
 // Your list of clocks on the Time zones screen (V1.40, core/tzzones.ts): finding a zone to add by abbreviation,
 // name or city, adding, taking off (with Undo back in place) and moving clocks, and how the list is stored (one
-// small encrypted record, checked again when the PS Tab list sends a change to the main page).
+// small encrypted record, checked again when the Master Tab list sends a change to the main page).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ZONES, setZoneList, validTz } from "../src/core/tz.ts";
@@ -205,7 +205,7 @@ ok("the record keeps real zones only, each once, tidy names, in order", () => {
   assert.ok(sameZones(ZONES, ZONES.map((z) => ({ ...z }))));
   assert.ok(!sameZones(ZONES, moveZone(ZONES, "Europe/London", null).slice().reverse()));
 });
-ok("a change from the PS Tab list is checked again: only a tzzones record, only a good id", () => {
+ok("a change from the Master Tab list is checked again: only a tzzones record, only a good id", () => {
   const data = { zones: [cet], at: "2026-11-07T10:00:00.000Z" };
   assert.deepEqual(cleanTzZonesOp({ op: "put", kind: "tzzones", id: "abcd1234-ef", data }), { op: "put", id: "abcd1234-ef", data });
   assert.deepEqual(cleanTzZonesOp({ op: "remove", id: "abcd1234-ef" }), { op: "remove", id: "abcd1234-ef" });
@@ -225,8 +225,8 @@ ok("the list is one owner-private vault record; settings and clients are never t
   assert.match(block, /if \(sameZones\(before, next\)\) return;/, "nothing changed, nothing uploaded");
   assert.doesNotMatch(block, /saveSettings|"client"|createWorkspace/);
 });
-ok("PS: the Tab list gets the list and sends its changes to the main page, which checks them", () => {
-  const ps = src("ps.ts");
+ok("Master: the Tab list gets the list and sends its changes to the main page, which checks them", () => {
+  const ps = src("master.ts");
   assert.match(ps, /d\.kind === "tzzones"/);
   assert.match(ps, /patch: \{ tzZonesOp: w \}/);
   const run = ps.slice(ps.indexOf("async function runTzZonesOp"), ps.indexOf("async function runTzZonesOp") + 500);
@@ -242,7 +242,7 @@ ok("every account: Add time zone, take off and the people controls have no devel
   for (const f of ["views/TimeZones.tsx", "views/TzZones.tsx", "views/TzPeople.tsx"]) assert.doesNotMatch(src(f), /\bred\s*&&|isRedAccount|RED_ONLY/, f);
   const map = src("views/TaskMap.tsx");
   assert.match(map, /\n\s*(?:<Slot id="clocks">)?<TimeZones scale=\{100\} slider=\{null\} \/>/, "the panel is drawn for everyone, not behind red &&");   // inside its Edit mode Slot after the V1.40 merge
-  assert.doesNotMatch(src("ps.ts").slice(src("ps.ts").indexOf("async function runTzZonesOp") - 400, src("ps.ts").indexOf("async function runTzZonesOp") + 500), /isRedAccount/);
+  assert.doesNotMatch(src("master.ts").slice(src("master.ts").indexOf("async function runTzZonesOp") - 400, src("master.ts").indexOf("async function runTzZonesOp") + 500), /isRedAccount/);
 });
 // ---------- V1.43: your own names for the clocks ----------
 const CET = { id: "Europe/Berlin", label: "Central European", short: "CET" };
@@ -296,13 +296,13 @@ ok("a renamed clock is stored and checked: the new name and the own name survive
   assert.deepEqual(rec.zones, a);
   assert.ok(sameZones(rec.zones, a));
   assert.ok(!sameZones(a, [...ZONES, CET]), "a rename is a change (it uploads)");
-  // A record from an older PS: no orig, still fine. A bad orig is dropped; one equal to the label too.
+  // A record from an older Master: no orig, still fine. A bad orig is dropped; one equal to the label too.
   assert.deepEqual(cleanZone({ id: "Europe/Berlin", label: "CET", short: "CET" }), { id: "Europe/Berlin", label: "CET", short: "CET" });
   assert.deepEqual(cleanZone({ id: "Europe/Berlin", label: "CET", short: "CET", orig: 42 }), { id: "Europe/Berlin", label: "CET", short: "CET" });
   assert.deepEqual(cleanZone({ id: "Europe/Berlin", label: "CET", short: "CET", orig: "CET" }), { id: "Europe/Berlin", label: "CET", short: "CET" });
   assert.equal(cleanZone({ id: "Europe/Berlin", label: "x", short: "CET", orig: "y".repeat(90) })!.orig!.length, 40);
   assert.equal(cleanZone({ id: "Europe/Berlin", label: "", short: "CET", orig: "Central European" })!.label, "Central European", "no name: the own name");
-  // The PS Tab list's change to the main page carries it.
+  // The Master Tab list's change to the main page carries it.
   const op = cleanTzZonesOp({ op: "put", kind: "tzzones", id: "abcdefgh-1234", data: { zones: a, at: rec.at } });
   assert.ok(op && op.op === "put" && op.data.zones.some((z) => z.label === "CET" && z.orig === "Central European"));
 });

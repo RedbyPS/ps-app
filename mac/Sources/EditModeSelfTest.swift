@@ -114,7 +114,7 @@ extension SelfTest {
                                       r.append(("tray-brings-back", obj(v)["odHidden"] as? Bool == false))
                                       // ---------- DONE ----------
                                       click("\(ov) .ed-done") { _ in
-                                        // Done lets go of the keep it took, so PS puts the list away: show it again to look.
+                                        // Done lets go of the keep it took, so Master puts the list away: show it again to look.
                                         let unkept = !a.kept
                                         reshow {
                                           js(state) { v in

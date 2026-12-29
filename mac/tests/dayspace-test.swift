@@ -1,5 +1,5 @@
 // Run: bash tests/dayspace-test.sh
-// The End day card on every desktop and screen (PS 1.90, Sources/DayCardSpaceCore.swift with the island's IslandRejoinCore).
+// The End day card on every desktop and screen (Master 1.90, Sources/DayCardSpaceCore.swift with the island's IslandRejoinCore).
 // Pure values only: no window, no scene, no sound, no PS_SELFTEST.
 import Foundation
 import CoreGraphics
@@ -60,9 +60,9 @@ var c = Card(); c.core.shown(now: 0)
 c.win.onActive = false   // a desktop switch left it behind (a window macOS still keeps on every desktop)
 c.follow("desktop change", now: 10)
 ok("wrong desktop: put back once at once", c.rejoins == 1 && c.win.onActive && c.rebuilds == 0)
-ok("wrong desktop: one line, the card's own name", c.logs == ["PS day card: missing from this desktop (desktop change), putting it back"])
+ok("wrong desktop: one line, the card's own name", c.logs == ["Master day card: missing from this desktop (desktop change), putting it back"])
 c.follow("check", now: 10.7)
-ok("wrong desktop: back, one line with the count", c.logs.count == 2 && c.logs[1].hasPrefix("PS day card: back on this desktop after 1 checks"))
+ok("wrong desktop: back, one line with the count", c.logs.count == 2 && c.logs[1].hasPrefix("Master day card: back on this desktop after 1 checks"))
 ok("wrong desktop: clickable (same window, mouse on)", c.win.id == 1 && !c.win.ignoresMouse && c.lastRecheck == nil)
 
 // A window macOS stopped keeping on every desktop: put back fails, then a new window, which is on the desktop in front.
@@ -143,7 +143,7 @@ let gaps = zip(madeAt.dropFirst(), madeAt).map { $0 - $1 }
 ok("many switches: at most 4 new windows an hour", madeAt.count <= 4 && madeAt.count >= 1)
 ok("many switches: at least 30 s between new windows", gaps.allSatisfy { $0 >= 30 - 1e-9 })
 ok("many switches: a handful of lines", m.logs.count <= 12)
-ok("many switches: every line is the card's", m.logs.allSatisfy { $0.hasPrefix("PS day card: ") })
+ok("many switches: every line is the card's", m.logs.allSatisfy { $0.hasPrefix("Master day card: ") })
 var calm = Card(); calm.core.shown(now: 0)
 for i in 0..<200 { calm.follow("desktop change", now: Double(i) * 2 + 10) }
 ok("200 switches with the card in place: nothing at all", calm.rejoins == 0 && calm.rebuilds == 0 && calm.logs.isEmpty)
@@ -174,7 +174,7 @@ ok("answer: nothing else", DayCore.answer(e, "ack") == nil && DayCore.answer(rem
 ok("answer: Yes waits for confirmation", e.confirmsClose && !e.closing)
 let busy = DayCard.from(["kind": "end", "key": key, "title": "End day now?", "confirmsClose": true, "closing": true, "note": "Ending your day…"])!
 ok("answer: the page's closing card is the same card", busy.same(e) && busy.closing)
-ok("lines: other lines unchanged", DayCardSpaceCore.lines(["PS orb: x", "PS island: y"]) == ["PS orb: x", "PS day card: y"])
+ok("lines: other lines unchanged", DayCardSpaceCore.lines(["Master orb: x", "Master island: y"]) == ["Master orb: x", "Master day card: y"])
 
 print("dayspace: \(pass) passed, \(fail) failed")
 exit(fail == 0 ? 0 : 1)

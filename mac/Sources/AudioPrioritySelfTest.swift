@@ -1,4 +1,4 @@
-// Self test of Audio priority (Sources/AudioPriority.swift, web views/AudioPriority.tsx, PS 1.65) on a FAKE Mac: a test
+// Self test of Audio priority (Sources/AudioPriority.swift, web views/AudioPriority.tsx, Master 1.65) on a FAKE Mac: a test
 // copy never reads or changes the real output or microphone. Opens the volume mixer and checks: the two lists are there
 // in order (AirPods in both), no Speakers | Headphones switch and no gear; a connect switches to the top device; a drag
 // in the page reorders and the new top is used at once; a click on a connected row uses it and holds it; a remembered

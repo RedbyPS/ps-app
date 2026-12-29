@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/islandcolour.test.ts
-// PS 1.72 (Jan, 21 Nov 2026): his island was black, he picked white, it stayed black and its colour could not be changed.
-// 1. A colour picked always sticks: through the Tab list's patch, the main window's clean (ps.ts cleanLooks uses
+// Master 1.72 (Jan, 21 Nov 2026): his island was black, he picked white, it stayed black and its colour could not be changed.
+// 1. A colour picked always sticks: through the Tab list's patch, the main window's clean (master.ts cleanLooks uses
 //    core/island.ts islandPrefs), the one settings write (keep unknown carry, settingsWrite) and a merge with an older
 //    server copy (cardsync.ts mergeSettings). Black to white, white to black, any colour, and back to none.
 // 2. The colour shows: with Around the notch chosen the Mac draws a pill wherever it cannot go round a notch, and that
@@ -17,12 +17,12 @@ const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", na
 const DEFAULTS = { ownerName: "Owner", autoLockMin: 15 } as any;
 const COLOURS = ["#000000", "#ffffff", "#ff2e3e", "#1d2b53", "#f4f1ea", "#3dff7a", null];
 
-/** One pick in the look editor, saved the whole way (views/IslandSettings.tsx, TaskMap.tsx, ps.ts, actions.ts). */
+/** One pick in the look editor, saved the whole way (views/IslandSettings.tsx, TaskMap.tsx, master.ts, actions.ts). */
 function pick(stored: any, kind: "pill" | "notch", target: "fill" | "color", c: string | null) {
   const cur = islandPrefs(stored.island);
   const look = { ...cur[kind], [target]: c };
   const fromTab = { island: { ...cur, mode: kind, [kind]: look } };          // TaskMap.tsx: { ...islandPrefs(st.island), ...p }
-  const cleaned = { island: islandPrefs(fromTab.island) };                    // ps.ts cleanLooks
+  const cleaned = { island: islandPrefs(fromTab.island) };                    // master.ts cleanLooks
   const w = settingsWrite(stored, carrySettings(stored, cleaned as any), DEFAULTS, true);
   return w;
 }
@@ -82,7 +82,7 @@ ok("nothing changes for anyone who picked no colour for Around the notch, or cho
 });
 
 ok("the Mac keeps no colour of its own: Island.swift only paints the tones in the state (wired)", () => {
-  const ps = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+  const ps = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   assert.match(ps, /if \(p\.island && typeof p\.island === "object"\) o\.island = patchIslandPrefs\(settings\(vaultStore\.get\(\)\)\?\.data\.island, p\.island\);/);
   const isl = readFileSync(new URL("../src/core/island.ts", import.meta.url), "utf8");
   assert.match(isl, /pillTones\(pillShown\(prefs\)\)/);

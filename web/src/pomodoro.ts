@@ -1,5 +1,5 @@
 // Pomodoro, the page's half (V1.58; the rules are core/pomodoro.ts). The page that holds the vault runs the buttons
-// (PS: the main window, sent from the Tab list as a "looks" patch { pomoOp }; the website: its own page) and saves the
+// (Master: the main window, sent from the Tab list as a "looks" patch { pomoOp }; the website: its own page) and saves the
 // run each time a phase ends, so the saved run always matches what showed (a restart reads it back as it was).
 import { vaultStore } from "./core/vault";
 import { settingsData } from "./core/select";
@@ -24,7 +24,7 @@ export async function runPomoOp(op: PomoOp): Promise<void> {
   if (!same(was, next) || (st.pomoRun ?? null) !== null && next === null) { await saveSettings({ pomoRun: next }); notePomo(was, next, workingIdsOf(st)); }   // time spent (core/timesave.ts)
 }
 
-/** PS 1.91 Vogel Intelligence, a break Yes (core/intelpage.ts): starts the Pomodoro break with `op` only if, in the write itself, the
+/** Master 1.91 Master Intelligence, a break Yes (core/intelpage.ts): starts the Pomodoro break with `op` only if, in the write itself, the
  *  break that would start is still exactly `len` minutes by the same op (core/intelflow.ts breakNow on the settings being written),
  *  and `check` passes there. Otherwise nothing is written. Resolves true when started. */
 export async function startBreakChecked(op: "begin" | "skip", len: number, check: () => void, account: string): Promise<boolean> {
@@ -68,7 +68,7 @@ export function startPomodoro(onChange?: () => void) {
   };
   let t = 0;
   vaultStore.subscribe(() => { window.clearTimeout(t); t = window.setTimeout(() => void check(), 250); });
-  lpInterval("alarms", () => void check(), 30_000);   // PS 1.65: rings in Low power mode while Keep reminders ringing is on (core/lowpower.ts)
+  lpInterval("alarms", () => void check(), 30_000);   // Master 1.65: rings in Low power mode while Keep reminders ringing is on (core/lowpower.ts)
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void check(); });
   window.addEventListener("focus", () => void check());
   window.addEventListener("online", () => void check());

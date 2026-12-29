@@ -1,13 +1,13 @@
-// Auto reboot and restart, PS's half. The work is done by rebootd (Helper/rebootd.swift), a root
-// LaunchDaemon PS registers with SMAppService. The developer approves it once in System Settings > General >
-// Login Items & Extensions. After that it runs on its own: the timer keeps going when PS is quit.
+// Auto reboot and restart, Master's half. The work is done by rebootd (Helper/rebootd.swift), a root
+// LaunchDaemon Master registers with SMAppService. The developer approves it once in System Settings > General >
+// Login Items & Extensions. After that it runs on its own: the timer keeps going when Master is quit.
 //
-// PS only: registers the helper when the developer clicks Set up, tells it the developer's settings (Off, Watch only or
+// Master only: registers the helper when the developer clicks Set up, tells it the developer's settings (Off, Watch only or
 // Active, and the hours), reads its status for the Tab list, GOS and the Machine pane, and asks it to
 // restart or shut down when the developer (or a signed command from his other Mac or phone) says so.
 // The timer itself (GrapheneOS style: counts only while locked or asleep, every unlock resets it,
 // never restarts an unlocked Mac) lives in Helper/RebootCore.swift.
-// V1.28: Active really restarts (only ever a locked Mac, also before the first unlock). PS passes on
+// V1.28: Active really restarts (only ever a locked Mac, also before the first unlock). Master passes on
 // Postpone from the developer's other Mac or phone (only ever later) and his settings from his main Mac.
 //
 // Test copies never register, connect to or ask the real helper anything (IS_TEST_COPY).
@@ -32,9 +32,9 @@ final class AutoReboot {
   private var timer: Timer?
   /// The helper's last status (see RebootdXPC.status), empty until it answered.
   private(set) var helper: [String: Any] = [:] { didSet { helperAt = Date() } }
-  /// PS 1.88 Gate 2 finding 1: when `helper` was last set (a status read after an unlock is the only one LullSystem trusts).
+  /// Master 1.88 Gate 2 finding 1: when `helper` was last set (a status read after an unlock is the only one LullSystem trusts).
   private(set) var helperAt = Date.distantPast
-  /// PS 1.88 Gate 2 finding 1: minutes left on the helper's running countdown toward a restart (its deadline, Postpone
+  /// Master 1.88 Gate 2 finding 1: minutes left on the helper's running countdown toward a restart (its deadline, Postpone
   /// included), from a status read after `after`; nil when it is not counting (unlocked, Before First Unlock, already
   /// restarted in this boot, Off or Watch only) or nothing that fresh is known.
   func helperLeftMin(nowMs: Double, after: Date) -> Double? {
@@ -44,7 +44,7 @@ final class AutoReboot {
     return (dl * 1000 - nowMs) / 60_000
   }
   private(set) var lastError: String?
-  /// Called just before PS opens Login Items in System Settings (Set up, Open it again): main.swift puts
+  /// Called just before Master opens Login Items in System Settings (Set up, Open it again): main.swift puts
   /// the Tab list away first, or the page opened underneath it.
   var beforeSystemSettings: (() -> Void)?
 
@@ -113,7 +113,7 @@ final class AutoReboot {
   var offBy: HelperOffBy? { RebootHelperCore.offBy(state: helperState, memory: memory, build: AutoReboot.build) }
   private var fastTimer: Timer?
   /// V1.49 (HelperAlertCore.swift): asks in a row the helper did not answer while macOS says on. The pop up calls it
-  /// "not answering" at HelperAlertCore.failLimit; PS asks again HelperAlertCore.retryAfter seconds after each miss.
+  /// "not answering" at HelperAlertCore.failLimit; Master asks again HelperAlertCore.retryAfter seconds after each miss.
   private(set) var failures = 0
   private var retryWork: DispatchWorkItem?
   private var askSeq = 0
@@ -127,7 +127,7 @@ final class AutoReboot {
     svcState = state
     // V1.54 (HelperCheckCore.errorAfter): a "not switched on" miss from while it was off never outlives the switch on.
     lastError = HelperCheckCore.errorAfter(state: state, error: lastError)
-    if before != state { psLog("reboot: helper \(before ?? "unknown") -> \(state)\(offBy.map { " (switched off by \($0 == .update ? "macOS after the update" : "System Settings"))" } ?? "")") }
+    if before != state { masterLog("reboot: helper \(before ?? "unknown") -> \(state)\(offBy.map { " (switched off by \($0 == .update ? "macOS after the update" : "System Settings"))" } ?? "")") }
     // V1.49: the "switched off after the update" card is gone; the restart helper pop up (HelperAlert.swift) says it,
     // with every other way the helper can be off, so there is only ever one pop up.
     if state != "on" { failures = 0; retryWork?.cancel(); retryWork = nil }
@@ -141,7 +141,7 @@ final class AutoReboot {
     } else if !fast { fastTimer?.invalidate(); fastTimer = nil }
     if RebootHelperCore.cameBack(previous: before, now: state) {
       conn?.invalidate(); conn = nil   // a connection made while it was off can be dead
-      psLog("reboot: the helper is on again, sending the saved settings")
+      masterLog("reboot: the helper is on again, sending the saved settings")
       push()
     }
     if before != state { changed() }
@@ -163,8 +163,8 @@ final class AutoReboot {
   func cardAction(_ id: String, _ action: String) {
     guard id == RebootHelperCore.cardId, action == "open" else { return }
     Toast.shared.hideCard(RebootHelperCore.cardId)
-    psLog("reboot: card, opening Login Items & Extensions")
-    setUp { e in if let e { psLog("reboot: card: \(e)") } }
+    masterLog("reboot: card, opening Login Items & Extensions")
+    setUp { e in if let e { masterLog("reboot: card: \(e)") } }
   }
 
   /// macOS answers notFound for a helper that IS in this build but was never registered (seen on the M1 and with a
@@ -221,7 +221,7 @@ final class AutoReboot {
     guard !IS_TEST_COPY else { return }
     checkPin()
     refresh()
-    // A local XPC call a minute: no network, no disk on PS's side.
+    // A local XPC call a minute: no network, no disk on Master's side.
     timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.refresh() }
     NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.refresh() }
     for n in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
@@ -232,7 +232,7 @@ final class AutoReboot {
   }
 
   /// The developer clicked Set up: register the helper. macOS then lists it in Login Items & Extensions, where
-  /// The developer switches it on himself; PS opens that page for him. Off the main thread (register can wait).
+  /// The developer switches it on himself; Master opens that page for him. Off the main thread (register can wait).
   func setUp(done: @escaping (String?) -> Void) {
     if IS_TEST_COPY {   // the stand-in: what macOS would do, without macOS (never registers, never opens System Settings)
       testDid.append("setup")
@@ -248,7 +248,7 @@ final class AutoReboot {
     // V1.51 (HelperRepairCore.cleanSetUp): it ran here before and macOS now waits for approval, so launchd may still
     // hold a job it cannot start (the V1.48 helper change). Unregister first: the switch on then starts a fresh job.
     let clean = HelperRepairCore.cleanSetUp(wasOn: memory.wasOn, state: helperState)
-    if clean { psLog("reboot: set up for a helper that ran here before: unregistering first, so macOS starts a fresh one when it is switched on") }
+    if clean { masterLog("reboot: set up for a helper that ran here before: unregistering first, so macOS starts a fresh one when it is switched on") }
     let svc = service
     let register = {
       var err: String?
@@ -258,7 +258,7 @@ final class AutoReboot {
       }
       let now = AutoReboot.state(svc.status, bundled: AutoReboot.bundled)
       DispatchQueue.main.async {
-        psLog("reboot: set up asked, helper \(now)\(err.map { ", \($0)" } ?? "")")
+        masterLog("reboot: set up asked, helper \(now)\(err.map { ", \($0)" } ?? "")")
         if now == "approve" { self.beforeSystemSettings?(); SMAppService.openSystemSettingsLoginItems() }
         self.took(now)
         self.refresh(); self.changed()
@@ -268,7 +268,7 @@ final class AutoReboot {
     DispatchQueue.global(qos: .userInitiated).async {
       guard clean else { return register() }
       svc.unregister { e in
-        if let e { DispatchQueue.main.async { psLog("reboot: set up: unregister said \(e.localizedDescription) (\((e as NSError).code)), registering anyway") } }
+        if let e { DispatchQueue.main.async { masterLog("reboot: set up: unregister said \(e.localizedDescription) (\((e as NSError).code)), registering anyway") } }
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 1) { register() }
       }
     }
@@ -306,23 +306,23 @@ final class AutoReboot {
     if HelperRepairCore.shouldAuto(f) { repair(manual: false) }
   }
 
-  /// The same as switching PS app off and on under Allow in the Background: unregister (launchd drops the job it
+  /// The same as switching Master app off and on under Allow in the Background: unregister (launchd drops the job it
   /// cannot start) then register (a fresh job). Off the main thread. False when it did not start (one is running, or
   /// Try again still has to wait). A test copy never touches macOS.
   @discardableResult
   func repair(manual: Bool) -> Bool {
     guard !repairing else { return false }
     let wait = repairWaitLeft
-    if manual && wait > 0 { psLog("reboot: repair: Try again waits \(Int(wait.rounded(.up))) s more"); return false }
+    if manual && wait > 0 { masterLog("reboot: repair: Try again waits \(Int(wait.rounded(.up))) s more"); return false }
     repairTriedThisLaunch = true; repairs += 1; repairResult = nil
     if !manual { lastAutoRepairBuild = AutoReboot.build }
     repairPhase = .working
-    psLog("reboot: repair \(manual ? "(Try again)" : "(by itself, once for build \(AutoReboot.build))"): macOS lists the helper as on but it did not answer \(failures) times in a row; unregistering and registering it again, the same as switching it off and on in Allow in the Background")
+    masterLog("reboot: repair \(manual ? "(Try again)" : "(by itself, once for build \(AutoReboot.build))"): macOS lists the helper as on but it did not answer \(failures) times in a row; unregistering and registering it again, the same as switching it off and on in Allow in the Background")
     retryWork?.cancel(); retryWork = nil
     conn?.invalidate(); conn = nil; helper = [:]
     let w = DispatchWorkItem { [weak self] in
       guard let self, self.repairPhase == .working else { return }
-      psLog("reboot: repair: macOS did not finish unregistering and registering in 90 s")
+      masterLog("reboot: repair: macOS did not finish unregistering and registering in 90 s")
       self.finishRepair(.failed)
     }
     repairWatch = w
@@ -350,8 +350,8 @@ final class AutoReboot {
 
   private func registeredAgain(state: String, unregisterError: String?, registerError: String?) {
     guard repairPhase == .working else { return }   // the 90 s watch already ended it
-    if let unregisterError { psLog("reboot: repair: unregister said \(unregisterError)") }
-    psLog("reboot: repair: registered again, macOS says \(state)\(registerError.map { ", register said \($0)" } ?? "")")
+    if let unregisterError { masterLog("reboot: repair: unregister said \(unregisterError)") }
+    masterLog("reboot: repair: registered again, macOS says \(state)\(registerError.map { ", register said \($0)" } ?? "")")
     failures = 0
     if state == "on" {
       // The fresh job starts the helper at once. Ask in 2 s; three misses in a row (about 30 s) mean it did not help.
@@ -370,10 +370,10 @@ final class AutoReboot {
     repairPhase = .idle; repairResult = r; repairEndedAt = Date()
     repairWatch?.cancel(); repairWatch = nil
     switch r {
-    case .fixed: psLog("reboot: repair worked: the helper answers again")
-    case .needsApproval: psLog("reboot: repair: macOS wants the owner's OK again under Allow in the Background; the pop up asks")
-    case .stillDead: psLog("reboot: repair did not help: macOS lists the helper as on and it still does not answer; the pop up asks to switch it off and on")
-    case .failed: psLog("reboot: repair failed: macOS did not register the helper again; the pop up asks")
+    case .fixed: masterLog("reboot: repair worked: the helper answers again")
+    case .needsApproval: masterLog("reboot: repair: macOS wants the owner's OK again under Allow in the Background; the pop up asks")
+    case .stillDead: masterLog("reboot: repair did not help: macOS lists the helper as on and it still does not answer; the pop up asks to switch it off and on")
+    case .failed: masterLog("reboot: repair failed: macOS did not register the helper again; the pop up asks")
     }
     changed()
   }
@@ -382,7 +382,7 @@ final class AutoReboot {
   /// again would change nothing): put the Tab list away, then open Login Items & Extensions. Never in a test copy.
   func openLoginItems() {
     if IS_TEST_COPY { testDid.append("settings"); return }
-    psLog("reboot: opening Login Items & Extensions (the helper is not answering)")
+    masterLog("reboot: opening Login Items & Extensions (the helper is not answering)")
     beforeSystemSettings?()
     SMAppService.openSystemSettingsLoginItems()
   }
@@ -398,16 +398,16 @@ final class AutoReboot {
         && SecRequirementCreateWithString(RebootdIDs.helperRequirement as CFString, [], &req) == errSecSuccess
         && code.map { c in req.map { SecStaticCodeCheckValidity(c, SecCSFlags(rawValue: kSecCSCheckAllArchitectures), $0) == errSecSuccess } ?? false } ?? false
       DispatchQueue.main.async {
-        if !ok { psLog("reboot: the helper inside this app does not pass its signature check") }
+        if !ok { masterLog("reboot: the helper inside this app does not pass its signature check") }
         if self.pinOK != ok { self.pinOK = ok; self.changed() }
       }
     }
   }
 
-  /// The developer removes the helper (PS > Settings). The timer is switched off first (the helper drops its
+  /// The developer removes the helper (Master > Settings). The timer is switched off first (the helper drops its
   /// wakes), then macOS removes it. Nothing restarts.
   func remove(done: @escaping (String?) -> Void) {
-    // PS 1.80: never while Travel mode is on (it would take its restart away without the Mac password).
+    // Master 1.80: never while Travel mode is on (it would take its restart away without the Mac password).
     guard TravelCore.removeAllowed(Travel.stateNow()) else { return done(TravelCore.refusedRemove) }
     if IS_TEST_COPY { testDid.append("remove"); testHelper = "off"; testMemory = HelperMemory(wasOn: false, onBuild: ""); helper = [:]; changed(); return done(nil) }
     var finished = false
@@ -429,7 +429,7 @@ final class AutoReboot {
         self.conn?.invalidate(); self.conn = nil; self.helper = [:]
         self.memory = HelperMemory(wasOn: false, onBuild: "")   // removed on purpose: no "switched off" card
         self.svcState = nil
-        psLog("reboot: helper removed\(error.map { " (\($0.localizedDescription))" } ?? "")")
+        masterLog("reboot: helper removed\(error.map { " (\($0.localizedDescription))" } ?? "")")
         self.changed(); done(error?.localizedDescription)
       }
     }
@@ -454,7 +454,7 @@ final class AutoReboot {
   private func parse(_ d: Data) -> [String: Any] { (try? JSONSerialization.jsonObject(with: d) as? [String: Any]) ?? [:] }
 
   /// Reads the helper's status, then makes sure it has the developer's settings (rebootd keeps its own copy so
-  /// it works with PS quit; the same settings again change nothing there).
+  /// it works with Master quit; the same settings again change nothing there).
   func refresh() {
     guard !IS_TEST_COPY else { return }   // a test copy has no helper to ask
     readState { [weak self] in self?.ask() }   // macOS first (off the main thread), then the helper itself
@@ -481,7 +481,7 @@ final class AutoReboot {
         let changed = (s as NSDictionary) != (self.helper as NSDictionary)
         self.helper = s
         if (s["safeMode"] as? Bool) == true { if changed { self.changed() }; return }   // the helper does nothing in Safe Mode
-        let eff = self.effective   // PS 1.80: Travel mode's timer laid over the person's own (TravelCore.effective)
+        let eff = self.effective   // Master 1.80: Travel mode's timer laid over the person's own (TravelCore.effective)
         if s["mode"] as? String != eff.mode || (s["minutes"] as? Int) != eff.minutes || (s["configError"] as? Bool) == true { self.push() }
         else if changed { self.changed() }
       }
@@ -493,7 +493,7 @@ final class AutoReboot {
   private func heard(_ s: [String: Any]) {
     lastError = nil
     if !s.isEmpty && failures > 0 {
-      psLog("reboot: the helper answers again after \(failures) miss\(failures == 1 ? "" : "es")")
+      masterLog("reboot: the helper answers again after \(failures) miss\(failures == 1 ? "" : "es")")
       failures = 0; retryWork?.cancel(); retryWork = nil; changed()
     }
     if !s.isEmpty && repairPhase == .probing { finishRepair(.fixed) }   // V1.51: the fresh helper answers
@@ -525,7 +525,7 @@ final class AutoReboot {
     guard checkStarted == nil else { return }
     if IS_TEST_COPY { finishCheck(state: helperState, answered: !helper.isEmpty); return }
     checkStarted = Date()
-    psLog("reboot: Sentry mode check: asking macOS and the helper now")
+    masterLog("reboot: Sentry mode check: asking macOS and the helper now")
     checkTry()
   }
   private func checkTry() {
@@ -569,7 +569,7 @@ final class AutoReboot {
   }
   private func finishCheck(state: String, answered: Bool) {
     lastGap = HelperCheckCore.gap(state: state, answered: answered, old: helperOld)
-    if let t = checkStarted { psLog("reboot: Sentry mode check: \(lastGap ?? "the helper is on and answering") after \(String(format: "%.1f", Date().timeIntervalSince(t))) s") }
+    if let t = checkStarted { masterLog("reboot: Sentry mode check: \(lastGap ?? "the helper is on and answering") after \(String(format: "%.1f", Date().timeIntervalSince(t))) s") }
     checkStarted = nil
     let w = checkWaiting; checkWaiting = []
     changed()
@@ -578,7 +578,7 @@ final class AutoReboot {
 
   /// The helper did not answer: never keep showing its last status as if it were live.
   private func failed(_ e: String) {
-    if lastError != e { psLog("reboot: helper not reachable: \(e)") }
+    if lastError != e { masterLog("reboot: helper not reachable: \(e)") }
     lastError = e; helper = [:]
     // V1.49: count the misses while macOS says on, and ask again soon, so a dead helper is told within about 30 s.
     // V1.51: misses while the repair unregisters and registers are its own doing, not the helper's.
@@ -586,7 +586,7 @@ final class AutoReboot {
     if helperState == "on" {
       failures += 1
       if failures == HelperAlertCore.failLimit {
-        psLog("reboot: the helper did not answer \(failures) times in a row")
+        masterLog("reboot: the helper did not answer \(failures) times in a row")
         // V1.51: the fresh helper after a repair did not answer either; else repair by itself when the rules allow.
         if repairPhase == .probing { finishRepair(.stillDead) } else { autoRepairIfDue() }
       }
@@ -600,9 +600,9 @@ final class AutoReboot {
   }
 
   /// Sends the developer's settings. A pending 5 minute test in the helper is kept unless `testOnce` says otherwise.
-  /// PS 1.80: what the helper gets. The person's own settings, or while Travel mode is on, Active with the shorter
+  /// Master 1.80: what the helper gets. The person's own settings, or while Travel mode is on, Active with the shorter
   /// timer (TravelCore.effective). The helper's code is unchanged: it only ever sees ordinary settings.
-  /// PS 1.88: a Lullaby sleep's longer timer goes under Travel mode's (LullSystem.rebootMinutes; only while Active), so
+  /// Master 1.88: a Lullaby sleep's longer timer goes under Travel mode's (LullSystem.rebootMinutes; only while Active), so
   /// Travel mode's shorter timer still wins. The helper still only sees settings. Gate 2 finding 1: it can be under the
   /// person's own minutes while locked, to start an older countdown again from now (the restart only ever comes later).
   var effective: (mode: String, minutes: Int) {
@@ -610,8 +610,8 @@ final class AutoReboot {
   }
 
   func push(testOnce: Bool? = nil) {
-    // PS 1.80: a waiting test is kept only while Travel mode leaves the settings as they are (TravelCore.keepsPendingTest).
-    // PS 1.88: never while a Lullaby sleep stretches the timer either (a waiting 5 minute test would make it 5 minutes).
+    // Master 1.80: a waiting test is kept only while Travel mode leaves the settings as they are (TravelCore.keepsPendingTest).
+    // Master 1.88: never while a Lullaby sleep stretches the timer either (a waiting 5 minute test would make it 5 minutes).
     let t = testOnce ?? (TravelCore.keepsPendingTest(mode: mode, minutes: minutes, travel: Travel.stateNow())
       && LullSystem.shared.rebootMinutes(mode: mode, minutes: minutes) == minutes && ((helper["testOnce"] as? Bool) ?? false))
     let eff = effective
@@ -625,13 +625,13 @@ final class AutoReboot {
         self.helper = s
         let took = s["mode"] as? String == eff.mode && (s["minutes"] as? Int) == eff.minutes
         let why = Travel.stateNow().on && eff != (self.mode, self.minutes) ? " (Travel mode)" : eff != (self.mode, self.minutes) ? " (Lullaby sleep)" : ""
-        psLog("reboot: settings \(took ? "sent" : "refused by the helper"): \(eff.mode) \(eff.minutes) min\(why)\(t ? " (next countdown 5 min test)" : "")")
+        masterLog("reboot: settings \(took ? "sent" : "refused by the helper"): \(eff.mode) \(eff.minutes) min\(why)\(t ? " (next countdown 5 min test)" : "")")
         self.changed()
       }
     }
   }
 
-  /// PS 1.88 Gate 2 round 2 finding 1: the helper's countdown starts again from now while it keeps exactly the settings it
+  /// Master 1.88 Gate 2 round 2 finding 1: the helper's countdown starts again from now while it keeps exactly the settings it
   /// has (LullAction.renewReboot: a Lullaby sleep in an older lock period, when the minutes it keeps cannot grow, at the
   /// 72 h most). Any change of settings starts the helper's countdown again, so it gets one minute less and then its
   /// settings again, both sent at once on the same connection (delivered in order): what it keeps never changes.
@@ -646,7 +646,7 @@ final class AutoReboot {
 
   /// What the running helper understands (RebootdIDs.proto): 1 for a helper from V1.23 to V1.27.
   var helperProto: Int { (helper["proto"] as? NSNumber)?.intValue ?? 1 }
-  /// The helper running now is older than this PS (it updates itself from V1.28 on; an older one waits
+  /// The helper running now is older than this Master (it updates itself from V1.28 on; an older one waits
   /// for the Mac's next restart), so Active and Postpone are not there yet.
   var helperOld: Bool { !helper.isEmpty && (helper["safeMode"] as? Bool) != true && helperProto < RebootdIDs.proto }
 
@@ -654,10 +654,10 @@ final class AutoReboot {
   /// RemoteCommand hands it here): the same as choosing it in this Mac's own Security window.
   func setFromMain(mode m: String, minutes n: Int, from who: String) {
     guard ["off", "watch", "active"].contains(m), AutoReboot.minuteRange.contains(n) else { return }
-    // PS 1.80: refused while Travel mode is on, like a Postpone. Any change the helper sees starts its countdown again
+    // Master 1.80: refused while Travel mode is on, like a Postpone. Any change the helper sees starts its countdown again
     // from now, so settings sent from another device could move Travel mode's restart without the password typed here.
-    guard TravelCore.postponeAllowed(Travel.stateNow()) else { psLog("reboot: settings from \(who) refused, Travel mode is on"); return }
-    psLog("reboot: settings from \(who): \(m) \(n) min")
+    guard TravelCore.postponeAllowed(Travel.stateNow()) else { masterLog("reboot: settings from \(who) refused, Travel mode is on"); return }
+    masterLog("reboot: settings from \(who): \(m) \(n) min")
     if IS_TEST_COPY { testDid.append("set:\(m):\(n)"); testMode = m; testMinutes = n; changed(); return }
     defaults.set(n, forKey: "reboot.minutes"); defaults.set(m, forKey: "reboot.mode")
     push()
@@ -666,17 +666,17 @@ final class AutoReboot {
   /// Postpone from the developer's other Mac or phone (a signed command Second.swift has checked; RemoteCommand
   /// hands it here): the restart comes an hour later. Never restarts anything.
   func postpone(from who: String, done: @escaping (String?) -> Void) {
-    // PS 1.80: a Postpone from another device would weaken Travel mode's timer without the password typed here.
-    guard TravelCore.postponeAllowed(Travel.stateNow()) else { psLog("reboot: postpone from \(who) refused, Travel mode is on"); return done(TravelCore.refusedPostpone) }
+    // Master 1.80: a Postpone from another device would weaken Travel mode's timer without the password typed here.
+    guard TravelCore.postponeAllowed(Travel.stateNow()) else { masterLog("reboot: postpone from \(who) refused, Travel mode is on"); return done(TravelCore.refusedPostpone) }
     if IS_TEST_COPY { testDid.append("postpone"); return done(nil) }
     guard !helper.isEmpty, helperProto >= 2 else {
-      return done(helper.isEmpty ? "The restart helper is not running on this Mac" : "The restart helper on this Mac is from an older PS app: it updates when this Mac restarts")
+      return done(helper.isEmpty ? "The restart helper is not running on this Mac" : "The restart helper on this Mac is from an older Master app: it updates when this Mac restarts")
     }
     guard let p = proxy({ done($0) }) else { return }
     p.postpone("asked from \(who)") { [weak self] d in
       let r = self?.parse(d) ?? [:]
       DispatchQueue.main.async {
-        psLog("reboot: postpone from \(who): \((r["ok"] as? Bool) == true ? "done" : (r["why"] as? String) ?? "refused")")
+        masterLog("reboot: postpone from \(who): \((r["ok"] as? Bool) == true ? "done" : (r["why"] as? String) ?? "refused")")
         self?.refresh()
         done((r["ok"] as? Bool) == true ? nil : (r["why"] as? String) ?? "The helper said no")
       }
@@ -685,9 +685,9 @@ final class AutoReboot {
 
   /// The next countdown is 5 minutes, once (for the M1 tests). Watch only stays watch only.
   func testOnce() {
-    // PS 1.80: not while Travel mode runs its Active timer over Watch only or Off: the card says such a test only logs,
+    // Master 1.80: not while Travel mode runs its Active timer over Watch only or Off: the card says such a test only logs,
     // and it would be a real restart after 5 minutes locked (TravelCore.testAllowed; the page says why).
-    guard TravelCore.testAllowed(mode: mode, travel: Travel.stateNow()) else { psLog("reboot: 5 minute test not started, Travel mode is on over \(mode)"); changed(); return }
+    guard TravelCore.testAllowed(mode: mode, travel: Travel.stateNow()) else { masterLog("reboot: 5 minute test not started, Travel mode is on over \(mode)"); changed(); return }
     if IS_TEST_COPY { testDid.append("test"); if !helper.isEmpty { helper["testOnce"] = true }; changed(); return }
     push(testOnce: true)
   }
@@ -699,7 +699,7 @@ final class AutoReboot {
 
   private func ask(restart: Bool, _ reason: String, _ done: @escaping (String?) -> Void) {
     guard let p = proxy({ done($0) }) else { return }
-    psLog("reboot: asking the helper to \(restart ? "restart" : "shut down"): \(reason)")
+    masterLog("reboot: asking the helper to \(restart ? "restart" : "shut down"): \(reason)")
     let reply: (Data) -> Void = { [weak self] d in
       let r = self?.parse(d) ?? [:]
       let ok = (r["ok"] as? Bool) == true
@@ -730,7 +730,7 @@ final class AutoReboot {
                             "helperOld": helperOld]
     if !helper.isEmpty { d["status"] = helper }
     if let lastError { d["error"] = lastError }
-    if Travel.stateNow().on { d["travel"] = true }   // PS 1.80: the helper runs Travel mode's timer (TravelCore.effective)
+    if Travel.stateNow().on { d["travel"] = true }   // Master 1.80: the helper runs Travel mode's timer (TravelCore.effective)
     d["checks"] = 1   // V1.54: the AI button can ask for a fresh check (reboot:check); an older Mac never sends this
     if let checkedId { d["checked"] = checkedId }
     if let o = offBy { d["offBy"] = o.rawValue }   // V1.45: "update" (macOS switched it off) or "settings"
@@ -738,7 +738,7 @@ final class AutoReboot {
   }
 
   /// `machine` in the Second Computer stat body (protocol section 13), what GOS and the other Mac show:
-  /// awake (PS is running, so yes), locked, FileVault, whether sleep asks for the password at once, the
+  /// awake (Master is running, so yes), locked, FileVault, whether sleep asks for the password at once, the
   /// timer and the helper. No log lines or history text leave this Mac.
   func machine() -> [String: Any] {
     let live = !helper.isEmpty && lastError == nil && (helper["safeMode"] as? Bool) != true
@@ -751,8 +751,8 @@ final class AutoReboot {
     // until this Mac restarts).
     if let p = helper["postponed"] as? NSNumber { timer["postponed"] = p }
     timer["postpone"] = live && helperProto >= 2 && (helper["counting"] as? Bool) == true
-    timer["set"] = true   // this PS takes its auto reboot settings from the main Mac (V1.28)
-    if Travel.stateNow().on { timer["travel"] = true }   // PS 1.80: and refuses them, and a Postpone, while Travel mode is on here
+    timer["set"] = true   // this Master takes its auto reboot settings from the main Mac (V1.28)
+    if Travel.stateNow().on { timer["travel"] = true }   // Master 1.80: and refuses them, and a Postpone, while Travel mode is on here
     // The live timer on the other Mac and its last three lock periods (changes only at a lock, an unlock or a
     // restart, so the stat, sent only when it changes, stays rare).
     if live {

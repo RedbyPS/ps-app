@@ -12,7 +12,7 @@ import { ROUTINE_WIDGET_EFFECTS, routineWidgetAppearance, type RoutineWidgetAppe
 import { settingsData, todos } from "../core/select";
 import { wall } from "../core/tz";
 import { vaultStore, type Snapshot } from "../core/vault";
-import { psInOverlay, psPost, psSleepAccountNow } from "../ps";
+import { masterInOverlay, masterPost, masterSleepAccountNow } from "../master";
 import { markRoutine, noticesFor, routineSources, routineZone, saveRoutine, seenRoutine, startMapBlock } from "../routinewatch";
 import { Icon, useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
@@ -25,29 +25,29 @@ import { DatePicker } from "./DatePicker";
 import "./islandsettings.css";
 import "./routines.css";
 
-export const ROUTINE_MAP_EVENT = "ps:open-routine-map";
+export const ROUTINE_MAP_EVENT = "master:open-routine-map";
 export const openRoutineMap = (anchor?: HTMLElement) => window.dispatchEvent(new CustomEvent(ROUTINE_MAP_EVENT, { cancelable: true, detail: anchor }));
 
-const accountOf = (s: Snapshot) => s.status === "unlocked" && s.role === "owner" ? (psInOverlay() ? psSleepAccountNow() : s.userId) : null;
+const accountOf = (s: Snapshot) => s.status === "unlocked" && s.role === "owner" ? (masterInOverlay() ? masterSleepAccountNow() : s.userId) : null;
 async function apply(s: Snapshot, op: RoutineOp, account = accountOf(s)) {
   const value = cleanRoutineOp(op);
   const current = vaultStore.get();
   if (!account || account !== accountOf(current) || !value || !routineEditAllowed(settingsData(current), value)) throw new Error("Routine could not be saved.");
-  if (psInOverlay()) {
+  if (masterInOverlay()) {
     const id = crypto.randomUUID();
     return new Promise<void>((resolve, reject) => {
       const finish = (ok: boolean) => {
         window.clearTimeout(timer);
-        window.removeEventListener("ps-routine-saved", receive);
-        if (ok && psSleepAccountNow() === account) resolve(); else reject(new Error("Routine could not be saved."));
+        window.removeEventListener("master-routine-saved", receive);
+        if (ok && masterSleepAccountNow() === account) resolve(); else reject(new Error("Routine could not be saved."));
       };
       const receive = (event: Event) => {
         const result = (event as CustomEvent<{ id: string; ok: boolean }>).detail;
         if (result.id === id) finish(result.ok);
       };
       const timer = window.setTimeout(() => finish(false), 15_000);
-      window.addEventListener("ps-routine-saved", receive);
-      psPost({ type: "looks", patch: { routineOp: { account, value, id } } });
+      window.addEventListener("master-routine-saved", receive);
+      masterPost({ type: "looks", patch: { routineOp: { account, value, id } } });
     });
   }
   await saveRoutine(account, value);
@@ -74,7 +74,7 @@ function leftText(ms: number) {
 }
 
 function widgetSurface(look: RoutineWidgetAppearance, active: boolean) {
-  // PS 1.87: a text colour (routineWidgetText) colours every word of the widget; none keeps 1.86's colours.
+  // Master 1.87: a text colour (routineWidgetText) colours every word of the widget; none keeps 1.86's colours.
   const text = look.routineWidgetText ? { color: look.routineWidgetText, "--rt-ink": look.routineWidgetText } : {};
   return {
     "data-effect": look.routineWidgetEffect,
@@ -84,7 +84,7 @@ function widgetSurface(look: RoutineWidgetAppearance, active: boolean) {
       : undefined,
   };
 }
-/** PS 1.87: Rain, Snow and Lightning inside the widget (views/LookFx.tsx, the island's own drawing). */
+/** Master 1.87: Rain, Snow and Lightning inside the widget (views/LookFx.tsx, the island's own drawing). */
 function WidgetFx({ look, moving }: { look: RoutineWidgetAppearance; moving: boolean }) {
   const e = look.routineWidgetEffect;
   return e === "rain" || e === "snow" || e === "lightning"
@@ -114,7 +114,7 @@ export function RoutinesWidget({ active }: { active: boolean }) {
   useEffect(() => { setDismissed(new Set()); setSaved(null); setLabel(""); setError(""); setPop(null); }, [account]);
   const hasLessons = Object.keys(st.routineLessons ?? {}).length > 0;
   useEffect(() => {
-    if (!active || !s.red || !hasLessons || !account || account === "dev" || psInOverlay() || document.documentElement.classList.contains("gos")) return;
+    if (!active || !s.red || !hasLessons || !account || account === "dev" || masterInOverlay() || document.documentElement.classList.contains("gos")) return;
     const check = () => { if (document.visibilityState !== "hidden") calRefreshIfStale(10 * 60_000); };
     check();
     document.addEventListener("visibilitychange", check);
@@ -252,7 +252,7 @@ function WidgetAppearanceForm({ vault, onSaved }: { vault: Snapshot; onSaved?: (
   </div>;
 }
 
-/** PS 1.87 (the developer): right click the Routines widget for its appearance, in a pop up styled like the island's settings
+/** Master 1.87 (the developer): right click the Routines widget for its appearance, in a pop up styled like the island's settings
  *  window. Esc, the X or a click outside closes it; nothing is saved until Save appearance. */
 function RoutineAppearancePop({ anchor, vault, onClose }: { anchor: HTMLElement; vault: Snapshot; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -386,7 +386,7 @@ function CalendarEditor({ day, week, editRef, s, account, mapOn }: CalendarProps
       localSaved = true;
       sfx.drop(); setEdit(null); setDateOpen(false);
       if (block?.kind !== "event" || !item || !alsoGoogle || block.google?.eventId) {
-        if (block?.kind) setReceipt({ message: block.kind === "event" ? "Event saved in Vogel." : "Task block saved in Vogel." });
+        if (block?.kind) setReceipt({ message: block.kind === "event" ? "Event saved in Master." : "Task block saved in Master." });
         return;
       }
       const active = () => {
@@ -394,14 +394,14 @@ function CalendarEditor({ day, week, editRef, s, account, mapOn }: CalendarProps
         return accountOf(live) === account && productivityOn(settingsData(live), "map-blocks");
       };
       if (!active()) return;
-      setReceipt({ message: "Saved in Vogel. Checking Google Calendar…" });
+      setReceipt({ message: "Saved in Master. Checking Google Calendar…" });
       const result = await addGoogleMapEvent({ id, title: block.title, start: item.start, end: item.end, timeZone: block.tz }, account);
       if (!active()) return;
-      if (result.kind === "unavailable") { setReceipt({ message: `Saved in Vogel. ${result.message}` }); return; }
+      if (result.kind === "unavailable") { setReceipt({ message: `Saved in Master. ${result.message}` }); return; }
       const copy = { title: block.title, start: item.start, end: item.end };
-      setReceipt({ message: "Saved in Vogel. Review and save the event in Google Calendar to finish.", confirmation: { url: result.url, id, copy } });
+      setReceipt({ message: "Saved in Master. Review and save the event in Google Calendar to finish.", confirmation: { url: result.url, id, copy } });
     } catch {
-      if (localSaved) setReceipt({ message: "Saved in Vogel. Google Calendar creation could not be confirmed." });
+      if (localSaved) setReceipt({ message: "Saved in Master. Google Calendar creation could not be confirmed." });
       else setError("Could not save this block. Check the name, date and time.");
     } finally { saving.current = false; setBusy(false); }
   };
@@ -439,8 +439,8 @@ function CalendarEditor({ day, week, editRef, s, account, mapOn }: CalendarProps
       const live = vaultStore.get();
       if (accountOf(live) !== account || !productivityOn(settingsData(live), "map-blocks")) { e.preventDefault(); return; }
       const { id, copy } = receipt.confirmation!;
-      setReceipt({ message: "Saved in Vogel. Finish saving in the Google Calendar form." });
-      void apply(s, { type: "google-copy", id, copy: mapFormCopy(copy, routineSources(vaultStore.get())) }, account).catch(() => setReceipt({ message: "Saved in Vogel. Finish saving in Google Calendar. Vogel could not save the calendar link." }));
+      setReceipt({ message: "Saved in Master. Finish saving in the Google Calendar form." });
+      void apply(s, { type: "google-copy", id, copy: mapFormCopy(copy, routineSources(vaultStore.get())) }, account).catch(() => setReceipt({ message: "Saved in Master. Finish saving in Google Calendar. Master could not save the calendar link." }));
     }}>Open Google Calendar</a>}</p>}
     {manage && <div className="rt-edit">
       {!pending.length && !Object.keys(labels).length && <p>Lesson names appear here when Preply bookings arrive in Calendar.</p>}
@@ -499,11 +499,11 @@ function CalendarEditor({ day, week, editRef, s, account, mapOn }: CalendarProps
       </div>}
       {edit.block.google && !edit.block.google.eventId && <p>A Google Calendar form was opened for this event. Check your calendar before adding another copy.</p>}
       {edit.block.kind === "event" && (edit.block.google?.eventId
-        ? <p>Added to Google Calendar. Edits and removal here apply to Vogel.</p>
+        ? <p>Added to Google Calendar. Edits and removal here apply to Master.</p>
         : <label className="rt-google"><input type="checkbox" checked={alsoGoogle} onChange={(e) => setAlsoGoogle(e.target.checked)} /> Also add to Google Calendar</label>)}
       <div className="rt-actions">{saved?.kind === "task" && saved.taskId === linked?.id && linked && <button type="button" disabled={busy || working} onClick={() => {
         if (!account || accountOf(vaultStore.get()) !== account) return;
-        if (psInOverlay()) psPost({ type: "looks", patch: { mapStart: { account, id: edit.id } } });
+        if (masterInOverlay()) masterPost({ type: "looks", patch: { mapStart: { account, id: edit.id } } });
         else void startMapBlock(account, edit.id).catch(() => setError("Could not start this task."));
       }}>{working ? "Working on this task" : "Start working on this task"}</button>}
       {saved && <button type="button" disabled={busy || dateOpen} onClick={() => void save(null)}>Remove</button>}

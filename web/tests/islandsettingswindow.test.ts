@@ -18,13 +18,13 @@ ok("Look and Position everywhere, Mac controls in the island window", () => {
   for (const [id, name] of [["look", "Look"], ["position", "Position"], ["fullscreen", "Full screen"], ["notify", "Notifications"]]) {
     assert.match(fn, new RegExp(`\\{ id: "${id}", name: "${name}", line: "[^"]+", mac: (true|false) \\}`), name);
   }
-  assert.match(fn, /const sections = islSections\(PS, feature\(PROGRESS_FEATURE\)\)/);
+  assert.match(fn, /const sections = islSections\(MASTER_MAC, feature\(PROGRESS_FEATURE\)\)/);
   assert.match(fn, /if \(id === "progress"\)[\s\S]*<ProgressSwitch[\s\S]*<ProgressBody/);
 });
 ok("every row the old menu had is still in it, saved the same way", () => {
-  for (const r of [/ISLAND_MODES\.map/, /<LookEditButton kind=\{m\.id\} onEdit=\{setEdit\} \/>/, /<IslandLookEditor key=\{edit\}/, /\{PS && <IslandTickSideRow /,
-    /save\(\{ idle: prefs\.idle === "next" \? "none" : "next" \}\)/, /\{PS && <IslandPosRow \/>\}/, /<IslandHideRow value=\{prefs\.hide\}[^\n]*save\(\{ hide \}\)/,
-    /\{PS && <IslandFullScreenRow /, /\{PS && <IslandCardsRows prefs=\{prefs\}/]) assert.match(fn, r, String(r));
+  for (const r of [/ISLAND_MODES\.map/, /<LookEditButton kind=\{m\.id\} onEdit=\{setEdit\} \/>/, /<IslandLookEditor key=\{edit\}/, /\{MASTER_MAC && <IslandTickSideRow /,
+    /save\(\{ idle: prefs\.idle === "next" \? "none" : "next" \}\)/, /\{MASTER_MAC && <IslandPosRow \/>\}/, /<IslandHideRow value=\{prefs\.hide\}[^\n]*save\(\{ hide \}\)/,
+    /\{MASTER_MAC && <IslandFullScreenRow /, /\{MASTER_MAC && <IslandCardsRows prefs=\{prefs\}/]) assert.match(fn, r, String(r));
   assert.match(tm, /<IslandSettingsWindow prefs=\{islandPrefs\(st\.island\)\} save=\{\(p\) => void taskMapActions\.looks\(\{ island: p \} as Partial<Settings>\)\} \/>/);
 });
 ok("a wide window in the middle, sections on the left", () => {
@@ -53,7 +53,7 @@ ok("Settings has a Dynamic Island tab holding the same settings, not a door to s
   assert.equal(e.go, undefined);
   const groups = src("src/views/SettingsGroups.tsx");
   assert.match(groups, /"island": function Island\(\{ e \}\) \{\n\s*const prefs = islandPrefs\(settingsData\(useVault\(\)\)\.island\);\n\s*return <SetRow e=\{e\} plain open body=\{<IslandSettingsPage prefs=\{prefs\} save=/);
-  assert.match(src("src/views/PsSettings.tsx"), /<IslandSettingsPage prefs=\{prefs\}/);
+  assert.match(src("src/views/MasterSettings.tsx"), /<IslandSettingsPage prefs=\{prefs\}/);
   // The page and the window draw the same rows (one function), so they cannot drift.
   assert.match(fn, /export function IslandSettingsPage[\s\S]*<IslandSectionRows id=\{x\.id\}/);
   assert.match(fn, /export function IslandSettingsWindow[\s\S]*<IslandSectionRows id=\{shown\}/);
@@ -62,12 +62,12 @@ ok("Settings in the island's right click menu opens the window (ps-mac calls win
   assert.match(fn, /g\.__psOpenIslandSettings = \(\) => \{ openIslandSettings\(\); return true; \};/);
 });
 ok("while the island is away, both places say until when and bring it back now", () => {
-  assert.match(fn, /psPost\(\{ type: "island:show" \}\)/);
+  assert.match(fn, /masterPost\(\{ type: "island:show" \}\)/);
   assert.match(fn, /export function IslandSettingsPage[\s\S]*<IslandAwayRow \/>/);
-  // PS 1.80: the island off row (views/IslandBar.tsx) may come first; the away row is still at the top of the pane.
+  // Master 1.80: the island off row (views/IslandBar.tsx) may come first; the away row is still at the top of the pane.
   assert.match(fn, /<div className="isw-pane isl-rows"[^>]*>\n\s*(<IslandOffRow [^>]*\/>\n\s*)?<IslandAwayRow \/>/);
 });
-ok("PS 1.80: while the island is off, both places say so with Turn on", () => {
+ok("Master 1.80: while the island is off, both places say so with Turn on", () => {
   assert.match(fn, /<IslandOffRow off=\{prefs\.mode === "off"\} \/>/);
   assert.match(fn, /<IslandOffRow off=\{!on\} \/>/);
 });

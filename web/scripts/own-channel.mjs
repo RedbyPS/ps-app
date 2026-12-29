@@ -121,7 +121,7 @@ if (ranDirectly) {
       const c = ownChannelOf(a);
       if (!c) throw new Error(`${a} is not there`);
       writeFileSync(b, appFile(c));
-      console.log(`PS follows its own update channel only (${c.name}): Resources/channel.json`);
+      console.log(`Master follows its own update channel only (${c.name}): Resources/channel.json`);
     } else if (cmd === "installed" && a) {
       process.stdout.write(installedUrl(a));
     } else if (cmd === "note-version") {

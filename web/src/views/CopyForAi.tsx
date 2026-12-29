@@ -6,7 +6,7 @@ import { validRef } from "../core/mailsetup";
 import { activeProject } from "../core/project";
 import { toast } from "../ui/kit";
 
-/** The person's own project ref, or null when PS does not know it yet. */
+/** The person's own project ref, or null when Master does not know it yet. */
 export const ownRef = (): string | null => { const r = activeProject()?.ref ?? null; return validRef(r) ? r : null; };
 
 export function useCopyForAi() {

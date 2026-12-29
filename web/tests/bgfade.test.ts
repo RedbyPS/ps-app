@@ -26,14 +26,14 @@ ok("the tint and blur: the old usual look at 0%, nothing at 100%", () => {
   assert.deepEqual(backdropLook(50), { tint: "0.580", blur: "16.0px" });
   assert.deepEqual(backdropLook(0), { tint: "0.000", blur: "0.0px" });
 });
-ok("V1.44: the slider is back at the top of the Tab list, and Settings, Looks keeps List transparency too (PS on a Mac)", () => {
+ok("V1.44: the slider is back at the top of the Tab list, and Settings, Looks keeps List transparency too (Master on a Mac)", () => {
   const map = readFileSync("src/views/TaskMap.tsx", "utf8");
   const bar = map.slice(map.indexOf("function GlassBar("), map.indexOf("// ---------- undo:"));
   // The slider in the top bar: the same saved value as Settings (0 see through to 50 the usual look), left = see through.
   assert.match(bar, /<input type="range" min=\{0\} max=\{BACKDROP_USUAL\} step=\{1\} value=\{value\} className="tm-glass-range" aria-label="List transparency"/);
   assert.match(map, /<GlassBar saved=\{savedBackdrop\} kept=\{kept\}/, "it gets the saved value");
-  assert.match(bar, /if \(!PS\) return null;/, "PS on a Mac only, like the Settings row");
-  assert.ok(bar.indexOf("if (!PS) return null;") > bar.lastIndexOf("useEffect("), "every hook runs before the early return");
+  assert.match(bar, /if \(!MASTER_MAC\) return null;/, "Master on a Mac only, like the Settings row");
+  assert.ok(bar.indexOf("if (!MASTER_MAC) return null;") > bar.lastIndexOf("useEffect("), "every hook runs before the early return");
   // Live while dragging (one update per frame, straight on the page and the Mac's glass), saved when let go.
   assert.match(bar, /requestAnimationFrame\(\(\) => \{ previewBackdrop\(v\); void taskMapActions\.backdrop\(v, false\); \}\)/);
   assert.match(bar, /onPointerUp=\{\(e\) => commit\(/);
@@ -48,7 +48,7 @@ ok("V1.44: the slider is back at the top of the Tab list, and Settings, Looks ke
   assert.match(lt, /watchBackdrop\(\(pv\) => setV\(transparencyOf\(pv \?\? kept\.current\)\)\)/);
   // Its Edit mode name says what it holds.
   assert.match(readFileSync("src/core/tablayout.ts", "utf8"), /\{ id: "glass", label: "Transparency slider, Keep overlay and Hover mode" \}/);
-  // V1.43: its own row in Settings, Appearance (views/SettingsGroups.tsx); the index keeps it to PS on a Mac.
+  // V1.43: its own row in Settings, Appearance (views/SettingsGroups.tsx); the index keeps it to Master on a Mac.
   assert.match(readFileSync("src/views/SettingsGroups.tsx", "utf8"), /<ListTransparency saved=\{st\.tmBackdrop\}/);
   assert.match(readFileSync("src/core/settingsindex.ts", "utf8"), /id: "transparency", group: "looks", name: "List transparency", [^\n]*on: MAC/);
   assert.match(map, /const savedBackdrop = backdropOf\(st\.tmBackdrop\);/);

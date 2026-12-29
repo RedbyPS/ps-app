@@ -20,21 +20,21 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
 /**
- * The live link (V1.59): one quiet Supabase Realtime connection kept by PS itself while the island's service runs
+ * The live link (V1.59): one quiet Supabase Realtime connection kept by Master itself while the island's service runs
  * (LiveService in Island.kt), so a new client email, lead reply, AI message or finished chat shows within seconds
  * instead of at the next background check. Why and the rules: LiveClock.kt.
  *
  * It only listens. It joins the owner's two private topics with the page's current access token (Session, never the
  * refresh token), hears empty signals, and on one wakes the page once for its usual change only sync (Pulse.now).
  *
- * PS 1.89 (gospush, the developer: notifications late and in batches, sometimes none for 4 hours): the link's logic moved to
+ * Master 1.89 (gospush, the developer: notifications late and in batches, sometimes none for 4 hours): the link's logic moved to
  * LiveCore.kt (no Android in it, so the tests run it against a fake server and a sleeping phone). This file is the
  * phone under it: the link's own thread, the exact wake alarm that keeps the heartbeat going while the phone sleeps
  * (LiveWake below), a short wake lock, the network, and the phone's state (screen, charger, Doze, the battery
  * exception, a Lullaby sleep). Nothing here runs unless Instant notifications and Background checks are on, as before.
  */
 object LiveLink : LiveEnv {
-    private val ht = HandlerThread("ps-live").apply { start() }
+    private val ht = HandlerThread("master-live").apply { start() }
     private val h = Handler(ht.looper)
     @Volatile private var appOrNull: Context? = null
     private val core = LiveCore(this)
@@ -54,7 +54,7 @@ object LiveLink : LiveEnv {
 
     /**
      * The wake alarm went off (LiveWake, main thread). The service first: GrapheneOS lets an exact alarm start a
-     * foreground service from the background, which is how the link comes back after the PS process died, with or
+     * foreground service from the background, which is how the link comes back after the Master process died, with or
      * without the battery exception. Then whatever the link has due (a heartbeat, a look, a reconnect).
      */
     fun wake(c: Context, done: () -> Unit) {
@@ -122,7 +122,7 @@ object LiveLink : LiveEnv {
     }
 
     private fun wakeIntent(c: Context) = PendingIntent.getBroadcast(c, 9101, Intent(c, LiveWake::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    /** One exact alarm on the elapsed clock that wakes the phone, also in Doze. PS always may (USE_EXACT_ALARM); if a
+    /** One exact alarm on the elapsed clock that wakes the phone, also in Doze. Master always may (USE_EXACT_ALARM); if a
      *  build ever may not, the inexact kind is the fallback (later, and it cannot restart the service). */
     override fun alarm(at: Long) {
         val c = appOrNull ?: return
@@ -139,7 +139,7 @@ object LiveLink : LiveEnv {
     override fun awake(ms: Long) {
         val c = appOrNull ?: return
         runCatching {
-            val l = lock ?: synchronized(this) { lock ?: c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ps:live").apply { setReferenceCounted(false) }.also { lock = it } }
+            val l = lock ?: synchronized(this) { lock ?: c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "master:live").apply { setReferenceCounted(false) }.also { lock = it } }
             if (ms > 0) l.acquire(ms) else if (l.isHeld) l.release()
         }
     }

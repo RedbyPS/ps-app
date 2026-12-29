@@ -168,7 +168,7 @@
 .wt-open { display: inline-flex; align-items: center; gap: calc(8px * var(--k-dn, 1)); }
 @media (prefers-reduced-motion: reduce) { .wt-share, .wt-open-row { animation: none; } }
 
-/* V1.62 the last step, Make PS yours (views/SetupLooks.tsx): the two choices with their More, and a small live preview of the
+/* V1.62 the last step, Make Master yours (views/SetupLooks.tsx): the two choices with their More, and a small live preview of the
    picked background with the picked rain falling over it. Reduced motion: the rain in the preview stands still. */
 .wt-card.wn-card.lk { width: min(760px, 100%); }
 .wt-looks { display: grid; gap: calc(12px * var(--k-dn, 1)); }

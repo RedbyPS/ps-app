@@ -24,7 +24,7 @@ class LiveClockTest {
 
     @Test fun joinsRefusalsAndClosing() {
         assertEquals(LiveClock.Heard.JOINED, LiveClock.heard("""{"topic":"realtime:second:$uid","event":"phx_reply","payload":{"status":"ok","response":{}},"ref":"1"}"""))
-        // PS 1.89: the answer to a heartbeat is its own kind, it proves the socket is alive.
+        // Master 1.89: the answer to a heartbeat is its own kind, it proves the socket is alive.
         assertEquals(LiveClock.Heard.BEAT, LiveClock.heard("""{"topic":"phoenix","event":"phx_reply","payload":{"status":"ok","response":{}},"ref":"7"}"""))
         assertEquals(LiveClock.Heard.REFUSED, LiveClock.heard("""{"topic":"realtime:inbox:$uid","event":"phx_reply","payload":{"status":"error","response":{"reason":"Unauthorized"}},"ref":"2"}"""))
         assertEquals(LiveClock.Heard.CLOSED, LiveClock.heard("""{"topic":"realtime:second:$uid","event":"system","payload":{"status":"error","message":"Token has expired"},"ref":null}"""))
@@ -65,7 +65,7 @@ class LiveClockTest {
         assertEquals(14_000L, LiveClock.wakeAt(10_000, 10_000))
     }
 
-    // ---------- PS 1.89 (gospush) ----------
+    // ---------- Master 1.89 (gospush) ----------
 
     private fun phone(screenOn: Boolean = false, charging: Boolean = false, idle: Boolean = false, exempt: Boolean = false, quiet: Boolean = false) =
         LivePace.Phone(screenOn, charging, idle, exempt, quiet)

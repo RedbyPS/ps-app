@@ -1,4 +1,4 @@
-// The AFK timer asks once (PS 1.66, the developer, 17 Nov 2026: the same as the posture reminder's question, core/posture.ts, and the
+// The AFK timer asks once (Master 1.66, the developer, 17 Nov 2026: the same as the posture reminder's question, core/posture.ts, and the
 // first stand-up's, core/standup.ts). The first AFK card a person gets carries a small question under its buttons:
 // "Do you want to turn the AFK timer off?" with Turn off and Keep it on. Everyone who had it before 1.66 is asked once too,
 // because nobody has the mark yet. Turn off switches the AFK timer off on that Mac (its own setting, ps-mac Afk.swift) and

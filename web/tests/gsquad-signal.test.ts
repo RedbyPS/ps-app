@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/gsquad-signal.test.ts
-// G Squad Signal look (PS 1.63): reactions (folding, taking back, travelling sealed through a fake hub, old clients skipping
+// G Squad Signal look (Master 1.63): reactions (folding, taking back, travelling sealed through a fake hub, old clients skipping
 // them), emoji only messages, the emoji set and its search, GIF messages and the GIPHY address allow list, the hub gif
 // function's input checks (a FAKE fetch, never GIPHY), the Tab list's ops, popup placement and the feature registry.
 // Names are fictional.

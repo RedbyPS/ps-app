@@ -1,4 +1,4 @@
-// DEV ONLY: PS 1.88 Lullaby with fictional data, for the frame captures (ps-handover-notes/v188/lullweb).
+// DEV ONLY: Master 1.88 Lullaby with fictional data, for the frame captures (ps-handover-notes/v188/lullweb).
 // /dev-lullaby?show=chooser|woke[&look=analogue][&from=button|center]. Never imported in production builds (App.tsx DEV guard).
 import { fakeDocs } from "./fake";
 import { __devLoad } from "../core/vault";

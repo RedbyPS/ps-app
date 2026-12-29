@@ -6,7 +6,7 @@ import CryptoKit
 
 setvbuf(stdout, nil, _IONBF, 0)
 var logged: [String] = []
-func psLog(_ s: String) { logged.append(s) }
+func masterLog(_ s: String) { logged.append(s) }
 var fails = 0, passes = 0
 func check(_ name: String, _ ok: Bool, _ why: @autoclosure () -> String = "") {
   if ok { passes += 1; print("ok - \(name)") } else { fails += 1; print("FAIL - \(name) \(why())") }
@@ -96,8 +96,8 @@ DispatchQueue.global().async {
         && ProjectStore.ref(of: "http://\(REF).supabase.co") == nil && ProjectStore.ref(of: "https://ABC.supabase.co") == nil)
   check("public keys only", ProjectStore.validKey(JWT) && ProjectStore.validKey(PUB) && !ProjectStore.validKey("sb_secret_abcdefghijklmnop") && !ProjectStore.validKey("service_role"))
   check("The developer's project gets no page script (the build's own)", ProjectStore.pageScript(nil) == nil
-        && ProjectStore.pageScript(PSProject(url: ProjectStore.redURL, key: JWT, ref: ProjectStore.redRef)) == nil)
-  let ps = ProjectStore.pageScript(PSProject(url: "https://\(REF).supabase.co", key: JWT, ref: REF, setupCode: "Abcdefghijkmnopq2345")) ?? ""
+        && ProjectStore.pageScript(MasterProject(url: ProjectStore.redURL, key: JWT, ref: ProjectStore.redRef)) == nil)
+  let ps = ProjectStore.pageScript(MasterProject(url: "https://\(REF).supabase.co", key: JWT, ref: REF, setupCode: "Abcdefghijkmnopq2345")) ?? ""
   check("the page script hands in url, key and setup code, frozen", ps.contains("\"url\":\"https:\\/\\/\(REF).supabase.co\"") && ps.contains("\"key\":\"\(JWT)\"")
         && ps.contains("\"setupCode\":\"Abcdefghijkmnopq2345\"") && ps.contains("Object.freeze") && ps.contains("writable:false"), ps)
   let csp = pageCSP("'self' " + ProjectStore.connectSources("https://\(REF).supabase.co"))
@@ -109,7 +109,7 @@ DispatchQueue.global().async {
   // the saved file
   let f = URL(fileURLWithPath: CommandLine.arguments[2])
   check("no file: the developer's default project", ProjectStore.current == nil && ProjectStore.isRed && !ProjectStore.custom && ProjectStore.url == ProjectStore.redURL)
-  try? ProjectStore.save(PSProject(url: "https://\(REF).supabase.co", key: JWT, ref: REF, name: "ps-vault", setupCode: "Abcdefghijkmnopq2345", kit: "k"))
+  try? ProjectStore.save(MasterProject(url: "https://\(REF).supabase.co", key: JWT, ref: REF, name: "ps-vault", setupCode: "Abcdefghijkmnopq2345", kit: "k"))
   let attrs = try? FileManager.default.attributesOfItem(atPath: f.path)
   check("saved to its own file, readable by this user only", (attrs?[.posixPermissions] as? NSNumber)?.intValue == 0o600)
   ProjectStore.reload()
@@ -117,7 +117,7 @@ DispatchQueue.global().async {
   try? Data(#"{"url":"https://evil.com","key":"x","ref":"abcdefghijklmnopqrst"}"#.utf8).write(to: f)
   ProjectStore.reload()
   check("a damaged or forged file falls back to the default", ProjectStore.current == nil && ProjectStore.isRed)
-  check("a forged project is never saved", (try? ProjectStore.save(PSProject(url: "https://evil.com", key: JWT, ref: REF))) == nil)
+  check("a forged project is never saved", (try? ProjectStore.save(MasterProject(url: "https://evil.com", key: JWT, ref: REF))) == nil)
   ProjectStore.clear()
 
   // regions
@@ -231,11 +231,11 @@ DispatchQueue.global().async {
   }
   check("every migration rewrites for the schema ps, with nothing left in public or on auth tables", rewriteOK)
   let gate = (try? ProjectEngine.forSchema(String(data: kit.data(kit.migrations[0].file), encoding: .utf8) ?? "", "ps")) ?? ""
-  check("the sign up gate on auth.users is left out (it would block the other app's sign ups)", !gate.contains("vault_signup_gate before insert on auth.users") && gate.contains("left out by PS"))
+  check("the sign up gate on auth.users is left out (it would block the other app's sign ups)", !gate.contains("vault_signup_gate before insert on auth.users") && gate.contains("left out by Master"))
   check("revoking anon covers only ps, never the other app's tables", gate.contains("revoke all on all tables in schema ps from anon") && !gate.contains("in schema public"))
   check("the role named public is not mistaken for the schema", gate.contains("from public, anon"))
   let presence = (try? ProjectEngine.forSchema("drop policy if exists \"owner reads own second topic\" on realtime.messages;\ncreate policy \"owner tracks ps presence\" on realtime.messages for insert to authenticated with check ((select public.is_owner()));", "ps")) ?? ""
-  check("PS's realtime rules in a shared project are named ps: and never touch a rule of theirs", presence.contains("drop policy if exists \"ps: owner reads own second topic\"") && presence.contains("create policy \"ps: owner tracks ps presence\"") && !presence.contains("\"owner "))
+  check("Master's realtime rules in a shared project are named ps: and never touch a rule of theirs", presence.contains("drop policy if exists \"ps: owner reads own second topic\"") && presence.contains("create policy \"ps: owner tracks ps presence\"") && !presence.contains("\"owner "))
   let rt = kit.migrations.first { $0.file.contains("realtime") }.flatMap { try? ProjectEngine.forSchema(String(data: kit.data($0.file), encoding: .utf8) ?? "", "ps") } ?? ""
   check("the realtime publication is only added to when it is not FOR ALL TABLES", rt.contains("not puballtables") && rt.contains("add table ps.records"))
   check("public stays exactly as it was for an empty project", (try? ProjectEngine.forSchema("select 1 from public.x;", "public")) == "select 1 from public.x;")
@@ -247,19 +247,19 @@ DispatchQueue.global().async {
   Mock.seen = []; healthy(tables: 7, status: ["ACTIVE_HEALTHY"])
   let shared = try? engine().finish(ref: REF, name: "their-app")
   let qs = Mock.seen.map(sqlOf)
-  check("a project with its own tables: PS goes in its own schema ps", shared?.schema == "ps" && shared?.dbSchema == "ps", "\(String(describing: shared))")
+  check("a project with its own tables: Master goes in its own schema ps", shared?.schema == "ps" && shared?.dbSchema == "ps", "\(String(describing: shared))")
   check("the schema ps is made first", qs.contains { $0.contains("create schema if not exists ps;") && $0.contains("alter default privileges in schema ps") })
   let migQ = qs.filter { $0.contains("insert into ps_meta.migrations") }
   check("every migration ran, none touching public or auth triggers", migQ.count == kit.migrations.count
         && !migQ.contains { $0.range(of: #"\bpublic\.|schema public|before insert on auth\.users|after insert on auth\.sessions"#, options: .regularExpression) != nil })
-  check("nothing PS sends changes the other app's privileges", !qs.contains { $0.contains("in schema public") })
+  check("nothing Master sends changes the other app's privileges", !qs.contains { $0.contains("in schema public") })
   let patch = Mock.seen.first { $0.method == "PATCH" && $0.path.hasSuffix("/postgrest") }
   let patched = ((try? JSONSerialization.jsonObject(with: patch?.body ?? Data())) as? [String: Any])?["db_schema"] as? String
   check("the Data API keeps every schema it served and adds ps", patched == "public, graphql_public, ps", patched ?? "no patch")
   let dep = Mock.seen.first { $0.path.hasSuffix("/functions/deploy") }
   check("vault-auth is deployed reading the schema ps", String(data: dep?.body ?? Data(), encoding: .utf8)?.contains("const DB_SCHEMA: string = \"ps\";") == true)
   check("the setup code goes into ps", qs.contains { $0.contains("insert into ps.setup_codes") } && !qs.contains { $0.contains("public.setup_codes") })
-  let sps = ProjectStore.pageScript(shared ?? PSProject(url: "", key: "", ref: "")) ?? ""
+  let sps = ProjectStore.pageScript(shared ?? MasterProject(url: "", key: "", ref: "")) ?? ""
   check("the page is told the schema", sps.contains("\"schema\":\"ps\""), sps)
 
   Mock.seen = []; healthy(tables: 0, status: ["ACTIVE_HEALTHY"])
@@ -311,11 +311,11 @@ DispatchQueue.global().async {
     check("The developer's project \(red.prefix(4)) is never touched (no request at all)", r1 && r2 && r3 && Mock.seen.isEmpty)
   }
   Mock.seen = []; healthy(tables: 4, status: ["ACTIVE_HEALTHY"])
-  // Since 7 Nov 2026 a project with other tables is used, but nothing of PS ever goes into its public schema.
+  // Since 7 Nov 2026 a project with other tables is used, but nothing of Master ever goes into its public schema.
   let mine = try? engine().finish(ref: REF, name: "mine")
-  check("a project with other tables never gets a PS table in public", mine?.schema == "ps" && !Mock.seen.contains { sqlOf($0).contains("create table public.") })
+  check("a project with other tables never gets a Master table in public", mine?.schema == "ps" && !Mock.seen.contains { sqlOf($0).contains("create table public.") })
   Mock.seen = []; healthy(tables: 12, ps: true, tracked: false, status: ["ACTIVE_HEALTHY"])
-  check("PS tables set up some other way are refused", (try? engine().finish(ref: REF, name: "x")) == nil && !Mock.seen.contains { sqlOf($0).contains("insert into ps_meta") })
+  check("Master tables set up some other way are refused", (try? engine().finish(ref: REF, name: "x")) == nil && !Mock.seen.contains { sqlOf($0).contains("insert into ps_meta") })
   Mock.seen = []; healthy(status: ["INIT_FAILED"])
   do { _ = try engine().finish(ref: REF, name: "x"); check("init failed", false) } catch let e as SBError { check("a project that failed to start says so", e.message.contains("could not start")) } catch { check("init failed", false) }
   Mock.seen = []; healthy(status: ["COMING_UP"])
@@ -329,9 +329,9 @@ DispatchQueue.global().async {
 
   // an existing project that already has its account: no setup code
   Mock.seen = []; healthy(owned: true, applied: kit.migrations.map(\.version), tables: 14, ps: true, tracked: true, status: ["ACTIVE_HEALTHY"])
-  let have = PSProject(url: "https://\(REF).supabase.co", key: JWT, ref: REF, functions: ["vault-auth": kit.functions[0].sha256])
+  let have = MasterProject(url: "https://\(REF).supabase.co", key: JWT, ref: REF, functions: ["vault-auth": kit.functions[0].sha256])
   let re = try? engine().finish(ref: REF, name: "mine", previous: have)
-  check("an existing PS project with an account: no setup code, nothing to redeploy", re != nil && re?.setupCode == nil
+  check("an existing Master project with an account: no setup code, nothing to redeploy", re != nil && re?.setupCode == nil
         && !Mock.seen.contains { sqlOf($0).contains("insert into public.setup_codes") } && !Mock.seen.contains { $0.path.hasSuffix("/functions/deploy") })
 
   // keys: anon first, else publishable, else stop
@@ -342,7 +342,7 @@ DispatchQueue.global().async {
 
   // updates on a later release
   Mock.seen = []; healthy(applied: kit.migrations.dropLast().map(\.version), status: ["ACTIVE_HEALTHY"])
-  let old = PSProject(url: "https://\(REF).supabase.co", key: JWT, ref: REF, kit: "old", functions: ["vault-auth": "0000"])
+  let old = MasterProject(url: "https://\(REF).supabase.co", key: JWT, ref: REF, kit: "old", functions: ["vault-auth": "0000"])
   let upd = try? engine().update(old)
   check("an update applies only the new migration and redeploys a changed function", upd?.kit == kit.kit && upd?.functions?["vault-auth"] == kit.functions[0].sha256
         && Mock.seen.map(sqlOf).filter { $0.contains("insert into ps_meta.migrations") }.count == 1

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/screenrec.test.ts
-// Screen recorder, the page's rules (PS 1.60, pull request 12a: core/screenrec.ts, src/screenrec.ts, views/ScreenRec.tsx, the setup
+// Screen recorder, the page's rules (Master 1.60, pull request 12a: core/screenrec.ts, src/screenrec.ts, views/ScreenRec.tsx, the setup
 // card in core/welcome.ts). The recording rules (opt in gate, presets, resolution, space an hour, file names, folder fallback, leave out
 // list) are tested on the Mac side in mac/tests/screenrec-test.sh with fake capture; this file checks what the page decides: when the
 // button shows, what a click does, the right click menu, private mode hiding the dot and the timer while recording keeps going, the
@@ -108,7 +108,7 @@ t("the view hides the signs through signs(), reads private mode from settings, a
 
 t("the Mac is asked for nothing but its saved choices until the person acts; nothing records on its own", () => {
   const b = readFileSync(new URL("../src/screenrec.ts", import.meta.url), "utf8");
-  assert.match(b, /export function askScreenRec\(\): void \{ if \(PS && !asked\) \{ asked = true; send\("get"\)/);
+  assert.match(b, /export function askScreenRec\(\): void \{ if \(MASTER_MAC && !asked\) \{ asked = true; send\("get"\)/);
   const v = readFileSync(new URL("../src/views/ScreenRec.tsx", import.meta.url), "utf8");
   // every op that starts something is behind a click handler
   for (const op of ["start", "askScreen", "askMic", "test"]) {
@@ -149,8 +149,8 @@ t("the picker lists are cleaned: only image data urls, capped", () => {
 t("the setup card: a Yes or No question, off unless Yes, permissions only while Yes, nothing sent by Create but the opt in", () => {
   const card = W.TOUR_CARDS.find((c) => c.id === "screenRec")!;
   assert.ok(card && card.yesNo && card.ifOn && card.ifOff);
-  assert.match(card.title, /Do you want Vogel to be able to record sales meetings and client calls\?/);
-  assert.match(card.what, /Vogel records only when you say so\. Recordings stay on your Mac and in the cloud storage you pick\./);
+  assert.match(card.title, /Do you want Master to be able to record sales meetings and client calls\?/);
+  assert.match(card.what, /Master records only when you say so\. Recordings stay on your Mac and in the cloud storage you pick\./);
   assert.deepEqual(card.permsOn, ["screen", "mic"]);
   assert.equal(W.TOUR_DEFAULTS.screenRec, false);
   assert.equal(W.choiceLabel(card, true), "Yes"); assert.equal(W.choiceLabel(card, false), "No");

@@ -14,7 +14,7 @@ const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 ok("wired: card has Reply, the email compose window is not opened for w: ids, the Tab list handles waReply", () => {
   assert.ok(src("../src/mailcards.ts").includes('discreetText: "New WhatsApp message", ...REPLY'));
   assert.ok(/m\.id\.startsWith\("w:"\)\) return true/.test(src("../src/replyengine.ts")));
-  assert.ok(src("../src/ps.ts").includes('m.type === "waReply"'));
+  assert.ok(src("../src/master.ts").includes('m.type === "waReply"'));
   assert.ok(src("../src/views/WaMail.tsx").includes("onWaReply"));
 });
 console.log(`${n} passed`);

@@ -1,4 +1,4 @@
-// Offline test for Sources/MailSendCore.swift (Reply from PS, V1.44): the email PS builds, the thread headers, the
+// Offline test for Sources/MailSendCore.swift (Reply from Master, V1.44): the email Master builds, the thread headers, the
 // Instantly payload, the queue (schedule, Undo, Cancel, Send now, Edit, retries, restart, a long sleep) and both senders
 // against FAKE Gmail and Instantly clients. FICTIONAL people and addresses only. Nothing here can reach the network:
 // the only client is FakeHTTP, which answers from a script and records what it was asked.
@@ -54,14 +54,14 @@ check("job-row-has-no-words", j!.row["text"] == nil && j!.row["html"] == nil && 
 // MARK: the email
 let mime = MailMime.build(from: "studio@example.com", fromName: "Sam Studio", to: "jane@northwind.example", toName: "Jane Doe", subject: "Re: Café menu",
                           text: "Hi Jane,\nOn it.", html: "<div>Hi</div>", inReplyTo: "<abc@mail.example>", references: "<root@mail.example> <abc@mail.example>",
-                          date: Date(timeIntervalSince1970: now / 1000), boundary: "ps-b")
+                          date: Date(timeIntervalSince1970: now / 1000), boundary: "master-b")
 let head = mime.components(separatedBy: "\r\n\r\n")[0]
 check("mime-from", head.contains("From: \"Sam Studio\" <studio@example.com>"))
 check("mime-to", head.contains("To: \"Jane Doe\" <jane@northwind.example>"))
 check("mime-subject-encoded", head.contains("Subject: =?UTF-8?B?\(Data("Re: Café menu".utf8).base64EncodedString())?="))
 check("mime-in-reply-to", head.contains("In-Reply-To: <abc@mail.example>"))
 check("mime-references", head.contains("References: <root@mail.example> <abc@mail.example>"))
-check("mime-alternative", mime.contains("multipart/alternative; boundary=\"ps-b\"") && mime.contains("text/plain; charset=\"UTF-8\"") && mime.contains("text/html; charset=\"UTF-8\"") && mime.hasSuffix("--ps-b--\r\n"))
+check("mime-alternative", mime.contains("multipart/alternative; boundary=\"master-b\"") && mime.contains("text/plain; charset=\"UTF-8\"") && mime.contains("text/html; charset=\"UTF-8\"") && mime.hasSuffix("--master-b--\r\n"))
 check("mime-crlf-only", !mime.replacingOccurrences(of: "\r\n", with: "").contains("\n"))
 check("mime-body-text", mime.contains(Data("Hi Jane,\r\nOn it.".utf8).base64EncodedString()))
 let inj = MailMime.build(from: "a@b.example", fromName: "X\r\nBcc: e@x.example", to: "c@d.example", toName: nil, subject: "Hi\nBcc: e@x.example", text: "t", html: "h",
@@ -216,7 +216,7 @@ check("instantly-bearer", fakeI.asked.first?.value(forHTTPHeaderField: "Authoriz
 let fakeI2 = FakeHTTP()
 var gotI2: SendResult?
 InstantlySender(http: fakeI2) { nil }.send(lead) { gotI2 = $0 }
-check("instantly-no-key-no-request", fakeI2.asked.isEmpty && gotI2 == .failed("Add your Instantly API key in Settings, Reply from Vogel.", retry: false))
+check("instantly-no-key-no-request", fakeI2.asked.isEmpty && gotI2 == .failed("Add your Instantly API key in Settings, Reply from Master.", retry: false))
 let fakeI3 = FakeHTTP(); fakeI3.answers = [(401, nil, nil)]
 var gotI3: SendResult?
 InstantlySender(http: fakeI3) { "k" }.send(lead) { gotI3 = $0 }
@@ -235,7 +235,7 @@ check("oauth-identity-bad", GmailOAuth.identity(idToken: "nonsense") == nil)
 let sec = MailSecrets(gmail: ["a@b.example": GmailCred(clientId: "c", clientSecret: "s", refresh: "r", name: nil)], clients: [:], instantly: "k")
 check("secrets-codable", (try? JSONDecoder().decode(MailSecrets.self, from: JSONEncoder().encode(sec))) == sec)
 
-// 1.65: a Proton email PS cannot open names Proton, the others keep their old line.
+// 1.65: a Proton email Master cannot open names Proton, the others keep their old line.
 check("cannot-proton-line", ReplyCannot.line(via: "proton").contains("Proton Mail"))
 check("cannot-gmail-line", ReplyCannot.line(via: "gmail") == "Use Open in Gmail or Open in Instantly on its card.")
 check("cannot-missing-via", ReplyCannot.line(via: nil) == ReplyCannot.line(via: "instantly"))

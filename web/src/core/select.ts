@@ -62,7 +62,7 @@ export function settings(s: Snapshot): Doc<Settings> | undefined {
     // The same sender list may be present in two settings records made while offline.
     const rules = all.reduce((rules, d) => mergeMailRules(rules, d.data.mailRules), undefined as Settings["mailRules"]);
     if (rules) data.mailRules = rules;
-    // PS 1.91 round 2 (9): the Claude widget connector's settings of every record, joined (core/widgetconn.ts
+    // Master 1.91 round 2 (9): the Claude widget connector's settings of every record, joined (core/widgetconn.ts
     // mergeWidgetConf with no base: the revocations and floors of all, the narrower choices), never the newest whole.
     const conns = [...all].sort((a, b) => when(a) - when(b)).map((d) => d.data.widgetConn).filter((v) => v !== undefined);
     if (conns.length > 1) data.widgetConn = conns.reduce((acc, v) => mergeWidgetConf(undefined, acc, v));
@@ -131,16 +131,16 @@ export function clientStatus(c: ClientView): ClientStatus {
   return "lead";
 }
 
-/** The clients with a tab on the Clients screen (PS 1.73), in tab order. */
+/** The clients with a tab on the Clients screen (Master 1.73), in tab order. */
 const TAB_STATUS = new Set(["client", "pending"]);
 export function clientTabs(s: Snapshot): ClientView[] {
   return clientViews(s).filter((c) => c.client && TAB_STATUS.has(clientStatus(c)));
 }
-/** Every client record (owner), archived ones too: for the client tag on tasks and the archived clients list (PS 1.77). */
+/** Every client record (owner), archived ones too: for the client tag on tasks and the archived clients list (Master 1.77). */
 export function allClients(s: Snapshot): Doc<ClientRec>[] {
   return s.role === "owner" ? byKind<ClientRec>(s, "client") : [];
 }
-/** PS 1.77: the archived clients, by name, for the Clients screen's Archived list (Bring back). */
+/** Master 1.77: the archived clients, by name, for the Clients screen's Archived list (Bring back). */
 export function archivedClients(s: Snapshot): Doc<ClientRec>[] {
   return allClients(s).filter((c) => c.data.archived).sort((a, b) => a.data.name.localeCompare(b.data.name));
 }
@@ -207,11 +207,11 @@ export function phoneLayout(s: Snapshot, phone: PhoneKind, red: boolean): PhoneL
   const d = phoneLayoutDoc(s, phone);
   return d ? cleanPhoneLayout(d.data, phone, red) : defaultPhoneLayout(phone, red);
 }
-/** The phones that opened PS on this account (core/phonedevices.ts), most recently seen first. */
+/** The phones that opened Master on this account (core/phonedevices.ts), most recently seen first. */
 export function phoneDevs(s: Snapshot): PhoneDev[] {
   return phonesOf(byKind<unknown>(s, "phonedev").map((d) => d.data));
 }
-/** Every device that opened PS on this account (core/devicebg.ts), most recently seen first. */
+/** Every device that opened Master on this account (core/devicebg.ts), most recently seen first. */
 export function bgDevices(s: Snapshot): Dev.Device[] {
   return Dev.devicesOf(byKind<unknown>(s, "bgdev").map((d) => d.data));
 }

@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 // Run: bash tests/island-progress-test.sh. Progress check-ins and task timers on the island (Sources/IslandProgressCore.swift,
-// PS 1.77). The page's copy of the same rules is web src/core/islandprogress.ts (tests/islandprogress.test.ts).
+// Master 1.77). The page's copy of the same rules is web src/core/islandprogress.ts (tests/islandprogress.test.ts).
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
 typealias C = IslandProgressCore
@@ -45,21 +45,21 @@ ok("an older page still gets its opt-in card", C.due(P(["on": false, "ask": true
 ok("off and not due: never", C.due(P(["on": false, "ask": false]), now: T0 + 30 * M) == nil)
 ok("before it began: nothing", C.due(p0, now: T0 - M) == nil && C.due(p0, now: T0) == nil)
 
-// 2b. PS 1.80: the step's total, Do Not Disturb, calm delivery, and the log
+// 2b. Master 1.80: the step's total, Do Not Disturb, calm delivery, and the log
 ok("a check-in held 3 minutes still names its step", C.due(p0, now: T0 + 33 * M)?.minutes == 30 && C.due(P(["every": 45]), now: T0 + 92 * M)?.minutes == 90)
 ok("Time's up names the expected time", C.due(P(["est": 45]), now: T0 + 47 * M)?.minutes == 45)
 ok("the page's through is read, and is on by default (an older page that sends none)", P(["through": true]).through && P().through && !P(["through": false]).through)
-ok("PS 1.80 Do Not Disturb on: the check-in comes by default", !C.dndHolds(P(), macMutes: true) && !C.dndHolds(P(["through": true]), macMutes: true)
+ok("Master 1.80 Do Not Disturb on: the check-in comes by default", !C.dndHolds(P(), macMutes: true) && !C.dndHolds(P(["through": true]), macMutes: true)
    && C.blocked(C.Block(quiet: C.dndHolds(P(), macMutes: true))) == nil)
-ok("PS 1.80 Hold island check-ins on: the page's quiet, or the Mac's own DND, holds it",
+ok("Master 1.80 Hold island check-ins on: the page's quiet, or the Mac's own DND, holds it",
    C.dndHolds(P(["quiet": true, "through": false]), macMutes: false) && C.dndHolds(P(["through": false]), macMutes: true) && !C.dndHolds(P(["through": false]), macMutes: false))
-ok("PS 1.80 private mode: the page's priv is read and holds it", P(["priv": true]).priv && !P().priv && C.blocked(C.Block(priv: P(["priv": true]).priv)) == "priv")
-ok("PS 1.80 a meeting on now holds it, before Do Not Disturb", C.blocked(C.Block(meeting: true, priv: true, quiet: true)) == "meeting")
+ok("Master 1.80 private mode: the page's priv is read and holds it", P(["priv": true]).priv && !P().priv && C.blocked(C.Block(priv: P(["priv": true]).priv)) == "priv")
+ok("Master 1.80 a meeting on now holds it, before Do Not Disturb", C.blocked(C.Block(meeting: true, priv: true, quiet: true)) == "meeting")
 ok("let through Do Not Disturb while it is on: calm (no shake, no flight)",
    C.calm(reduceMotion: false, through: true, dndOn: true) && !C.calm(reduceMotion: false, through: true, dndOn: false) && C.calm(reduceMotion: true, through: false, dndOn: false))
 let gl = C.gateLine("quiet", kind: .check, late: 12.4)
-ok("the log line: the reason and how late, never a title or an id", gl == "PS island check-in: due (check), waiting: quiet, 12 s late" && !gl.contains("pitch") && !gl.contains("t1")
-   && C.gateLine(nil, kind: .up, late: 0) == "PS island check-in: due (up), showing, 0 s late")
+ok("the log line: the reason and how late, never a title or an id", gl == "Master island check-in: due (check), waiting: quiet, 12 s late" && !gl.contains("pitch") && !gl.contains("t1")
+   && C.gateLine(nil, kind: .up, late: 0) == "Master island check-in: due (up), showing, 0 s late")
 
 // 3. what keeps it from buzzing
 ok("free: nothing", C.blocked(C.Block()) == nil)
@@ -87,10 +87,10 @@ ok("lengths of time, the same as the page's", C.durWords(1) == "1 minute" && C.d
 let p45 = P(["est": 45])
 let l45 = C.lines(p45, C.due(p45, now: T0 + 30 * M)!)
 ok("the card: how long, then the time left", l45.main == "You've been working on Write the pitch deck for 30 minutes" && l45.sub == "15 minutes left" && l45.ask == nil)
-ok("PS 1.87: the task's name is split out so the card can set it in bold",
+ok("Master 1.87: the task's name is split out so the card can set it in bold",
    l45.parts == C.Parts(before: "You've been working on ", task: "Write the pitch deck", after: " for 30 minutes"))
-ok("PS 1.87: no name: this", C.lines(P(["title": ""]), C.due(P(["title": ""]), now: T0 + 30 * M)!).main == "You've been working on this for 30 minutes")
-ok("PS 1.87: an older page's words with no {task}: no split, the old sentence",
+ok("Master 1.87: no name: this", C.lines(P(["title": ""]), C.due(P(["title": ""]), now: T0 + 30 * M)!).main == "You've been working on this for 30 minutes")
+ok("Master 1.87: an older page's words with no {task}: no split, the old sentence",
    C.lines(P(["words": ["working": "You've been working on this for {t}"]]), b1).parts == nil
    && C.lines(P(["words": ["working": "You've been working on this for {t}"]]), b1).main == "You've been working on this for 30 minutes")
 ok("the card: Time's up", C.lines(p45, C.due(p45, now: T0 + 45 * M)!).sub == "Time's up")
@@ -98,7 +98,7 @@ ok("the card: over", C.lines(p20, C.due(p20, now: T0 + 30 * M, done: [C.key(p20,
 let l0 = C.lines(p0, C.due(p0, now: T0 + 60 * M)!)
 ok("no time set: only how long", l0.main == "You've been working on Write the pitch deck for 1 hour" && l0.sub == nil && l0.ask == nil && l0.hist.isEmpty)
 
-// 5b. PS 1.87: the task's history (web src/core/checkin.ts works it out; the Mac only shows it)
+// 5b. Master 1.87: the task's history (web src/core/checkin.ts works it out; the Mac only shows it)
 let ph = P(["hist": ["last": 42, "quick": 25, "avg": 38]])
 ok("the history is read: whole minutes", ph.hist == ProgressHist(last: 42, quick: 25, avg: 38))
 ok("rows in order: Last time, Quickest, Average", C.rows(ph) == [C.Row(label: "Last time", value: "42 minutes"), C.Row(label: "Quickest", value: "25 minutes"), C.Row(label: "Average", value: "38 minutes")])
@@ -124,20 +124,20 @@ let view = (try? String(contentsOfFile: root + "/Sources/IslandProgress.swift", 
 let mainSwift = (try? String(contentsOfFile: root + "/Sources/main.swift", encoding: .utf8)) ?? ""
 ok("the state carries it, behind its feature", island.contains("s.progress = Features.on(\"island-progress\") ? IslandProgressCore.from(d[\"progress\"]) : nil"))
 ok("the island hands it to the buzz", island.contains("IslandProgress.shared.update(s.mode == \"off\" ? nil : s.progress)"))
-ok("PS 1.80: the timer or stopwatch sits on the island's far right", island.contains("IslandClockSlot(m: m") && !island.contains("ProgressMark(m: m"))
-ok("PS 1.80: the island hands the clock part over", island.contains("IslandTimerDock.shared.update(d[\"clock\"]"))
+ok("Master 1.80: the timer or stopwatch sits on the island's far right", island.contains("IslandClockSlot(m: m") && !island.contains("ProgressMark(m: m"))
+ok("Master 1.80: the island hands the clock part over", island.contains("IslandTimerDock.shared.update(d[\"clock\"]"))
 ok("the real island hides while its copy is out", island.contains("m.buzzOut ? 0 : 1"))
 let stage = (try? String(contentsOfFile: root + "/Sources/IslandCheckIn.swift", encoding: .utf8)) ?? ""
-ok("PS 1.87: no sound of its own; only a dismissal by the person plays the shared bounce back sound", !view.contains("Sfx") && !view.contains("AVAudio") && !view.contains("NSSound")
+ok("Master 1.87: no sound of its own; only a dismissal by the person plays the shared bounce back sound", !view.contains("Sfx") && !view.contains("AVAudio") && !view.contains("NSSound")
    && view.contains("esc: { [weak self] in self?.close(sound: true) }") && view.contains("double: { [weak self] in self?.close(sound: true) }")
    && view.contains("self?.close(sound: false) }"))
-ok("PS 1.87: Esc (keyCode 53) and a double click anywhere, in PS and in any app, never over 1Password or Signal", stage.contains("keyCode == 53") && stage.contains("addGlobalMonitorForEvents") && stage.contains("addLocalMonitorForEvents")
-   && stage.contains("CheckInCore.closesOnDoubleClick(self.kind, clicks: e.clickCount)") && stage.contains("!Protected.front, e.keyCode == 53"))   // PS 1.88: 1Password or Signal checked first
-ok("PS 1.87: the island itself morphs out (one shape, no separate box)", view.contains("IslandCheckIn.shared.open(kind: .progress") && stage.contains("buzzOut = true") && !view.contains("NSPanel("))
+ok("Master 1.87: Esc (keyCode 53) and a double click anywhere, in Master and in any app, never over 1Password or Signal", stage.contains("keyCode == 53") && stage.contains("addGlobalMonitorForEvents") && stage.contains("addLocalMonitorForEvents")
+   && stage.contains("CheckInCore.closesOnDoubleClick(self.kind, clicks: e.clickCount)") && stage.contains("!Protected.front, e.keyCode == 53"))   // Master 1.88: 1Password or Signal checked first
+ok("Master 1.87: the island itself morphs out (one shape, no separate box)", view.contains("IslandCheckIn.shared.open(kind: .progress") && stage.contains("buzzOut = true") && !view.contains("NSPanel("))
 ok("Reduce motion is read", view.contains("accessibilityDisplayShouldReduceMotion"))
-ok("PS 1.80: the Mac's Do Not Disturb check goes through dndHolds, and logs the reason", view.contains("IslandProgressCore.dndHolds(p, macMutes: DND.shared.mutes(\"island\"))") && view.contains("psLog(IslandProgressCore.gateLine("))
-ok("PS 1.87: Reduce Motion fades in and out on the same stage", view.contains("calm: calm") && stage.contains("if calm"))
-ok("PS 1.80: private mode reaches the gate", view.contains("priv: p.priv || st.priv"))
+ok("Master 1.80: the Mac's Do Not Disturb check goes through dndHolds, and logs the reason", view.contains("IslandProgressCore.dndHolds(p, macMutes: DND.shared.mutes(\"island\"))") && view.contains("masterLog(IslandProgressCore.gateLine("))
+ok("Master 1.87: Reduce Motion fades in and out on the same stage", view.contains("calm: calm") && stage.contains("if calm"))
+ok("Master 1.80: private mode reaches the gate", view.contains("priv: p.priv || st.priv"))
 ok("A hands-off but awake screen keeps checking in", !view.contains("MacState.idle()") &&
    view.contains("idle: MacState.locked() || isl.progressScreenAsleep"))
 ok("it uses the shared island queue", view.contains("IslandQueue.shared.enqueue"))

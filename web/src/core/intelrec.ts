@@ -1,4 +1,4 @@
-// Vogel Intelligence, the recorder (PS 1.91, the developer: "a local-only historical recommendation ... ONLY if repeated comparable timed
+// Master Intelligence, the recorder (Master 1.91, the developer: "a local-only historical recommendation ... ONLY if repeated comparable timed
 // runs support it"). This file only RECORDS, from the day the setting is turned on; the engine that reads it is core/intel.ts.
 //
 // Why a new record: the Time spent month records (core/timeest.ts TDone) keep only a title, the minutes and the tick time of each
@@ -9,13 +9,13 @@
 // anyone; one record per month with a fixed id, so two devices merge into one; older builds read only t "live" and t "month" and
 // skip this one, so they can never strip it):
 //  - per tick of a task whose clock ran (a "run"): the task id, its title (80 characters), the spans its clock ran (at most 20),
-//    the minutes Time spent counted, who started each span (a click in PS, the Task API, a routine, unknown), who ticked it (a
-//    click in PS or anything else), and flags: another task's clock or a shared Pomodoro ran at the same time (overlap), the task
+//    the minutes Time spent counted, who started each span (a click in Master, the Task API, a routine, unknown), who ticked it (a
+//    click in Master or anything else), and flags: another task's clock or a shared Pomodoro ran at the same time (overlap), the task
 //    had a schedule (a due time, a deadline, a "do on" day or a Send to day), minutes carried over from an untick, a tick caught
 //    up from another device, Pomodoro work in it, unticked again. Plus the list page it was on and its day in the home zone.
 //  - per finished Pomodoro break: when it began and ended, its set length and whether it was the short or long break.
 // On by default (the developer, 17 Dec 2026: "ON BY DEFAULT in 1.91, because the data is end-to-end encrypted"): a missing or null setting is
-// on, only a saved Off (settings.intel.on === false) is off, and an older PS that does not know the setting keeps it as stored
+// on, only a saved Off (settings.intel.on === false) is off, and an older Master that does not know the setting keeps it as stored
 // (core/cardsync.ts settingsWrite spreads the stored record, mergeSettings takes only the keys a device changed). It also needs
 // Time spent on (recorderOn): with Time spent off nothing is recorded, and nothing here ever turns Time spent or anything else on.
 // Nothing is read or written while it is off. Everything older than 120 days is pruned at each write (INTEL_KEEP_DAYS), and a
@@ -40,7 +40,7 @@ export const intelPrefs = (v: unknown): IntelPrefs => ({ on: !(v && typeof v ===
 export const recorderOn = (st: { intel?: unknown; timeEst?: unknown }): boolean => intelPrefs(st.intel).on && cleanTe(st.timeEst).track;
 
 // ---------- who started a span ----------
-/** t: a click in PS (the Tab list, the island, Start, the task map). a: the Task API (PUT /v1/focus). r: a routine or another
+/** t: a click in Master (the Tab list, the island, Start, the task map). a: the Task API (PUT /v1/focus). r: a routine or another
  *  automatic start. u: not known (a span from before the setting, from an older build, or put back after an untick). */
 export type StartBy = "t" | "a" | "r" | "u";
 export const cleanBy = (v: unknown): StartBy => (v === "t" || v === "a" || v === "r" ? v : "u");
@@ -55,7 +55,7 @@ export const byKey = (start: number) => Math.round(start).toString(36);
 export interface TRun {
   id: string; n: string; s: number; f: number; m: number; sp: Span[]; by: StartBy; tk: "t" | "o";
   o?: 1; sc?: 1; c?: 1; cu?: 1; pm?: 1; x?: 1; pg?: string; d: string; wd: number;
-  /** PS 1.91 r3: Time spent recalculated this finish after the run was saved (another device's intervals, a late span): its spans and
+  /** Master 1.91 r3: Time spent recalculated this finish after the run was saved (another device's intervals, a late span): its spans and
    *  starters are not the whole of what was counted, so it is never compared. */
   fx?: 1;
 }
@@ -98,7 +98,7 @@ export function cleanRuns(v: unknown): TRuns | null {
   for (const [k, x] of Object.entries(o.b && typeof o.b === "object" ? o.b : {})) { const b = cleanBrk(x); if (b) out.b[k] = b; }
   return out;
 }
-/** PS 1.91 r1 (review 15): two copies of the same run (a direct tick and a catch up share a finish key) into one, the same in
+/** Master 1.91 r1 (review 15): two copies of the same run (a direct tick and a catch up share a finish key) into one, the same in
  *  either order: the copy that sorts first by its stored form gives the measured fields, and every piece of evidence that keeps a
  *  run out of a comparison is taken from either copy (overlap, schedule, carried minutes, caught up, unticked; not a click on
  *  either; Pomodoro work on either). Merging a run with itself changes nothing. */
@@ -113,7 +113,7 @@ function mergeRun(p: TRun, q: TRun): TRun {
   return out;
 }
 /** Two copies of a month into one: every run and break from both; an untick seen on either wins. Merging a copy with itself changes
- *  nothing. PS 1.91 r1 (review 5): the window is applied to the result, counted from the newer copy's last write (`at`), so an
+ *  nothing. Master 1.91 r1 (review 5): the window is applied to the result, counted from the newer copy's last write (`at`), so an
  *  older copy never brings back what that write had pruned. */
 export function mergeRuns(x: TRuns, y: TRuns): TRuns {
   const a = cleanRuns(x), b = cleanRuns(y);
@@ -159,7 +159,7 @@ export function foldRuns(stored: { id: string; data: unknown }[]): Map<string, {
 }
 /** Every run and break kept, oldest first. */
 export function allRuns(months: Iterable<TRuns>): { runs: TRun[]; breaks: (TBrk & { k: string })[] } {
-  // PS 1.91 r2 (review 6): one run once, by its key, whichever months hold it (merged as two copies of it: mergeRun); one break once.
+  // Master 1.91 r2 (review 6): one run once, by its key, whichever months hold it (merged as two copies of it: mergeRun); one break once.
   const byKey = new Map<string, TRun>(), brk = new Map<string, TBrk>();
   for (const m of months) {
     for (const [k, r] of Object.entries(m.r)) { const had = byKey.get(k); byKey.set(k, had ? mergeRun(had, r) : r); }
@@ -171,7 +171,7 @@ export function allRuns(months: Iterable<TRuns>): { runs: TRun[]; breaks: (TBrk 
 
 // ---------- building a run at the tick ----------
 /** A task "has a schedule" (the coordinator, 17 Dec 2026): a due with a clock time, a deadline, a "do on" day or a Send to day.
- *  A repeat rule has no clock time in PS (core/repeat.ts Repeat), so a plain repeating task is not scheduled. */
+ *  A repeat rule has no clock time in Master (core/repeat.ts Repeat), so a plain repeating task is not scheduled. */
 export function hasSchedule(t: { due?: string | null; deadline?: unknown; doOn?: string | null; sentTo?: string | null }): boolean {
   return (typeof t.due === "string" && /T\d{2}:\d{2}/.test(t.due)) || !!t.deadline || !!t.doOn || !!t.sentTo;
 }
@@ -182,7 +182,7 @@ export interface RunIn {
   live: TLive;
   /** The tick time and the minutes Time spent counted. */
   f: number; minutes: number;
-  /** A click in PS ticked it (true), anything else (false). A catch up from another device's tick. */
+  /** A click in Master ticked it (true), anything else (false). A catch up from another device's tick. */
   tap: boolean; catchup: boolean;
   scheduled: boolean; page?: string | null;
   /** Spans of runs already recorded (this window), for the overlap check against tasks finished earlier. */
@@ -212,7 +212,7 @@ export function buildRun(i: RunIn): TRun | null {
   const out: TRun = { id: i.id, n: cut(i.title, INTEL_CAP.title), s: sp[0][0], f: i.f, m: Math.max(0, Math.round(i.minutes)), sp, by, tk: i.tap ? "t" : "o", d, wd: new Date(Date.UTC(w.y, w.mo - 1, w.d)).getUTCDay() };
   if (o) out.o = 1;
   if (i.scheduled) out.sc = 1;
-  if (carryFor(l, i.id, i.f) > 0) out.c = 1;   // PS 1.91 r3: the same rule that counts the carry
+  if (carryFor(l, i.id, i.f) > 0) out.c = 1;   // Master 1.91 r3: the same rule that counts the carry
   if (i.catchup) out.cu = 1;
   if (mine.length) out.pm = 1;
   if (i.page) out.pg = cut(i.page, 64);
@@ -223,7 +223,7 @@ export function addRun(m: TRuns | null, mo: string, r: TRun, now: number): TRuns
   const base = m ?? emptyRuns(mo);
   return pruneRuns(mergeRuns(base, { ...emptyRuns(mo, now), r: { [runKey(r.id, r.f)]: r } }), now);
 }
-/** An untick: the run of exactly the finish Time spent took back (PS 1.91 r1, review 2: its finish key, core/timeest.ts doneKey,
+/** An untick: the run of exactly the finish Time spent took back (Master 1.91 r1, review 2: its finish key, core/timeest.ts doneKey,
  *  which is the run's own key) is marked x (never counted again). Never another run of the task: when that finish has no run here
  *  (yet), nothing is marked, and the engine still leaves it out once it comes (unticked, below). Null when there is none to mark. */
 export function undoRun(months: TRuns[], key: string, now: number): { mo: string; rec: TRuns } | null {
@@ -234,7 +234,7 @@ export function undoRun(months: TRuns[], key: string, now: number): { mo: string
   out.at = Math.max(out.at, now);
   return { mo: m.mo, rec: out };
 }
-/** PS 1.91 r1 (review 2): the finishes Time spent took back (an untick on any device: a 1.90 one, one made while the suggestions
+/** Master 1.91 r1 (review 2): the finishes Time spent took back (an untick on any device: a 1.90 one, one made while the suggestions
  *  were off, or one made before the run arrived), by finish key, from the Time spent month records (core/timeest.ts TMonth). */
 export function unticked(months: Iterable<{ r: Record<string, { x?: 1 }> }>): Set<string> {
   const out = new Set<string>();

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for PS 1.88 Lullaby on a Mac (Sources/LullCore.swift, the Lullaby part of Sources/AlarmOutputLease.swift)
+# Unit tests for Master 1.88 Lullaby on a Mac (Sources/LullCore.swift, the Lullaby part of Sources/AlarmOutputLease.swift)
 # and, with the restart helper's own engine (Helper/RebootCore.swift, compiled as shipped), proof that a Lullaby sleep
 # never makes the helper restart sooner than the person's own setting would, never while unlocked, never in Before First
 # Unlock. No real output, power source, assertion, helper or Sentry mode is touched: safe while someone uses the Mac.

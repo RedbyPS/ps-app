@@ -1,11 +1,11 @@
 import Foundation
 
-// The island's "every desktop" watchdog (the developer, 21 Nov 2026: the island kept disappearing and only came back when PS was
+// The island's "every desktop" watchdog (the developer, 21 Nov 2026: the island kept disappearing and only came back when Master was
 // quit and opened again). Pure numbers, no windows: tests/island-rejoin-test.sh checks it on any Mac.
 //
-// What ps.log showed (20 Nov 06:42Z to 21 Nov 01:34Z, about 3,500 lines; the same on 15 and 16 Nov): "PS island: was
+// What ps.log showed (20 Nov 06:42Z to 21 Nov 01:34Z, about 3,500 lines; the same on 15 and 16 Nov): "Master island: was
 // missing from this desktop (desktop change)", then "(placed)" over and over, up to 60 lines a second, until the developer
-// relaunched PS. The V1.58 watchdog (Island.joinAllSpaces) saw the island's window was showing but not on the desktop
+// relaunched Master. The V1.58 watchdog (Island.joinAllSpaces) saw the island's window was showing but not on the desktop
 // in front (NSWindow.isOnActiveSpace false), cleared and set its collection behaviour, ordered it out and straight back
 // in, and wrote the line. It never looked again to see whether that worked, and it ran on every place(): every state
 // from the page (a burst of them after a wake, while the vault syncs) and every desktop change. On those days macOS
@@ -23,11 +23,11 @@ import Foundation
 //  - Nothing at all while it is not meant to show (switched off, away for a time, hidden by its grab line, over
 //    1Password or Signal in the developer's own build: Island.place decides that and orders it out), while it is dragged, under
 //    Sleep mode or Sentry mode, or while the Mac is locked.
-//  - PS 1.90 (OrbScreenCore.swift): the Dynamic Orb's panel uses the same watchdog, with its own name in the lines.
+//  - Master 1.90 (OrbScreenCore.swift): the Dynamic Orb's panel uses the same watchdog, with its own name in the lines.
 struct IslandRejoinCore: Equatable {
-  /// The first words of every line it writes ("PS island", or "PS orb" for the Dynamic Orb).
+  /// The first words of every line it writes ("Master island", or "Master orb" for the Dynamic Orb).
   let who: String
-  init(who: String = "PS island") { self.who = who }
+  init(who: String = "Master island") { self.who = who }
   /// How long macOS gets after the window is ordered in, put back or replaced before it is judged again.
   static let settle = 0.6
   /// Put backs on one window before it is replaced (reordering a window macOS has given up on never helps).

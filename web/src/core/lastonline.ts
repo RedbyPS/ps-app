@@ -1,4 +1,4 @@
-// "Last online" in the network monitor (the developer, 4 Nov 2026): the pure half. This Mac's drops come from PS
+// "Last online" in the network monitor (the developer, 4 Nov 2026): the pure half. This Mac's drops come from Master
 // (ps-mac Sources/NetUptime.swift); the other devices' "last seen" is worked out from records the Tab list
 // already holds (its copy of the vault: Second Computer hellos and heartbeats, the phone's screen time and
 // notes). Nothing here asks a server: no new polling, no Supabase egress.
@@ -8,7 +8,7 @@ import { parseEnv, secondView, type SecondLocal } from "../second/view.ts";
 
 export type DropCause = "wifi-off" | "wifi-lost" | "no-link" | "no-route" | "vpn" | "dns" | "unknown";
 export interface Drop { start: number; end?: number; cause: DropCause; also?: DropCause[]; via?: string; note?: string }
-/** What PS sends: {kind:"uptime"}. `since`: offline since (online false) or online since (0 = not known yet). */
+/** What Master sends: {kind:"uptime"}. `since`: offline since (online false) or online since (0 = not known yet). */
 export interface Uptime { online: boolean; since: number; cause?: DropCause; checkedAt: number; goodAt: number; keepDays: number; drops: Drop[] }
 
 export const CAUSES: Record<DropCause, { label: string; why: string; tone: "bad" | "warn" }> = {
@@ -18,7 +18,7 @@ export const CAUSES: Record<DropCause, { label: string; why: string; tone: "bad"
   "no-route": { label: "No route", why: "Connected, but the network gave no way out (no router).", tone: "bad" },
   vpn: { label: "VPN tunnel down", why: "The VPN app was reconnecting and blocking traffic. Usually the line before the VPN (router or provider) was down.", tone: "bad" },
   dns: { label: "DNS failing", why: "The tunnel was up but DNS gave no answer, so names could not be looked up.", tone: "warn" },
-  unknown: { label: "Unknown", why: "Vogel could not tell why.", tone: "bad" },
+  unknown: { label: "Unknown", why: "Master could not tell why.", tone: "bad" },
 };
 export const causeOf = (c: string | undefined): DropCause => (c && c in CAUSES ? (c as DropCause) : "unknown");
 
@@ -72,10 +72,10 @@ export function devicesSeen(docs: Doc[], local: SecondLocal, now = Date.now()): 
   for (const m of v.others) {
     if (m.me) continue;
     const at = ok(m.at);
-    out.push({ id: m.device, kind: "mac", name: m.name || "Mac", detail: [m.chip, m.app ? `Vogel ${m.app}` : ""].filter(Boolean).join(" · "),
+    out.push({ id: m.device, kind: "mac", name: m.name || "Mac", detail: [m.chip, m.app ? `Master ${m.app}` : ""].filter(Boolean).join(" · "),
       at, online: isOnline({ at }, now), source: m.off ? "its hello (Second Computer is off there)" : "Second Computer heartbeat" });
   }
-  // The phone: its newest screen time save, note or announcement (it only writes while PS GOS runs).
+  // The phone: its newest screen time save, note or announcement (it only writes while Master GOS runs).
   let phone = 0, from = "";
   const take = (t: number, what: string) => { if (t > phone) { phone = t; from = what; } };
   for (const d of docs) {
@@ -91,6 +91,6 @@ export function devicesSeen(docs: Doc[], local: SecondLocal, now = Date.now()): 
     }
   }
   for (const p of v.phones) take(ok(p.at), "the phone's key announcement");
-  if (phone || v.phones.length) out.push({ id: "phone", kind: "phone", name: v.phones[0]?.name || "Phone", detail: "Vogel GOS", at: phone, online: phone > 0 && now - phone < ONLINE_MS, source: from || "nothing yet" });
+  if (phone || v.phones.length) out.push({ id: "phone", kind: "phone", name: v.phones[0]?.name || "Phone", detail: "Master GOS", at: phone, online: phone > 0 && now - phone < ONLINE_MS, source: from || "nothing yet" });
   return out.sort((a, b) => b.at - a.at);
 }

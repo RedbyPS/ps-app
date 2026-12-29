@@ -8,7 +8,7 @@ import { cleanDraftOp, runDraft, type DraftOp } from "./drafts";
 const TIMEOUT = 20_000;
 const pending = new Map<string, (v: unknown, error?: string) => void>();
 let send: ((m: object) => void) | null = null;
-/** Tab list only: where requests go (ps.ts startPsOverlay). */
+/** Tab list only: where requests go (master.ts startMasterOverlay). */
 export function setKeptRelay(post: ((m: object) => void) | null) { send = post; }
 export const keptRelayed = () => !!send;
 

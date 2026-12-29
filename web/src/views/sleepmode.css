@@ -1,4 +1,4 @@
-/* Sleep mode (V1.40, views/SleepMode.tsx). The button and its settings follow the PS look (--k- tokens); the sleep
+/* Sleep mode (V1.40, views/SleepMode.tsx). The button and its settings follow the Master look (--k- tokens); the sleep
    screen itself is its own calm look on purpose: near black, warm amber, dim, so it never lights up a bedroom. */
 
 /* ---------- the button at the end of the list, next to Resurrect ---------- */
@@ -82,7 +82,7 @@ html:not(.gos) .tm-done-bar :is(.tm-all, .tm-all-ask) + .slp-end { margin-left: 
 .slp-del:hover { color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(10% * var(--k-ia, 1))), transparent); }
 .slp-add, .slp-panel { display: flex; align-items: center; flex-wrap: wrap; gap: calc(8px * var(--k-dn, 1)); font-size: calc(13px * var(--k-fs, 1)); color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(72% * var(--k-ia, 1))), transparent); }
 
-/* ---------- the note (refused, stopped on battery, an old PS) ---------- */
+/* ---------- the note (refused, stopped on battery, an old Master) ---------- */
 .slp-note {
   position: fixed; left: 50%; bottom: calc(28px + var(--gos-bottom, 0px)); z-index: 95; transform: translateX(-50%); display: flex; align-items: center; gap: calc(10px * var(--k-dn, 1)); max-width: min(560px, calc(100vw - 32px));
   padding: calc(10px * var(--k-dn, 1)) calc(16px * var(--k-dn, 1)); border-radius: calc(16px * var(--k-rd, 1)); font-size: calc(13px * var(--k-fs, 1)); font-weight: 700;
@@ -114,7 +114,7 @@ html:not(.gos) .tm-done-bar :is(.tm-all, .tm-all-ask) + .slp-end { margin-left: 
 .slp-card-skip { color: var(--k-fg, #FFFFFF); background: transparent; border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(20% * var(--k-ia, 1))), transparent); }
 
 /* ---------- the web sleep screen (iPhone web app, website): its own calm look ---------- */
-/* Its colours are fixed on purpose (warm, dim, the same in every PS look): kept literal here, used below. */
+/* Its colours are fixed on purpose (warm, dim, the same in every Master look): kept literal here, used below. */
 /* V1.42 Customise: the clock colour (--slp-rgb), its brightness (--slp-bright), the background (--slp-night), the
    size (--slp-size) and the widest clock that fits (--slp-fit) come from the look, set on the screen by SleepFace.tsx
    faceStyle. The text colours below follow them; the defaults are the V1.40 look. */
@@ -194,29 +194,29 @@ html:not(.gos) .tm-done-bar :is(.tm-all, .tm-all-ask) + .slp-end { margin-left: 
 }
 
 /* ---------- V1.42 Customise: fonts, where the clock sits, the date, the stopwatch, the pointer ---------- */
-/* V1.43: twelve fonts, all bundled with PS (no network). The Mac loads the same files for its own clock. Each font
+/* V1.43: twelve fonts, all bundled with Master (no network). The Mac loads the same files for its own clock. Each font
    has its own weight and spacing; Customise's weight (--slp-w) and letter spacing (--slp-ls) change them. */
-@font-face { font-family: "PS Sleep Clean"; src: url("../assets/fonts/looks/AtkinsonHyperlegibleNext-Variable.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
-@font-face { font-family: "PS Sleep Mono"; src: url("../assets/fonts/looks/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
-@font-face { font-family: "PS Sleep Type"; src: url("../assets/fonts/looks/IBMPlexMono-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
-@font-face { font-family: "PS Sleep Serif"; src: url("../assets/fonts/looks/SourceSerif4-Variable.woff2") format("woff2"); font-weight: 200 900; font-display: block; }
-@font-face { font-family: "PS Sleep Digital"; src: url("./minecraft/fonts/Silkscreen-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
-@font-face { font-family: "PS Sleep Pixel"; src: url("./minecraft/fonts/PixelifySans-Variable.ttf") format("truetype"); font-weight: 400 700; font-display: block; }
-@font-face { font-family: "PS Sleep Hand"; src: url("../assets/fonts/notebook/Caveat-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: block; }
-@font-face { font-family: "PS Sleep Marker"; src: url("../assets/fonts/notebook/PatrickHand-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
-@font-face { font-family: "PS Sleep Chalk"; src: url("../assets/fonts/notebook/GochiHand-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Master Sleep Clean"; src: url("../assets/fonts/looks/AtkinsonHyperlegibleNext-Variable.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
+@font-face { font-family: "Master Sleep Mono"; src: url("../assets/fonts/looks/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: block; }
+@font-face { font-family: "Master Sleep Type"; src: url("../assets/fonts/looks/IBMPlexMono-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Master Sleep Serif"; src: url("../assets/fonts/looks/SourceSerif4-Variable.woff2") format("woff2"); font-weight: 200 900; font-display: block; }
+@font-face { font-family: "Master Sleep Digital"; src: url("./minecraft/fonts/Silkscreen-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Master Sleep Pixel"; src: url("./minecraft/fonts/PixelifySans-Variable.ttf") format("truetype"); font-weight: 400 700; font-display: block; }
+@font-face { font-family: "Master Sleep Hand"; src: url("../assets/fonts/notebook/Caveat-Variable.woff2") format("woff2"); font-weight: 400 700; font-display: block; }
+@font-face { font-family: "Master Sleep Marker"; src: url("../assets/fonts/notebook/PatrickHand-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Master Sleep Chalk"; src: url("../assets/fonts/notebook/GochiHand-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
 .slp-f-thin .slp-fs { font-weight: 200; }
 .slp-f-bold .slp-clock, .slp-f-bold .slp-fs { font-weight: var(--slp-w, 800); letter-spacing: calc(-.045em + var(--slp-ls, 0em)); }
 .slp-f-rounded .slp-clock, .slp-f-rounded .slp-fs { font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; font-weight: var(--slp-w, 500); }
-.slp-f-clean .slp-clock, .slp-f-clean .slp-fs { font-family: "PS Sleep Clean", system-ui, sans-serif; font-weight: var(--slp-w, 300); letter-spacing: calc(-.02em + var(--slp-ls, 0em)); }
-.slp-f-mono .slp-clock, .slp-f-mono .slp-fs { font-family: "PS Sleep Mono", var(--k-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace); font-weight: var(--slp-w, 300); letter-spacing: calc(-.04em + var(--slp-ls, 0em)); }
-.slp-f-type .slp-clock, .slp-f-type .slp-fs { font-family: "PS Sleep Type", "American Typewriter", "Courier New", monospace; font-weight: var(--slp-w, 400); letter-spacing: calc(-.02em + var(--slp-ls, 0em)); }
-.slp-f-serif .slp-clock, .slp-f-serif .slp-fs { font-family: "PS Sleep Serif", ui-serif, "New York", Georgia, serif; font-weight: var(--slp-w, 400); letter-spacing: calc(-.02em + var(--slp-ls, 0em)); }
-.slp-f-digital .slp-clock, .slp-f-digital .slp-fs { font-family: "PS Sleep Digital", ui-monospace, monospace; font-weight: var(--slp-w, 400); letter-spacing: calc(.02em + var(--slp-ls, 0em)); }
-.slp-f-pixel .slp-clock, .slp-f-pixel .slp-fs { font-family: "PS Sleep Pixel", ui-monospace, monospace; font-weight: var(--slp-w, 400); letter-spacing: calc(0em + var(--slp-ls, 0em)); }
-.slp-f-hand .slp-clock, .slp-f-hand .slp-fs { font-family: "PS Sleep Hand", "Bradley Hand", cursive; font-weight: var(--slp-w, 500); letter-spacing: calc(0em + var(--slp-ls, 0em)); }
-.slp-f-marker .slp-clock, .slp-f-marker .slp-fs { font-family: "PS Sleep Marker", "Chalkboard SE", cursive; font-weight: var(--slp-w, 400); letter-spacing: calc(0em + var(--slp-ls, 0em)); }
-.slp-f-chalk .slp-clock, .slp-f-chalk .slp-fs { font-family: "PS Sleep Chalk", "Chalkboard SE", cursive; font-weight: var(--slp-w, 400); letter-spacing: calc(.01em + var(--slp-ls, 0em)); }
+.slp-f-clean .slp-clock, .slp-f-clean .slp-fs { font-family: "Master Sleep Clean", system-ui, sans-serif; font-weight: var(--slp-w, 300); letter-spacing: calc(-.02em + var(--slp-ls, 0em)); }
+.slp-f-mono .slp-clock, .slp-f-mono .slp-fs { font-family: "Master Sleep Mono", var(--k-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace); font-weight: var(--slp-w, 300); letter-spacing: calc(-.04em + var(--slp-ls, 0em)); }
+.slp-f-type .slp-clock, .slp-f-type .slp-fs { font-family: "Master Sleep Type", "American Typewriter", "Courier New", monospace; font-weight: var(--slp-w, 400); letter-spacing: calc(-.02em + var(--slp-ls, 0em)); }
+.slp-f-serif .slp-clock, .slp-f-serif .slp-fs { font-family: "Master Sleep Serif", ui-serif, "New York", Georgia, serif; font-weight: var(--slp-w, 400); letter-spacing: calc(-.02em + var(--slp-ls, 0em)); }
+.slp-f-digital .slp-clock, .slp-f-digital .slp-fs { font-family: "Master Sleep Digital", ui-monospace, monospace; font-weight: var(--slp-w, 400); letter-spacing: calc(.02em + var(--slp-ls, 0em)); }
+.slp-f-pixel .slp-clock, .slp-f-pixel .slp-fs { font-family: "Master Sleep Pixel", ui-monospace, monospace; font-weight: var(--slp-w, 400); letter-spacing: calc(0em + var(--slp-ls, 0em)); }
+.slp-f-hand .slp-clock, .slp-f-hand .slp-fs { font-family: "Master Sleep Hand", "Bradley Hand", cursive; font-weight: var(--slp-w, 500); letter-spacing: calc(0em + var(--slp-ls, 0em)); }
+.slp-f-marker .slp-clock, .slp-f-marker .slp-fs { font-family: "Master Sleep Marker", "Chalkboard SE", cursive; font-weight: var(--slp-w, 400); letter-spacing: calc(0em + var(--slp-ls, 0em)); }
+.slp-f-chalk .slp-clock, .slp-f-chalk .slp-fs { font-family: "Master Sleep Chalk", "Chalkboard SE", cursive; font-weight: var(--slp-w, 400); letter-spacing: calc(.01em + var(--slp-ls, 0em)); }
 .slp-face.pos-top { align-self: start; margin-top: 5cqh; }
 .slp-face.pos-bottom { align-self: end; margin-bottom: 3cqh; }
 .slp-ampm { font-size: .26em; font-weight: 600; letter-spacing: .04em; margin-left: .18em; vertical-align: .95em; }
@@ -366,7 +366,7 @@ html:not(.gos) .tm-done-bar :is(.tm-all, .tm-all-ask) + .slp-end { margin-left: 
 .slp-dial-min { stroke: rgba(var(--slp-tick), calc(var(--slp-bright, .78) * .5)); stroke-width: 1; stroke-linecap: round; /* k-keep */ }
 .slp-dial-dot { fill: rgba(var(--slp-tick), calc(var(--slp-bright, .78) * .55)); /* k-keep */ }
 .slp-dial-n { fill: rgba(var(--slp-tick), calc(var(--slp-bright, .78) * .95)); font-size: calc(15px * var(--k-fs, 1)); font-weight: var(--slp-w, 400); letter-spacing: var(--slp-ls, 0em); /* k-keep */ }
-.dial-roman .slp-dial-n { font-size: calc(12.5px * var(--k-fs, 1)); font-family: "PS Sleep Serif", ui-serif, Georgia, serif; }
+.dial-roman .slp-dial-n { font-size: calc(12.5px * var(--k-fs, 1)); font-family: "Master Sleep Serif", ui-serif, Georgia, serif; }
 .slp-dial-h, .slp-dial-m { stroke: rgba(var(--slp-hand), var(--slp-bright, .78)); stroke-linecap: round; /* k-keep */ }
 .slp-dial-h { stroke-width: 6; }
 .slp-dial-m { stroke-width: 3.6; }
@@ -379,15 +379,15 @@ html:not(.gos) .tm-done-bar :is(.tm-all, .tm-all-ask) + .slp-end { margin-left: 
 .slp-screen.lit-dark .slp-dial-cap { fill: var(--slp-ink); }
 .slp-digi { font-size: calc(clamp(22px, 5cqw, 44px) * var(--k-fs, 1)); font-weight: var(--slp-w, 300); letter-spacing: var(--slp-ls, 0em); color: var(--slp-c78); font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: calc(6px * var(--k-dn, 1)); }
 .slp-f-rounded .slp-digi { font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
-.slp-f-clean .slp-digi, .slp-f-clean .slp-dial-n { font-family: "PS Sleep Clean", system-ui, sans-serif; }
-.slp-f-mono .slp-digi, .slp-f-mono .slp-dial-n { font-family: "PS Sleep Mono", ui-monospace, monospace; }
-.slp-f-type .slp-digi, .slp-f-type .slp-dial-n { font-family: "PS Sleep Type", monospace; }
-.slp-f-serif .slp-digi, .slp-f-serif .slp-dial-n { font-family: "PS Sleep Serif", ui-serif, serif; }
-.slp-f-digital .slp-digi, .slp-f-digital .slp-dial-n { font-family: "PS Sleep Digital", monospace; }
-.slp-f-pixel .slp-digi, .slp-f-pixel .slp-dial-n { font-family: "PS Sleep Pixel", monospace; }
-.slp-f-hand .slp-digi, .slp-f-hand .slp-dial-n { font-family: "PS Sleep Hand", cursive; }
-.slp-f-marker .slp-digi, .slp-f-marker .slp-dial-n { font-family: "PS Sleep Marker", cursive; }
-.slp-f-chalk .slp-digi, .slp-f-chalk .slp-dial-n { font-family: "PS Sleep Chalk", cursive; }
+.slp-f-clean .slp-digi, .slp-f-clean .slp-dial-n { font-family: "Master Sleep Clean", system-ui, sans-serif; }
+.slp-f-mono .slp-digi, .slp-f-mono .slp-dial-n { font-family: "Master Sleep Mono", ui-monospace, monospace; }
+.slp-f-type .slp-digi, .slp-f-type .slp-dial-n { font-family: "Master Sleep Type", monospace; }
+.slp-f-serif .slp-digi, .slp-f-serif .slp-dial-n { font-family: "Master Sleep Serif", ui-serif, serif; }
+.slp-f-digital .slp-digi, .slp-f-digital .slp-dial-n { font-family: "Master Sleep Digital", monospace; }
+.slp-f-pixel .slp-digi, .slp-f-pixel .slp-dial-n { font-family: "Master Sleep Pixel", monospace; }
+.slp-f-hand .slp-digi, .slp-f-hand .slp-dial-n { font-family: "Master Sleep Hand", cursive; }
+.slp-f-marker .slp-digi, .slp-f-marker .slp-dial-n { font-family: "Master Sleep Marker", cursive; }
+.slp-f-chalk .slp-digi, .slp-f-chalk .slp-dial-n { font-family: "Master Sleep Chalk", cursive; }
 @media (prefers-reduced-motion: reduce) { .slp-dial-sweep { animation: none; } }
 /* V1.44 Alarm loudness and Your own sound (SleepWake.tsx AlarmLoudness, OwnSoundRow) */
 .slp-loud, .slp-own { align-items: center; }

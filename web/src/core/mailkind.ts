@@ -1,4 +1,4 @@
-// PS 1.89: did a person write this email, or a machine? (the developer, 11 Dec 2026: "when any email arrives, AI first checks
+// Master 1.89: did a person write this email, or a machine? (the developer, 11 Dec 2026: "when any email arrives, AI first checks
 // whether a real person wrote it or an automated system".)
 //
 // Every email that can raise a card (a client's or an "Always notify me" sender's Gmail, a lead's Instantly reply) gets a
@@ -492,5 +492,5 @@ export const KIND_WORDS = {
   settingLine: "Auto replies, newsletters and notifications go to a quieter list, with no notification.",
   cloud: "Let Claude or Codex check emails",
   cloudLine: "Only for emails that are not from a client. Client emails are always checked on this Mac.",
-  by: (by: MailKindBy): string => by === "apple" ? "Checked by Apple Intelligence on your Mac" : by === "claude" ? "Checked by Claude" : by === "codex" ? "Checked by Codex" : "Sorted by Vogel's own rules",
+  by: (by: MailKindBy): string => by === "apple" ? "Checked by Apple Intelligence on your Mac" : by === "claude" ? "Checked by Claude" : by === "codex" ? "Checked by Codex" : "Sorted by Master's own rules",
 } as const;

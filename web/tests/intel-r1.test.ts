@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/intel-r1.test.ts
-// PS 1.91 Gate 2 round 1 fixes for the suggestions' records (review items 2, 5, 6, 15 and 16), on the real core/intelsave.ts,
+// Master 1.91 Gate 2 round 1 fixes for the suggestions' records (review items 2, 5, 6, 15 and 16), on the real core/intelsave.ts,
 // core/intelrec.ts, core/intelflow.ts and core/intel.ts with a fake vault (each put and remove one wait, as tests/intelsave.test.ts):
 //  5. pruning reaches the boundary month (the 120 day cut through August), an emptied month is retired, and a merge with an older
 //     copy never brings back what a write had pruned;

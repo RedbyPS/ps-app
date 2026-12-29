@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Travel mode's two scenes (PS 1.80, the developer 1 Dec 2026; the rules are TravelCore.swift, the switch is Travel.swift):
+// Travel mode's two scenes (Master 1.80, the developer 1 Dec 2026; the rules are TravelCore.swift, the switch is Travel.swift):
 //  1. In the middle of the screen: a plane lifts off and flies off the screen with its contrails, then "Travel mode
 //     activated" comes up letter by letter out of a soft blur, with a ring of light and a shimmer across the words.
 //  2. Then the Dynamic Island: a black capsule grows out of the island, a shield locks, and "Maximum security mode has
@@ -21,7 +21,7 @@ final class TravelScene {
   private var runId = 0
 
   func activate(volume: Double) {
-    guard !IS_TEST_COPY else { psLog("travel: test copy, scenes skipped"); return }
+    guard !IS_TEST_COPY else { masterLog("travel: test copy, scenes skipped"); return }
     runId += 1
     let id = runId
     let calm = self.calm

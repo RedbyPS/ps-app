@@ -79,7 +79,7 @@ function useEscClose(close: () => void) {
   }, []);
 }
 
-/** The pop-up itself, shared by a task's reminder (Pop) and the one set up while adding a task (DraftRemindPop, PS 1.68). */
+/** The pop-up itself, shared by a task's reminder (Pop) and the one set up while adding a task (DraftRemindPop, Master 1.68). */
 function PopFrame({ title, small, accent, closing, onClose, sw, intro, children, foot }: {
   title: string; small: string; accent: string; closing: boolean; onClose: () => void; sw?: ReactNode; intro: ReactNode; children: ReactNode; foot: ReactNode;
 }) {
@@ -198,7 +198,7 @@ export function TaskReminderEditor({ task, onClose, onMakeDaily }: { task: strin
   );
 }
 
-// ---------- PS 1.68: the reminder set up in the Add a task window, before the task exists ----------
+// ---------- Master 1.68: the reminder set up in the Add a task window, before the task exists ----------
 // The same pop-up and the same reminder display as a task's Edit (Jan, 18 Nov 2026: "I don't see the option to add the annoying
 // reminder" when adding). Nothing is saved here: Add reminder hands the reminder back to the Add a task window, which keeps it
 // with the task being typed, and the reminder joins the synced list once the task is added and has its id (core/remind.ts
@@ -275,7 +275,7 @@ export function DraftRemindPop({ title, once, value, onSave, onClose, startDate 
     </PopFrame>
   );
 }
-/** The new words of the Add a task window's reminder (PS 1.68, waiting for the owner's approval). */
+/** The new words of the Add a task window's reminder (Master 1.68, waiting for the owner's approval). */
 export const DRAFT_WORDS = {
   starts: "It starts once you add the task.",
   cancel: "Esc or Cancel adds no reminder.",

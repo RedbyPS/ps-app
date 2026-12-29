@@ -82,11 +82,11 @@ export function hubMicros(iso: string | null | undefined): number {
 // ---------- messages ----------
 export const MAX_TEXT = 2000;
 /** What travels inside a sealed message: the words, and optionally what it is about (eg someone's gym log). A reaction
- *  (PS 1.63) is a message row too, with no words: `r` names the message it is on and the emoji. Clients before 1.63 find
+ *  (Master 1.63) is a message row too, with no words: `r` names the message it is on and the emoji. Clients before 1.63 find
  *  no words in it and skip the row, so it never shows as a message there. */
 export interface ChatAbout { k: string; l: string; w?: string }   // kind, label, whose (member id)
 export interface ChatReact { to: string; e: string }               // the message id it is on, the emoji
-/** PS 1.64: a reply (Signal style). The message it answers, whose it was, and its first line as it was then (so the quote
+/** Master 1.64: a reply (Signal style). The message it answers, whose it was, and its first line as it was then (so the quote
  *  shows even when the original is far up in history). Sealed inside the message like the words. Clients before 1.64
  *  drop `q` in cleanBody and show the words as an ordinary message. */
 export interface ChatReply { id: string; w: string; s: string }
@@ -214,5 +214,5 @@ export function joinerLine(v: VoteInfo | undefined, haveHistory: boolean): strin
   if (!v) return null;
   if (v.res === null) return `The squad is deciding whether you can see the ${messages(v.msgs)} sent before you joined.`;
   if (v.res === "no") return "The squad chose to keep the messages from before you joined to themselves. You see everything from when you joined.";
-  return haveHistory ? "The squad said Yes: you can read the messages from before you joined." : "The squad said Yes. The older messages arrive as soon as someone from before opens Vogel.";
+  return haveHistory ? "The squad said Yes: you can read the messages from before you joined." : "The squad said Yes. The older messages arrive as soon as someone from before opens Master.";
 }

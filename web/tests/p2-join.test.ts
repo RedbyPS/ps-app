@@ -1,4 +1,4 @@
-// PS 1.77 (the developer, 23 Nov 2026: "I make one task P2, and another P2, and one of them changes to P3/P4 instead"): the priority
+// Master 1.77 (the developer, 23 Nov 2026: "I make one task P2, and another P2, and one of them changes to P3/P4 instead"): the priority
 // picker in Add task and Edit picks a LEVEL (the P number the list shows) and joins it, and a drop ON a lone numbered task
 // joins its level. Pure parts: core/prio.ts (levelPick, placeInLevel, levelMove, canDropOnto, dropOnto), ui/dragOrder.ts
 // (dragTarget). Source checks for the wiring that only lives in the views.

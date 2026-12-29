@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/topmenu.test.ts
-// PS 1.70, the Tab list's top right (the developer, 19 Nov 2026: "all these different buttons and options everywhere, they're all
+// Master 1.70, the Tab list's top right (the developer, 19 Nov 2026: "all these different buttons and options everywhere, they're all
 // very unclear... simplify it, kind of like Apple does"), and Pomodoro off the main screen.
 // 1. The menu's rows (core/topmenu.ts): every old top right button is a row, plain names, private ones stay private.
 // 2. Edit mode (core/tablayout.ts): menu originals are never on a page, copies are buttons on the page; Pomodoro is only
@@ -19,7 +19,7 @@ const AT = "2026-11-19T22:00:00.000Z";
 
 // ---------- 1. the rows ----------
 const TOP_RIGHT = ["afk", "screentime", "brief", "endday", "net", "activity", "lowpower", "mixer", "clipboard", "gear", "security", "second", "gsquad", "dnd", "pskeys"];
-// PS 1.72 (Jan, 21 Nov 2026): The G Squad is the one addition on the page, its own button right beside the menu.
+// Master 1.72 (Jan, 21 Nov 2026): The G Squad is the one addition on the page, its own button right beside the menu.
 const ON_PAGE = ["screentime", "gear", "gsquad"];
 ok("only Screen time, The G Squad and the gear stay on the page; every other top right button lives in the menu", () => {
   for (const id of TOP_RIGHT) {
@@ -43,9 +43,9 @@ ok("plain names, Apple style: no description, no dashes, short; the developer's 
   const names = M.TOP_MENU.map((m) => m.label);
   assert.ok(names.includes("Network") && names.includes("Clear clipboard"));
   assert.deepEqual(names, ["AFK timer", "Morning brief", "End day", "Network", "Activity monitor", "Volume mixer", "Low power mode", "Clear clipboard",
-    "Do Not Disturb", "Second Computer", "Remote screen", "Sleep", "Tab overlay", "Security", "Lock"]);   // PS 1.88 Lullaby: Sleep
+    "Do Not Disturb", "Second Computer", "Remote screen", "Sleep", "Tab overlay", "Security", "Lock"]);   // Master 1.88 Lullaby: Sleep
 });
-ok("PS 1.72: The G Squad is out of the menu, its own button right after the menu's, named as Jan wrote it", () => {
+ok("Master 1.72: The G Squad is out of the menu, its own button right after the menu's, named as Jan wrote it", () => {
   assert.ok(!M.TOP_MENU.some((m) => m.id === ("gsquad" as never) || m.sel === ".gs-btn"), "no G Squad row");
   assert.equal(L.slotInfo("gsquad")?.label, "The G Squad");
   const t = src("views/TaskMap.tsx");
@@ -73,8 +73,8 @@ ok("private only buttons stay private only: the page draws them only where it di
   assert.match(t, /\{red && <Slot id="brief"><BriefButton/, "Morning brief: the developer's account only");
   assert.ok(L.slotInfo("brief")?.red, "and the gallery never offers it to anyone else");
   assert.match(t, /\{secondOnSnap\(s\) && <Slot id="second">/);
-  assert.match(t, /\{!docked && PS && <Slot id="security"><SecurityButton/);
-  assert.match(t, /\{PS && st\.netMonitor !== false && <Slot id="net"><NetButton \/>/);
+  assert.match(t, /\{!docked && MASTER_MAC && <Slot id="security"><SecurityButton/);
+  assert.match(t, /\{MASTER_MAC && st\.netMonitor !== false && <Slot id="net"><NetButton \/>/);
   assert.match(t, /\{activityOn && !docked && <Slot id="activity">/);
 });
 ok("each row's state comes from its real button", () => {
@@ -158,9 +158,9 @@ ok("the Tab list: Screen time, the menu (holding every other button), the gear; 
   assert.match(t, /<InlineCopies kinds=\{MENU_SLOT_IDS\} \/>\s*<Slot id="gear">/);
   assert.doesNotMatch(t, /className="tm-tr2"/, "the row under the bar is gone (its buttons are in the menu)");
   assert.match(t, /<Slot id="pomodoro"><PomodoroButton docked=\{docked\} \/><\/Slot>\s*<InlineCopies kinds=\{POMODORO_SLOT\} \/>/);
-  assert.match(t, /"\.tm-glass-wrap, \.tm-keep:not\(\.isl-hide\), \.tm-tr, \.tm-menu-pop,/, "PS lets clicks through to the open menu");
+  assert.match(t, /"\.tm-glass-wrap, \.tm-keep:not\(\.isl-hide\), \.tm-tr, \.tm-menu-pop,/, "Master lets clicks through to the open menu");
   // The phone's menu (gos/menu.ts) still finds the buttons it presses inside .tm-tr.
-  // PS 1.80 merge: the Do Not Disturb moon (views/DndMoon.tsx) floats just left of Screen time, never in the phone build.
+  // Master 1.80 merge: the Do Not Disturb moon (views/DndMoon.tsx) floats just left of Screen time, never in the phone build.
   assert.match(t, /<div className="tm-tr" onMouseDown=\{\(e\) => e\.stopPropagation\(\)\}>\s*(?:\{\s*\}\s*|\{\/\*[^]*?\*\/\}\s*)?(?:\{import\.meta\.env\.MODE !== "gos" && <DndFloatMoon [^\n]*\/>\}\s*)?\{shows\("screentime"\)/);
 });
 ok("the menu: Esc closes it and marks the key as used, a click outside closes it, it holds the list while open", () => {
@@ -168,7 +168,7 @@ ok("the menu: Esc closes it and marks the key as used, a click outside closes it
   assert.match(s, /if \(e\.key !== "Escape"\) return; e\.preventDefault\(\); e\.stopImmediatePropagation\(\); close\(true\);/);
   assert.match(s, /w\.__psDimxClose = esc;/);
   assert.match(s, /document\.addEventListener\("pointerdown", down, true\)/);
-  assert.match(s, /psPost\(\{ type: "dimx", open: on \}\)/);
+  assert.match(s, /masterPost\(\{ type: "dimx", open: on \}\)/);
   assert.match(s, /role="menu"/);
   assert.match(s, /aria-haspopup="menu"/);
   assert.match(s, /if \(!shown && phaseRef\.current !== "closed"\) setPhase\("closed"\)/, "the list put away takes the menu with it");

@@ -16,7 +16,7 @@ let full: [String: Any] = [
   "check": ["title": "Auto restart is off", "helper": "The restart helper is not set up on this Mac.", "restartOff": "Restart if not unlocked is set to Off.",
             "autoOff": NSNull(), "consequence": "If this Mac is taken while in Sentry mode, it will not restart into its locked state.", "fixHelper": true,
             "setUp": "Set up the helper", "turnOn": "Turn on restart", "anyway": "Engage anyway", "cancel": "Cancel"],
-  "words": ["button": "AI Sentry mode", "on": "Protected by PS", "junk": "x"],
+  "words": ["button": "AI Sentry mode", "on": "Protected by Master", "junk": "x"],
   "restartOn": 18,
 ]
 let s = SleepSentryN.parse(full)!
@@ -29,9 +29,9 @@ check("the helper deadline under Sleep mode is the Sleep time the page sent (any
       && SleepSentryN.parse(["plan": ["restartH": 0]])!.plan.restartH == 0 && SleepSentryN.parse(["plan": ["restartH": 12]])!.plan.restartH == 12)
 check("18 h is a choice for plain Sentry mode too; plain stays 8 h by default", SentryRules.restartHours == [0, 1, 2, 4, 8, 12, 18, 24, 48, 72] && SentryPlanN.parse(["restartH": 18]).restartH == 18 && SentryPlanN.parse(nil).restartH == 8)
 check("Turn on restart on the sleep screen sets 18 h", SleepSentryRules.restartOnHours == 18)
-check("the shield's words are always exactly Protected by PS", SleepSentryRules.words["on"] == "Protected by PS" && SleepSentryRules.words["on"] == SentryRules.title)
+check("the shield's words are always exactly Protected by Master", SleepSentryRules.words["on"] == "Protected by Master" && SleepSentryRules.words["on"] == SentryRules.title)
 
-// ---------- PS 1.65: it starts with Sleep mode by itself, opt out ----------
+// ---------- Master 1.65: it starts with Sleep mode by itself, opt out ----------
 do {
   let on = SleepSentryN.parse([:])!
   let off = SleepSentryN.parse(["auto": false])!
@@ -87,7 +87,7 @@ check("check lines in order: why, then what it means", SleepSentryRules.lines(s.
 check("Turn on restart with the helper missing: the helper line stays", { let l = SleepSentryRules.afterTurnOn(s.check!); return l?.restartOff == nil && l?.helper != nil }())
 check("Turn on restart was the last step: engage now", { var c = s.check!; c.helper = nil; c.fixHelper = false; return SleepSentryRules.afterTurnOn(c) == nil }())
 
-// ---------- sentry-real-lock: FileVault off in the same check (read only; PS never changes it) ----------
+// ---------- sentry-real-lock: FileVault off in the same check (read only; Master never changes it) ----------
 let fvOnly = SleepSentryN.parse(["check": ["title": "FileVault is off", "helper": NSNull(), "restartOff": NSNull(), "autoOff": NSNull(), "consequence": "",
   "fileVault": "FileVault is off, so this Mac's disk is not encrypted. Someone who takes it could read your files without your password.",
   "fileVaultTitle": "FileVault is off", "fixHelper": false]])!
@@ -128,7 +128,7 @@ check("Esc is Sentry's Esc, everything else is Unlock", SleepSentryRules.lockWhy
 check("locked for Sentry's own reasons: the sleep screen's close", SleepSentryRules.closeWhy(lockWhy: "unlock") == "wake" && SleepSentryRules.closeWhy(lockWhy: "esc") == "esc"
       && SleepSentryRules.closeWhy(lockWhy: "battery") == "sentryBattery" && SleepSentryRules.closeWhy(lockWhy: "another app came to the front") == "locked")
 check("Sentry ended while the screen was up: Touch ID on the fallback is a wake", SleepSentryRules.endWhy("auth") == "wake" && SleepSentryRules.endWhy("unlock") == "wake" && SleepSentryRules.endWhy("battery") == "sentryBattery")
-check("Esc and a lock Sentry made for its own reason lock PS too; a wake does not", SleepSentryRules.locksPS("esc") && SleepSentryRules.locksPS("locked") && !SleepSentryRules.locksPS("wake") && !SleepSentryRules.locksPS("sentryBattery"))
+check("Esc and a lock Sentry made for its own reason lock Master too; a wake does not", SleepSentryRules.locksMaster("esc") && SleepSentryRules.locksMaster("locked") && !SleepSentryRules.locksMaster("wake") && !SleepSentryRules.locksMaster("sentryBattery"))
 check("protected Just tomorrow uses real lock; only an authenticated end commits the edit", SleepSentryRules.lockWhy("once") == "unlock"
       && !SentryRules.endCancelsRestart("locked") && !SentryRules.endCancelsRestart("battery")
       && ss.contains("let accepted = SleepSentryRules.onceAuthorized(exit: exit.why, sentryEnd: w)") && ss.contains("done(accepted)"))
@@ -204,9 +204,9 @@ check("main.swift hands the sleep screen its guardian", main.contains("SleepScre
 check("Wake up, Customise and Settings: protected goes to the lock screen before any Touch ID", { () -> Bool in
   guard let a = sleep.range(of: "if protected { stopRing(); guardian?.leave(why); return }"), let b = sleep.range(of: "behind(true)\n    DispatchQueue.main.asyncAfter(deadline: .now() + SleepScreen.authTimeout)") else { return false }
   return a.lowerBound < b.lowerBound }())
-check("Wake up waits out the moment Sentry mode engages (never a Touch ID prompt as the protection lands); Esc does not", sleep.contains("if guardian?.isBusy == true {") && !sleep.contains("guardian?.isBusy == true { psLog(\"PS sleep: Esc"))
+check("Wake up waits out the moment Sentry mode engages (never a Touch ID prompt as the protection lands); Esc does not", sleep.contains("if guardian?.isBusy == true {") && !sleep.contains("guardian?.isBusy == true { masterLog(\"Master sleep: Esc"))
 check("Esc: the panel first, then the lock screen while protected", sleep.contains("if guardian?.escape() == true { return }") && ss.contains("if panel != nil {") && ss.contains("if isOn { leave(\"esc\"); return true }"))
-check("the page's stop never leaves the Mac open while protected", sleep.contains("if protected { psLog(\"PS sleep: the page asked to stop while protected"))
+check("the page's stop never leaves the Mac open while protected", sleep.contains("if protected { masterLog(\"Master sleep: the page asked to stop while protected"))
 check("no close over an unlocked Mac while protected (only Sentry's own close gets through)", sleep.contains("if protected && !guardClosing {") && sleep.contains("guardClosing = true\n    close(why: why, woke: woke)"))
 check("battery: Sleep's own stop only when not protected", sleep.contains("if !self.protected, SleepRules.batteryStops("))
 check("Stop alarm still needs no Touch ID (unchanged)", sleep.contains("@objc private func stopTapped() { stopRing(); poke() }"))

@@ -41,8 +41,8 @@ enum SecureInputCore {
     return (false, nil)
   }
 
-  /// PS 1.70 (the Tab blocked alert): the holder that is the app in FRONT, or nil. Never PS itself (its own passphrase
-  /// box), never 1Password or Signal in front (golden rule: PS reads nothing there).
+  /// Master 1.70 (the Tab blocked alert): the holder that is the app in FRONT, or nil. Never Master itself (its own passphrase
+  /// box), never 1Password or Signal in front (golden rule: Master reads nothing there).
   static func frontHolder(on: Bool, holders: [SecureHolder], frontPid: Int32?, me: Int32, protectedFront: Bool) -> SecureHolder? {
     guard on, !protectedFront, let f = frontPid, f != me else { return nil }
     return holders.first { $0.pid == f && !Protected.matches($0.bundleId) && !Protected.matches($0.name) }
@@ -60,7 +60,7 @@ enum SecureInputCore {
     }
   }
 
-  static func logOn(_ label: String) -> String { "PS tab: macOS Secure Input is on, held by \(label)" }
+  static func logOn(_ label: String) -> String { "Master tab: macOS Secure Input is on, held by \(label)" }
 }
 
 /// Tells only after it has been stuck for `after` seconds without a break: switching apps or a moment in a

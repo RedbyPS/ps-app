@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/purchases.test.ts
-// Purchases (PS 1.65, core/receipts.ts and core/purchases.ts): what a saved receipt is, the sums, the charts' numbers, the table, and the
+// Purchases (Master 1.65, core/receipts.ts and core/purchases.ts): what a saved receipt is, the sums, the charts' numbers, the table, and the
 // guards around the feature (an owner only record, the photo kept out of it, the switch, no dashes). Every receipt here is made up.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -122,7 +122,7 @@ await ok("the receipt is an owner only record, and the photo is never inside it"
 });
 
 await ok("the Tab list may write receipts (checked again on the main page), and gets them in its copy", () => {
-  const ps = read("../src/ps.ts");
+  const ps = read("../src/master.ts");
   assert.match(ps, /const TAB_KINDS = new Set<string>\(\[\.\.\.FIT_KINDS, RCPT_KIND\]\)/);
   assert.match(ps, /w\.kind === RCPT_KIND \? cleanReceipt\(w\.data\)/);
   assert.match(ps, /d\.kind === "rcpt"/);
@@ -153,7 +153,7 @@ await ok("editing a receipt keeps its first save time, so it does not jump to th
 });
 
 await ok("a receipt deleted in the Tab list deletes its sealed photo too; a photo that cannot be deleted is queued and tried again", () => {
-  const ps = read("../src/ps.ts");
+  const ps = read("../src/master.ts");
   assert.match(ps, /if \(have\.kind === RCPT_KIND\) await removeReceipt\(w\.id\)/);
   const rs = read("../src/receipts.ts");
   assert.match(rs, /catch \{ setOrphans\(addOrphan\(orphans\(\), ph\)\); \}/);

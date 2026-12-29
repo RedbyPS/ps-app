@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/phoneislandcard.test.ts
-// PS 1.72 (the developer, 21 Nov 2026): the island inside PS on the phone works like the Mac's. The task by default, a reminder comes
+// Master 1.72 (the developer, 21 Nov 2026): the island inside Master on the phone works like the Mac's. The task by default, a reminder comes
 // OUT for a few seconds and goes back in (a bell while it waits), a tap opens the card with the reminder's real buttons.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

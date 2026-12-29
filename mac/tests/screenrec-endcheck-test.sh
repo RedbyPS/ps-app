@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the meeting end check (Sources/ScreenRecEndCheckCore.swift, PS 1.90). Pure values, the real SRController with a fake
+# Unit tests for the meeting end check (Sources/ScreenRecEndCheckCore.swift, Master 1.90). Pure values, the real SRController with a fake
 # capture and the real island queue core: nothing records, no window opens, no sound plays.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

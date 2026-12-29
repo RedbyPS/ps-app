@@ -1,11 +1,11 @@
-// Create event from Time zones (V1.47). The developer picks a time in Convert a time and PS opens Google Calendar's own
-// "new event" page with it filled in. PS only opens a link: no calendar access, nothing written anywhere.
+// Create event from Time zones (V1.47). The developer picks a time in Convert a time and Master opens Google Calendar's own
+// "new event" page with it filled in. Master only opens a link: no calendar access, nothing written anywhere.
 //
 //   https://calendar.google.com/calendar/render?action=TEMPLATE&text=Call%20with%20Sarah&dates=20261110T140000Z/20261110T143000Z&ctz=America/New_York
 //
 // dates: the start and end in UTC (YYYYMMDDTHHMMSSZ), so the moment is exact whatever zone the browser is in.
 // ctz: the zone the event page shows the times in (the zone the developer was looking at).
-// authuser: only when PS knows which Google account; otherwise Google picks (or asks).
+// authuser: only when Master knows which Google account; otherwise Google picks (or asks).
 
 export const GCAL_NEW = "https://calendar.google.com/calendar/render";
 export const EVENT_MINUTES = 30;
@@ -31,7 +31,7 @@ export interface EventLink {
   /** The zone the times are shown in on Google's page (IANA, like America/New_York). */
   tz?: string;
   title?: string;
-  /** A Google account (its email or its number) when PS knows which one. */
+  /** A Google account (its email or its number) when Master knows which one. */
   authuser?: string | number | null;
 }
 

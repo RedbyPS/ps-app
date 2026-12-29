@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness.test.ts
-// PS Fitness (src/core/fitness.ts): which day is next, prefill from history, rest defaults and the rest
+// Master Fitness (src/core/fitness.ts): which day is next, prefill from history, rest defaults and the rest
 // timer, RIR, the add weight hint, new bests, history numbers and the offline merge. FICTIONAL data.
 import assert from "node:assert/strict";
 const F = await import("../src/core/fitness.ts");

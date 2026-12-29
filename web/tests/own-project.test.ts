@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/own-project.test.ts
-// "Connect your own Supabase" (5 Nov 2026): PS on the Mac may use a Supabase project of the person's own.
-// Checks the project the page picks (only PS takes the shell's choice, every field checked), that the developer's
+// "Connect your own Supabase" (5 Nov 2026): Master on the Mac may use a Supabase project of the person's own.
+// Checks the project the page picks (only Master takes the shell's choice, every field checked), that the developer's
 // personal features can never switch on for the first owner of any other project (fails closed), and
 // that the website and the phone stay locked to the developer's project.
 import assert from "node:assert/strict";
@@ -33,22 +33,22 @@ ok("the website and the phone always use the build's own project, whatever is in
   }
 });
 
-ok("PS takes the Mac's own project when the shell hands one in", () => {
+ok("Master takes the Mac's own project when the shell hands one in", () => {
   const p = chooseProject("ps", { url: FRIEND + "/", key: JWT, setupCode: "abcDEF-1234567890ab" }, RED_PROJECT_URL, RED_KEY);
   assert.deepEqual(p, { url: FRIEND, key: JWT, custom: true, red: false, ref: "abcdefghijklmnopqrst", setupCode: "abcDEF-1234567890ab", schema: "public" });
   assert.equal(chooseProject("ps", { url: FRIEND, key: PUB }, RED_PROJECT_URL, RED_KEY).key, PUB, "publishable keys too");
   assert.equal(chooseProject("ps", undefined, RED_PROJECT_URL, RED_KEY).url, RED_PROJECT_URL, "nothing injected: the developer's default, unchanged");
 });
 
-ok("a project shared with someone's own app keeps PS in the schema ps; anything else is public (7 Nov 2026)", () => {
+ok("a project shared with someone's own app keeps Master in the schema ps; anything else is public (7 Nov 2026)", () => {
   assert.equal(chooseProject("ps", { url: FRIEND, key: JWT, schema: "ps" }, RED_PROJECT_URL, RED_KEY).schema, "ps");
-  for (const schema of [undefined, "public", "auth", "ps; drop", "PS", 1, null]) {
+  for (const schema of [undefined, "public", "auth", "ps; drop", "Master", 1, null]) {
     assert.equal(chooseProject("ps", { url: FRIEND, key: JWT, schema }, RED_PROJECT_URL, RED_KEY).schema, "public", String(schema));
   }
   assert.equal(chooseProject("ps", { url: RED_PROJECT_URL, key: RED_KEY, schema: "ps" }, RED_PROJECT_URL, RED_KEY).schema, "public", "The developer's project is always public");
   assert.equal(chooseProject("production", { url: FRIEND, key: JWT, schema: "ps" }, RED_PROJECT_URL, RED_KEY).schema, "public", "the website never");
   const fn = readFileSync(new URL("../supabase/functions/vault-auth/index.ts", import.meta.url), "utf8");
-  assert.equal(fn.split('const DB_SCHEMA: string = "public";').length, 2, "the line PS's setup rewrites is there exactly once");
+  assert.equal(fn.split('const DB_SCHEMA: string = "public";').length, 2, "the line Master's setup rewrites is there exactly once");
 });
 
 ok("The developer's project never offers a setup code (no Create account there)", () => {
@@ -107,7 +107,7 @@ ok("the page's own gates: every place that sets the developer's flag checks the 
   assert.match(v, /indexedDB\.open\(localDbName\(PROJECT\), 1\)/);
   assert.match(v, /chooseProject\(import\.meta\.env\.MODE, \(globalThis as \{ __psProject\?: unknown \}\)\.__psProject,/);
   // the shell hears {type:"owner", red} from bgAllowed, which is isRedAccount
-  assert.match(read("src/ps.ts"), /const red = bgAllowed\(s\);\s*if \(red !== ownerSaid\) \{ ownerSaid = red; psPost\(\{ type: "owner", red \}\); \}/);
+  assert.match(read("src/master.ts"), /const red = bgAllowed\(s\);\s*if \(red !== ownerSaid\) \{ ownerSaid = red; masterPost\(\{ type: "owner", red \}\); \}/);
   assert.match(read("src/core/bgvault.ts"), /export function bgAllowed\(s: Snapshot\) \{\s*return isRedAccount\(s\);/);
 });
 
@@ -129,24 +129,24 @@ ok("the website's and the phone's CSP stay locked to the developer's project", (
   assert.ok(!/\*\.supabase\.co/.test(vc), "no wildcard on the phone");
 });
 
-ok("Create account only in PS, only on a linked project with a setup code", () => {
-  const c = read("src/views/PsCreate.tsx");
-  assert.match(c, /export const psCanCreate = \(\) => PS && PROJECT\.custom && !!PROJECT\.setupCode && !spent;/);
-  assert.match(c, /\(key\) => \{ spent = true; setRecovery\(key\); psPost\(\{ type: "project:created" \}\); \}/, "once made, Create account is gone and the shell forgets the code");
+ok("Create account only in Master, only on a linked project with a setup code", () => {
+  const c = read("src/views/MasterCreate.tsx");
+  assert.match(c, /export const masterCanCreate = \(\) => MASTER_MAC && PROJECT\.custom && !!PROJECT\.setupCode && !spent;/);
+  assert.match(c, /\(key\) => \{ spent = true; setRecovery\(key\); masterPost\(\{ type: "project:created" \}\); \}/, "once made, Create account is gone and the shell forgets the code");
   // V1.49: passphrase only, the project's hidden handle in the username's place (core/accountid.ts).
   assert.match(c, /ownerSetup\(PROJECT\.setupCode \|\| "", PROJECT_HANDLE, pass,/);
   assert.ok(!/autoComplete="username"|autoComplete="given-name"/.test(c), "no username and no first name field");
   const l = read("src/views/Lock.tsx");
   // Local first (V1.44): only the data on this Mac (no password) or Start now on a Mac nobody used come before it.
-  assert.match(l, /if \(PS\) \{\s*if \(localHere\) return [^\n]*\n\s*if \(startHere\) \{[\s\S]{0,600}?\n    \}\n    if \(create\) return <PsCreateAccount/);
+  assert.match(l, /if \(MASTER_MAC\) \{\s*if \(localHere\) return [^\n]*\n\s*if \(startHere\) \{[\s\S]{0,600}?\n    \}\n    if \(create\) return <MasterCreateAccount/);
 });
 
-ok("a signed out PS still shows updates (the gear is not on the signed out list)", () => {
-  const p = read("src/views/PsApp.tsx");
+ok("a signed out Master still shows updates (the gear is not on the signed out list)", () => {
+  const p = read("src/views/MasterApp.tsx");
   const locked = p.slice(p.indexOf("function OverlayLocked"), p.indexOf("function OverlayControls"));
   assert.match(locked, /\{!locked && <div className="ps-locked-upd"><MacUpdateRow menuOpen \/><\/div>\}/);
   // and the list says hello to the updater signed in or not (so the background check feeds this row)
-  assert.match(read("src/macupdate.ts"), /if \(PS && \/\\\/overlay\\\/\?\$\/\.test\(location\.pathname\)\) startMacUpdate\(\);/);
+  assert.match(read("src/macupdate.ts"), /if \(MASTER_MAC && \/\\\/overlay\\\/\?\$\/\.test\(location\.pathname\)\) startMacUpdate\(\);/);
 });
 
 console.log(`own-project: ${n} passed`);

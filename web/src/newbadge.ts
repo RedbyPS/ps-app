@@ -51,7 +51,7 @@ export function useIsNew(id: string, t: { createdAt?: string; done: boolean; cle
 /** The badge settings as they are now (on, minutes), for the Settings controls. */
 export function newBadgeSettings(s: Settings) { const p = newPrefs(s); return { on: p.on, min: p.min }; }
 
-/** The badge part of a "looks" patch, checked against this window's vault (ps.ts cleanLooks). */
+/** The badge part of a "looks" patch, checked against this window's vault (master.ts cleanLooks). */
 export function newLooks(p: Record<string, unknown>): Partial<Settings> {
   const s = vaultStore.get();
   return cleanNewLooks(p, settingsData(s), (id) => {

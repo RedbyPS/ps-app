@@ -55,7 +55,7 @@ ok("Settings, Appearance draws its looks only from offeredLooks(), without the N
   assert.match(src("looks/settings.css"), /\.ap-cols\[data-cols="2"\]/, "two columns when Notebook is off");
 });
 ok("no looks list outside core/looks.ts reads LOOKS directly to offer choices (use offeredLooks(), so no menu offers a Notebook look)", () => {
-  for (const f of ["looks/AppearanceSettings.tsx", "looks/engine.ts", "views/TaskMap.tsx", "core/looksoptions.ts", "core/looksample.ts", "ps.ts"]) {
+  for (const f of ["looks/AppearanceSettings.tsx", "looks/engine.ts", "views/TaskMap.tsx", "core/looksoptions.ts", "core/looksample.ts", "master.ts"]) {
     if (!existsSync(new URL(`../src/${f}`, import.meta.url))) continue;
     assert.doesNotMatch(src(f), /\bLOOKS\.(filter|map|find|some|every)\(/, f);
   }
@@ -66,14 +66,14 @@ ok("the Notebook stylesheet (and so its fonts) loads only behind the switch; the
   assert.match(tm, /if \(NOTEBOOK_ON\) void import\("\.\/notebook\.css"\);/);
   for (const f of ["views/notebook.css", "core/notebook.ts", "assets/fonts/notebook/PatrickHand-Regular.woff2", "assets/fonts/notebook/Caveat-Variable.woff2"])
     assert.ok(existsSync(new URL(`../src/${f}`, import.meta.url)), f);
-  assert.match(src("ps.ts"), /o\.tmNotebook = nbDesign\(p\.tmNotebook\)/, "the setting is still cleaned and kept");
+  assert.match(src("master.ts"), /o\.tmNotebook = nbDesign\(p\.tmNotebook\)/, "the setting is still cleaned and kept");
 });
 ok("a preview (?look= or the eye) of a switched off look shows nothing either", () => {
   assert.match(src("looks/engine.ts"), /const look = p\.look && lookOffered\(p\.look\) \? p\.look : saved\.look;/);
 });
 ok("the Look row's search words stop saying Notebook while off", () => {
   const s = src("core/settingsindex.ts");
-  assert.match(s, /NOTEBOOK_ON \? "The whole look of Vogel: Dark, Light, Notebook and more\." : "The whole look of Vogel: Dark, Light and more\."/);
+  assert.match(s, /NOTEBOOK_ON \? "The whole look of Master: Dark, Light, Notebook and more\." : "The whole look of Master: Dark, Light and more\."/);
 });
 ok("the switch file says how to bring it back, in one place", () => {
   const f = src("core/features.ts");

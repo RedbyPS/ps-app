@@ -3,7 +3,7 @@ import WebKit
 
 // Minecraft mode switched off (V1.32, MinecraftSwitch.swift and web src/core/mcmode.ts). PS_SELFTEST_ONLY=mcoff
 // checks that every way in is gone: no pickaxe or Minecraft button anywhere on the Tab list, no pop up and no bubble on
-// the page, nothing in the gear's Settings, no window.__psOpenMinecraft for PS to call, and the bridge does nothing:
+// the page, nothing in the gear's Settings, no window.__psOpenMinecraft for Master to call, and the bridge does nothing:
 // "mc", "power:get" and "torch:open" from the page get no answer and open nothing. Native: the power watch never
 // started and no translator helper runs. The areas minecraft, torch and power print "skipped" while it is off.
 extension SelfTest {
@@ -51,12 +51,12 @@ extension SelfTest {
         print("MINECRAFT OFF PAGE:", s)
         r.append(("no-pickaxe-or-entry-on-the-list", s.contains("\"noButton\":true")))
         r.append(("no-popup-and-no-bubble", s.contains("\"noPopup\":true")))
-        r.append(("no-open-hook-for-ps", s.contains("\"noHook\":true")))
+        r.append(("no-open-hook-for-master", s.contains("\"noHook\":true")))
         r.append(("not-in-settings", s.contains("\"notInSettings\":true")))
         r.append(("bridge-answers-nothing", s.contains("\"noAnswers\":true")))
         r.append(("torch-never-opens", !TorchLight.shared.open))
         r.append(("power-watch-never-started", !PowerWatch.shared.isStarted))
-        // No translator helper child of this PS (the live PS's own one, if any, is not ours).
+        // No translator helper child of this Master (the live Master's own one, if any, is not ours).
         let p = Process(), out = Pipe()
         p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-axo", "ppid=,comm="]; p.standardOutput = out
         try? p.run(); p.waitUntilExit()

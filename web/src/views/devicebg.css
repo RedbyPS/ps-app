@@ -1,4 +1,4 @@
-/* Settings, Looks, Backgrounds per device (views/DeviceBg.tsx, PS 1.65). Thin and calm: a list, no cards inside cards. */
+/* Settings, Looks, Backgrounds per device (views/DeviceBg.tsx, Master 1.65). Thin and calm: a list, no cards inside cards. */
 .dbg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(4px * var(--k-dn, 1)); min-width: 0; }
 .dbg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0;
   padding: calc(6px * var(--k-dn, 1)) calc(10px * var(--k-dn, 1)); border-radius: calc(10px * var(--k-rd, 1));

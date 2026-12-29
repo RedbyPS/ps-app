@@ -8,7 +8,7 @@ import java.security.SecureRandom
 /**
  * Local first (V1.44): the key that opens a new person's local vault (web src/core/localstore.ts), 32
  * random bytes sealed with the device key in the Keystore (Keys.kt), in the app's private storage. There is no
- * password in local mode, so this file is a way into the data: PS never replaces it, and removes it only when the
+ * password in local mode, so this file is a way into the data: Master never replaces it, and removes it only when the
  * page asks after a verified move to sync and the person's confirm. A file that is there but cannot be opened answers
  * "denied", never "missing", so the page never makes a new key over it (the browser's own key opens the vault too).
  * Runs on the bridge thread only (every Keystore call goes through Keys.gate). The key is never logged.

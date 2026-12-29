@@ -1,15 +1,15 @@
 // What's new (V1.36, the developer 5 Nov 2026: "whenever I do an update... I actually want a what's new panel to pop up
-// now as well. And it gives a few bullet points as what's new"). After PS (the Mac's Tab list) or the website
+// now as well. And it gives a few bullet points as what's new"). After Master (the Mac's Tab list) or the website
 // runs a version for the first time, a panel shows that version's patch notes once. Pure, so
 // tests/whatsnew.test.ts can run it; the panel is views/WhatsNew.tsx.
 //
 // The words: ONLY the patch notes the developer approved word for word (Rule Zero, scripts/ps-public.mjs). The build
-// bundles them (vite.config.ts, __PS_WHATSNEW__); with none approved for this version there is no panel.
+// bundles them (vite.config.ts, __MASTER_WHATSNEW__); with none approved for this version there is no panel.
 // Once per version: the last version handled is kept on this device (localStorage) and in the synced
 // settings (settings.whatsNewSeen), so a panel seen on one device does not come back on another.
-// Never on a first install: a device that never ran PS before (no offline copy, no record) only records this version.
+// Never on a first install: a device that never ran Master before (no offline copy, no record) only records this version.
 // V1.53: an update from ANY older version lists every version it skipped (whatsNewPlan below); a device that ran
-// PS before but kept no record of which version (a build before V1.36, the phone, cleared storage) lists the last
+// Master before but kept no record of which version (a build before V1.36, the phone, cleared storage) lists the last
 // five. tests/notesfromany.test.ts runs every old version's stored state through it.
 
 import { cleanMade } from "./releaseby.ts";
@@ -19,7 +19,7 @@ import { BLOCK_LINES, displayNoteBlock } from "./notehistory.ts";
 export type WhatsNew = { version: string; keyword: string; notes: string[]; by?: string };
 export type WhatsNewStep = "show" | "record" | "quiet";
 
-/** The panel shows at most this many points (the developer: "a few bullet points"; the gate asked for 3 to 6; PS 1.88 has nine, see BLOCK_LINES). */
+/** The panel shows at most this many points (the developer: "a few bullet points"; the gate asked for 3 to 6; Master 1.88 has nine, see BLOCK_LINES). */
 export const MAX_POINTS = BLOCK_LINES;
 const VER = /^\d{1,3}\.\d{1,3}$/;
 
@@ -57,7 +57,7 @@ export function whatsNewTitle(w: { version: string; keyword: string }): string {
   return `What's new in V${w.version}${w.keyword ? ` · ${w.keyword}` : ""}`;
 }
 
-/** Did this account run PS before this build existed? Any record last changed before the build was made. */
+/** Did this account run Master before this build existed? Any record last changed before the build was made. */
 export function accountOlderThan(built: string, updatedAts: Iterable<string | null | undefined>): boolean {
   const b = Date.parse(built);
   if (!Number.isFinite(b)) return false;
@@ -65,13 +65,13 @@ export function accountOlderThan(built: string, updatedAts: Iterable<string | nu
   return false;
 }
 
-/** How many of the latest versions a device gets when it ran PS before but cannot say which version (V1.53). */
+/** How many of the latest versions a device gets when it ran Master before but cannot say which version (V1.53). */
 export const UNKNOWN_BACK = 5;
 
 /** What to do for the version this page runs, and which versions to list (V1.53, the developer: an update from ANY older
  *  version lists every version it skipped, newest first, "even if 1.48 for example didn't actually support this"):
  *  show:   an update to a version with approved notes. `since` is the version this device last handled (every
- *          version after it shows); with no `since` and `back` set, this device ran PS before but kept no record
+ *          version after it shows); with no `since` and `back` set, this device ran Master before but kept no record
  *          (a build older than V1.36, a phone, cleared storage): the last `back` versions show instead of only the
  *          newest. A version shown on another device (synced record) is not repeated where this device has its
  *          own record; where it has none, the device never showed anything itself, so it lists them anyway.
@@ -100,7 +100,7 @@ export function whatsNewStep(i: {
   return whatsNewPlan(i).step;
 }
 
-/** The device's own marker that it ran PS before this build first opened its offline copy (localStorage). Written once,
+/** The device's own marker that it ran Master before this build first opened its offline copy (localStorage). Written once,
  *  by the first unlock after the page has these rules: "1" the copy was there already, "0" a brand new device. */
 export const DEVICE_KEY = "ps.deviceRan";
 export function noteDevice(hadCopy: boolean, store: { getItem(k: string): string | null; setItem(k: string, v: string): void }) {
@@ -117,7 +117,7 @@ export function seenToSave(version: string, syncedSeen: string | null | undefine
   return s && cmpVersion(s, version) >= 0 ? null : version;
 }
 
-/** settings.whatsNewSeen from the Tab list window (ps.ts cleanLooks): a version, or nothing. */
+/** settings.whatsNewSeen from the Tab list window (master.ts cleanLooks): a version, or nothing. */
 export function cleanSeen(v: unknown): string | undefined {
   return cleanVersion(v) ?? undefined;
 }
@@ -125,7 +125,7 @@ export function cleanSeen(v: unknown): string | undefined {
 /** The device's own record (localStorage key). */
 export const LOCAL_KEY = "ps.whatsNewSeen";
 
-// ---------- PS 1.60: the panel comes out of the island (Mac only) ----------
+// ---------- Master 1.60: the panel comes out of the island (Mac only) ----------
 // The page asks the Mac before it opens the panel ({type:"island:whatsnew", start:true}). The Mac's shared island queue
 // answers {state:"queued"} (another card is showing: wait) or {state:"go", rect} once the island has squeezed, bounced and said
 // "What's new". `rect` is where the island is in this page: x (its centre), bottom (its lower edge) and w (its width). With no

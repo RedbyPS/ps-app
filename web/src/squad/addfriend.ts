@@ -11,8 +11,8 @@
 // The steps live here with no vault and no screen, so the unit tests run them against a fake hub and the live
 // check against the real one. Which kind of code (core/friendlink.ts):
 //   V1.57 invite only: every member's code is a one time invite (showing it is that member's yes), so scanning it
-//   joins at once. An ask code (made by PS V1.49 to V1.56 for anyone but the admin) still works as an Ask to join:
-//   PS joins by itself, waits, and the admin lets them in (squad/direngine.ts).
+//   joins at once. An ask code (made by Master V1.49 to V1.56 for anyone but the admin) still works as an Ask to join:
+//   Master joins by itself, waits, and the admin lets them in (squad/direngine.ts).
 // Every code is made fresh each time the Add friend page opens, works once, and runs out in 24 hours.
 import * as S from "../core/squadcrypto.ts";
 import { b64url } from "../core/crypto.ts";
@@ -51,7 +51,7 @@ export async function callOffFriendCode(rec: SquadRec | null, code: FriendCodeRe
 export type FriendResult =
   | { state: "in"; squad: string }        // joined (a join code)
   | { state: "asked"; squad: string }     // the request waits for the admin (an ask code)
-  | { state: "already" }                  // this PS is in a squad already: nothing changed
+  | { state: "already" }                  // this Master is in a squad already: nothing changed
   | { state: "expired" }                  // an ask code past its 24 hours
   | { state: "none" }                     // no link, or not one of ours
   | { state: "error"; message: string };
@@ -105,7 +105,7 @@ export function dropFriendLink() {
 }
 const SESSION_KEY = "ps.friendLink";
 
-// ---------- no PS yet: the local first start (another branch) plugs in here ----------
+// ---------- no Master yet: the local first start (another branch) plugs in here ----------
 type Starter = (name: string) => Promise<void>;
 let starter: Starter | null = null;
 /** The local first start registers how to make an account with just a name (the vault must be open as owner when

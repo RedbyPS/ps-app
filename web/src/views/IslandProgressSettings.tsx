@@ -1,4 +1,4 @@
-// PS 1.77 progress check-ins and task timers (core/islandprogress.ts): Settings, Dynamic Island, Progress check-ins, and the
+// Master 1.77 progress check-ins and task timers (core/islandprogress.ts): Settings, Dynamic Island, Progress check-ins, and the
 // per task interval in Add task's Advanced and in a task's Edit (CheckEveryPicker, drawn by views/TimeEstimate.tsx).
 //  - ProgressSwitch: On or Off, with a note about the first card while the default is in use.
 //  - ProgressBody: how often (the quick picks or a typed time), the timer look (four small live previews), Show me (one sample
@@ -11,7 +11,7 @@ import { feature } from "../core/features";
 import { islandPrefs } from "../core/island";
 import { estLabel } from "../core/timeest";
 import * as P from "../core/islandprogress";
-import { PS, psInOverlay } from "../ps";
+import { MASTER_MAC, masterInOverlay } from "../master";
 import { useVault } from "../ui/kit";
 import { sfx } from "../ui/sfx";
 import { Choice, taskMapActions } from "./TaskMap";
@@ -120,8 +120,8 @@ export function ProgressBody() {
   const [shown, setShown] = useState(false);
   const show = () => {
     sfx.click(); setShown(true); window.setTimeout(() => setShown(false), 6_000);
-    // The main window holds the island's line to the Mac; from the Tab list it goes there with the other Tab list asks (src/ps.ts).
-    if (psInOverlay()) save({ progressTest: { look: p.look } } as Partial<Settings>);
+    // The main window holds the island's line to the Mac; from the Tab list it goes there with the other Tab list asks (src/master.ts).
+    if (masterInOverlay()) save({ progressTest: { look: p.look } } as Partial<Settings>);
     else void import("../island").then((m) => m.islandProgressTest(p.look, null));
   };
   if (!feature(P.PROGRESS_FEATURE)) return null;
@@ -132,12 +132,12 @@ export function ProgressBody() {
         <span className="te-label">{PROGRESS_UI.every}</span>
         <EveryChips value={p.every} onPick={(m) => m && set({ every: m })} label={PROGRESS_UI.every} />
       </div>
-      {PS && (
+      {MASTER_MAC && (
         <div className="ip-part ip-try">
           <button type="button" className="te-chip" disabled={!ready || shown} onClick={show}>{shown ? PROGRESS_UI.showing : PROGRESS_UI.showMe}</button>
         </div>
       )}
-      {/* PS 1.80: the island's timer and stopwatch designs, and check-ins through Do Not Disturb (views/IslandClockSettings.tsx). */}
+      {/* Master 1.80: the island's timer and stopwatch designs, and check-ins through Do Not Disturb (views/IslandClockSettings.tsx). */}
       <ClockBody />
     </div>
   );

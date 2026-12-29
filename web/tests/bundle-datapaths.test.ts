@@ -1,4 +1,4 @@
-// PS 1.90 Nebula bundle (the verified 1.90 set plus the old 1.89 Lockstep scope): the 1.90 fields under Lockstep's
+// Master 1.90 Nebula bundle (the verified 1.90 set plus the old 1.89 Lockstep scope): the 1.90 fields under Lockstep's
 // newest edit wins merge (core/fieldtimes.ts) and the settings merger (core/cardsync.ts), with a 1.89 device in the mix.
 // Fields: Send to's sentTo with due, doOn and p1Since (core/sendto.ts, core/scheduled.ts), the P1 settings dueP1Timing and
 // dueP1Lead (core/duealerts.ts), the timeline widget records and their seen marks (core/timelinewidgets.ts).

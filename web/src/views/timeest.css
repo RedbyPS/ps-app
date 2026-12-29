@@ -1,4 +1,4 @@
-/* Time estimates (PS 1.65, views/TimeEstimate.tsx). Thin, calm, the list's own colours. */
+/* Time estimates (Master 1.65, views/TimeEstimate.tsx). Thin, calm, the list's own colours. */
 .te-pick { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6px * var(--k-dn, 1)); animation: te-in .18s cubic-bezier(.2, .9, .3, 1) both; }
 .te-pick.compact { padding: calc(4px * var(--k-dn, 1)) calc(6px * var(--k-dn, 1)) calc(8px * var(--k-dn, 1)); }
 @keyframes te-in { from { opacity: 0; transform: translateY(-2px); } }

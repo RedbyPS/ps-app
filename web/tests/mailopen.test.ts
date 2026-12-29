@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/mailopen.test.ts
-// PS 1.61: the island's email counts open the Tab list's email panel, and only show while that panel is allowed.
+// Master 1.61: the island's email counts open the Tab list's email panel, and only show while that panel is allowed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const M = await import("../src/core/mailopen.ts");
@@ -63,13 +63,13 @@ ok("wired: the island counts follow the Client emails switch and the panel", () 
   assert.ok(isl.includes("islandMailOk(mailOn, tabLayout(s))") && isl.includes("mail: counts && mailOn ? splitReplies(openReplies(s), st.mailKind, st.mailKindOff !== true, now).people.length : 0, leads: counts ? leads.length : 0"));
 });
 ok("wired: the Tab list hears mailOpen, goes to the panel's page, and the panel opens the newest email", () => {
-  assert.ok(src("../src/ps.ts").includes('m.type === "mailOpen") requestMailOpen('));
+  assert.ok(src("../src/master.ts").includes('m.type === "mailOpen") requestMailOpen('));
   const tm = src("../src/views/TaskMap.tsx");
   assert.ok(tm.includes("return onMailOpen(go);") && tm.includes("if (p !== curPage.id) goToPage(p);"));
   assert.ok(tm.includes("return onMailOpen(take);") && tm.includes("newestOf(list, via)") && tm.includes('focusId === r.cardId ? " focus" : ""'));
   assert.ok(src("../src/views/taskmap.css").includes(".tm-mail li.focus"));
 });
-// PS 1.68: the envelope counts what the email panel lists (not the pop-up cards), every one, no cap at 20.
+// Master 1.68: the envelope counts what the email panel lists (not the pop-up cards), every one, no cap at 20.
 ok("the envelope counts the client emails not dealt with yet, from clients still on the list", () => {
   const live = new Set(["c1", "c2"]);
   const many = Array.from({ length: 27 }, (_, i) => ({ handled: false, clientId: i % 2 ? "c1" : "c2" }));
@@ -81,6 +81,6 @@ ok("the envelope counts the client emails not dealt with yet, from clients still
 });
 ok("the island and the panel read the same rule", () => {
   assert.ok(src("../src/core/select.ts").includes("isOpenReply(r.data, live)"));
-  assert.ok(src("../src/island.ts").includes("splitReplies(openReplies(s), st.mailKind, st.mailKindOff !== true, now).people.length"))   // PS 1.89: the people among them (core/mailkind.ts);
+  assert.ok(src("../src/island.ts").includes("splitReplies(openReplies(s), st.mailKind, st.mailKindOff !== true, now).people.length"))   // Master 1.89: the people among them (core/mailkind.ts);
 });
 console.log(`${n} passed`);

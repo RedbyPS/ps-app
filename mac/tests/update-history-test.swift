@@ -7,7 +7,7 @@ import Foundation
 var fails = 0
 func check(_ name: String, _ ok: Bool, _ info: String = "") { print("\(name)=\(ok ? "ok" : "FAIL")\(info.isEmpty ? "" : " (\(info))")"); if !ok { fails += 1 } }
 
-let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ps-update-history-\(UUID().uuidString)", isDirectory: true)
+let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("master-update-history-\(UUID().uuidString)", isDirectory: true)
 try! FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: tmp) }
 setenv("PS_SELFTEST", tmp.path, 1)
@@ -37,9 +37,9 @@ check("1.49-to-1.52-shows-1.50-to-1.52", c.map(\.version) == ["1.52", "1.51", "1
 check("titles", c.first?.title == "V1.52 · Newest" && c.last?.title == "V1.50 · Curiosity")
 let namedRelease = note(["name": "V1.82", "keyword": "On Cue"])
 check("signed-two-word-release-title", namedRelease.name == "V1.82 · On Cue" && namedRelease.keyword == "On Cue")
-check("keyword-dr-vogel", PSVersion.keyword("Dr. Vogel") == "Dr. Vogel" && PSVersion.show("1.91", "Dr. Vogel") == "V1.91 · Dr. Vogel"
-      && ["Dr.. Vogel", ".Vogel", "Dr . Vogel", "Dr. Vogel!", "Dr.\nVogel"].allSatisfy { PSVersion.keyword($0) == nil })
-check("keyword-stays-plain-and-short", [" On Cue", "On Cue\n", "On  Cue", "On-Cue", "A Very Long Release Name"].allSatisfy { PSVersion.keyword($0) == nil })
+check("keyword-dr-vogel", MasterVersion.keyword("Dr. Vogel") == "Dr. Vogel" && MasterVersion.show("1.91", "Dr. Vogel") == "V1.91 · Dr. Vogel"
+      && ["Dr.. Master", ".Master", "Dr . Master", "Dr. Vogel!", "Dr.\nMaster"].allSatisfy { MasterVersion.keyword($0) == nil })
+check("keyword-stays-plain-and-short", [" On Cue", "On Cue\n", "On  Cue", "On-Cue", "A Very Long Release Name"].allSatisfy { MasterVersion.keyword($0) == nil })
 check("one-step-update-shows-only-the-newest", m.catchUp(installed: "1.51").map(\.version) == ["1.52"])
 check("installed-unknown-shows-only-the-newest", m.catchUp(installed: nil).map(\.version) == ["1.52"] && m.catchUp(installed: "junk").map(\.version) == ["1.52"])
 check("already-newest-shows-the-newest-only", m.catchUp(installed: "V1.52").map(\.version) == ["1.52"])
@@ -77,7 +77,7 @@ check("same-UTF16-budget-for-current-and-history", trimmed.history.first?.notes 
 let many: [Any] = (10...40).map { block("1.\($0)", "K", (1...12).map { "Line \($0)." }) }
 let k = note(["history": many])
 check("at-most-20-blocks-9-lines", k.history.count == 20 && k.history.allSatisfy { $0.notes == (1...9).map { "Line \($0)." } } && k.history.first?.version == "1.40")
-// PS 1.88: the developer approved nine lines for 1.88. All nine reach the card (at six the three Dynamic Orb lines were cut), a tenth never.
+// Master 1.88: the developer approved nine lines for 1.88. All nine reach the card (at six the three Dynamic Orb lines were cut), a tenth never.
 let nine = (1...9).map { "Approved line \($0)." }
 let n9 = note(["notes": nine + ["A tenth line."], "history": [block("1.87", "Hush", nine)]])
 check("nine-current-lines-kept-tenth-dropped", n9.notes == nine && UpdateManifest.maxNotes == 9, "\(n9.notes.count)")

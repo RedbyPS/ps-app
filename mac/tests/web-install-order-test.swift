@@ -1,5 +1,5 @@
 import Foundation
-// Run: bash tests/web-install-order-test.sh. PS 1.88 (review finding 4): a web copy cut short between its files never leaves the
+// Run: bash tests/web-install-order-test.sh. Master 1.88 (review finding 4): a web copy cut short between its files never leaves the
 // new version note over the old pages, and the next launch (main.swift's rule) or the updater copies again. The cut is made the
 // way a full disk or a quit would leave it: one file cannot be placed (a folder sits where it goes), every file before it is in.
 // A temp folder only; nothing installed, no app launched.
@@ -7,7 +7,7 @@ setvbuf(stdout, nil, _IONBF, 0)
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
 let fm = FileManager.default
-let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ps-web-order-\(getpid())", isDirectory: true)
+let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("master-web-order-\(getpid())", isDirectory: true)
 try? fm.removeItem(at: root)
 func write(_ dir: URL, _ rel: String, _ s: String) {
   let u = dir.appendingPathComponent(rel); try! fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -30,9 +30,9 @@ func installed() -> URL {
   return d
 }
 /// main.swift's launch rule and the installer's: the bundled files go in when they were built later than the installed note.
-func launchWouldCopy(_ b: URL, _ d: URL) -> Bool { guard let x = PSVersion.web(at: b) else { return false }; return (PSVersion.web(at: d)?.built ?? "") < x.built }
+func launchWouldCopy(_ b: URL, _ d: URL) -> Bool { guard let x = MasterVersion.web(at: b) else { return false }; return (MasterVersion.web(at: d)?.built ?? "") < x.built }
 /// Whatever the version note says, the pages under it are that build's (the note never runs ahead of index.html).
-func consistent(_ d: URL) -> Bool { PSVersion.web(at: d)?.src == "new222" ? read(d, "index.html") == "<html>new</html>" : true }
+func consistent(_ d: URL) -> Bool { MasterVersion.web(at: d)?.src == "new222" ? read(d, "index.html") == "<html>new</html>" : true }
 
 let b = bundle()
 for cut in ["assets/app-new.css", "assets/app-new.js", "sw.js", "index.html", "ps-version.json", "version.json"] {
@@ -46,12 +46,12 @@ for cut in ["assets/app-new.css", "assets/app-new.js", "sw.js", "index.html", "p
   if cut != "version.json" {
     ok("cut at \(cut): the next launch still sees an older note and copies again", launchWouldCopy(b, d))
     ok("cut at \(cut): the updater does not take the half copy for the new build",
-       PSVersion.web(at: d)?.built != "2026-12-09T00:00:00Z")
+       MasterVersion.web(at: d)?.built != "2026-12-09T00:00:00Z")
   }
   // the next launch, with the disk fine again
   try? fm.removeItem(at: d.appendingPathComponent(cut))
   if launchWouldCopy(b, d) { try? UpdateFiles.installWeb(from: b, to: d) }
-  ok("cut at \(cut): after the next launch everything is the new build", read(d, "index.html") == "<html>new</html>" && PSVersion.web(at: d)?.src == "new222"
+  ok("cut at \(cut): after the next launch everything is the new build", read(d, "index.html") == "<html>new</html>" && MasterVersion.web(at: d)?.src == "new222"
      && read(d, "assets/app-new.js") == "new js" && read(d, "assets/app-old.js") == "old js")
 }
 // the reviewer's exact case: every file in but index.html; version.json must still be the old note
@@ -70,9 +70,9 @@ let t0 = Date(); try! UpdateFiles.installWeb(from: big, to: dest); let ms = Int(
 print("# launch copy of 160 files, 10 MB: \(ms) ms")
 ok("the launch copy of a 10 MB web build stays well under a second", ms < 1000)
 
-// PS 1.88 Gate 2 finding 13: the launch copy runs off the main thread, after Sentry recovery; only the first page load waits.
+// Master 1.88 Gate 2 finding 13: the launch copy runs off the main thread, after Sentry recovery; only the first page load waits.
 let lb = bundle(), ld = installed()
-ok("launch copy: a newer bundled web goes in", LaunchWeb.copyIfNewer(bundled: lb, to: ld)?.hasPrefix("PS launch: bundled web") == true && read(ld, "index.html") == "<html>new</html>")
+ok("launch copy: a newer bundled web goes in", LaunchWeb.copyIfNewer(bundled: lb, to: ld)?.hasPrefix("Master launch: bundled web") == true && read(ld, "index.html") == "<html>new</html>")
 ok("launch copy: the same build again copies nothing", LaunchWeb.copyIfNewer(bundled: lb, to: ld) == nil)
 write(ld, "version.json", #"{"src":"later","built":"2026-12-20T00:00:00Z"}"#)
 ok("launch copy: a later web only update is kept", LaunchWeb.copyIfNewer(bundled: lb, to: ld) == nil && read(ld, "version.json").contains("later"))
@@ -96,10 +96,10 @@ ok("gate: with nothing pending, a load goes at once", now)
 let mainSrc = (try? String(contentsOfFile: (ProcessInfo.processInfo.environment["PS_MAC_DIR"] ?? ".") + "/Sources/main.swift", encoding: .utf8)) ?? ""
 let rec = mainSrc.range(of: "if !INSTALL_MODE { Sentry.recoverAtLaunch() }"), cp = mainSrc.range(of: "LaunchWeb.shared.start {")
 ok("main.swift: Sentry recovery starts before the web copy", rec != nil && cp != nil && rec!.lowerBound < cp!.lowerBound)
-ok("main.swift: no web copy on the main thread at launch", !mainSrc.contains("try UpdateFiles.installWeb(") && !mainSrc.contains("PSVersion.web(at: bundled)"))
+ok("main.swift: no web copy on the main thread at launch", !mainSrc.contains("try UpdateFiles.installWeb(") && !mainSrc.contains("MasterVersion.web(at: bundled)"))
 ok("main.swift: the main page and the Tab list's first loads wait for it",
    mainSrc.contains("if LaunchWeb.shared.pending {\n      if !mainWaitsForWeb") && mainSrc.contains("LaunchWeb.shared.whenReady { [weak self] in\n      guard let self else { return }\n      self.overlayIndex")
-   && mainSrc.contains("guard !LaunchWeb.shared.pending else { return }   // PS 1.88 Gate 2 finding 13"))
+   && mainSrc.contains("guard !LaunchWeb.shared.pending else { return }   // Master 1.88 Gate 2 finding 13"))
 try? fm.removeItem(at: root)
 print("\(n - bad)/\(n) passed")
 exit(bad == 0 ? 0 : 1)

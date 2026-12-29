@@ -1,0 +1,307 @@
+# Apps
+Safari
+Mail
+Notes
+Messages
+Calendar
+Photos
+Music
+Maps
+FaceTime
+Finder
+Terminal
+System Settings
+Activity Monitor
+Brave Browser
+Visual Studio Code
+Xcode 27
+DaVinci Resolve
+DaVinci Resolve 20
+Final Cut Pro
+Logic Pro 11
+Photoshop 2027
+AutoCAD 2027
+Microsoft Word
+Excel
+Keynote
+1Password
+1Password 8
+Signal
+Slack
+Notion
+Zoom
+Telegram
+WhatsApp
+Spotify
+Master
+Minecraft
+Euro Truck Simulator 2
+7 Days to Die
+2 Point Hospital
+Dollar Street
+Tetris 99
+Pounds and Pence
+PES 5
+# Files and folders
+invoice 2026
+invoice 50.pdf
+invoice 50 usd.pdf
+budget 2027.xlsx
+report final v2
+IMG_2041
+IMG 2041
+screenshot 12
+mp3
+h264
+mp4 1080p
+euro 2024 tickets
+euro 2024
+euro 2028
+passport scan 3
+lari trip photos
+usd gel rates.xlsx
+currency.ts
+pounds to kg.txt
+50 usd receipt
+receipt 50 usd
+contract pound street 5
+tax return 2025
+# Sums
+50+20
+12*3
+50 + 20
+100/4
+50-20
+2^10
+15% of 80
+15%
+50 usd + 20
+50+20 usd
+50 usd * 3
+(50)
+sqrt 50
+-50 usd
+$-50
+50-60 usd
+50 usd - 20 gel
+50% usd
+3.14159
+1,250
+1.250,50
+# Units
+50 kg
+20 cm
+5 min
+50 mb
+50 gb
+50 km
+50 miles
+50 mph
+50 lb
+50 lbs
+50 pounds in kg
+50 pounds to kg
+50 kg to pounds
+50 g
+50 ml
+50 l
+3 cups flour
+3 cup
+50 c
+50 f
+50 degrees
+50 celsius to fahrenheit
+6 ft 2
+50 oz
+50 in
+50 in to cm
+50 st
+50 hours
+50 sec
+50 days
+50 watts
+50 px
+50 pt
+24p
+50p
+60fps
+50 points
+10 people
+5 dogs
+5 large
+10000 steps
+12 months
+# Years, times, versions, addresses, numbers
+2027
+2026 calendar
+14:30
+2:30 pm
+10 am
+24 dec
+24.12.2026
+12/24
+2026-12-24
+1.2.3
+macOS 27.3
+27.3.1
+v2.5
+v194
+192.168.1.1
+10 downing street
+5 rustaveli ave
+0179
++995 555 12 34 56
+555 1234
++44 20 7946 0958
+90210
+#50
+50
+5k
+5k run
+1.5k
+50 to
+50 =
+fifty
+two hundred
+50 cent
+50 Cent songs
+# Words that are also currencies, or stand near one
+lari
+gel
+usd
+dollar
+dollars
+euro
+pound
+real
+rand
+won
+sol
+yen
+sum
+try
+top 10
+all 50
+top
+pen
+pen 15
+cop
+cop 26
+sos
+bob
+bob 5
+mad
+mad 50
+mad max 2
+php
+php 8
+php 8.4
+amd 7900
+amd ryzen 9
+amd
+ron 5
+try 50
+real estate
+real 2
+real madrid 3
+won 3
+won 3 2
+sol 5
+dram 5
+rand 100
+kr 5
+rand corporation
+pound cake recipe
+pound cake 5
+hair gel
+hair gel 50 ml
+gel pen
+gel pen 5
+5 gel pens
+gel nails
+gel nails 50
+dollar tree
+dollar shave club
+euro disney
+eurovision 2026
+euro 2020
+peso pluma
+swiss army knife
+50 swiss
+7 swiss
+100 japanese words
+turkish delight
+turkish
+turkish airlines
+turkish airlines 50
+50 turkish delight
+canadian
+crown season 5
+the pound 5
+pounds
+quid pro quo
+5 ponds
+5 sounds
+5 tenses
+5 dinners
+5 rubber bands
+5 stirling road
+5 france
+5 frank
+5 durham
+5 collars
+5 dolls
+5 dollhouse
+5 mana
+10 shipping
+8 starting
+vestry
+mars
+5 mars
+5 bars
+5 loris
+loris 5
+land 5
+5 land
+5 eyes
+5 eurostar
+eurostar 5
+eurostar 9014
+sterling 
+sterling silver
+starling
+penny
+pence
+cents
+tetri
+5 tetris
+sdg 5
+npr 5
+bsd 7
+# Money words that do not add up
+50 usd eur gbp
+50 usd 20
+usd 50 gel 20
+50 20 usd
+50 to usd
+in usd 50
+50 usd per hour
+50 usd to kg
+50 usd and
+turkish dollars 50
+50 xyz
+0.5 btc
+usd to
+usd to kg
+50 usd to buy
+12,34,5 usd
+1.2.3 usd
+$
+$$
+$ usd
+dollar euro
+real to usd
+try gel
+99999999999999999999 usd
+50 pounds to lbs
+50 pounds in st

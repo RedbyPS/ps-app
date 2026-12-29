@@ -28,14 +28,14 @@ function limited(f: Fetcher): Fetcher {
 }
 
 /** Low power mode (core/lowpower.ts): every call to the G Squad hub throws while G Squad is asleep, so nothing pings it. */
-// PS 1.65 (the developer): a message the person sends by hand (squad chat or a DM) still goes out in Low power mode. Nothing that polls does.
+// Master 1.65 (the developer): a message the person sends by hand (squad chat or a DM) still goes out in Low power mode. Nothing that polls does.
 const BY_HAND = new Set(["c_post", "d_post"]);
 export function hubAwake(act?: string) { if (act && BY_HAND.has(act)) return; if (lowPower.asleep("gsquad")) throw new HubError(0, "low power mode"); }
 
 export interface HubIdent { member: string; priv: string }
 
 export async function hubCall<T = unknown>(who: HubIdent, act: string, args: unknown, fetcher: Fetcher = (u, i) => fetch(u, i)): Promise<T> {
-  hubAwake();   // PS 1.65 Low power mode: no hub call at all while G Squad sleeps
+  hubAwake();   // Master 1.65 Low power mode: no hub call at all while G Squad sleeps
   const req = await signRequest(who.priv, act, who.member, args);
   const body = JSON.stringify(req);
   const res = await limited(fetcher)(HUB_FN, { method: "POST", headers: { "Content-Type": "application/json" }, body });
@@ -53,22 +53,22 @@ export interface HubMemberRow { id: string; sign_pub: string; box_pub: string; c
 export interface HubTaskRow { id: string; member_id: string; ct: string; gen: number; deleted: boolean; updated_at: string }
 export interface HubHandRow { id: string; from_member: string; to_member: string; ct: string; gen: number; state: "open" | "accepted" | "declined" | "cancelled"; created_at: string; updated_at: string }
 export interface HubPull { now: string; squad: HubSquad; members: HubMemberRow[]; tasks: HubTaskRow[]; hands: HubHandRow[]; drops: { gen: number; sealed: string }[]; working: string[];
-  /** PS 1.64 hub: last beats (and the sealed gym time) changed since `since.p` (core/squadpresence.ts). Missing on older hubs. */
+  /** Master 1.64 hub: last beats (and the sealed gym time) changed since `since.p` (core/squadpresence.ts). Missing on older hubs. */
   seen?: unknown }
 /** n: working now; h: hand overs waiting for you; g: the squad key gen; rk: someone left, a re-key is due;
  *  q: requests to join waiting for you (the admin only, V1.42); k: people waiting for the squad key (V1.49). */
 export interface Pulse { n: number; h: number; g: number; rk: boolean; q?: number; k?: number; /** V1.57: people asking to join (the admin only) */ w?: number }
 /** V1.49: where your join stands while you wait for the squad key. */
 export interface AutoKey { gen: number; start: boolean; drop: { gen: number; sealed: string } | null; admin: boolean; /** V1.57: false while you wait for the admin */ admitted?: boolean }
-export interface Since { m?: string; t?: string; h?: string; /** PS 1.64: the members list's last beats */ p?: string }
+export interface Since { m?: string; t?: string; h?: string; /** Master 1.64: the members list's last beats */ p?: string }
 
 /** Every act the hub knows, one function each. */
 export function hubApi(who: HubIdent, fetcher?: Fetcher) {
   const call = <T,>(act: string, args: unknown) => hubCall<T>(who, act, args, fetcher);
   return {
-    /** PS 1.64: extra = your gym time sealed with the squad key (core/squadpresence.ts), or st "" to clear it. */
+    /** Master 1.64: extra = your gym time sealed with the squad key (core/squadpresence.ts), or st "" to clear it. */
     beat: (extra?: { st: string; sg: number } | null) => call<Pulse>("beat", extra ? extra : {}),
-    /** PS 1.64: "working" switched off: the hub forgets your last beat and gym time. */
+    /** Master 1.64: "working" switched off: the hub forgets your last beat and gym time. */
     away: () => call<{ ok: true }>("away", {}),
     count: () => call<Pulse>("count", {}),
     pull: (since: Since | null, gen: number) => call<HubPull>("pull", { since, gen }),
@@ -95,7 +95,7 @@ export function hubApi(who: HubIdent, fetcher?: Fetcher) {
     autoStart: (gen: number, meta: string) => call<{ ok: true; gen: number }>("auto_start", { gen, meta }),
     autoWaiting: () => call<{ rows: unknown }>("auto_waiting", {}),
     autoDrop: (gen: number, drops: { member: string; sealed: string }[]) => call<{ added: number }>("auto_drop", { gen, drops }),
-    /** The developer's PS only: a token of his own vault session; the hub asks his vault project whether it is the developer's. */
+    /** The developer's Master only: a token of his own vault session; the hub asks his vault project whether it is the developer's. */
     admin: (token: string, anon: string) => call<{ ok: true }>("admin", { token, anon }),
     // V1.57 invite only: the asker leaves their name for the admin; the admin's list, Approve (admit) and Decline
     autoAsk: (sealed: string) => call<{ ok: true }>("auto_ask", { sealed, request: true }),
@@ -132,7 +132,7 @@ export function hubAskStatus(sign: KeyPair, fetcher?: Fetcher) {
   return hubCall<AskStatus>({ member: "", priv: sign.priv }, "ask_status", { sign: sign.pub }, fetcher);
 }
 /** V1.49: into The G Squad at once, signed with your new key. who: your join id (core/squadauto.ts whoHash). */
-/** PS 1.68: acct, your vault session and the vault's public key, so the hub can check once that you are a PS account and let you
+/** Master 1.68: acct, your vault session and the vault's public key, so the hub can check once that you are a Master account and let you
  *  straight in (never stored or logged there). Without it (a project of your own) the admin lets you in, as before. */
 export function hubAutoJoin(sign: KeyPair, box: string, who: string, fetcher?: Fetcher, acct?: { token: string; anon: string } | null) {
   return hubCall<{ squad: string; member: string; gen: number; start: boolean; key: boolean; admitted?: boolean }>({ member: "", priv: sign.priv }, "auto_join",

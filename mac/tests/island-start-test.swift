@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 // Run: bash tests/island-start-test.sh. Where the Cake and Hatch scenes build the island before it has a window
-// (Sources/IslandStartCore.swift, PS 1.74).
+// (Sources/IslandStartCore.swift, Master 1.74).
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool, _ info: String = "") { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)\(info.isEmpty ? "" : " (\(info))")") } }
 func inside(_ r: CGRect, _ s: CGRect) -> Bool { s.insetBy(dx: -0.5, dy: -0.5).contains(r) }

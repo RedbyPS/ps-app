@@ -8,12 +8,12 @@ import java.io.File
 
 /**
  * the developer's own background videos on this phone. They arrive from his vault (decrypted by the page with
- * the vault key) piece by piece and are stored here sealed again, so the files in PS's private storage
+ * the vault key) piece by piece and are stored here sealed again, so the files in Master's private storage
  * are ciphertext too. Played back at /client/bg/<id>.mp4, with byte ranges.
  *
  * V1.33: the pieces are sealed with this phone's own video key in software (VideoCrypt.kt), not in the
  * hardware Keystore: there a 1.5 MB piece took seconds, so the background never played. The video key
- * itself is sealed by the Keystore device key in bg.key and opened once per PS start. Pieces of the
+ * itself is sealed by the Keystore device key in bg.key and opened once per Master start. Pieces of the
  * old kind ("N.bin", V1.16 to V1.32) are dropped, so each video downloads once more.
  */
 object BgStore {
@@ -47,7 +47,7 @@ object BgStore {
         if (!ID.matches(id) || index !in 0 until total || total > 400) return
         val k = key(c)
         val d = dir(c, id).apply { mkdirs() }
-        // Written next to it, then renamed: a piece cut off half way (PS killed) is never served.
+        // Written next to it, then renamed: a piece cut off half way (Master killed) is never served.
         val tmp = File(d, ".$index.tmp")
         tmp.writeBytes(VideoCrypt.seal(k, id, index, Keys.unb64(data)))
         if (!tmp.renameTo(piece(d, index))) { tmp.delete(); throw java.io.IOException("piece not saved") }
@@ -111,7 +111,7 @@ object BgStore {
             return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, ByteArrayInputStream(ByteArray(0)))
         }
         val d = dir(c, id)
-        // V1.47: a busy Keystore on the first ask after PS starts used to answer 503 once, and the player gave up for
+        // V1.47: a busy Keystore on the first ask after Master starts used to answer 503 once, and the player gave up for
         // good (the background "just stops"). Now the key is tried again a few times here (WebView's own thread, never
         // the main one), and the page reloads the video if it still fails (src/core/bgwatch.ts).
         val k = playerKey(c) ?: return WebResourceResponse("text/plain", "utf-8", 503, "Not Ready", headers, ByteArrayInputStream(ByteArray(0)))

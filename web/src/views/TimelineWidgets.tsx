@@ -1,4 +1,4 @@
-// PS 1.90 Timeline widgets on the Tab map (task_3eef71ca57a6; rules in core/timelinewidgets.ts, the Mac contract in
+// Master 1.90 Timeline widgets on the Tab map (task_3eef71ca57a6; rules in core/timelinewidgets.ts, the Mac contract in
 // ps-handover-notes/v190/timeline-widgets/interface.md, the approved look in that folder's preview). The Mac's Tab list only.
 // - Drag a countdown out of the Timelines panel by its handle (views/Timelines.tsx): the panel fades away, the live card follows
 //   the pointer; hold it on a page edge or a page dot and that page comes in (views/ListPager.tsx listDragHint, listDropAt); let go
@@ -11,13 +11,14 @@
 // Every change goes to the main window as one op (taskMapActions.looks {timelineWidgetOp}); what was done shows at once here.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { useParkedPages } from "./EditMode";
 import type { Settings, TimelineItem } from "../core/model";
 import { TW_UNITS, allLines, kindInfo, phaseOf, progressOf, remainWords, type Line, type TwUnit } from "../core/timelines";
 import {
   TLW_TONES, WEEKDAYS_PLURAL, applyWidgetOp, cardDate, cleanWidgetOp, cleanWidgets, clampXY, fromFrac, newWidgetId, remLine, toFrac, widgetOf,
   type MapBox, type TimelineWidget, type TwEvery, type TwSound, type WidgetOp, type Widgets,
 } from "../core/timelinewidgets";
-import { psPost, useOverlayShown } from "../ps";
+import { masterPost, useOverlayShown } from "../master";
 import { toneSfx } from "../ui/sfx";
 import { goToPage, listDragHint, listDropAt, listName } from "./ListPager";
 import { pushUndoAction, taskMapActions } from "./TaskMap";
@@ -57,7 +58,7 @@ const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const useDrag = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => live);
 let ghostEl: HTMLDivElement | null = null;
-/** A drag (or a keyboard placement) is on: the Timelines panel's Esc and PS's own Esc leave it to us. */
+/** A drag (or a keyboard placement) is on: the Timelines panel's Esc and Master's own Esc leave it to us. */
 export const timelineDragActive = () => st.s === "dragging";
 
 function dispatch(ev: DragEvent) {
@@ -180,7 +181,7 @@ function restoreView(startPage: string) {
     window.setTimeout(gone, 600);
   }
 }
-/** Esc (from the Timelines panel or PS's own Esc) while a countdown is in hand. */
+/** Esc (from the Timelines panel or Master's own Esc) while a countdown is in hand. */
 export function cancelTimelineDrag() { dispatch({ t: "esc" }); }
 /** The Tab list was put away (or the page hidden): a drag in hand goes back. */
 export function timelineDragHidden() { dispatch({ t: "hidden" }); }
@@ -315,7 +316,8 @@ export function TimelineWidgets(p: Props) {
   const shown = useOverlayShown();
   useEffect(() => { if (!shown) timelineDragHidden(); }, [shown]);
   const box = mapBox();
-  const here = Object.entries(ws).filter(([, w]) => w.page === p.page && p.pages.includes(w.page) && lines.has(w.tl));
+  const ready = useParkedPages();   // the pages beside this one, built and not seen (views/pageflow.ts)
+  const here = Object.entries(ws).filter(([, w]) => (w.page === p.page || ready.has(w.page)) && p.pages.includes(w.page) && lines.has(w.tl));
   const remove = (id: string, w: TimelineWidget, title: string) => {
     const el = document.querySelector(`.tw-card[data-wid="${id}"]`);
     const go = () => op({ op: "remove", id });
@@ -329,8 +331,9 @@ export function TimelineWidgets(p: Props) {
       <div className="tw-map" aria-label="Countdowns on this page">
         {here.map(([id, w]) => {
           const l = lines.get(w.tl)!;
-          return <MapCard key={id} id={id} w={w} l={l} now={now} box={box} moving={d?.src.wid === id} landing={landing === id}
-            onPop={() => setPop({ wid: id, first: false })} onRemove={() => remove(id, w, l.title)} onDesk={() => op({ op: "desk", id, on: !w.desk })} />;
+          const away = w.page !== p.page;
+          return <div key={id} className="tw-page" data-pg={w.page} data-park={away ? "" : undefined} inert={away || undefined}><MapCard id={id} w={w} l={l} now={now} box={box} moving={d?.src.wid === id} landing={landing === id}
+            onPop={() => setPop({ wid: id, first: false })} onRemove={() => remove(id, w, l.title)} onDesk={() => op({ op: "desk", id, on: !w.desk })} /></div>;
         })}
       </div>
       {d && flying && createPortal(
@@ -382,8 +385,8 @@ function ReminderPop({ wid, w, l, first, now, onSave, onClose }: {
   const el = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ x: number; y: number; side: string; ny: number } | null>(null);
   const set = (p: Partial<typeof dr>) => setDr((x) => ({ ...x, ...p }));
-  // PS: the Tab list keeps the keyboard while the pop-up is open (typing a time), like the Timelines panel.
-  useLayoutEffect(() => { psPost({ type: "dimx", open: true }); return () => { psPost({ type: "dimx", open: false }); }; }, []);
+  // Master: the Tab list keeps the keyboard while the pop-up is open (typing a time), like the Timelines panel.
+  useLayoutEffect(() => { masterPost({ type: "dimx", open: true }); return () => { masterPost({ type: "dimx", open: false }); }; }, []);
   useLayoutEffect(() => {
     const card = document.querySelector(`.tw-card[data-wid="${wid}"]`)?.getBoundingClientRect();
     const box = el.current;
@@ -398,7 +401,7 @@ function ReminderPop({ wid, w, l, first, now, onSave, onClose }: {
     setAt((a) => (a && a.x === next.x && a.y === next.y && a.side === next.side ? a : next));
   });
   useEffect(() => { el.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus(); }, []);
-  // Esc: Not now (or Cancel). Before PS's own Esc and the list's.
+  // Esc: Not now (or Cancel). Before Master's own Esc and the list's.
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !timelineDragActive()) { e.preventDefault(); e.stopImmediatePropagation(); onClose(); } };
     const g = window as Window & { __psDimxClose?: () => boolean };
@@ -458,5 +461,5 @@ export function placedOn(ws: Record<string, TimelineWidget> | undefined, tl: str
   const w = widgetOf(cleanWidgets(ws), tl)?.[1];
   return w ? listName(w.page) || null : null;
 }
-/** The op route for the Tab list (PS: to the main window; the website never shows widgets). */
+/** The op route for the Tab list (Master: to the main window; the website never shows widgets). */
 export const saveWidgetOp = (op: WidgetOp) => void taskMapActions.looks({ timelineWidgetOp: op } as unknown as Partial<Settings>);

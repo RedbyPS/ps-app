@@ -1,5 +1,5 @@
 #!/bin/bash
-# Signs the G Squad Mac build and makes its signed update note (PS V1.58, release.yml, job "sign mac").
+# Signs the G Squad Mac build and makes its signed update note (Master V1.58, release.yml, job "sign mac").
 #
 # Runs with the G Squad signing keys, so it runs only files that a pull request can not change without the developer
 # (.github/scripts/protected-check.mjs): this script, mac/release/publish.sh, mac/release/dmg/, mac/tools/pstool.swift,
@@ -72,7 +72,7 @@ sign --entitlements "$CORE/mac/ps.entitlements" --identifier com.cincee.ps "$APP
 codesign --verify --strict --deep "$APP"
 codesign -dv "$APP" 2>&1 | grep -E '^(Identifier|Authority|CodeDirectory)' || true
 
-# 3. The signed update note and its files (mac/release/publish.sh: the same note format every PS reads).
+# 3. The signed update note and its files (mac/release/publish.sh: the same note format every Master reads).
 mkdir -p "$(dirname "$KEY")"
 ( umask 077; printf '%s' "$GSQUAD_UPDATE_KEY" | base64 --decode > "$KEY" )
 [ "$(stat -f %z "$KEY")" = 32 ] || { echo "STOP: GSQUAD_UPDATE_KEY is not a 32 byte Ed25519 key"; exit 1; }

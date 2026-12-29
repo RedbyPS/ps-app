@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/screenrecisland.test.ts
-// Screen recorder, the island side as the page sees it (PS 1.60, pull request 12b: core/screenrecmeet.ts, the meetwatch.ts message, the
+// Screen recorder, the island side as the page sees it (Master 1.60, pull request 12b: core/screenrecmeet.ts, the meetwatch.ts message, the
 // feature intro entry, the two new Settings rows). The Mac's rules (meeting found with an app window and the mic, the order of the two
 // questions, one card at a time, private mode hiding every sign, the performance watch) are tested in mac/tests/screenrec-island-test.sh
 // with fake capture, fake clocks and fake samplers. Nothing here records or asks macOS.
@@ -59,7 +59,7 @@ t("the feature intro is for people who said No or have not answered", () => {
 });
 t("the intro is one new entry in the list, after WhatsApp, with its own words and mark", () => {
   const d = FI.INTROS.find((x) => x.id === "screenrec")!;
-  assert.ok(d); assert.equal(d.headline, "Screen recording now in Vogel"); assert.equal(d.mark, "record");
+  assert.ok(d); assert.equal(d.headline, "Screen recording now in Master"); assert.equal(d.mark, "record");
   assert.ok((d.steps ?? []).length >= 3); assert.ok(FI.INTROS.findIndex((x) => x.id === "screenrec") > FI.INTROS.findIndex((x) => x.id === "whatsapp"));
   assert.equal(new Set(FI.INTROS.map((x) => x.id)).size, FI.INTROS.length);
 });

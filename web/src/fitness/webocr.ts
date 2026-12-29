@@ -1,4 +1,4 @@
-// PS 1.80 Gym scan on the iPhone web app: the label reader inside the page. The GOS phone app reads labels with
+// Master 1.80 Gym scan on the iPhone web app: the label reader inside the page. The GOS phone app reads labels with
 // Tesseract on the phone (ps-gos GymScan.kt). Here the same engine (tesseract.js, Tesseract compiled to WebAssembly,
 // Apache 2.0) reads with the SAME German and English "fast" models, in a Web Worker so the screen never stalls, and the
 // same search (scan-read.ts). Every file comes from this site (/client/ocr/, written by vite.config.ts ocrFiles): no CDN,

@@ -1,9 +1,9 @@
 // Run: node --experimental-strip-types tests/second-off.test.ts
-// 4 Nov 2026, the developer on the M4: "I click 'This is my main Mac' and nothing actually happens." After an update PS could
+// 4 Nov 2026, the developer on the M4: "I click 'This is my main Mac' and nothing actually happens." After an update Master could
 // not read its Second Computer key without his OK, so Second Computer was off; the panel still showed the two role
-// buttons and PS dropped every click without a word (the window would not open either). Now the panel and the
-// window say why it is off and offer Allow, a click while off is answered, and a click PS never answers says so.
-// The real page code (src/second/store.ts, Second.tsx, SecondWindow.tsx) with a stand in PS that answers as
+// buttons and Master dropped every click without a word (the window would not open either). Now the panel and the
+// window say why it is off and offer Allow, a click while off is answered, and a click Master never answers says so.
+// The real page code (src/second/store.ts, Second.tsx, SecondWindow.tsx) with a stand in Master that answers as
 // ps-mac Second.swift does (V1.31). FICTIONAL data only. No network, no browser.
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -62,7 +62,7 @@ await build({
 type Store = typeof import("../src/second/store.ts");
 type Page = { store: Store; panel: () => string; win: () => string; vaultPuts: { kind: string; data: Record<string, unknown> }[] };
 
-const WHY = "its Second Computer key needs your OK in PS app there";
+const WHY = "its Second Computer key needs your OK in Master app there";
 /** Stands in for ps-mac Second.swift V1.31 while the key is blocked (or, `old`, for V1.30, which drops everything). */
 class Native {
   got: Record<string, unknown>[] = [];
@@ -74,7 +74,7 @@ class Native {
   constructor(old = false) { this.old = old; }
   say(m: Record<string, unknown>) { setTimeout(() => this.page(m), 2); }
   here() { return this.retried ? "Not allowed yet: the Keychain question was closed with Deny or Cancel. Click Allow again. When macOS asks, type your Mac login password and click Always Allow (not Allow or Deny)."
-    : "After an update macOS wants your OK once before PS app can use its Second Computer key. Click Allow. macOS then asks for your Mac login password: type it and click Always Allow, so it does not ask again. Your Macs stay paired; nothing is lost."; }
+    : "After an update macOS wants your OK once before Master app can use its Second Computer key. Click Allow. macOS then asks for your Mac login password: type it and click Always Allow, so it does not ask again. Your Macs stay paired; nothing is lost."; }
   state() {
     if (this.ready) { this.say({ type: "second", me: { device: "dev-m4", name: "Fictional M4", pub: "PUB", role: "primary", chip: "Apple M4", chosen: true, app: "1.31" }, trusted: [], seeks: [], caps: [] }); return; }
     const off: Record<string, unknown> = { why: WHY, name: "Fictional M4", model: "Mac16,1", chip: "Apple M4", app: "1.31" };
@@ -116,19 +116,19 @@ try {
   const p = await page(ps);
   await until("the off state", () => !!p.store.secondLocal().off?.here);
 
-  await ok("off: the Tab list panel says why and offers Allow, not the role buttons that PS cannot act on", () => {
+  await ok("off: the Tab list panel says why and offers Allow, not the role buttons that Master cannot act on", () => {
     const t = text(p.panel());
     assert.ok(!t.includes("This is my main Mac") && !t.includes("This is my second Mac"), "the dead role buttons are back");
-    assert.ok(t.includes("Second Computer is off") && t.includes("PS app needs your Mac password once"));
+    assert.ok(t.includes("Second Computer is off") && t.includes("Master app needs your Mac password once"));
     assert.ok(t.includes("Your Macs stay paired"));
     assert.match(p.panel(), /<button type="button" class="sc-wide">Allow<\/button>/);
     assert.ok(t.includes("Open Second Computer"));
   });
   await ok("off: the window's Set up page says the same, with the same Allow", () => {
     const h = p.win(), t = text(h);
-    assert.ok(t.includes("PS app needs your Mac password once") && t.includes("Click Allow") && t.includes("Mac login password"));
+    assert.ok(t.includes("Master app needs your Mac password once") && t.includes("Click Allow") && t.includes("Mac login password"));
     assert.match(h, /<button type="button" class="sw-primary">Allow<\/button>/);
-    assert.ok(!/Pair with my other Mac</.test(h), "Pair is offered while PS cannot pair");
+    assert.ok(!/Pair with my other Mac</.test(h), "Pair is offered while Master cannot pair");
   });
   await ok("off: the vault record the other Mac reads carries only the reason (never this Mac's own wording)", async () => {
     await until("the off record", () => p.vaultPuts.some((x) => x.kind === "sdev"));
@@ -136,7 +136,7 @@ try {
     assert.ok(rec && rec.off === true && rec.why === WHY);
     assert.ok(!("here" in rec) && !("allowing" in rec) && !("retried" in rec));
   });
-  await ok("off: Open Second Computer reaches PS (it opens the window even while off)", async () => {
+  await ok("off: Open Second Computer reaches Master (it opens the window even while off)", async () => {
     p.store.runSecondOp({ op: "window" });
     await until("the window", () => ps.windows === 1);
   });
@@ -163,15 +163,15 @@ try {
     assert.ok(!t.includes("Second Computer is off") && t.includes("Open Second Computer") && t.includes("Pair with my other Mac"));
   });
 
-  // An older PS (V1.30) drops the click: after 8 s the page says so instead of doing nothing.
-  const oldPs = new Native(true);
-  const q = await page(oldPs);
+  // An older Master (V1.30) drops the click: after 8 s the page says so instead of doing nothing.
+  const oldMaster = new Native(true);
+  const q = await page(oldMaster);
   await until("the old off state", () => !!q.store.secondLocal().off);
-  await ok("older PS: the panel still says why it is off (no own wording from PS) and offers Allow", () => {
+  await ok("older Master: the panel still says why it is off (no own wording from Master) and offers Allow", () => {
     const t = text(q.panel());
     assert.ok(t.includes(`Second Computer is off on this Mac: ${WHY}.`) && !t.includes("This is my main Mac"));
   });
-  await ok("a role click PS never answers says so after 8 seconds", async () => {
+  await ok("a role click Master never answers says so after 8 seconds", async () => {
     q.store.setRole("primary");
     assert.equal(q.store.secondLocal().note, null);
     await settle(8_300);

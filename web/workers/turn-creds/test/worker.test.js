@@ -18,7 +18,7 @@ async function signed(method, path, body = "", t = NOW, key = KEY, headers = {})
   });
 }
 
-test("signature matches PS (the same vectors as tests/remote-relay-test.swift)", async () => {
+test("signature matches Master (the same vectors as tests/remote-relay-test.swift)", async () => {
   assert.equal(await sign(KEY, NOW, "POST", "/creds", enc.encode("{}")), "ygD2z_GEt6sFQPCz3KKzW8A5xYwM_r3i8n2EUgWvy5c");
   assert.equal(await sign(KEY, NOW, "get", "/room/0123456789abcdef0123456789abcdef?role=secondary", new Uint8Array()), "AO6INzRCLfKsWMFDzP7R7matIuSH0d2FodqQ-DGGT5s");
 });

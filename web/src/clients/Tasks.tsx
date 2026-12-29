@@ -1,5 +1,5 @@
 import { ResumeContextEditor } from "../views/ResumeContextEditor";
-// The Tasks column of the Clients screen (PS 1.73): the project's tasks, which are ordinary to-do tasks with the client on them,
+// The Tasks column of the Clients screen (Master 1.73): the project's tasks, which are ordinary to-do tasks with the client on them,
 // so ticking one here ticks it in the list too. Each lands in the normal list by itself on its day at the day end (the developer's rules,
 // core/clientwork.ts): weekday chips for repeating ones, a date for one day ones, a deadline with its own do date, P1.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -42,7 +42,7 @@ const draftOf = (t: Todo, day: string, priority: number | null): Draft => ({
 });
 function patchOf(d: Draft, day: string): TaskInput {
   const title = d.title.trim().slice(0, 500);
-  const priority = d.priority;   // PS 1.92: a repeating task keeps any priority number (1.91 kept only 1 and 2)
+  const priority = d.priority;   // Master 1.92: a repeating task keeps any priority number (1.91 kept only 1 and 2)
   if (d.kind === "repeat") return { title, priority, ...repeatPatch(d.days, day), doOn: null, deadline: null };
   if (d.kind === "date") return { title, priority, type: "once", repeat: null, due: null, doOn: d.date, deadline: null };
   return { title, priority, type: "once", repeat: null, due: null, deadline: d.dl, doOn: clampDoOn(d.doOn, d.dl.date) };
@@ -75,7 +75,7 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
   const [every, setEvery] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const openId = prep ?? open;
-  // PS 1.80 (the developer: "right click a task and choose Edit or Delete"): the row menu, by task id, so it acts on that task after a
+  // Master 1.80 (the developer: "right click a task and choose Edit or Delete"): the row menu, by task id, so it acts on that task after a
   // scroll or a sync; a task gone meanwhile closes it.
   const [menu, setMenu] = useState<string | null>(null);
   const rows = useRef<HTMLDivElement>(null);
@@ -153,7 +153,7 @@ export function Tasks({ clientId, projectId, list, day, endHm, dayLine, call, sa
             // P1 vanish (4 Dec 2026): it keeps Priority 1 or 2, as the editor's own copy of this button does (it sent no priority,
             // so a Priority 1 task made Every day from the Tasks column dropped out of Priority 1).
             const d = s.docs.get(remTask) as Doc<Todo> | undefined, was = d ? taskPriority(d, listRanked) : null;
-            void editClientTodo(remTask, { ...repeatPatch(ALL_WEEKDAYS, day), priority: was, doOn: null, deadline: null });   // PS 1.92: any number
+            void editClientTodo(remTask, { ...repeatPatch(ALL_WEEKDAYS, day), priority: was, doOn: null, deadline: null });   // Master 1.92: any number
           }} />}
         {remOpen && <DraftRemindPop title={title} once={add.kind !== "repeat"} startDate={patch.doOn} value={rem} onClose={() => setRemOpen(false)}
           onSave={(r, daily) => { setRem(r); if (daily) setAdd((d) => ({ ...d, kind: "repeat", days: ALL_WEEKDAYS })); }} />}
@@ -283,7 +283,7 @@ function TaskBox({ d, priority, max, day, endHm, call, onClose, say, onReminder,
   d: Doc<Todo>; priority: number | null; max: number; day: string; endHm: string; call: Call | null;
   onClose: () => void; say: (t: string) => void; onReminder: () => void; embedded?: boolean;
   onEdit?: (title: string, patch: ClientTaskPatch, before: ClientTaskPatch) => void;
-  /** PS 1.80: the row's own Delete (its animation and its error words). Left out: removed here, and a failure is said. */
+  /** Master 1.80: the row's own Delete (its animation and its error words). Left out: removed here, and a failure is said. */
   onRemove?: () => void;
 }) {
   const initial = useRef({ task: d.data, draft: draftOf(d.data, day, priority) }).current;
@@ -385,7 +385,7 @@ export function ClientTodoEditor({ d, onClose, onEdit }: {
     <TaskBox d={d} priority={priority} max={Math.max(max, priority ?? 0)} day={day} endHm={endHmOf(s)} call={call} onClose={onClose} say={say}
       onReminder={() => setReminder(true)} embedded onEdit={onEdit} />
     {reminder && <TaskReminderEditor task={d.id} onClose={() => setReminder(false)}
-      onMakeDaily={() => void editClientTodo(d.id, { ...repeatPatch(ALL_WEEKDAYS, day), priority, doOn: null, deadline: null })} />}   {/* PS 1.92: any number */}
+      onMakeDaily={() => void editClientTodo(d.id, { ...repeatPatch(ALL_WEEKDAYS, day), priority, doOn: null, deadline: null })} />}   {/* Master 1.92: any number */}
     {message && <p role="status">{message}</p>}
   </div>;
 }

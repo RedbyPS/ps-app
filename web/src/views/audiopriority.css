@@ -1,4 +1,4 @@
-/* Audio priority at the top of the volume mixer (views/AudioPriority.tsx, PS 1.65). Thin, calm rows; the grabbed row
+/* Audio priority at the top of the volume mixer (views/AudioPriority.tsx, Master 1.65). Thin, calm rows; the grabbed row
    lifts with a tiny squeeze first, the others glide on springs (driven from the view, transforms only). */
 .ap { display: grid; gap: calc(10px * var(--k-dn, 1)); }
 .ap-sec { display: grid; gap: calc(5px * var(--k-dn, 1)); }

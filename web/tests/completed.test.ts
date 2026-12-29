@@ -1,5 +1,5 @@
 // The Completed section (core/completed.ts, V1.34): which ticked tasks show there, for how long in the developer's zone, that
-// unticking puts a task back where it was, the settings with their defaults, and the list changes PS's Tab list sends.
+// unticking puts a task back where it was, the settings with their defaults, and the list changes Master's Tab list sends.
 import assert from "node:assert/strict";
 import { canClear, COMPLETED_MAX, cleanListLooks, cleanTodoData, cleanTodoOp, completedList, completedOn, isCompleted, keepSince, listPrefs, nextRollAt } from "../src/core/completed.ts";
 import { tabLists } from "../src/core/groups.ts";
@@ -97,7 +97,7 @@ ok("a deleted task comes back with everything it had, and nothing it should not"
   assert.equal(cleanTodoData({ title: "x", type: "weekly" }), null, "a bad type");
   assert.equal(cleanTodoOp({ op: "restore", id: "x", data }), null, "a bad id");
 });
-// PS 1.83 break-it: Clear in Completed. A repeating Priority 1 task shows in Completed once ticked, but Clear cannot take it (the
+// Master 1.83 break-it: Clear in Completed. A repeating Priority 1 task shows in Completed once ticked, but Clear cannot take it (the
 // Reset moves it on, and it leaves cleared tasks alone). The button used to hide its row for a moment, then it came back.
 ok("Clear takes one-offs and client tasks, never a repeating Priority 1 task", () => {
   setRepeatP1Gate(() => true);

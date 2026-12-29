@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-sets.test.ts
-// PS Fitness V1.40 (the developer: rest times you choose, sets you choose, "never force the planned sets"): the short and
+// Master Fitness V1.40 (the developer: rest times you choose, sets you choose, "never force the planned sets"): the short and
 // long rest, a per exercise rest pick, the default and per exercise set count, Finish exercise and the gym's Sets
 // chip, and that a workout finished early counts like any other. FICTIONAL data.
 import assert from "node:assert/strict";

@@ -7,23 +7,23 @@ import { settingsData } from "../core/select";
 import { overdueZone } from "../core/overdue";
 import { productivityOn } from "../core/productivity";
 import { routineSources } from "../routinewatch";
-import { psInOverlay, psPost, psSleepAccountNow } from "../ps";
+import { masterInOverlay, masterPost, masterSleepAccountNow } from "../master";
 import { savePlanEdit, type PlanEdit } from "../taskviewwrites";
 import { plusDays } from "../core/repeat";
 import { EstPicker, timeView } from "./TimeEstimate";
 import { waitForPlanSave } from "../core/planbridge";
 
-const reloadTasks = (account: string) => psPost({ type: "looks", patch: { planTodayReload: account } });
+const reloadTasks = (account: string) => masterPost({ type: "looks", patch: { planTodayReload: account } });
 
 async function applyPlanEdit(account: string, edit: PlanEdit) {
-  if (!psInOverlay()) return savePlanEdit(account, edit);
+  if (!masterInOverlay()) return savePlanEdit(account, edit);
   return waitForPlanSave(account, edit, {
     events: window, subscribe: vaultStore.subscribe,
     active: () => {
       const s = vaultStore.get();
-      return s.status === "unlocked" && s.role === "owner" && psSleepAccountNow() === account && productivityOn(settingsData(s), "plan-today");
+      return s.status === "unlocked" && s.role === "owner" && masterSleepAccountNow() === account && productivityOn(settingsData(s), "plan-today");
     },
-    post: request => psPost({ type: "looks", patch: { planTodayOp: request } }),
+    post: request => masterPost({ type: "looks", patch: { planTodayOp: request } }),
     refresh: () => reloadTasks(account),
   });
 }
@@ -93,7 +93,7 @@ export function PlanToday({ s, tasks, day, working, close, account }: {
     {next && <button type="button" className="tv-start" disabled={saving} onClick={() => void save({ op: "start", id: next.id }, close)}>Start next · {next.data.title}</button>}
     {saving && <p role="status">Saving task change…</p>}
     {error && <p role="alert">Couldn’t confirm the change. Check the task before trying again.
-      {psInOverlay() && <> <button type="button" onClick={() => reloadTasks(account)}>Reload tasks</button></>}
+      {masterInOverlay() && <> <button type="button" onClick={() => reloadTasks(account)}>Reload tasks</button></>}
     </p>}
     {tasks.length ? <ul className="tv-rows">{tasks.map(d => <PlanRow key={d.id} saving={saving} save={save} d={d} tomorrow={plusDays(day, 1)} />)}</ul> : <p>No open tasks planned for today.</p>}
   </>;

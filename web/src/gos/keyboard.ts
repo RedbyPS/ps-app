@@ -1,4 +1,4 @@
-// PS GOS keyboard. The page is never resized for the on-screen keyboard (resizing relaid out the
+// Master GOS keyboard. The page is never resized for the on-screen keyboard (resizing relaid out the
 // whole Tab list and made it jump). The shell sends the keyboard's height every frame of its slide
 // (--gos-kb) and once it has settled (--gos-kb-end); sheets rise with it in CSS, and a field the
 // keyboard would cover is scrolled into view inside its own scroll box only.

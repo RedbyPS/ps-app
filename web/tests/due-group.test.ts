@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/due-group.test.ts
-// PS 1.90 (the developer, 15 Dec 2026): the Mac shows Priority 1 alarms due at the same moment on ONE card, as the phone rings them as one
+// Master 1.90 (the developer, 15 Dec 2026): the Mac shows Priority 1 alarms due at the same moment on ONE card, as the phone rings them as one
 // alarm (ps-gos GymClock priority batch). The Mac does it from the plan it already gets (ps-mac Sources/RemMath.swift groupable and
 // groupKey: `one`, `ring`, a "p" + 11 id, and the same `date`, `at` and `tz`), and its one typed yes sends the usual remAct done
 // once per task. Nothing in src changes. This pins the parts of the plan and of applyAct that the Mac relies on. Fictional tasks.

@@ -1,5 +1,5 @@
 // The mobile web app: Connect your project. A G Squad friend's list lives in their own Supabase project (made by
-// PS on their Mac). The phone needs that project's address and publishable key once (src/mobile/link.ts), then the
+// Master on their Mac). The phone needs that project's address and publishable key once (src/mobile/link.ts), then the
 // usual sign in with username and passphrase. Nothing secret is typed here.
 import { useState, type FormEvent } from "react";
 import { MOBILE_APP_NAME } from "../core/appname";
@@ -26,11 +26,11 @@ async function reachable(url: string, key: string): Promise<"ok" | "key" | "offl
 export function ConnectScreen({ onDone, onLocal }: { onDone: () => void; onLocal?: { label: string; go: () => void } }) {
   const [url, setUrl] = useState("");
   const [key, setKey] = useState("");
-  const [ps, setPs] = useState(false);
+  const [ps, setMaster] = useState(false);
   const [more, setMore] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  // Scan first (Link your iPhone): the code PS shows on the Mac. Typing it in is still here, one tap away.
+  // Scan first (Link your iPhone): the code Master shows on the Mac. Typing it in is still here, one tap away.
   const [scan, setScan] = useState(false);
   const [typed, setTyped] = useState(false);
   const [linked, setLinked] = useState(false);
@@ -97,12 +97,12 @@ export function ConnectScreen({ onDone, onLocal }: { onDone: () => void; onLocal
       <header className="psm-hero psm-in">
         <AppMark size={64} />
         <h1>Link your iPhone</h1>
-        <p>{MOBILE_APP_NAME} keeps your list encrypted in your own Supabase project, the one Vogel on your Mac set up. Scan the code Vogel shows on your Mac and you are linked.</p>
+        <p>{MOBILE_APP_NAME} keeps your list encrypted in your own Supabase project, the one Master on your Mac set up. Scan the code Master shows on your Mac and you are linked.</p>
       </header>
 
       <section className="psm-scan-go psm-in" style={{ ["--d" as string]: "80ms" }}>
         <button type="button" className="psm-btn" onClick={() => { setErr(""); setScan(true); }}>Scan the code on your Mac</button>
-        <p className="psm-fine">On your Mac: open Vogel, then Settings, Sync and account, then <b>Link your iPhone</b>.</p>
+        <p className="psm-fine">On your Mac: open Master, then Settings, Sync and account, then <b>Link your iPhone</b>.</p>
         {(bad || err) && !typed && <p className="psm-err" role="alert">{bad || err}</p>}
         {!typed && <button type="button" className="psm-link" onClick={() => setTyped(true)} aria-expanded={false}>Type it in instead</button>}
       </section>
@@ -110,7 +110,7 @@ export function ConnectScreen({ onDone, onLocal }: { onDone: () => void; onLocal
       {typed && (<div className="psm-typed">
       <div className="psm-typed-in">
       <ol className="psm-steps">
-        <li><b>1</b><span>Open <u>supabase.com/dashboard</u> and pick your project (Vogel names it <i>ps-vault</i>).</span></li>
+        <li><b>1</b><span>Open <u>supabase.com/dashboard</u> and pick your project (Master names it <i>ps-vault</i>).</span></li>
         <li><b>2</b><span>Tap <i>Connect</i> at the top, or go to <i>Project Settings</i>, then <i>API Keys</i>.</span></li>
         <li><b>3</b><span>Copy the <i>Project URL</i> and the <i>publishable</i> key into the boxes below.</span></li>
       </ol>
@@ -135,8 +135,8 @@ export function ConnectScreen({ onDone, onLocal }: { onDone: () => void; onLocal
         <button type="button" className="psm-more" onClick={() => setMore(!more)} aria-expanded={more}>{more ? "Less" : "More options"}</button>
         {more && (
           <label className="psm-check">
-            <input type="checkbox" checked={ps} onChange={(e) => setPs(e.target.checked)} />
-            <span>My project also runs another app, so Vogel keeps its tables in the <i>ps</i> schema</span>
+            <input type="checkbox" checked={ps} onChange={(e) => setMaster(e.target.checked)} />
+            <span>My project also runs another app, so Master keeps its tables in the <i>ps</i> schema</span>
           </label>
         )}
         {(err || bad) && <p className="psm-err" role="alert">{err || bad}</p>}

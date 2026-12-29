@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types tests/gsquad-dir-client.test.ts
 // G Squad directory client (V1.44 #3): "See available squads" showed no squads on the public build. The hub was fine;
-// nothing was listed, because the developer's PS was already in his own private squad and the directory (with Create The G
-// Squad) was hidden from anyone in a squad. These tests cover the request PS sends, what it makes of the answer,
+// nothing was listed, because the developer's Master was already in his own private squad and the directory (with Create The G
+// Squad) was hidden from anyone in a squad. These tests cover the request Master sends, what it makes of the answer,
 // the empty and error states (an error is never shown as an empty list), and the developer moving into The G Squad.
 // No network: every hub answer comes from a fake fetcher. Names are fictional.
 import assert from "node:assert/strict";
@@ -75,7 +75,7 @@ ok("nothing listed is an empty list (the state the friends saw: the hub had no l
   const h = fakeHub({ dir: { squads: [] } });
   assert.deepEqual(await listSquads(null, h.fetcher), []);
 });
-ok("rows PS cannot use are dropped, not shown broken", async () => {
+ok("rows Master cannot use are dropped, not shown broken", async () => {
   const admin = await boxPub();
   const h = fakeHub({ dir: { squads: [
     { id: "nope", slot: "gsquad", admin_box: admin },
@@ -146,7 +146,7 @@ ok("screen: an error says so with Try again; joining, left, removed and full eac
   assert.match(s, /Could not reach \{THE_SQUAD\}/);
   assert.match(s, />Try again</);
   assert.match(s, /Getting you into \{THE_SQUAD\}/);
-  assert.doesNotMatch(s, />Join again</, "PS 1.68 one squad for everyone: no Join again");
+  assert.doesNotMatch(s, />Join again</, "Master 1.68 one squad for everyone: no Join again");
   assert.ok(!/opens soon|ClaimCard/.test(s));
   assert.ok(!/[\u2013\u2014]/.test(s), "no em or en dashes");
 });

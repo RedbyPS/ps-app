@@ -1,12 +1,12 @@
-// PS GOS home screen. The Tab list from the Mac (the same Overlay component, every panel in it) is
+// Master GOS home screen. The Tab list from the Mac (the same Overlay component, every panel in it) is
 // the phone's home, split into three panes a thumb can reach: Plan (the meetings), List (the tasks) and Inbox
-// (client emails, meeting notes, New tasks, Urgent). Vault shows the website's pages, PS (far right) opens Settings,
-// and on the developer's account Rules, right of Gym, opens his rule book. PS 1.73: Clients, left of Vault, opens the Clients workspace.
+// (client emails, meeting notes, New tasks, Urgent). Vault shows the website's pages, Master (far right) opens Settings,
+// and on the developer's account Rules, right of Gym, opens his rule book. Master 1.73: Clients, left of Vault, opens the Clients workspace.
 // V1.47 (the developer, 10 Nov 2026): "The hamburger navbar on the very top left: I like it, but add more to it: the screen time,
-// the PS rules (which is for some reason at the very top of the screen, like the copy to clipboard stuff), the numerology
+// the Master rules (which is for some reason at the very top of the screen, like the copy to clipboard stuff), the numerology
 // tab and the timelines. All in the hamburger icon to clear it up. On the Plan tab I just want the Meetings menu, and put
 // everything else including Goals and Time zones in the hamburger icon." So the top row of buttons (screen time, Morning
-// brief, End your day with its PS rules check, clear the clipboard, the gear) and every Plan panel but Meetings moved into
+// brief, End your day with its Master rules check, clear the clipboard, the gear) and every Plan panel but Meetings moved into
 // the menu (GosMenu below, items in gos/menu.ts). They still render where they did, hidden (gos.css), and the menu taps
 // them, so each opens exactly as before. And "Redesign the settings menu on the GOS app ... like the macOS app": the gear
 // opens the same Settings as the Mac (a search bar and a list of groups, views/SettingsScreen.tsx, gos/PhoneRows.tsx).
@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { Overlay, openAddTask } from "../views/TaskMap";
 import { useVault } from "../ui/kit";
 import { primeSfx } from "../ui/sfx";
-import { setPsOverlayShown } from "../ps";
+import { setMasterOverlayShown } from "../master";
 import { isRedAccount } from "../core/account";
 import { openRuleBook, useRuleBook } from "../rulegate";
 import { sync } from "../core/vault";
@@ -51,21 +51,32 @@ import { panelOpen } from "../core/phonepanels";
 import { PhoneIsland, openIslandCard } from "./PhoneIsland";
 import { usePhonePref } from "./phoneprefs";
 import type { MomentOpen } from "../core/phoneisland";
-// PS 1.72 the menu top left again (the developer, 21 Nov 2026: the 1.67 wheel bottom left is gone), with every screen the wheel had.
+// Master 1.72 the menu top left again (the developer, 21 Nov 2026: the 1.67 wheel bottom left is gone), with every screen the wheel had.
 import { navItems, type NavId, type NavItem, type Pt } from "./navitems";
 import "./launch.css";
 import { closeLaunched, launch } from "./launch";
-// PS 1.89 the bottom corner: every floating item there is placed by one layout function (gos/corner.ts), so none can overlap.
+// Master 1.89 the bottom corner: every floating item there is placed by one layout function (gos/corner.ts), so none can overlap.
 import "./corner.css";
 import { startCornerDock } from "./cornerdock";
 import { cornerOfflineNote } from "./corner";
-import { linkStore } from "../core/linkwatch";   // PS 1.89 link: what its line under the day bar says now
+import { linkStore } from "../core/linkwatch";   // Master 1.89 link: what its line under the day bar says now
 import { sleepPressed, lullNow } from "../sleepmode/lullaby";
 import { sleepModeOf } from "../core/sleepmode";
 import { openWhatsNew } from "../views/WhatsNew";
+// The Master phone design (23 Dec 2026, gos/master/): behind one switch, off by default (gos/master/on.ts). Off, nothing here changes.
+import { MASTER } from "./master/on";
+import { MasterBar, type BarSpot } from "./master/MasterBar";
+import { MasterSheet } from "./master/MasterSheet";
+import { TodayEnd, TodayTop } from "./master/TodayTop";
+import { MX } from "./master/words";
+import { todos } from "../core/select";
+import { overdueZone, splitOverdue } from "../core/overdue";
+import { dndActive } from "../core/dnd";
+import "./master/tokens.css";
+import "./master/master.css";
 
 type Pane = "plan" | "list" | "inbox";
-// PS Fitness is a pop up over any of them since V1.29 (fitness/FitnessPop.tsx). V1.56: "page:<id>" is a page of panels
+// Master Fitness is a pop up over any of them since V1.29 (fitness/FitnessPop.tsx). V1.56: "page:<id>" is a page of panels
 // from the phone layout (core/phonelayout.ts, made on the Mac in Edit mode's phone editor).
 type View = Pane | "vault" | `page:${string}`;
 const isPane = (v: string): v is Pane => v === "plan" || v === "list" || v === "inbox";
@@ -79,9 +90,9 @@ export function GosLayer() {
   const [show, setShow] = useState<"clocks" | null>(null);   // the Plan pane shows Time zones instead of Meetings
   const book = useRuleBook();
   const fit = useFitPop();
-  useEffect(() => { noteGymScreen(fit !== "closed"); }, [fit]);   // G Squad members list (PS 1.64): "At the gym" while Gym is open
+  useEffect(() => { noteGymScreen(fit !== "closed"); }, [fit]);   // G Squad members list (Master 1.64): "At the gym" while Gym is open
   const sbOpen = useSb().open;
-  const cwOpen = useClientsOpen();   // PS 1.73 the Clients workspace (clients/ClientsButton.tsx): over the pages, the dock stays
+  const cwOpen = useClientsOpen();   // Master 1.73 the Clients workspace (clients/ClientsButton.tsx): over the pages, the dock stays
   useGosLayout();   // Compact, Cards, Focus or Simple (the phone settings): follows the vault settings
   useEffect(() => { startTouch(); }, []);
   // V1.56 the phone layout (core/phonelayout.ts): this phone kind's pages, navbar and looks, synced from the Mac's
@@ -92,7 +103,7 @@ export function GosLayer() {
   const order = useMemo(() => pl.pages.map(viewOf), [pl]);
   // A page of panels deleted on the Mac while it shows here: back to the list.
   useEffect(() => { if (view.startsWith("page:") && !order.includes(view)) setView("list"); }, [order, view]);
-  useEffect(() => { if (g.device) setDeviceNameHint(phoneDevName(kind, g.device)); }, [kind, g.device]);   // PS 1.65: the model name for the device list (src/devicebeat.ts)
+  useEffect(() => { if (g.device) setDeviceNameHint(phoneDevName(kind, g.device)); }, [kind, g.device]);   // Master 1.65: the model name for the device list (src/devicebeat.ts)
   usePhoneBeat(kind, s.status === "unlocked" && s.role === "owner", g.visible, g.device);
 
   // Settings (V1.47): the same screen as the Mac's, opened on its list of groups (or straight into one). It draws inside
@@ -112,7 +123,7 @@ export function GosLayer() {
     openSettings(null);
     if (m.what === "gsquad") { openGSquad(true, "chat"); return; }   // a G Squad message notification (ps-gos Notifier.kt, core/squadnotify.ts)
     if (m.what === "fitness") { fitPop.open(); return; }   // the rest timer's notification (ps-gos Fitness.kt)
-    // PS 1.72 a tap on a reminder on the GrapheneOS island (ps-gos Island.kt): the list, with the island's card open on that
+    // Master 1.72 a tap on a reminder on the GrapheneOS island (ps-gos Island.kt): the list, with the island's card open on that
     // reminder and its buttons (gos/PhoneIsland.tsx).
     if (typeof m.what === "string" && m.what.startsWith("rem:")) {
       const id = m.what.slice(4, 40);
@@ -124,7 +135,7 @@ export function GosLayer() {
     if (typeof m.what === "string" && m.what.startsWith("task:")) {
       const id = m.what.slice(5);
       setView("list");
-      window.setTimeout(() => window.dispatchEvent(new CustomEvent("ps-open-task", { detail: id })), 300);
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("master-open-task", { detail: id })), 300);
       return;
     }
     setView(m.what === "inbox" ? "inbox" : m.what === "plan" ? "plan" : "list");   // V1.59 plan: a tap on the island's meeting
@@ -133,8 +144,8 @@ export function GosLayer() {
   // An older link to the phone's own sheet (V1.43 to V1.46) lands on Settings, This phone.
   useEffect(() => {
     const f = () => settingsRef.current("phone");
-    window.addEventListener("ps-phone-settings", f);
-    return () => window.removeEventListener("ps-phone-settings", f);
+    window.addEventListener("master-phone-settings", f);
+    return () => window.removeEventListener("master-phone-settings", f);
   }, []);
   // Back: the menu first, then Time zones goes back to Meetings, then the vault pages go back to the list. (Settings and
   // the layers inside the list close on Escape, which the back gesture sends next, gos/touch.ts.)
@@ -190,6 +201,7 @@ export function GosLayer() {
     const down = (e: PointerEvent) => {
       const open = document.querySelector<HTMLElement>(".gos-home .tm-tr .tm-st.open");
       if (!open || (e.target as Element | null)?.closest?.(".tm-st-pop")) return;
+      if ((e.target as Element | null)?.closest?.(".mx-bar, .mx-sheet-wrap")) { open.querySelector<HTMLElement>(".tm-st-btn")?.click(); return; }   // the new page (master/screentime/): the bar under it is still the bar
       e.preventDefault(); e.stopPropagation();
       open.querySelector<HTMLElement>(".tm-st-btn")?.click();   // first: the swallow below would eat this click too
       swallow = true;
@@ -200,7 +212,7 @@ export function GosLayer() {
     window.addEventListener("click", click, true);
     return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("click", click, true); };
   }, []);
-  // Backgrounds and sounds only run while the phone shows PS.
+  // Backgrounds and sounds only run while the phone shows Master.
   // V1.47: when Fitness opens, closes or shrinks, the list's background and moving looks stop or start once the
   // Fitness window has finished moving (600 ms in, 500 ms out). Each switch rebuilds the whole list, and doing it in
   // the tap held up the window's first frame.
@@ -209,11 +221,11 @@ export function GosLayer() {
     const on = g.visible && view !== "vault" && fit !== "open";
     const moved = (fitWas.current === "open") !== (fit === "open");
     fitWas.current = fit;
-    if (!moved) { setPsOverlayShown(on); return; }
-    const t = window.setTimeout(() => setPsOverlayShown(on), fit === "open" ? 650 : 520);
+    if (!moved) { setMasterOverlayShown(on); return; }
+    const t = window.setTimeout(() => setMasterOverlayShown(on), fit === "open" ? 650 : 520);
     return () => window.clearTimeout(t);
   }, [g.visible, view, fit]);
-  // V1.47: the Tab list element is made once, so a pane switch, the Gym button, the menu, the PS sheet or an
+  // V1.47: the Tab list element is made once, so a pane switch, the Gym button, the menu, the Master sheet or an
   // update's progress no longer rebuild the whole list (it follows the vault by itself).
   const go = (v: View) => { if (v !== view) { haptic("press"); primeSfx(); setView(v); } else if (v === "plan" && show) { haptic("press"); setShow(null); } };
   const goRef = useRef(go);
@@ -229,14 +241,15 @@ export function GosLayer() {
   }, [pl, curPage, order, listAt, goStable]);
   useEffect(() => () => clearPhoneNow(), []);
   // The navbar's edge: the page makes room for it at the top or the bottom (gos/phonepages.css).
-  useEffect(() => { document.documentElement.dataset.gosNav = pl.nav.edge; }, [pl.nav.edge]);
+  useEffect(() => { document.documentElement.dataset.gosNav = pl.nav.edge; if (MASTER) document.documentElement.dataset.gosNav = "bottom"; }, [pl.nav.edge]);
   // A change from the Mac (or this phone) glides: the navbar's buttons slide to their new places (gos/flip.ts).
   const dockRef = useRef<HTMLElement>(null);
   useFlip(dockRef, `${pl.nav.items.join()}|${pl.nav.align}|${pl.nav.edge}`, ".gos-dock-btn[data-flip]");
-  const list = useMemo(() => <Overlay onClose={() => {}} hint="Tap a task to work on it. Hold one to lift it, then drag." />, []);
-  // PS 1.66 the round Add task button (bottom right on every page and panel) and the island inside PS. Each has its own switch
+  const list = useMemo(() => <Overlay onClose={() => {}} hint="Tap a task to work on it. Hold one to lift it, then drag." top={MASTER ? <TodayTop /> : undefined} footer={MASTER ? <TodayEnd /> : undefined} />, []);
+  // Master 1.66 the round Add task button (bottom right on every page and panel) and the island inside Master. Each has its own switch
   // in Settings, This phone (gos/phoneprefs.ts); both on by default.
-  const fabOn = usePhonePref("addButton");
+  const fabPref = usePhonePref("addButton");
+  const fabOn = fabPref && !MASTER;   // Master has Add on its bar, on every page
   // The menu's screens zoom out of the item tapped and open full screen (gos/launch.ts, gos/launch.css).
   useEffect(() => {
     const r = document.documentElement;
@@ -245,15 +258,36 @@ export function GosLayer() {
   }, []);
   // Which hidden buttons the home had last time it was drawn: the menu on the Vault pages (no home under them) offers the same.
   const seen = useRef(new Map<string, boolean>());
+  const closeMenu = useMemo(() => () => setMenu(false), []);
   useEffect(() => {
     const r = document.documentElement;
     if (fabOn) r.dataset.gosFab = ""; else delete r.dataset.gosFab;
     return () => { delete r.dataset.gosFab; };
   }, [fabOn]);
 
-  // PS 1.89: the bottom corner lays itself out while the phone layer is up (gos/cornerdock.ts; it stops with the layer).
+  // Master: the top of Today asks for a page (New tasks and Overdue live on Inbox, the calls on Meetings).
+  useEffect(() => {
+    if (!MASTER) return;
+    const f = (e: Event) => {
+      const { page, find } = (e as CustomEvent<{ page: "plan" | "inbox"; find?: string }>).detail;
+      goRef.current(page);
+      if (find) window.setTimeout(() => {
+        if (find === "@new") document.querySelector<HTMLElement>(".gos-home .tm-right .nt-bubble")?.click();
+        else document.querySelector(`.gos-home .tm-right ${find}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+      }, 420);
+    };
+    window.addEventListener("mx-go", f);
+    return () => window.removeEventListener("mx-go", f);
+  }, []);
+  const waiting = useMemo(() => {   // what waits on Inbox: New tasks to sort and Overdue (the bar's number)
+    if (!MASTER || s.status !== "unlocked") return 0;
+    const d = settingsData(s);
+    return (isRedAccount(s) ? (d.suggestions || []).length : 0) + splitOverdue(todos(s).filter((x) => x.data.aiInbox !== true), Date.now(), overdueZone(d.tmHomeTz)).overdue.length;
+  }, [s]);
+
+  // Master 1.89: the bottom corner lays itself out while the phone layer is up (gos/cornerdock.ts; it stops with the layer).
   useEffect(() => startCornerDock(), []);
-  // PS 1.89 (the developer: only ONE offline sentence): while link's line at the top of the list says its Offline sentence, the
+  // Master 1.89 (the developer: only ONE offline sentence): while link's line at the top of the list says its Offline sentence, the
   // corner has no Offline note (gos/corner.ts cornerOfflineNote). It is back on a pane without that line, and when there
   // is no such line. The shell and the page hear "offline" a moment apart, so the note waits a moment before it comes.
   const linkLine = useSyncExternalStore(linkStore.subscribe, linkLineNow, linkLineNow);
@@ -286,7 +320,7 @@ export function GosLayer() {
     const later = (f: () => void) => { if (view === "vault") { setView("list"); window.setTimeout(f, 120); } else f(); };
     if (it.id === "clocks") { setView("plan"); setShow("clocks"); return; }
     if (it.id === "gsquad") { later(() => openGSquad(true)); return; }
-    if (it.id === "goals") { later(() => window.dispatchEvent(new Event("ps-open-goals"))); return; }
+    if (it.id === "goals") { later(() => window.dispatchEvent(new Event("master-open-goals"))); return; }
     if (it.sel) later(() => document.querySelector<HTMLElement>(`.gos-home ${it.sel}`)?.click());
   };
   // From anywhere: Quick add opens straight away. The Vault pages have no list under them, so it goes back to the list first.
@@ -302,12 +336,12 @@ export function GosLayer() {
     if (o.startsWith("task:")) {
       const id = o.slice(5);
       if (view !== "list") setView("list");
-      window.setTimeout(() => window.dispatchEvent(new CustomEvent("ps-open-task", { detail: id })), 300);
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("master-open-task", { detail: id })), 300);
       return;
     }
     go(o as View);
   };
-  // ---------- the menu, top left (PS 1.72; the wheel's items and launches, gos/navitems.ts) ----------
+  // ---------- the menu, top left (Master 1.72; the wheel's items and launches, gos/navitems.ts) ----------
   const has = (sel: string) => {
     if (!document.querySelector(".gos-home")) return seen.current.get(sel) ?? true;   // the Vault pages: as the home last had it
     const v = !!document.querySelector(`.gos-home ${sel}`);
@@ -323,7 +357,7 @@ export function GosLayer() {
       if (settingsOpen && id !== "settings") openSettings(null);
       if (id !== "clients" && clientsIsOpen()) closeClients();
       if (id !== "gym" && fitPop.get() === "open") fitPop.min();   // a workout steps aside to its bubble, like an app to the background
-      if (id === "sleep") { launch(at, size, () => { sleepPressed(from); }, "none"); return; }   // PS 1.88 Lullaby: the chooser, or Wake up
+      if (id === "sleep") { launch(at, size, () => { sleepPressed(from); }, "none"); return; }   // Master 1.88 Lullaby: the chooser, or Wake up
       if (id === "dnd") {
         const btn = () => document.querySelector<HTMLElement>(".gos-menu-dnd .dnd-btn");
         const wasOn = !!document.querySelector(".gos-menu-dnd .dnd-btn.on");
@@ -344,6 +378,7 @@ export function GosLayer() {
     };
     if (closeLaunched()) window.setTimeout(run, 140); else run();
   };
+  const barSpot: BarSpot = settingsOpen || cwOpen || sbOpen || !!book || fit === "open" ? "more" : view === "list" ? "today" : view === "plan" && !show ? "meetings" : view === "inbox" ? "inbox" : "more";
   return createPortal(
     <>
       <FitnessPop />
@@ -364,7 +399,8 @@ export function GosLayer() {
           <span>Time zones, Timelines, Goals and the rest are in the menu, top left.</span>
         </div>
       )}
-      <GosMenu open={menu} onOpen={setMenu} items={navList} onLaunch={navLaunch} />
+      {!MASTER && <GosMenu open={menu} onOpen={setMenu} items={navList} onLaunch={navLaunch} />}
+      {MASTER && (view === "plan" || view === "inbox") && !show && <h1 className="mx-title" key={view}>{view === "plan" ? MX.meetings : MX.inbox}</h1>}
       <span className="gos-menu-dnd" aria-hidden="true">{dnd}</span>
       {view === "plan" && show && (
         <button type="button" className="gos-show-back" onClick={() => { haptic("press"); setShow(null); }} aria-label="Back to Meetings">
@@ -372,8 +408,8 @@ export function GosLayer() {
           <span>{MENU.find((m) => m.id === show)?.label}</span>
         </button>
       )}
-      {/* PS 1.89: one row for List, Plan and Inbox (Inbox shows Do Not Disturb only), so the moon stays put on a pane change. */}
-      {isPane(view) && <ThumbRow dnd={dnd} all={view !== "inbox"} fab={fabOn} />}
+      {/* Master 1.89: one row for List, Plan and Inbox (Inbox shows Do Not Disturb only), so the moon stays put on a pane change. */}
+      {isPane(view) && <ThumbRow dnd={dnd} all={view !== "inbox"} fab={fabOn} undoOnly={MASTER} />}
       <PhoneIsland hidden={view === "vault" || settingsOpen || menu || !!book || (view === "plan" && !!show)} onOpen={openFrom} />
       {fabOn && (
         <button type="button" className="gos-fab" data-corner="add" onPointerDown={() => haptic("press")} onClick={addNow} aria-label="Add a task">
@@ -383,7 +419,17 @@ export function GosLayer() {
       {offline && <div className="gos-offline" data-corner="offline" data-corner-out={offlineOut ? "" : undefined} role="status">Offline. Your saved copy is open</div>}
       {red && <BgProblemCard />}
       {/* The navbar (V1.56: its buttons, their order, its edge and its place come from the phone layout). */}
-      <nav ref={dockRef} className="gos-dock" aria-label="Vogel" data-edge={pl.nav.edge} data-align={pl.nav.align} style={{ ["--n" as string]: dockItems.length }}>
+      {MASTER && (
+        <MasterBar at={barSpot} sheet={menu} waiting={waiting} update={g.update.state === "available" || g.update.state === "ready"}
+          onGo={(to) => { setMenu(false); leaveCw(); if (settingsOpen) openSettings(null); if (fitPop.get() === "open") fitPop.min(); go(to === "today" ? "list" : to === "meetings" ? "plan" : "inbox"); }}
+          onAdd={() => { setMenu(false); addNow(); }} onMore={() => { haptic("press"); primeSfx(); setMenu(!menu); }} />
+      )}
+      {MASTER && (
+        <MasterSheet open={menu} version={g.version || __MASTER_VERSION__.name} items={navList} nav={pl.nav.items} asleep={!!lullNow()} dndOn={dndActive(settingsData(s).dnd)}
+          pages={pl.pages.filter((p) => p.kind === "panels").map((p) => ({ id: viewOf(p), name: navLabel(pl, viewOf(p)) }))}
+          onClose={closeMenu} onLaunch={navLaunch} onPage={(id) => go(id as View)} onSettings={() => settings()} />
+      )}
+      {!MASTER && <nav ref={dockRef} className="gos-dock" aria-label="Master" data-edge={pl.nav.edge} data-align={pl.nav.align} style={{ ["--n" as string]: dockItems.length }}>
         {dockItems.map((it) => {
           if (it === "plan") return <DockBtn key={it} flip={it} on={view === "plan" && !cwOpen} onClick={() => { leaveCw(); go("plan"); }} label="Plan" icon={<PlanIcon />} />;
           if (it === "list") return <DockBtn key={it} flip={it} on={view === "list" && !cwOpen} onClick={() => { leaveCw(); go("list"); }} label="List" icon={<ListIcon />} />;
@@ -391,16 +437,16 @@ export function GosLayer() {
           if (it === "gym") return <DockBtn key={it} flip={it} on={fit !== "closed"} onClick={(el) => { haptic("press"); primeSfx(); leaveCw(); fitPop.open(el); }} label="Gym" icon={<DumbbellIcon size={24} />} />;
           // The Soundboard (V1.47, src/soundboard/), next to Gym: audio and video, the player, the queue, timed plays.
           if (it === "soundboard") return <DockBtn key={it} flip={it} on={sbOpen} onClick={(el) => { haptic("press"); primeSfx(); leaveCw(); openSoundboard(el); }} label="Sounds" icon={<NoteIcon size={24} />} />;
-          // PS 1.73 the Clients workspace (src/clients/), left of Vault: a tap opens it over the page, a tap again closes it.
+          // Master 1.73 the Clients workspace (src/clients/), left of Vault: a tap opens it over the page, a tap again closes it.
           if (it === "clients") return <DockBtn key={it} flip={it} on={cwOpen} onClick={(el) => { haptic("press"); primeSfx(); if (clientsIsOpen()) closeClients(); else openClients(el); }} label="CRM" icon={<ClientsIcon size={24} />} />;
           if (it === "vault") return <DockBtn key={it} flip={it} on={view === "vault" && !cwOpen} onClick={() => { leaveCw(); go("vault"); }} label="Vault" icon={<VaultIcon />} />;
-          if (it === "rules") return <Fragment key={it}>{red && <DockBtn flip={it} on={!!book} onClick={() => { leaveCw(); rules(); }} label="Rules" icon={<span className="gos-dock-rb">PS</span>} />}</Fragment>;
-          if (it === "settings") return <DockBtn key={it} flip={it} on={settingsOpen} onClick={() => { haptic("press"); primeSfx(); leaveCw(); if (settingsOpen) openSettings(null); else settings(); }} label={MWEB ? "Settings" : "Vogel"} icon={<GearIcon />} badge={g.update.state === "available" || g.update.state === "ready"} />;
+          if (it === "rules") return <Fragment key={it}>{red && <DockBtn flip={it} on={!!book} onClick={() => { leaveCw(); rules(); }} label="Rules" icon={<span className="gos-dock-rb">M</span>} />}</Fragment>;
+          if (it === "settings") return <DockBtn key={it} flip={it} on={settingsOpen} onClick={() => { haptic("press"); primeSfx(); leaveCw(); if (settingsOpen) openSettings(null); else settings(); }} label={MWEB ? "Settings" : "Master"} icon={<GearIcon />} badge={g.update.state === "available" || g.update.state === "ready"} />;
           if (it.startsWith("page:")) return <DockBtn key={it} flip={it} on={view === it && !cwOpen} onClick={() => { leaveCw(); go(it as View); }} label={navLabel(pl, it)} icon={<PageIcon />} />;
           return null;
         })}
         <span className="gos-dock-glow" aria-hidden="true" style={{ ["--i" as string]: glowAt, opacity: glowAt < 0 ? 0 : undefined }} />
-      </nav>
+      </nav>}
     </>,
     document.body,
   );
@@ -410,7 +456,7 @@ export function GosLayer() {
 // column, which is off screen here, so this row mirrors them and taps the real ones. Plus a big +.
 // The Undo copy leaves by itself after UNDO_SHOWN_MS and comes back with the next thing to undo;
 // the real one stays in the Inbox pane for 15 minutes as before.
-// PS 1.89: no longer a row. Each child is a corner item (data-corner) that gos/corner.ts places with the add button,
+// Master 1.89: no longer a row. Each child is a corner item (data-corner) that gos/corner.ts places with the add button,
 // the Gym card and the list dots, so none of them can overlap. `all` is false on the Inbox pane (Do Not Disturb only);
 // `fab` says the round add button is on, so the row's own + is not drawn.
 const UNDO_SHOWN_MS = 6000;
@@ -441,7 +487,7 @@ function useHeld(want: boolean, ms: number): boolean {
   }, [want, ms]);
   return want && held;
 }
-function ThumbRow({ dnd, all, fab }: { dnd: ReactNode; all: boolean; fab: boolean }) {
+function ThumbRow({ dnd, all, fab, undoOnly }: { dnd: ReactNode; all: boolean; fab: boolean; undoOnly?: boolean }) {
   const [undo, setUndo] = useState<{ title: string; n: string } | null>(null);
   const [undoGone, setUndoGone] = useState(false);
   useEffect(() => {
@@ -470,14 +516,16 @@ function ThumbRow({ dnd, all, fab }: { dnd: ReactNode; all: boolean; fab: boolea
   const tap = (sel: string) => { haptic("press"); document.querySelector<HTMLElement>(`.gos-home .tm-right ${sel}`)?.click(); };
   const [undoNow, undoOut] = useLinger(all && undo && !undoGone ? undo : null);
   const [ntNow, ntOut] = useLinger(all ? nt : null);
+  const undoBtn = undoNow && (
+      <button type="button" className="gos-thumb-undo" data-corner="undo" data-corner-out={undoOut ? "" : undefined} key={undoNow.title} onClick={() => tap(".tm-undo")} aria-label={`Undo: ${undoNow.title}`}>
+        <svg {...sv} width={18} height={18}><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+        <span className="gos-thumb-l">Undo</span><span className="gos-thumb-t" data-corner-flex="">{undoNow.title}</span>{undoNow.n && <span className="gos-thumb-n">{undoNow.n}</span>}
+      </button>
+    );
+  if (undoOnly) return <div className="gos-thumb">{undoBtn}</div>;   // Master: only Undo ever floats, for six seconds
   return (
     <div className="gos-thumb">
-      {undoNow && (
-        <button type="button" className="gos-thumb-undo" data-corner="undo" data-corner-out={undoOut ? "" : undefined} key={undoNow.title} onClick={() => tap(".tm-undo")} aria-label={`Undo: ${undoNow.title}`}>
-          <svg {...sv} width={18} height={18}><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
-          <span className="gos-thumb-l">Undo</span><span className="gos-thumb-t" data-corner-flex="">{undoNow.title}</span>{undoNow.n && <span className="gos-thumb-n">{undoNow.n}</span>}
-        </button>
-      )}
+      {undoBtn}
       {ntNow !== null && (
         <button type="button" className="gos-thumb-nt" data-corner="new" data-corner-out={ntOut ? "" : undefined} onClick={() => tap(".nt-bubble")} aria-label="Open New tasks">
           <span className="gos-thumb-nn">{ntNow}</span> New
@@ -494,8 +542,8 @@ function ThumbRow({ dnd, all, fab }: { dnd: ReactNode; all: boolean; fab: boolea
   );
 }
 
-// Top left: the menu (V1.47, back for good in PS 1.72 in place of the wheel). Always there, on every page, Vault included.
-// A panel from the left with every screen PS has (gos/navitems.ts): each with its icon and one line, a live value where it
+// Top left: the menu (V1.47, back for good in Master 1.72 in place of the wheel). Always there, on every page, Vault included.
+// A panel from the left with every screen Master has (gos/navitems.ts): each with its icon and one line, a live value where it
 // has one (today's screen time, the next timeline, today's number). Items show only when their real button is there (the developer only
 // ones, a feature switched off), checked as it opens. A tap closes the menu and the screen zooms out of the item's icon
 // (gos/launch.ts). Closes on a tap beside it, the X, Back (GosLayer's back handler) and Esc. Reduced motion: no slide.
@@ -553,7 +601,7 @@ function GosMenu({ open, onOpen, items: itemsNow, onLaunch }: { open: boolean; o
               <div key={it.id} className="gos-menu-it" style={{ ["--i" as string]: i }}>
                 {sec && <h3 className="gos-menu-sec">{sec}</h3>}
                 <button type="button" className="gos-menu-i" data-menu={it.id} onClick={(e) => tap(it, e.currentTarget)}>
-                  <span className={`gos-menu-ic${it.id === "rules" ? " gos-menu-ic-rb" : ""}`}>{it.id === "rules" ? <span className="gos-dock-rb">PS</span> : <svg {...sv} width={20} height={20}><path d={it.icon} /></svg>}</span>
+                  <span className={`gos-menu-ic${it.id === "rules" ? " gos-menu-ic-rb" : ""}`}>{it.id === "rules" ? <span className="gos-dock-rb">M</span> : <svg {...sv} width={20} height={20}><path d={it.icon} /></svg>}</span>
                   <span className="gos-menu-t"><b>{it.label}</b><em>{line}</em></span>
                   {value ? <span className={`gos-menu-v${it.id === "clipboard" ? " ok" : ""}`}>{value}</span>
                     : <svg {...sv} width={14} height={14} strokeWidth={2.4} className="gos-menu-go"><path d="M9 6l6 6-6 6" /></svg>}
@@ -587,7 +635,7 @@ function Swipe({ pane, order, onPane, invert, children }: { pane: Pane; order: s
     const el = ref.current!;
     let sx = 0, sy = 0, dx = 0, mode: "?" | "x" | "y" | null = null;
     const start = (e: TouchEvent) => {
-      if (panelOpen()) { mode = null; return; }   // PS 1.66: a full screen panel is open, the pages behind it stay put (core/phonepanels.ts)
+      if (panelOpen()) { mode = null; return; }   // Master 1.66: a full screen panel is open, the pages behind it stay put (core/phonepanels.ts)
       if (e.touches.length !== 1 || (e.target as Element).closest(".tm-add-layer, .dx-layer, .cs-layer, .ms-layer, .nt-win, input, textarea, [contenteditable='true'], input[type='range'], .tm-clocks, .gt-wrap")) { mode = null; return; }
       if (pane === "list" && (e.target as Element).closest(".tm-scroll, .tl-dots")) { mode = null; return; }   // the list's own pages (V1.55)
       sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; mode = "?";

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Gate 2 (Astra 14): the open island's list settles on a row boundary after a scroll (Sources/IslandFit.swift,
 # IslandFitSettleView, on IslandFitCore.rest). A bare AppKit scroll view with no window, moved as a mouse wheel and a
-# trackpad swipe move it: nothing is shown, PS is never started, no input is sent, silent. Takes the shared build lock
+# trackpad swipe move it: nothing is shown, Master is never started, no input is sent, silent. Takes the shared build lock
 # only while it compiles.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

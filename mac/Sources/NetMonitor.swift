@@ -5,7 +5,7 @@
 // Sources: the interface byte counters (sysctl NET_RT_IFLIST2, same numbers as getifaddrs but 64
 // bit), `nettop` (every process's TCP and UDP sockets, their interface and bytes), the routing table
 // (`netstat -rn`: where the VPN's server is), SystemConfiguration (primary interface, DNS servers),
-// CoreWLAN (Wi-Fi signal; the network NAME needs Location Services, which PS never asks for) and
+// CoreWLAN (Wi-Fi signal; the network NAME needs Location Services, which Master never asks for) and
 // `networkQuality` (Apple's speed test, only when the developer presses it).
 //
 // GOLDEN RULE: 1Password and Signal rows are dropped the moment a nettop line is read (process
@@ -16,7 +16,7 @@
 // speed test (Apple's servers, through the VPN) and reverse DNS if the developer switches it on (off by
 // default). Countries come from the bundled offline file (geo/ip-country.bin, DB-IP Lite). Live
 // data stays in memory and goes to the page only while the monitor is open. History (optional)
-// is sealed with AES-GCM; the key sits in PS's own Keychain item, the file is 0600.
+// is sealed with AES-GCM; the key sits in Master's own Keychain item, the file is 0600.
 //
 // NO FREEZES: every collector runs on its own serial queue with short timeouts; nothing here touches
 // the main thread except handing finished JSON to the page, and nothing touches the keyboard tap.
@@ -37,12 +37,12 @@ final class NetMonitor {
   /// A leak or VPN alarm pop-up (title, body), main thread.
   var alarmPopup: ((String, String) -> Void)?
 
-  private let q = DispatchQueue(label: "PS net monitor", qos: .utility)
-  private let speedQ = DispatchQueue(label: "PS net speed test", qos: .utility)
-  private let dnsQ = DispatchQueue(label: "PS net reverse dns", qos: .utility, attributes: .concurrent)
+  private let q = DispatchQueue(label: "Master net monitor", qos: .utility)
+  private let speedQ = DispatchQueue(label: "Master net speed test", qos: .utility)
+  private let dnsQ = DispatchQueue(label: "Master net reverse dns", qos: .utility, attributes: .concurrent)
   private var timer: DispatchSourceTimer?
   private var isOpen = false
-  /// PS 1.65: the Activity monitor is open and wants the per app network numbers. The Network monitor then samples (one nettop,
+  /// Master 1.65: the Activity monitor is open and wants the per app network numbers. The Network monitor then samples (one nettop,
   /// never a second one) every 2 seconds while it is open, and hands its per process rates over (pidRates).
   private var borrowed = false
   private var lastPidRates: [Int32: (rx: Double, tx: Double)] = [:]
@@ -74,7 +74,7 @@ final class NetMonitor {
   /// Starts the light leak watch (when the alarm is on). `testDir`: a self test copy keeps its
   /// history there, never touches the Keychain or the developer's saved settings, and never pops up alarms.
   func start(testDir: String? = nil) {
-    // PS 1.65 Low power mode: no sampling and no uptime check while asleep, both back (one look each) on wake.
+    // Master 1.65 Low power mode: no sampling and no uptime check while asleep, both back (one look each) on wake.
     if testDir == nil { LowPower.shared.onChange { [weak self] _ in self?.q.async { self?.reschedule(); self?.rescheduleUp() } } }
     q.async { [self] in
       self.testDir = testDir
@@ -97,7 +97,7 @@ final class NetMonitor {
         guard let on, on != enabled else { return }
         enabled = on
         if testDir == nil { UserDefaults.standard.set(on, forKey: "net.enabled") }
-        psLog("PS net: monitor switched \(on ? "on" : "off")")
+        masterLog("Master net: monitor switched \(on ? "on" : "off")")
         if !on { isOpen = false }
         if on { startPath() } else { stopPath() }
         reschedule(); rescheduleUp()
@@ -137,7 +137,7 @@ final class NetMonitor {
   /// The Tab list went away: stop live polling at once (the light leak watch carries on).
   func listHidden() { q.async { [self] in if isOpen || borrowed { isOpen = false; borrowed = false; reschedule() } } }
 
-  /// PS 1.65 Activity monitor: start or stop lending the per process numbers. Nothing happens while the Network monitor is switched off.
+  /// Master 1.65 Activity monitor: start or stop lending the per process numbers. Nothing happens while the Network monitor is switched off.
   func borrow(_ on: Bool) {
     q.async { [self] in
       guard on != borrowed else { return }
@@ -166,9 +166,9 @@ final class NetMonitor {
   private func reschedule() {
     timer?.cancel(); timer = nil
     let every: Double
-    if !enabled || LowPower.shared.asleep("net") { saveHistoryIfNeeded(force: true); return }   // PS 1.65: asleep in Low power mode
+    if !enabled || LowPower.shared.asleep("net") { saveHistoryIfNeeded(force: true); return }   // Master 1.65: asleep in Low power mode
     if isOpen { every = Double(settings["refresh"] as? Int ?? 2) }
-    else if borrowed { every = 2 }   // PS 1.65: the Activity monitor is open
+    else if borrowed { every = 2 }   // Master 1.65: the Activity monitor is open
     else if Owner.red && (flag("alarm") || flag("cardVpn")) { every = 6 }   // the leak watch is the developer's own (his VPN)
     else { saveHistoryIfNeeded(force: true); return }
     let t = DispatchSource.makeTimerSource(queue: q)
@@ -480,12 +480,12 @@ final class NetMonitor {
   private var routesAt = Date.distantPast
   private var wasVpnUp: Bool?
   private func primaryInterface() -> String? {
-    guard let store = SCDynamicStoreCreate(nil, "PS net" as CFString, nil, nil),
+    guard let store = SCDynamicStoreCreate(nil, "Master net" as CFString, nil, nil),
           let v = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any] else { return nil }
     return v["PrimaryInterface"] as? String
   }
   private func dnsServers() -> [String] {
-    guard let store = SCDynamicStoreCreate(nil, "PS net" as CFString, nil, nil),
+    guard let store = SCDynamicStoreCreate(nil, "Master net" as CFString, nil, nil),
           let v = SCDynamicStoreCopyValue(store, "State:/Network/Global/DNS" as CFString) as? [String: Any] else { return [] }
     return (v["ServerAddresses"] as? [String]) ?? []
   }
@@ -749,14 +749,14 @@ final class NetMonitor {
       var e = l; e.removeValue(forKey: "ck"); e["at"] = now.timeIntervalSince1970 * 1000
       leakLog.append(e); if leakLog.count > 500 { leakLog.removeFirst(leakLog.count - 500) }
       dirty = true
-      psLog("PS net: leak alarm, \(app) on \(iface) (\(g.count) this hour)")
+      masterLog("Master net: leak alarm, \(app) on \(iface) (\(g.count) this hour)")
       if flag("alarmPopup") { show(Self.leakCard(app: app, iface: iface, label: kind(iface).label, ip: l["ip"] as? String ?? "", port: l["port"] as? Int ?? 0, cc: l["cc"] as? String ?? "", count: g.count), "alarm") }
     }
   }
   /// Hands a card to the pop-up stack. Never from a self test copy (its pictures use the builders).
   private func show(_ card: [String: Any], _ switchKey: String) {
     guard testDir == nil, Self.cardAllowed(enabled: enabled, flag: flag(switchKey)) else { return }
-    // VPN leak and VPN up or down cards watch the developer's own VPN. Anyone else's PS (the public download, 5 Nov 2026:
+    // VPN leak and VPN up or down cards watch the developer's own VPN. Anyone else's Master (the public download, 5 Nov 2026:
     // The developer's friend has no VPN and got a stream of leak pop-ups) never shows them. Offline and connection cards stay.
     if Self.redOnlyCard(switchKey) && !Owner.red { return }
     DispatchQueue.main.async { Toast.shared.showMeet(card) }
@@ -877,7 +877,7 @@ final class NetMonitor {
     guard pathMon == nil else { return }
     let m = NWPathMonitor()
     m.pathUpdateHandler = { [weak self] p in self?.q.async { self?.pathChanged(p) } }
-    m.start(queue: DispatchQueue(label: "PS net path", qos: .utility))
+    m.start(queue: DispatchQueue(label: "Master net path", qos: .utility))
     pathMon = m
   }
   /// The monitor switched off: the path watch stops, and the next start counts as a first look (no stale card).
@@ -1019,7 +1019,7 @@ final class NetMonitor {
   private func upObserve(_ s: NetUptime.Signals) {
     let was = uptime.online
     if uptime.observe(s, at: Self.nowMs()) {
-      if was != uptime.online { psLog("PS net: last online, \(uptime.online ? "back online" : "offline (\(uptime.open?.cause ?? "?"))")") }
+      if was != uptime.online { masterLog("Master net: last online, \(uptime.online ? "back online" : "offline (\(uptime.open?.cause ?? "?"))")") }
       send(uptime.json(now: Self.nowMs()))
     }
     saveUptime()
@@ -1134,7 +1134,7 @@ final class NetMonitor {
     }
   }
 
-  // ---------- history: sealed on disk, key in PS's Keychain ----------
+  // ---------- history: sealed on disk, key in Master's Keychain ----------
   private var historyURL: URL {
     if let d = testDir { return URL(fileURLWithPath: d).appendingPathComponent("netmon.sealed") }
     let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("PS", isDirectory: true)
@@ -1157,8 +1157,8 @@ final class NetMonitor {
     guard flag("history"), let data = try? Data(contentsOf: historyURL) else { return }
     guard let k = key(create: false), let box = try? AES.GCM.SealedBox(combined: data), let plain = try? AES.GCM.open(box, using: k),
           let j = try? JSONSerialization.jsonObject(with: plain) as? [String: Any] else {
-      // Sealed by an older PS build whose Keychain item this build cannot read without a prompt.
-      historyNote = "History started again: the saved history was sealed by an older PS app build."
+      // Sealed by an older Master build whose Keychain item this build cannot read without a prompt.
+      historyNote = "History started again: the saved history was sealed by an older Master app build."
       deleteHistoryFile()
       return
     }
@@ -1238,8 +1238,8 @@ final class NetMonitor {
   }
 }
 
-/// The history key: 256 random bits in PS's own Keychain item (this Mac only), one per PS build like
-/// Remember (a newer build cannot read an older build's item without a password prompt, and PS
+/// The history key: 256 random bits in Master's own Keychain item (this Mac only), one per Master build like
+/// Remember (a newer build cannot read an older build's item without a password prompt, and Master
 /// never prompts). Every call has prompts switched off.
 enum NetKey {
   static let service = "com.cincee.ps.netmon"
@@ -1264,7 +1264,7 @@ enum NetKey {
     q[kSecValueData as String] = data
     q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS network history key (this Mac only)"
+    q[kSecAttrLabel as String] = "Master network history key (this Mac only)"
     return quietly({ SecItemAdd(q as CFDictionary, nil) }) == errSecSuccess ? k : nil
   }
 }
@@ -1358,7 +1358,7 @@ extension SelfTest {
       ("net-card-conn", N.connCard(now: "iPhone hotspot (Wi-Fi)", was: "Ethernet (USB 10/100/1000 LAN)")),
       ("net-card-leak", N.leakCard(app: "Example Browser", iface: "en5", label: "USB 10/100/1000 LAN", ip: "52.1.1.1", port: 443, cc: "US", count: 3)),
     ]
-    // The exact cards, for pictures made outside PS (parked test windows do not draw).
+    // The exact cards, for pictures made outside Master (parked test windows do not draw).
     if let d = try? JSONSerialization.data(withJSONObject: cards.map { ["name": $0.0, "card": $0.1] }) { try? d.write(to: URL(fileURLWithPath: "\(dir)/net-cards.json")) }
     let t = Toast.shared
     func next(_ i: Int) {

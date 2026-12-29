@@ -1,6 +1,8 @@
 // Shared UI pieces and helpers. Views import from here so the app looks like one thing.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { vaultStore, type Snapshot } from "../core/vault";
+import { PhoneToasts } from "./phonetoasts";
+import { MASTER } from "../gos/master/on";
 
 export function useVault(): Snapshot {
   return useSyncExternalStore(vaultStore.subscribe, vaultStore.get, vaultStore.get);
@@ -83,6 +85,7 @@ export function toast(text: string, action?: ToastT["action"], ms = 5000) {
 }
 export function Toasts() {
   const list = useSyncExternalStore((l) => { tl.add(l); return () => tl.delete(l); }, () => toasts);
+  if (MASTER) return <PhoneToasts list={list} drop={(ids) => { toasts = toasts.filter((t) => !ids.includes(t.id)); tl.forEach((l) => l()); }} />;
   return (
     <div className="toasts" role="status" aria-live="polite">
       {list.map((t) => (

@@ -7,13 +7,13 @@
 import CryptoKit
 import Foundation
 
-func psLog(_ s: String) {}
+func masterLog(_ s: String) {}
 var fails = 0
 func check(_ name: String, _ ok: Bool) { print("\(name)=\(ok ? "ok" : "FAIL")"); if !ok { fails += 1 } }
 func why<T>(_ r: Result<T, SecondRefusal>) -> String { if case .failure(let w) = r { return w.why }; return "opened" }
 
 let fm = FileManager.default
-let root = SafePath.real(NSTemporaryDirectory()) + "/ps-outsource-test-\(getpid())"
+let root = SafePath.real(NSTemporaryDirectory()) + "/master-outsource-test-\(getpid())"
 try? fm.removeItem(atPath: root)
 try! fm.createDirectory(atPath: root, withIntermediateDirectories: true)
 defer { try? fm.removeItem(atPath: root) }

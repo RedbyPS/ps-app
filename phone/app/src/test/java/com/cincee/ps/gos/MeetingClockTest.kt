@@ -88,7 +88,7 @@ class MeetingClockTest {
         assertNull(MeetingClock.parseDismissal(raw.put("dismissedAt", early + 10_001), early))
     }
 
-    // PS 1.90: a deliberate Dismiss on the phone's own heads-up reaches the Mac like the linked alarm's.
+    // Master 1.90: a deliberate Dismiss on the phone's own heads-up reaches the Mac like the linked alarm's.
     private val series = "mr:00000000000000a1"
     private val nextDay = MeetingClock.Event("account-a", "mr:00000000000000a2", start + 86_400_000, start + 86_400_000 + 1_800_000, null)
     private val sameTitle = MeetingClock.Event("account-a", "mr:00000000000000b1", start, start + 1_800_000, link)

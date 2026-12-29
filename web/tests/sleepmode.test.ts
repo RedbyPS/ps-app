@@ -201,7 +201,7 @@ ok("the look is saved with the other Sleep mode settings and filled in by sleepM
   assert.equal(M.sleepModeOf({ sleepMode: c }).look.font, "thin");
   assert.equal(M.cleanSleepMode({ show: true }).look, undefined);
 });
-ok("colours: the clock colour, a dim shade of it, near black, the PS background", () => {
+ok("colours: the clock colour, a dim shade of it, near black, the Master background", () => {
   assert.equal(M.inkHex("amber"), "#e7a35e");
   assert.equal(M.bgHex({ bg: "black", color: "red" }), M.NIGHT);
   assert.match(M.bgHex({ bg: "dim", color: "red" }), /^#[0-9a-f]{6}$/);
@@ -233,7 +233,7 @@ ok("the stopwatch keeps time from timestamps: pause, start again, reset, and whi
 });
 ok("the plan carries the look to the Mac and the phone, colours resolved, and the new words", () => {
   const p = M.buildPlan({ since: at("2026-11-07T19:40:00Z"), tz: TB, prefs: { ...M.sleepModeOf(undefined), look: M.cleanLook({ color: "blue", bright: 50, bg: "dim", watch: "big" }) },
-    tasks: [], squad: null, psBase: "#101010" });
+    tasks: [], squad: null, masterBase: "#101010" });
   assert.equal(p.look.ink, "#7aaaee"); assert.equal(p.look.bright, 0.5); assert.equal(p.look.watch, "big");
   assert.match(p.look.bg, /^#[0-9a-f]{6}$/);
   assert.equal(p.words.start, "Start"); assert.equal(p.words.pause, "Pause"); assert.equal(p.words.reset, "Reset"); assert.equal(p.words.customise, "Customise");
@@ -340,7 +340,7 @@ ok("wiring: the chooser, the pop-up, the break row, the Touch ID switch, Esc nev
   assert.match(v, /sleepMode: prefsOf\(/);
   assert.match(v, /void chooseUp\(\); \} \};/);          // Esc on the chooser: I'm up
   assert.match(v, /hideBreakAsk\(\); \} \};/);           // Esc on the pop-up: away until the next ask
-  assert.match(e, /psPost\(\{ type: "sleep:show" \}\)/);  // the Mac raises the Tab list for the ask
+  assert.match(e, /masterPost\(\{ type: "sleep:show" \}\)/);  // the Mac raises the Tab list for the ask
   assert.match(e, /type: "sleep:break", until/);              // the phone gets the break's end
   assert.match(src("src/fitness/Sleep.tsx"), /breakLine\(l\)/);
 });
@@ -351,8 +351,8 @@ ok("every new sentence has no em or en dash", () => {
     assert.equal(/[–—]/.test(src(f)), false, f);
   }
 });
-ok("the settings are checked on the way in (ps.ts cleanLooks) and saved in the vault settings", () => {
-  assert.match(src("src/ps.ts"), /o\.sleepMode = sleepLookPatch\(p\.sleepMode, settingsData\(vaultStore.get\(\)\)\)/);
+ok("the settings are checked on the way in (master.ts cleanLooks) and saved in the vault settings", () => {
+  assert.match(src("src/master.ts"), /o\.sleepMode = sleepLookPatch\(p\.sleepMode, settingsData\(vaultStore.get\(\)\)\)/);
   assert.match(src("src/core/model.ts"), /sleepMode\?: SleepModePrefs/);
 });
 ok("the button sits at the end of the list, next to Resurrect, and its settings show for everyone", () => {
@@ -597,7 +597,7 @@ ok("Sleep settings open from the pencil, a right click on the button and Setting
   assert.match(s, /if \(narrow && inside\)/);
   assert.match(s, /wakeOverlayUp\(\) \|\| sleepState\(\)\.customising/);
   assert.match(s, /__psDimxClose/);
-  assert.match(s, /psPost\(\{ type: "dimx", open: true \}\)/);
+  assert.match(s, /masterPost\(\{ type: "dimx", open: true \}\)/);
 });
 
 // ---------- V1.47: a sound per alarm, custom sounds loop until Stop, alarms ring with Sleep mode off, the gear ----------
@@ -665,10 +665,10 @@ if (existsSync(`${mac}/Sources/SleepScreen.swift`)) ok("Mac: power assertion, ba
 });
 if (existsSync(`${mac}/Sources/SleepScreen.swift`) && /authTimeout/.test(readFileSync(`${mac}/Sources/SleepScreen.swift`, "utf8"))) ok("Mac (V1.41): every sleep message and Wake up step is logged, a Touch ID that never answers frees the button, the prompt is never under the clock", () => {
   const s = readFileSync(`${mac}/Sources/SleepScreen.swift`, "utf8");
-  assert.match(s, /psLog\("PS sleep: got \\\(type\)/);
-  if (!/custTapped/.test(s)) assert.match(s, /psLog\("PS sleep: Wake up pressed/);   // a V1.41 checkout
+  assert.match(s, /masterLog\("Master sleep: got \\\(type\)/);
+  if (!/custTapped/.test(s)) assert.match(s, /masterLog\("Master sleep: Wake up pressed/);   // a V1.41 checkout
   else {                                                                                // V1.42: Wake up and Customise share one ask
-    assert.match(s, /psLog\("PS sleep: \\\(name\) pressed/);
+    assert.match(s, /masterLog\("Master sleep: \\\(name\) pressed/);
     assert.match(s, /@objc private func wakeTapped\(\) \{ ask\("wake"\) \}/);
     assert.match(s, /@objc private func custTapped\(\) \{ ask\("customise"\) \}/);
     assert.match(s, /NSCursor\.setHiddenUntilMouseMoves\(true\)/);
@@ -711,7 +711,7 @@ ok("V1.52 the plan: the button's part only when asked for (the Mac), never with 
   assert.equal(p.sentry?.check, null);
   assert.equal(M.buildPlan({ ...base, sentry, alarmOnly: true }).sentry, undefined);
   const e = src("src/sleepmode/engine.ts");
-  assert.ok(e.includes('WHERE === "mac" ? { prefs: sentryOf(settingsData(s)), reboot: psSettingsNow()?.reboot } : null'), "only the Mac's plan carries it");
+  assert.ok(e.includes('WHERE === "mac" ? { prefs: sentryOf(settingsData(s)), reboot: masterSettingsNow()?.reboot } : null'), "only the Mac's plan carries it");
 });
 ok("V1.52 settings: the AI Sentry mode button row, on a Mac only, in Customise and Sleep mode's settings", () => {
   const e = SS.sleepEntry("sentry");
@@ -730,7 +730,7 @@ ok("V1.52 settings: the AI Sentry mode button row, on a Mac only, in Customise a
   assert.ok(st.includes('case "sentry-restart": return { body: <SentryRestartSleepSetting /> };'));
   assert.ok(!/[\u2013\u2014]/.test(e!.line + e!.name));
 });
-ok("PS 1.68: an unanswered sleep is logged by itself (at the next Sleep press, or 3 hours after waking), never over a typed one", () => {
+ok("Master 1.68: an unanswered sleep is logged by itself (at the next Sleep press, or 3 hours after waking), never over a typed one", () => {
   const open = { at: "2026-11-17T21:30:00.000Z", tz: TB, woke: "2026-11-18T04:00:00.000Z" };
   const woke = at("2026-11-18T04:00:00Z");
   assert.equal(M.unsavedLog(open, woke + 60 * 60_000, null), null, "an hour after waking: the card may still be answered");
@@ -769,7 +769,7 @@ assert.equal(savedAgain, true, "a matching optimistic wake is re-persisted befor
 assert.equal(await M.persistMacWake(9000, null, TB, async change => { assert.equal(change(null), null); }), false, "a wake lacking its start is not acknowledged");
 assert.equal(await M.persistMacWake(9000, 1000, TB, async change => { assert.equal(change({ at: new Date(2000).toISOString(), tz: TB }), null); }), true, "stale wake cannot pause another sleep");
 ok("native wake waits for durable main save rather than optimistic overlay write", () => {
-  assert.match(src("src/sleepmode/engine.ts"), /if \(id && durable\) psPost\(\{ type: "sleep:wakeSeen"/);
+  assert.match(src("src/sleepmode/engine.ts"), /if \(id && durable\) masterPost\(\{ type: "sleep:wakeSeen"/);
   assert.match(src("../mac/Sources/SleepScreen.swift"), /if type == "sleep:wakeSeen", wakeResult.entry\?\.value.durable == true/);
   assert.match(src("src/sleepmode/wake-relay.ts"), /persistMacWake\(wake.at, wake.since, homeTz\(\), change => savePrefs/);
 });
@@ -796,6 +796,6 @@ ok("native wake and alarm replay are scoped to the originating account through t
   assert.match(wake, /sameSleepAccount\(account, active.userId\)/);
   assert.match(once, /sameSleepAccount\(account, vaultStore.get\(\).userId\)/);
   assert.match(vault, /const ct = await C.encryptJson\(key, \{ kind, data: out \}[^\n]*\n      checkAccount\(\)/);
-  assert.match(src("src/sleepmode/engine.ts"), /if \(id && !sameSleepAccount\(account, psSleepAccountNow\(\)\)\) return/);
+  assert.match(src("src/sleepmode/engine.ts"), /if \(id && !sameSleepAccount\(account, masterSleepAccountNow\(\)\)\) return/);
 });
 console.log(`\n${n} passed`);

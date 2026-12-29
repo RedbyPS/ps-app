@@ -3,38 +3,30 @@
 // in the settings menu make it so you can change the name of the app too").
 //
 // The name IS the .app folder's name in Applications: what Finder, Launchpad, Spotlight and the Dock show.
-// Nothing inside the signed bundle changes: Info.plist (CFBundleName and CFBundleDisplayName stay "PS"),
-// the bundle id com.cincee.ps, the executable Contents/MacOS/PS, the URL scheme, the log folder, the
-// defaults domain and every Keychain label stay as they are. So the code signature, Accessibility (TCC
-// keys it to the bundle id and the signing certificate, not the path), the Keychain items (tied to the
-// build, not the path) and the updater (it swaps whatever folder this copy really runs from) keep working.
-// macOS itself still says PS wherever it reads Info.plist (the bold name in the menu bar, Activity Monitor).
+// Nothing inside the signed bundle changes with the name: Info.plist's own CFBundleName and CFBundleDisplayName, the
+// bundle id com.cincee.ps, the executable Contents/MacOS/PS, the URL scheme, the log folder, the defaults domain and
+// every Keychain service and account stay as they are. So the code signature, Accessibility (TCC keys it to the bundle
+// id and the signing certificate, not the path), the Keychain items (tied to the build, not the path) and the updater
+// (it swaps whatever folder this copy really runs from) keep working.
 //
-// V1.49 (the developer, 12 Nov 2026: "change the name of the app to 'PS app' for everyone, even on the public release"):
-// the app is called "PS app" for everyone, private and public. Info.plist now says "PS app" too, so the bold
-// name in the menu bar, the Dock and the app switcher say it. A fresh install lands as "PS app.app" unless the
-// person types another name on the Install screen. The folders older versions made (PS.app on the developer's Macs and
-// the first friends, "To Do List - by Cincee.app" from the V1.36 public install) are NOT moved (a new path would
-// cost every Mac a new Little Snitch prompt and a new approval for the restart helper): they keep their folder
-// and are called "PS app" by the app. A name a person picked themselves is kept as typed.
-//
-// 1.91 (the developer, Vogel): the app is called "Vogel" for everyone. "PS app" joins the names older versions gave the
-// folder by themselves, so PS.app, "PS app.app" and "To Do List - by Cincee.app" all read as Vogel and are never
-// moved on disk (same reasons as V1.49). A fresh install lands as "Vogel.app" unless the person types a name. The
-// identities above (bundle id, executable, URL scheme, Keychain labels, defaults domain, log folder) do not change.
+// Master release (the developer, 23 Dec 2026): the app is called "Master" for everyone. A fresh install lands as "Master.app"
+// unless the person types another name on the Install screen. A name a person picked is kept as typed.
+// old name: folders earlier versions made by themselves are PS.app, "To Do List - by Cincee.app" (V1.36), "PS app.app" (V1.49) and Vogel.app (1.91).
+// They all read as Master and are never moved on disk: a new path would cost every Mac a new Little Snitch prompt and a
+// new approval for the restart helper.
 // Pure Foundation (plus Protected's name check), so tests/appname-test.swift builds it on its own.
 import Foundation
 
 enum AppName {
-  /// What the app is called for everyone unless they rename it (1.91; "PS app" from V1.49).
-  static let defaultName = "Vogel"
+  /// What the app is called for everyone unless they rename it.
+  static let defaultName = "Master"
   /// What a fresh install is called (the same for private and public builds).
   static let publicDefault = defaultName
-  /// Folder names older versions gave the app on their own (not a choice a person made): all read as Vogel.
-  static let legacyDefaults = ["PS", "PS app", "To Do List - by Cincee"]
+  /// Folder names older versions gave the app on their own (not a choice a person made): all read as Master.
+  static let legacyDefaults = ["PS", "PS app", "Vogel", "To Do List - by Cincee"]
   static func isLegacyDefault(_ folderName: String) -> Bool { legacyDefaults.contains { $0.caseInsensitiveCompare(folderName) == .orderedSame } }
-  /// For the few short phrases ("Protected by Vogel"): 1.91 follows the default name, which is short already,
-  /// else the name the person gave it. (Before 1.91 it said "PS" while the app had its default name.)
+  /// For the few short phrases ("Protected by Master"): 1.91 follows the default name, which is short already,
+  /// else the name the person gave it.
   static var brief: String { current }
   static let maxLength = 60
   static let bundleID = "com.cincee.ps"
@@ -46,17 +38,17 @@ enum AppName {
   /// `listed` as a JS string literal (window.__psListName, main.swift config()).
   static var listPageJS: String { js(listed) }
   static func js(_ s: String) -> String {
-    (try? JSONSerialization.data(withJSONObject: [s])).flatMap { String(data: $0, encoding: .utf8) }.map { String($0.dropFirst().dropLast()) } ?? "\"Vogel\""
+    (try? JSONSerialization.data(withJSONObject: [s])).flatMap { String(data: $0, encoding: .utf8) }.map { String($0.dropFirst().dropLast()) } ?? "\"Master\""
   }
 
   // MARK: the name macOS lists (1.91)
   // System Settings' Privacy & Security panes name an app as Finder does (its SecurityPrivacyExtension reads
   // NSURLLocalizedNameKey and displayNameAtPath:). That name is the folder's own name, except for a folder named as
-  // Info.plist's CFBundleDisplayName ("PS", any capitals): that one shows the localized name from InfoPlist.strings
-  // ("Vogel"). Measured on throwaway bundles with FileManager.displayName and NSURLLocalizedNameKey (vogel-report.md):
-  // PS.app and ps.app show Vogel, "PS app.app" shows PS app, Vogel.app shows Vogel, My Tasks.app shows My Tasks.
+  // Info.plist's CFBundleDisplayName (builtInName, any capitals): that one shows the localized name from InfoPlist.strings
+  // ("Master"). Measured on throwaway bundles with FileManager.displayName and NSURLLocalizedNameKey (tests/appname-test.swift).
+  // old name: what macOS shows, measured: PS.app and ps.app show Master, "PS app.app" shows PS app, Vogel.app shows Vogel, My Tasks.app shows My Tasks.
 
-  /// Info.plist's CFBundleName and CFBundleDisplayName: an identity, never changed (the PS.app folder matches it).
+  /// Info.plist's CFBundleName and CFBundleDisplayName: an identity, never changed (the first app folder matches it).
   static let builtInName = "PS"
   /// What macOS lists this copy as in Privacy & Security, Login Items and Finder (folder name rule above).
   static func listName(of bundle: URL) -> String {
@@ -71,7 +63,7 @@ enum AppName {
     return bundle.pathExtension.lowercased() == "app" && !n.isEmpty ? n : nil
   }
   /// What that copy is called: its folder's name, except the names older versions gave it by themselves
-  /// ("PS", "PS app", "To Do List - by Cincee"), which read as Vogel.
+  /// (legacyDefaults), which read as Master.
   static func name(of bundle: URL) -> String {
     guard let n = folderName(of: bundle), !isLegacyDefault(n) else { return defaultName }
     return n
@@ -122,7 +114,7 @@ enum AppName {
     return p["CFBundleIdentifier"] as? String
   }
 
-  /// True only for THIS app's own bundle in `apps`: a real .app straight inside it, with PS's bundle id.
+  /// True only for THIS app's own bundle in `apps`: a real .app straight inside it, with Master's bundle id.
   /// The nuke and the rename both stop at anything else, whatever it is called.
   static func ownBundle(_ path: String, apps: String) -> Bool {
     guard let p = real(path), p != "/", (p as NSString).pathExtension.lowercased() == "app",
@@ -130,11 +122,11 @@ enum AppName {
     return bundleID(of: URL(fileURLWithPath: p)) == bundleID
   }
 
-  /// PS installed in `apps` under any name (the first one found), or nil. Only names are read first:
+  /// Master installed in `apps` under any name (the first one found), or nil. Only names are read first:
   /// 1Password and Signal (and anything named like them) are skipped before anything of theirs is opened.
   /// Off the main thread (it reads each app's Info.plist).
   static func installed(in apps: URL) -> URL? { allInstalled(in: apps).first }
-  /// Every PS straight in `apps` (normally one), same rules as `installed`.
+  /// Every Master straight in `apps` (normally one), same rules as `installed`.
   static func allInstalled(in apps: URL) -> [URL] {
     let fm = FileManager.default
     let names = ((try? fm.contentsOfDirectory(atPath: apps.path)) ?? []).filter { $0.lowercased().hasSuffix(".app") && !$0.hasPrefix(".") }

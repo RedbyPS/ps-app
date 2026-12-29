@@ -1,4 +1,4 @@
-// Mac PS updates: what the gear menu may show (the store and bridge are in src/macupdate.ts, the
+// Mac Master updates: what the gear menu may show (the store and bridge are in src/macupdate.ts, the
 // native updater in ps-mac Sources/Updater.swift). Pure, so tests/macupdate.test.ts can run it.
 export type MacUpdateState = "idle" | "checking" | "none" | "available" | "downloading" | "verifying" | "installing"
   | "ready" | "relaunching" | "done" | "error";
@@ -14,6 +14,7 @@ export type MacUpdate = {
   size?: number; progress?: number; notes?: string[]; error?: string;
   history?: NoteBlock[];                       // V1.52: the approved notes of the earlier versions, newest first
   unseen?: boolean;                            // done or error that the developer has not looked at yet (the gear's dot)
+  turned?: boolean;                            // 1.94: the start scene on this Mac showed the old bird turning into the M already (ps-mac Cake.swift)
 };
 
 const STATES = new Set<MacUpdateState>(["idle", "checking", "none", "available", "downloading", "verifying", "installing", "ready", "relaunching", "done", "error"]);
@@ -34,6 +35,7 @@ export function cleanMacUpdate(x: unknown): MacUpdate {
     notes: Array.isArray(o.notes) ? o.notes.map(displayNote).filter((n): n is string => n !== null).slice(0, BLOCK_LINES) : undefined,
     history: Array.isArray(o.history) && o.history.length ? cleanBlocks(o.history) : undefined,
     error: word(o.error, 240), unseen: o.unseen === true,
+    ...(o.turned === true ? { turned: true } : {}),
     ...(cleanMade(o) ? { by: cleanMade(o)!.by } : {}),
   };
 }

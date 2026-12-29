@@ -1,4 +1,4 @@
-// Receipts (PS 1.65): the phone's Scan receipt screen (camera, then the check screen) and the check screen itself, which is also
+// Receipts (Master 1.65): the phone's Scan receipt screen (camera, then the check screen) and the check screen itself, which is also
 // how a receipt is typed in by hand (Mac, website) and how a saved one is fixed. The reading is the phone's own offline reader
 // (src/gos/receiptscan.ts), the meaning of the text is core/receiptparse.ts, saving is src/receipts.ts. The picture stays in memory
 // until Save (it is then shrunk and sealed) or Cancel (it is dropped). Esc and the phone's Back close the screen.
@@ -32,7 +32,7 @@ export const RS_WORDS = {
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 /** Esc (everywhere) and Back (the phone) close the topmost screen. */
-/** Where the receipt screens (Purchases, the check screen, the scanner) are drawn. PS 1.66 fix (the developer: "on the Mac app the Purchases
+/** Where the receipt screens (Purchases, the check screen, the scanner) are drawn. Master 1.66 fix (the developer: "on the Mac app the Purchases
  *  button cannot be clicked"): the Tab list is its own layer over the page (.tm-overlay, z-index 90) and these screens were drawn on
  *  the page's body below it (z-index 70 and 80), so Purchases opened BEHIND the list: nothing seemed to happen, and while the list
  *  was kept up the Mac did not count the screen as part of the list either (TaskMap.tsx sendRects only looks inside it). They now

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/islandprogress.test.ts
-// PS 1.77 progress check-ins and task timers on the Dynamic Island (src/core/islandprogress.ts): the setting and its one question,
+// Master 1.77 progress check-ins and task timers on the Dynamic Island (src/core/islandprogress.ts): the setting and its one question,
 // the per task interval, which expected times get a timer, what the Mac is sent, when it buzzes and what keeps it from buzzing,
 // the timer's time left, the words, and where it is wired in. ps-mac tests/island-progress-test.swift checks the Mac's copy of
 // the same rules. No vault, no network, no clock of its own.
@@ -66,7 +66,7 @@ ok("a typed interval: 5 minutes to 4 hours", () => {
   assert.equal(P.parseEvery("20"), 20); assert.equal(P.parseEvery("1h"), 60); assert.equal(P.parseEvery("1:30"), 90);
   assert.equal(P.parseEvery("2"), null); assert.equal(P.parseEvery("5h"), null); assert.equal(P.parseEvery("soon"), null);
 });
-ok("the timer: an expected time he picked or typed, or one PS learned from 5 or more clean finishes (PS 1.77, tests/timelearn.test.ts)", () => {
+ok("the timer: an expected time he picked or typed, or one Master learned from 5 or more clean finishes (Master 1.77, tests/timelearn.test.ts)", () => {
   assert.equal(P.timerMin({ est: 45 }), 45);
   assert.equal(P.timerMin({ est: 45, estBy: null }), 45);
   assert.equal(P.timerMin({ est: 40, estBy: "past" }), 40, "learned: it counts as the expected time");
@@ -129,7 +129,7 @@ ok("never answered: sent enabled with the first card choice due", () => {
   assert.equal(p.on, true); assert.equal(p.ask, true);
   assert.equal(P.timerShows(p, T0 + MIN), true);
 });
-ok("PS 1.80: Do Not Disturb lets check-ins through (calmly) unless Hold island check-ins is on", () => {
+ok("Master 1.80: Do Not Disturb lets check-ins through (calmly) unless Hold island check-ins is on", () => {
   assert.equal(isl({ quiet: true }).quiet, false); assert.equal(isl({ quiet: true }).through, true);
   assert.equal(isl({ quiet: true, dndHold: true }).quiet, true); assert.equal(isl({ quiet: true, dndHold: true }).through, false);
   assert.equal(isl({ quiet: false, dndHold: true }).quiet, false);

@@ -1,8 +1,8 @@
-// Travel mode on a Mac (PS 1.80 "Altitude", the developer 1 Dec 2026). The rules are TravelCore.swift; the scenes (the plane in the
+// Travel mode on a Mac (Master 1.80 "Altitude", the developer 1 Dec 2026). The rules are TravelCore.swift; the scenes (the plane in the
 // middle of the screen, then the island card) are TravelScene.swift; the page's half is web src/views/Travel.tsx
 // and src/core/travel.ts. macOS only, every build (the developer's private, the G Squad, Jan's).
 //
-// Bridge (from PS's own pages only):
+// Bridge (from Master's own pages only):
 //   travel:get                      the state, with the radios and the restart helper read fresh
 //   travel:on {vol}                 turn it on (vol: the page's sound volume, 0 to 1)
 //   travel:off                      turn it off: Touch ID or the Mac password first (LocalAuthentication)
@@ -14,10 +14,10 @@
 // Radios (the one approved exception to "never touch network settings", the developer 1 Dec 2026; nothing else is touched: no VPN,
 // no firewall, no routes, no interface binding):
 //  - Wi-Fi: CoreWLAN can read power and turn it back on. Travel mode no longer switches it off.
-//  - Bluetooth: macOS has NO public API to switch Bluetooth power. PS uses IOBluetooth's private
+//  - Bluetooth: macOS has NO public API to switch Bluetooth power. Master uses IOBluetooth's private
 //    IOBluetoothPreferenceSetControllerPowerState (the call the open source blueutil has used for years), looked up at
 //    run time with dlsym, so a macOS without it is told plainly ("could not be switched off") and never crashes. Every
-//    call is checked afterwards by reading the power state back. Bluetooth needs PS's Bluetooth permission
+//    call is checked afterwards by reading the power state back. Bluetooth needs Master's Bluetooth permission
 //    (NSBluetoothAlwaysUsageDescription); macOS asks the first time. Not verified on real hardware by the build agent
 //    (the rules forbid switching the developer's radios); see ~/Projects/ps-handover-notes/v180-travel.md.
 //  - Every radio call runs off the main thread, after the helper already has its settings.
@@ -72,7 +72,7 @@ final class Travel: NSObject, CBCentralManagerDelegate {
 
   func start() {
     let s = Travel.stateNow()
-    if s.on { psLog("travel: on since a previous run (\(s.prefs.minutes) min restart, bluetooth \(s.prefs.bluetooth))") }
+    if s.on { masterLog("travel: on since a previous run (\(s.prefs.minutes) min restart, bluetooth \(s.prefs.bluetooth))") }
     if s.took.wifi || (!s.on && s.took.bluetooth) { restoreRadios(bluetooth: !s.on) }
     else { readRadios() }
   }
@@ -89,7 +89,7 @@ final class Travel: NSObject, CBCentralManagerDelegate {
     case "travel:radio":
       let wifi = (msg["which"] as? String) == "wifi"
       guard wifi || (msg["which"] as? String) == "bluetooth" else { break }
-      psLog("travel: \(wifi ? "Wi-Fi" : "Bluetooth") back on, asked in Settings")
+      masterLog("travel: \(wifi ? "Wi-Fi" : "Bluetooth") back on, asked in Settings")
       radioTask(failure: "radio-on-failed") { self.enableRadio(wifi: wifi) }
     case "travel:sfx":
       if let n = msg["name"] as? String { play(n) }
@@ -104,7 +104,7 @@ final class Travel: NSObject, CBCentralManagerDelegate {
     if TravelCore.needsAuth(s, c) {
       authorize(c == .turnOff ? TravelCore.authReason : TravelCore.authReasonLonger) { [weak self] ok, why in
         guard let self else { return }
-        if !ok { psLog("travel: \(c == .turnOff ? "turn off" : "longer timer") not allowed (\(why.prefix(60)))"); self.note = "not-allowed"; self.send(); return }
+        if !ok { masterLog("travel: \(c == .turnOff ? "turn off" : "longer timer") not allowed (\(why.prefix(60)))"); self.note = "not-allowed"; self.send(); return }
         self.run(c, authed: true)
       }
       return
@@ -126,7 +126,7 @@ final class Travel: NSObject, CBCentralManagerDelegate {
       case .pushReboot:
         // First, before any radio call: the helper has its new timer no matter what the radios do.
         AutoReboot.shared.push()
-        psLog("travel: \(r.state.on ? "on" : "off"), the restart helper told (\(r.state.on ? "\(r.state.prefs.minutes) min locked" : "own settings back"))")
+        masterLog("travel: \(r.state.on ? "on" : "off"), the restart helper told (\(r.state.on ? "\(r.state.prefs.minutes) min locked" : "own settings back"))")
       case .bluetoothOff: disableBluetooth(since: r.state.since)
       case .restoreRadios: restoreRadios(bluetooth: !r.state.on || !r.state.prefs.bluetooth)
       case .sceneOn:
@@ -222,7 +222,7 @@ final class Travel: NSObject, CBCentralManagerDelegate {
       let w = TravelRadios.wifiState(), b = TravelRadios.bluetoothState()
       DispatchQueue.main.async {
         self.radioState = (w, b)
-        if let problem, !problem.isEmpty { psLog("travel: \(problem)"); self.note = failure }
+        if let problem, !problem.isEmpty { masterLog("travel: \(problem)"); self.note = failure }
         else if self.note == "radio-on-failed" || self.note == "radio-off-failed" { self.note = nil }
         self.send()
       }
@@ -290,10 +290,10 @@ enum TravelRadios {
   private static let lib: UnsafeMutableRawPointer? = dlopen("/System/Library/Frameworks/IOBluetooth.framework/IOBluetooth", RTLD_LAZY)
   private static let setFn: SetPower? = lib.flatMap { dlsym($0, "IOBluetoothPreferenceSetControllerPowerState") }.map { unsafeBitCast($0, to: SetPower.self) }
   private static let getFn: GetPower? = lib.flatMap { dlsym($0, "IOBluetoothPreferenceGetControllerPowerState") }.map { unsafeBitCast($0, to: GetPower.self) }
-  /// macOS's answer about PS and Bluetooth, without asking anything.
+  /// macOS's answer about Master and Bluetooth, without asking anything.
   static var allowed: CBManagerAuthorization { CBManager.authorization }
   static func setBluetooth(_ on: Bool) -> String? {
-    if allowed == .denied || allowed == .restricted { return "Bluetooth: Vogel is not allowed to use Bluetooth (System Settings, Privacy & Security, Bluetooth)" }
+    if allowed == .denied || allowed == .restricted { return "Bluetooth: Master is not allowed to use Bluetooth (System Settings, Privacy & Security, Bluetooth)" }
     guard let set = setFn, let get = getFn else { return "Bluetooth: this macOS has no way for apps to switch it \(on ? "on" : "off")" }
     set(on ? 1 : 0)
     // The controller takes a moment: look again for up to 3 s.
@@ -301,7 +301,7 @@ enum TravelRadios {
     return "Bluetooth did not switch \(on ? "on" : "off")"
   }
   static func bluetoothState() -> String {
-    // Never read before PS was allowed: reading would make macOS ask, and the page only asks for the state.
+    // Never read before Master was allowed: reading would make macOS ask, and the page only asks for the state.
     guard allowed == .allowedAlways, let get = getFn else { return "unknown" }
     return get() != 0 ? "on" : "off"
   }

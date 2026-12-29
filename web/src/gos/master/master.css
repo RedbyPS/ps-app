@@ -1,0 +1,333 @@
+/* The Master phone design (23 Dec 2026). Every rule sits under html[data-master] (gos/master/on.ts), so with the switch off
+   none of this matches and the phone is 1.93. The idea comes from the logo: polished metal standing on a very dark red
+   floor with a red light under it. The metal is only ever the logo itself. The light marks one thing: where you are and
+   what is moving (the page showing, the day's progress, Add). Everything else is plain type on the floor, no cards.
+   A person's own look still wins: a picked accent, look, font, text size, background or list layout sets the same --k- and
+   --gl- values it always did, and those land on top of the defaults here. Only transform and opacity move. */
+
+/* The colours, type and sizes by name are in tokens.css. */
+/* GrapheneOS draws the island itself (bridge.ts islandRoom): every page starts under it, with the room the page's own island gets below. */
+html.gos[data-master][data-native-isl] { --gos-top: max(var(--gos-inset-top, 0px), calc(var(--gos-isl-b, 0px) - 8px)); --sat: var(--gos-top); }   /* --sat: the same for the windows and sheets (gos.css) */
+html.gos[data-master] { --gos-dock-h: 68px; }
+html.gos[data-master], html.gos[data-master] body { background: var(--mx-floor); }
+
+/* ---------- the bar ---------- */
+html.gos[data-master] .mx-bar {
+  left: 0; right: 0; bottom: 0; width: auto; height: calc(var(--gos-dock-h) + var(--gos-bottom)); padding: 0 0 var(--gos-bottom); margin: 0;
+  display: grid; grid-template-columns: repeat(5, 1fr); align-items: stretch;
+  background: color-mix(in srgb, var(--mx-floor) 97%, var(--k-fg, #FFFFFF)); border: 0; border-top: 1px solid var(--mx-line); border-radius: 0; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 60; animation: none; overflow: hidden;
+}
+html.gos[data-master] .mx-tab {
+  position: relative; z-index: 1; display: grid; align-content: center; justify-items: center; gap: 4px; min-height: 48px; padding: 2px 0 0; border: 0; background: none;
+  color: var(--mx-dim); font: 550 calc(12px * var(--k-fs, 1))/1 var(--mx-font); letter-spacing: 0; transition: color .2s ease;
+}
+html.gos[data-master] .mx-tab.on { color: var(--k-fg, #FFFFFF); font-weight: 700; }
+html.gos[data-master] .mx-tab:active { transform: none; }
+html.gos[data-master] .mx-tab-i { position: relative; display: grid; place-items: center; height: 30px; transition: transform .16s ease-out; }
+html.gos[data-master] :is(.mx-tab, .mx-add):active :is(.mx-tab-i, .mx-add-b) { transform: scale(.9); }
+.mx-mark { display: block; width: 30px; height: 30px; border-radius: 8px; -webkit-user-drag: none; }
+/* The light under the page showing: the glow on the floor under the M. */
+.mx-light { position: absolute; left: 0; bottom: var(--gos-bottom, 0px); width: 20%; height: 100%; max-height: 68px; pointer-events: none; transition: transform .38s cubic-bezier(.3, 1.1, .4, 1); will-change: transform; }
+.mx-light::before { content: ""; position: absolute; left: 4%; right: 4%; bottom: -26px; height: 52px; background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--k-acc, #E3291F) 62%, transparent), transparent); }
+.mx-light i { position: absolute; left: 26%; right: 26%; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--k-acc, #E3291F); }
+.mx-add { position: relative; z-index: 1; display: grid; place-items: center; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+.mx-add-b { display: grid; place-items: center; width: 60px; height: 48px; border-radius: 16px; background: var(--k-acc, #E3291F); color: var(--k-on-acc, #FFFFFF); transition: transform .16s ease-out; }
+.mx-badge { position: absolute; top: -3px; left: calc(50% + 5px); min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: grid; place-items: center; border-radius: 9px; background: var(--k-fg, #FFFFFF); color: var(--mx-floor); font: 750 11px/1 var(--mx-font); }
+.mx-badge.dot { min-width: 10px; width: 10px; height: 10px; padding: 0; top: -2px; left: calc(50% + 11px); background: var(--k-acc, #E3291F); box-shadow: 0 0 0 2px var(--mx-floor); }
+
+/* ---------- the top of Today ---------- */
+html.gos[data-master] .gos-home .tm-inner { padding-top: calc(var(--gos-top) + 14px); padding-left: 0; padding-right: 0; gap: 0; }
+html.gos[data-master] .gos-home .tm-inner > :not(.mx-top):not(.tl-pager) { margin-left: var(--mx-pad); margin-right: var(--mx-pad); }
+html.gos[data-master] .gos-home .tm-inner > .tl-pager { --tl-pad: var(--mx-pad); margin: 0; }
+html.gos[data-master] .gos-home .tl-page { gap: 0; }
+/* The island sits in the first line when it shows; with nothing to say it takes no room. */
+html.gos[data-master] body:has(.gos-home[data-pane="list"]) .gos-isl[data-kind="task"] { display: none; }
+html.gos[data-master] body:has(.gos-isl:not(.out):not([data-kind="task"])) .gos-home .tm-inner { padding-top: calc(var(--gos-top) + 58px); }
+html.gos[data-master] .gos-home .tm-head, html.gos[data-master] .gos-home .rt-daybar > .cd-wrap { display: none; }
+html.gos[data-master] .gos-home .rt-daybar:not(:has(.rt-widget-shell)) { display: none; }
+/* Routines: its own line under the list instead of a card floating over it. */
+html.gos[data-master] .gos-home .rt-daybar { order: 2; display: block; margin-top: 22px; border-top: 1px solid var(--mx-line); }
+html.gos[data-master] .gos-home .rt-widget { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 14px; width: 100%; min-height: 60px; color: var(--k-fg, #FFFFFF); font-family: var(--mx-font); }
+html.gos[data-master] .gos-home .rt-widget > .lfx { display: none; }
+html.gos[data-master] .gos-home .rt-widget-shell { width: 100%; }
+html.gos[data-master] .gos-home .rt-widget-head { font-size: calc(16px * var(--k-fs, 1)); font-weight: 600; letter-spacing: 0; color: var(--k-fg, #FFFFFF); }
+html.gos[data-master] .gos-home .rt-widget-time { font-size: calc(15px * var(--k-fs, 1)); font-weight: 600; }
+html.gos[data-master] .gos-home .rt-widget-detail { font-size: calc(14px * var(--k-fs, 1)); color: var(--mx-dim); opacity: 1; }
+html.gos[data-master] .gos-home .rt-widget-follow { display: none; }
+html.gos[data-master] .gos-home .tm-inner > .mx-foot { order: 3; margin: 0 var(--mx-pad); }
+html.gos[data-master] .gos-home .tm-scroll {
+  -webkit-mask-image: linear-gradient(180deg, transparent calc(var(--gos-top) - 2px), #000 calc(var(--gos-top) + 12px)); mask-image: linear-gradient(180deg, transparent calc(var(--gos-top) - 2px), #000 calc(var(--gos-top) + 12px));
+}
+.mx-top { color: var(--k-fg, #FFFFFF); font-family: var(--mx-font); padding-bottom: 6px; }
+.mx-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--mx-pad); }
+.mx-head-t { min-width: 0; }
+.mx-head h1, .mx-title { margin: 0; font: 720 calc(33px * var(--k-fs, 1))/1.06 var(--k-head, var(--mx-font)); letter-spacing: -.035em; color: var(--k-fg, #FFFFFF); font-optical-sizing: auto; overflow-wrap: anywhere; }
+.mx-head p { margin: 4px 0 0; font-size: calc(15px * var(--k-fs, 1)); line-height: 1.25; color: var(--mx-dim); }
+.mx-end { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px 0 13px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 34%, transparent); background: none; color: var(--k-fg, #FFFFFF); font: 650 calc(15px * var(--k-fs, 1))/1 var(--mx-font); transition: transform .16s ease-out; }
+.mx-end:active, .mx-end-big:active { transform: scale(.97); }
+.mx-day { padding: 18px var(--mx-pad) 0; }
+.mx-day-n { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: calc(15px * var(--k-fs, 1)); color: var(--mx-dim); }
+.mx-day-left { display: inline-flex; align-items: baseline; gap: 7px; min-width: 0; }
+.mx-day-left:not(:has(.cd-wrap)) { display: none; }
+.mx-day-left .cd-wrap { margin: 0; display: inline-flex; }
+.mx-day-left .cd { font-size: calc(19px * var(--k-fs, 1) * var(--cd-k, 1)) !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; }
+.mx-day-left .cd-glow { display: none; }
+.mx-day-w, .mx-day-done { white-space: nowrap; }
+.mx-day-done { margin-left: auto; font-variant-numeric: tabular-nums; }
+.mx-day-left:not(:has(.cd-wrap)) + .mx-day-done { margin-left: 0; }
+.mx-track { position: relative; margin-top: 9px; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 14%, transparent); }
+.mx-track i { position: absolute; inset: 0; border-radius: 3px; background: var(--k-acc, #E3291F); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+.mx-next { display: flex; align-items: center; margin: 16px 0 0; padding: 0 var(--mx-pad) 0 0; border-top: 1px solid var(--mx-line); border-bottom: 1px solid var(--mx-line); }
+.mx-next-b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 12px 8px var(--mx-pad); border: 0; background: none; text-align: left; color: inherit; font-family: inherit; }
+.mx-next-t { flex: none; font-size: calc(19px * var(--k-fs, 1)); font-weight: 700; letter-spacing: -.02em; }
+.mx-next-n { min-width: 0; display: grid; gap: 2px; }
+.mx-next-n b { font-size: calc(16px * var(--k-fs, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-next-n em { font-style: normal; font-size: calc(14px * var(--k-fs, 1)); color: var(--mx-dim); }
+.mx-next.now .mx-next-n em { color: var(--k-acc-t, #FF9A90); font-weight: 650; }
+.mx-join { flex: none; display: grid; place-items: center; min-width: 68px; height: 48px; padding: 0 16px; box-sizing: border-box; border-radius: 14px; background: var(--k-fg, #FFFFFF); color: var(--mx-floor); font: 700 calc(15px * var(--k-fs, 1))/1 var(--mx-font); text-decoration: none; }
+.mx-notes { display: flex; flex-wrap: wrap; column-gap: 22px; padding: 4px var(--mx-pad) 0; }
+.mx-note, .mx-dnd { display: inline-flex; align-items: center; gap: 5px; min-height: 48px; padding: 0; border: 0; background: none; color: var(--k-fg, #FFFFFF); font: 600 calc(15px * var(--k-fs, 1))/1.2 var(--mx-font); }
+.mx-note.late { color: var(--mx-late); }
+.mx-dnd { margin: 0 var(--mx-pad); color: var(--mx-dim); }
+:is(.mx-next-b, .mx-note, .mx-dnd, .mx-row, .mx-sc, .mx-sw):active { background: var(--mx-press); }
+.mx-foot { display: grid; gap: 6px; padding-top: 14px; }
+.mx-new-list { justify-self: center; min-height: 48px; padding: 0 16px; border: 0; background: none; color: var(--mx-dim); font: 600 calc(15px * var(--k-fs, 1))/1 var(--mx-font); }
+.mx-end-big { display: block; width: 100%; height: 56px; border-radius: 16px; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 34%, transparent); background: none; color: var(--k-fg, #FFFFFF); font: 650 calc(17px * var(--k-fs, 1))/1 var(--mx-font); transition: transform .16s ease-out; }
+
+/* ---------- the tasks: the four list layouts keep their own shapes; the usual one becomes plain rows on the floor ---------- */
+html.gos[data-master] .gos-home { --gos-thumb-clear: 88px; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-sec { margin-top: 18px; gap: 2px; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-sec-h { font: 680 calc(18px * var(--k-fs, 1))/1.2 var(--mx-font); letter-spacing: -.015em; text-transform: none; color: var(--k-fg, #FFFFFF); padding: 6px 0 4px; min-height: 32px; }
+html.gos[data-master] .gos-home .tm-sec-note { display: none; }
+html.gos[data-master][data-gos-layout="compact"] .gos-home {
+  --gl-minh: 60px; --gl-pad: 4px 0; --gl-rad: 0; --gl-gap: 0; --gl-bg: transparent; --gl-line: transparent;
+  --gl-t: 17px; --gl-tw: 520; --gl-lines: 3; --gl-tick: 28px; --gl-tickw: 2px;
+}
+html.gos[data-master]:is([data-gos-layout="compact"], [data-gos-layout="simple"]) .gos-home .tm-row:not(.tm-editor):not(.working):not(.tm-done-row) { grid-template-columns: 44px minmax(0, 1fr) auto auto auto 44px; }
+html.gos[data-master]:is([data-gos-layout="compact"], [data-gos-layout="simple"]) .gos-home .tm-row.working:not(.tm-editor) { grid-template-columns: 44px auto auto auto minmax(0, 1fr) 44px; }
+/* Working on: a raised plate with the red light under it, like the M. Someone's own Working on look (Settings) still wins. */
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working,
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working:hover {
+  margin: 6px calc(-1 * var(--mx-pad) + 8px) 8px; padding: 12px 0 14px 14px; border-radius: 16px; border: 0; overflow: hidden; box-shadow: none; color: var(--k-fg, #FFFFFF);
+  background: radial-gradient(60% 40px at 50% 100%, color-mix(in srgb, var(--k-acc, #E3291F) 70%, transparent), transparent), linear-gradient(var(--k-acc, #E3291F), var(--k-acc, #E3291F)) 50% 100% / 44% 3px no-repeat, color-mix(in srgb, var(--k-surface, #240B0D) 93%, var(--k-fg, #FFFFFF));
+}
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay .tm-row .tm-tick[aria-pressed="false"] svg { opacity: 0; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working :is(.tm-text, .tm-t, .tm-tick, .tm-edit, .mt-toggle, .tm-prio) { color: var(--k-fg, #FFFFFF); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working :is(.tm-prio, .mt-toggle) { background: none; border-color: transparent; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .tm-tick { border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) 78%, transparent); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .tm-due:not(.late) { color: var(--mx-dim); }
+/* The client label: the plate is dark here, so it reads as on every other row (same place, same size). */
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .tm-ctag:not(.plain) { color: color-mix(in srgb, var(--ctag) 62%, var(--k-fg, #FFFFFF)); background: color-mix(in srgb, var(--ctag) 13%, transparent); border-color: color-mix(in srgb, var(--ctag) 34%, transparent); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .tm-ctag.plain { color: var(--mx-dim); background: color-mix(in srgb, var(--k-fg, #FFFFFF) 7%, transparent); border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) 34%, transparent); }
+/* Everything else that can stand on the plate had the dark ink of the old white plate: mini tasks, their boxes, the line to add one. */
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .tm-streak { color: var(--k-warn-t, #FFC46B); background: color-mix(in srgb, var(--k-warn-t, #FFC46B) 14%, transparent); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .tm-due.tm-dl { color: var(--k-bad-t, #FF8F8A); opacity: 1; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-toggle:is(:hover, .open) { color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--k-fg, #FFFFFF) 8%, transparent); border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) 26%, transparent); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-toggle.open .acc-chev { color: var(--k-fg, #FFFFFF); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-toggle.all { color: var(--k-ok-t, #86E5BE); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-item { background: color-mix(in srgb, var(--k-fg, #FFFFFF) 5%, transparent); border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) 11%, transparent); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-item[data-dragging] { background: var(--k-surface, #240B0D); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working :is(.mt-t, .mt-edit, .mt-input) { color: var(--k-fg, #FFFFFF); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working :is(.mt-edit, .mt-input) { background: color-mix(in srgb, var(--k-base, #140405) 45%, transparent); border-color: var(--mx-edge); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-item.done .mt-t { color: var(--mx-dim); opacity: 1; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-item:not(.done) .mt-tick { border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) 62%, transparent); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-item.done:not(.claude) .mt-tick { border-color: var(--k-acc, #E3291F); color: var(--k-on-acc, #FFFFFF); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-input::placeholder { color: color-mix(in srgb, var(--k-fg, #FFFFFF) 66%, transparent); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working :is(.mt-add, .mt-addrow) { color: var(--mx-dim); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .mt-add { border-color: var(--mx-edge); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay:not(.ws-lightning):not(.ws-own) .tm-row.working .tm-working { font-size: calc(13px * var(--k-fs, 1)); font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--k-acc-t, #FF9A90); }
+html.gos[data-master][data-gos-layout="compact"] .gos-home .tm-row:not(.tm-editor):not(.working) { border-width: 0 0 1px; border-style: solid; border-color: transparent transparent var(--mx-line) !important; }
+html.gos[data-master][data-gos-layout="compact"] .gos-home .tm-list > .tm-row:last-child:not(.working) { border-bottom-color: transparent !important; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-tick { justify-self: start !important; margin: 0; border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) 62%, transparent); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-tick::before { inset: -12px; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-edit { width: 44px; height: 48px; color: color-mix(in srgb, var(--k-fg, #FFFFFF) 58%, transparent); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-edit svg { width: 18px; height: 18px; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-overlay .tm-row .tm-due:not(.late):not(.tm-dl) { opacity: 1; font-size: calc(14px * var(--k-fs, 1)); color: var(--mx-dim); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-due.late { color: var(--mx-late); }
+html.gos[data-master][data-gos-layout] .gos-home .tm-prio { font-size: calc(13px * var(--k-fs, 1)); font-weight: 650; background: none; border-color: transparent; color: var(--mx-dim); padding: 2px 4px; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-tick[aria-pressed="true"] { border-color: transparent; }
+/* The end of the list: what the old floating buttons used to sit on is one quiet row now. */
+html.gos[data-master] .gos-home .tm-done-bar { padding-right: 0; gap: 0 20px; margin-top: 4px; }
+html.gos[data-master] .gos-home .tm-done-bar :is(.tm-done-res, .tm-done-clear, .tm-all) { min-height: 48px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--mx-dim); font-size: calc(15px * var(--k-fs, 1)); font-weight: 600; }
+html.gos[data-master] .gos-home .tm-done-bar .tm-done-res b { background: none; padding: 0; margin-left: 5px; }
+html.gos[data-master] .gos-home .tm-done-area { padding: 0; border: 0; background: none; box-shadow: none; }
+html.gos[data-master] .gos-home .tm-done-area .tm-done-row { padding-left: 0; }
+html.gos[data-master] .gos-home .tm-sec-p1 > .tm-list { margin: 8px 0 6px; }
+html.gos[data-master][data-gos-layout] .gos-home .tm-sec-p1 .tm-row:not(.tm-editor):not(.working) { padding-left: 10px; padding-right: 4px; }
+html.gos[data-master][data-gos-layout] .gos-home .tl-page > .tm-sec:first-child { margin-top: 2px; }
+/* One list: no dots over the tasks. More than one: the dots stay, without the two empty + pages. */
+html.gos[data-master] .tl-dots.tl-phone:not(:has(.tl-bed > button + button)) { display: none; }
+html.gos[data-master] .tl-dots.tl-phone > button { display: none; }
+html.gos[data-master][data-gos-layout] .gos-home .mt-toggle { height: 40px; }
+html.gos[data-master][data-gos-layout] .gos-home .mt-count, html.gos[data-master][data-gos-layout] .gos-home .tm-streak { font-size: calc(13px * var(--k-fs, 1)); }
+
+/* ---------- Meetings and Inbox ---------- */
+.mx-title { position: fixed; z-index: 42; left: var(--mx-pad); top: calc(var(--gos-top) + 14px); pointer-events: none; animation: mx-in .3s ease-out both; }
+html.gos[data-master] body:has(.gos-isl:not(.out)) .mx-title { top: calc(var(--gos-top) + 58px); }
+html.gos[data-master] .gos-home .tm-side { top: calc(var(--gos-top) + 64px); padding-left: var(--mx-pad); padding-right: var(--mx-pad); }
+html.gos[data-master] body:has(.gos-isl:not(.out)) .gos-home .tm-side { top: calc(var(--gos-top) + 108px); }
+html.gos[data-master] .gos-show-back { left: var(--mx-pad); height: 48px; border-radius: 14px; background: none; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 34%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* The calls: rows on the floor, each with its Join under the thumb. */
+html.gos[data-master] .gos-home .tm-left .tm-meet { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.gos[data-master] .gos-home .tm-left .tm-meet-h { font: 600 calc(15px * var(--k-fs, 1))/1.3 var(--mx-font); letter-spacing: 0; text-transform: none; color: var(--mx-dim); min-height: 44px; display: flex; align-items: center; gap: 5px; padding-right: 100px; }
+html.gos[data-master] .gos-home .tm-left .tm-meet-h em { letter-spacing: 0; text-transform: none; }
+html.gos[data-master] .gos-home .tm-left .tm-meet-d { font: 680 calc(18px * var(--k-fs, 1))/1.2 var(--mx-font); letter-spacing: -.015em; text-transform: none; color: var(--k-fg, #FFFFFF); border-top: 0; padding: 14px 0 6px; margin: 0; }
+html.gos[data-master] .gos-home .tm-left .tm-meet ul { gap: 0; grid-auto-rows: max-content; }   /* a long list scrolls; without this its rows were squeezed to 64 px and lay over each other */
+html.gos[data-master] .gos-home .tm-left .tm-cal-upd-wrap { margin-top: -10px; }
+html.gos[data-master] .gos-home .tm-left .tm-cal-upd { font-size: calc(13px * var(--k-fs, 1)); color: var(--mx-dim); }
+html.gos[data-master] .gos-home .tm-left .tm-meet li.open { margin: 0 calc(-1 * var(--mx-pad)); padding: 10px var(--mx-pad); background: var(--mx-press); }
+html.gos[data-master] .gos-home .tm-left .tm-meet li { margin: 0; padding: 10px 0; border-radius: 0; border-bottom: 1px solid var(--mx-line); min-height: 64px; }
+html.gos[data-master] .gos-home .tm-left .tm-meet-t { font-size: calc(15px * var(--k-fs, 1)); color: var(--k-acc-t, #FF9A90); }
+html.gos[data-master] .gos-home .tm-left .tm-meet-n { font-size: calc(17px * var(--k-fs, 1)); font-weight: 600; }
+html.gos[data-master] .gos-home .tm-left .tm-meet-n em { color: var(--mx-dim); font-weight: 450; }
+/* Taking a call off the page: on the call you opened, not a tiny x on every one. */
+html.gos[data-master] .gos-home .tm-left .tm-meet li:not(.open) > .tm-meet-x { display: none; }
+html.gos[data-master] .gos-home .tm-left .tm-meet li.open > .tm-meet-x { top: 2px; right: calc(var(--mx-pad) - 6px); width: 44px; height: 44px; opacity: 1; background: none; border: 0; }
+html.gos[data-master] .gos-home .tm-left .tm-meet-j { border-radius: 14px; min-height: 48px; box-shadow: none; }
+/* Client emails and Overdue: the same rows. An Overdue look someone picked in Settings still draws its own card. */
+html.gos[data-master] .gos-home .tm-right .tm-mail { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html.gos[data-master] .gos-home .tm-right .tm-meet-h { font: 680 calc(18px * var(--k-fs, 1))/1.3 var(--mx-font); letter-spacing: -.015em; text-transform: none; color: var(--k-fg, #FFFFFF); }
+html.gos[data-master] .gos-home .tm-right .tm-meet-h em { font-weight: 450; font-size: calc(15px * var(--k-fs, 1)); letter-spacing: 0; text-transform: none; color: var(--mx-dim); }
+html.gos[data-master] .gos-home .tm-right .tm-mail li { border-bottom: 1px solid var(--mx-line); }
+html.gos[data-master] .gos-home .tm-right :is(.tm-mail-t, .tm-mail-s) { color: var(--k-fg, #FFFFFF); }
+html.gos[data-master] .gos-home .tm-right .tm-mail :is(.tm-meet-j, .tm-mail-done) { min-height: 48px; border-radius: 14px; box-shadow: none; }
+html.gos[data-master] .gos-home .tm-right .tm-mail :is(.tm-meet-j, .tm-mail-done):not(.tm-mail-reply) { background: none; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 26%, transparent); color: var(--k-fg, #FFFFFF); }
+html.gos[data-master] .gos-home .tm-right .tm-overdue:not(.od-own):not(.od-fx) { padding: 14px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+html.gos[data-master] .gos-home .tm-right .tm-overdue:not(.od-own):not(.od-fx) .tm-aware-h { font: 680 calc(18px * var(--k-fs, 1))/1.3 var(--mx-font); letter-spacing: -.015em; text-transform: none; color: var(--mx-late); }
+html.gos[data-master] .gos-home .tm-right .tm-overdue:not(.od-own):not(.od-fx) .tm-aware-h::before { display: none; }
+html.gos[data-master] .gos-home .tm-right .tm-overdue:not(.od-own):not(.od-fx) li { margin: 0; padding: 10px 0; border: 0; border-bottom: 1px solid var(--mx-line); border-radius: 0; background: none; box-shadow: none; }
+html.gos[data-master] .gos-home .tm-right > .slp-row, html.gos[data-master] .gos-home .tm-right .slp-row { display: none; }   /* Sleep is under More, and on Today while it is on */
+/* New tasks: a plain line, not a floating bubble. */
+html.gos[data-master] .gos-home .nt-slot { align-self: stretch; margin: 0; }
+html.gos[data-master] .gos-home :is(.nt-glow, .nt-b-sheen) { display: none; }
+html.gos[data-master] .gos-home .nt-bubble { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 14px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--mx-line); border-radius: 0; background: none; box-shadow: none; color: var(--k-fg, #FFFFFF); }
+html.gos[data-master] .gos-home .nt-b-n { width: 36px; height: 36px; border-radius: 12px; background: var(--k-acc, #E3291F); color: var(--k-on-acc, #FFFFFF); box-shadow: none; font-size: calc(17px * var(--k-fs, 1)); }
+html.gos[data-master] .gos-home .nt-b-l { font-size: calc(17px * var(--k-fs, 1)); font-weight: 600; gap: 2px; }
+html.gos[data-master] .gos-home .nt-b-l small { font-size: calc(14px * var(--k-fs, 1)); font-weight: 450; color: var(--mx-dim); opacity: 1; }
+/* Its window: the whole screen above the bar, in Master's colours. */
+html.gos[data-master] .gos-home .nt-pop { border: 0; background: var(--k-surface, #240B0D); box-shadow: none; }
+html.gos[data-master] .gos-home .nt-pop::before, html.gos[data-master] .gos-home .nt-title .nt-spark { display: none; }
+html.gos[data-master] body:has(.nt-pop) .gos-isl { display: none; }
+html.gos[data-master] .gos-home .nt-layer { padding: calc(var(--gos-top) + 8px) 0 calc(var(--gos-dock-h) + var(--gos-bottom)); }
+html.gos[data-master] .gos-home .nt-pop { border-radius: 24px 24px 0 0; }
+html.gos[data-master] .gos-home .nt-pop .nt-title { font-size: calc(27px * var(--k-fs, 1)); font-weight: 720; letter-spacing: -.03em; }
+html.gos[data-master] .gos-home .nt-pop .nt-count { background: var(--k-acc, #E3291F); color: var(--k-on-acc, #FFFFFF); box-shadow: none; border-radius: 12px; }
+html.gos[data-master] .gos-home .nt-pop .nt-all { min-height: 48px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 34%, transparent); background: none; color: var(--k-fg, #FFFFFF); box-shadow: none; }
+html.gos[data-master] .gos-home .nt-pop .nt-card { padding: 16px 8px 18px; border: 0; border-bottom: 1px solid var(--mx-line); border-radius: 0; background: none; box-shadow: none; }
+html.gos[data-master] .gos-home .nt-pop .nt-yes { border: 0; border-radius: 14px; background: var(--k-fg, #FFFFFF); color: var(--mx-floor); box-shadow: none; }
+html.gos[data-master] .gos-home .nt-pop .nt-no { min-height: 54px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 34%, transparent); background: none; color: var(--k-fg, #FFFFFF); }
+html.gos[data-master] body:has(.dx-layer, .ms-layer, .nt-pop, .tm-add-layer, .gt-scrim, .mx-sheet-wrap.open) .mx-title { opacity: 0; }
+
+/* ---------- End day's question: a sheet from the bottom, where the thumb is ---------- */
+html.gos[data-master] .gos-home .tm-tr .tm-endday {
+  position: fixed; z-index: 2147482710; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; margin: 0; padding: 26px var(--mx-pad) calc(var(--gos-bottom) + 20px); border: 0; border-radius: 24px 24px 0 0;
+  background: var(--k-surface, #240B0D); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .6); animation: mx-up .36s cubic-bezier(.22, 1, .36, 1) both;
+}
+html.gos[data-master] body:has(.tm-endday) .mx-bar { transform: translate3d(0, 105%, 0); }
+html.gos[data-master] .tm-endday .tm-endday-h { font-size: calc(22px * var(--k-fs, 1)); letter-spacing: -.02em; line-height: 1.2; }
+html.gos[data-master] .tm-endday .tm-pop-note { font-size: calc(15px * var(--k-fs, 1)); line-height: 1.45; color: var(--mx-dim); }
+html.gos[data-master] .tm-endday .tm-pop-row { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 16px; }
+html.gos[data-master] .tm-endday .tm-pop-row button { min-height: 56px; border-radius: 16px; font-size: calc(17px * var(--k-fs, 1)); }
+
+/* ---------- Add ---------- */
+html.gos[data-master] .tm-add-layer .tm-add-go { background: var(--k-acc, #E3291F); color: var(--k-on-acc, #FFFFFF); border: 0; box-shadow: none; animation: none; min-height: 56px; }
+html.gos[data-master] .tm-add-layer .tm-add-go:is(::before, ::after) { display: none; }
+html.gos[data-master] .tm-add-layer .tm-add-foot .tm-ed-chip { min-height: 56px; }
+html.gos[data-master] .tm-add-layer .tm-add-preference { background: var(--mx-press); border: 0; color: var(--k-fg, #FFFFFF); }
+html.gos[data-master] .tm-add-layer .tm-add-preference .tm-ed-chip { min-height: 48px; min-width: 56px; }
+/* On its side with the keyboard open there are about 140 px left: the field and the buttons, nothing else, so what is typed can be seen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  html.gos[data-master].gos-kb-up .tm-add-layer :is(.tm-add-top, .tm-add-preference) { display: none; }
+  html.gos[data-master].gos-kb-up body .tm-add-layer .tm-add-win { padding-top: 10px; }
+  html.gos[data-master].gos-kb-up .tm-add-layer .tm-add-title { padding-top: 10px; padding-bottom: 10px; }
+  html.gos[data-master].gos-kb-up body .tm-add-layer .tm-add-foot { padding-top: 6px; padding-bottom: 6px; }
+  html.gos[data-master].gos-kb-up .tm-add-layer .tm-add-foot :is(.tm-add-go, .tm-ed-chip) { min-height: 48px; }
+}
+
+/* ---------- Everything ---------- */
+.mx-sheet-wrap { position: fixed; inset: 0; z-index: 2147482600; font-family: var(--mx-font); color: var(--k-fg, #FFFFFF); }
+.mx-sheet-wrap:not(.open) { pointer-events: none; }
+.mx-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .62); animation: mx-in .22s ease-out both; }
+.mx-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(100dvh - var(--sat, 0px) - 20px); display: flex; flex-direction: column; border-radius: 24px 24px 0 0; background: var(--k-surface, #240B0D); animation: mx-up .36s cubic-bezier(.22, 1, .36, 1) both; transition: transform .3s cubic-bezier(.22, 1, .36, 1); will-change: transform; }
+.mx-sheet.pull { transition: none; animation: none; }
+.mx-sheet-wrap:not(.open) .mx-dim { animation: mx-out .22s ease-in both; }
+.mx-sheet-wrap:not(.open) .mx-sheet { animation: mx-down .25s cubic-bezier(.4, 0, 1, 1) both; }
+.mx-sheet-h { position: relative; flex: none; display: flex; align-items: center; gap: 12px; padding: 20px 10px 12px var(--mx-pad); touch-action: none; }
+.mx-sheet-h img { border-radius: 11px; }
+.mx-grip { position: absolute; top: 8px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 34%, transparent); }
+.mx-sheet-n { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mx-sheet-n b { font-size: calc(21px * var(--k-fs, 1)); font-weight: 720; letter-spacing: -.025em; line-height: 1.1; }
+.mx-sheet-n em { font-style: normal; font-size: calc(13px * var(--k-fs, 1)); color: var(--mx-dim); }
+.mx-set, .mx-x { flex: none; height: 48px; border: 0; background: none; color: inherit; font: 650 calc(15px * var(--k-fs, 1))/1 var(--mx-font); }
+.mx-set { padding: 0 14px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 34%, transparent); }
+.mx-x { width: 48px; display: grid; place-items: center; }
+.mx-sheet-b { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 4px 0 calc(var(--gos-bottom, 0px) + 24px); }
+.mx-sheet-b::-webkit-scrollbar { display: none; }
+.mx-sws { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 var(--mx-pad); }
+.mx-sws:not(:has(:nth-child(2))) { grid-template-columns: 1fr; }
+.mx-sw { display: flex; align-items: center; gap: 11px; min-height: 60px; padding: 8px 12px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--k-fg, #FFFFFF) 8%, transparent); color: inherit; font-family: inherit; text-align: left; }
+.mx-sw-t { min-width: 0; display: grid; gap: 2px; }
+.mx-sw-t b { font-size: calc(15px * var(--k-fs, 1)); font-weight: 650; line-height: 1.15; }
+.mx-sw-t em { font-style: normal; font-size: calc(13px * var(--k-fs, 1)); color: var(--mx-dim); }
+.mx-sw.on { background: var(--k-fg, #FFFFFF); color: var(--mx-floor); }
+.mx-sw.on em { color: inherit; opacity: .75; }
+.mx-short { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 0; padding: 14px calc(var(--mx-pad) - 10px) 6px; }
+.mx-sc { display: grid; justify-items: center; align-content: start; gap: 7px; min-height: 80px; padding: 10px 2px 8px; border: 0; border-radius: 16px; background: none; color: inherit; font: 570 calc(13px * var(--k-fs, 1))/1.15 var(--mx-font); text-align: center; }
+.mx-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; }
+.mx-sc .mx-ic { width: 34px; height: 34px; color: var(--k-acc-t, #FF9A90); }
+.mx-pages { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px var(--mx-pad); }
+.mx-pages button { min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--k-fg, #FFFFFF) 24%, transparent); background: none; color: inherit; font: 600 calc(15px * var(--k-fs, 1))/1 var(--mx-font); }
+.mx-sheet-b section { padding-top: 14px; }
+.mx-sheet-b h2 { margin: 0; padding: 4px var(--mx-pad) 4px; font-size: calc(18px * var(--k-fs, 1)); font-weight: 680; letter-spacing: -.015em; }
+.mx-row { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 8px var(--mx-pad); border: 0; background: none; color: inherit; font-family: inherit; text-align: left; }
+.mx-row .mx-ic { color: var(--mx-dim); }
+.mx-row-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mx-row-t b { font-size: calc(16px * var(--k-fs, 1)); font-weight: 600; }
+.mx-row-t em { font-style: normal; font-size: calc(14px * var(--k-fs, 1)); line-height: 1.3; color: var(--mx-dim); }
+.mx-row-v { flex: none; font-size: calc(15px * var(--k-fs, 1)); font-weight: 650; color: var(--k-acc-t, #FF9A90); }
+:is(.mx-tab, .mx-add, .mx-end, .mx-end-big, .mx-next-b, .mx-join, .mx-note, .mx-dnd, .mx-row, .mx-sc, .mx-sw, .mx-set, .mx-x, .mx-pages button):focus-visible { outline: 2px solid var(--k-fg, #FFFFFF); outline-offset: -2px; }
+
+@keyframes mx-in { from { opacity: 0; } }
+@keyframes mx-out { to { opacity: 0; } }
+@keyframes mx-up { from { transform: translate3d(0, 102%, 0); } }
+@keyframes mx-down { to { transform: translate3d(0, 102%, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .mx-light, .mx-track i, .mx-sheet, .mx-end, .mx-end-big, .mx-add-b, .mx-tab-i { transition: none !important; }
+  .mx-sheet, .mx-sheet-wrap:not(.open) .mx-sheet, html.gos[data-master] .gos-home .tm-tr .tm-endday { animation: mx-in .12s linear both; }
+  .mx-sheet-wrap:not(.open) .mx-sheet, .mx-sheet-wrap:not(.open) .mx-dim { animation: mx-out .12s linear both; }
+}
+
+/* ---------- Settings: on the floor too, each group a plain row ---------- */
+html.gos[data-master]:not([data-look]) .gs-win { background: var(--mx-floor) !important; }
+html.gos[data-master]:not([data-look]) .gs-win::before { display: none; }
+html.gos[data-master]:not([data-look]) .gs-win :is(.gs-main, .gs-top, .gs-head) { background: none; }
+html.gos[data-master] .gs-win .gs-home-i { border-width: 0 0 1px; border-color: var(--mx-line); border-radius: 0; background: none; box-shadow: none; padding-left: 2px; padding-right: 2px; }
+
+/* ---------- the rule book: its name starts under the X, never beside it ---------- */
+html.gos[data-master] .rb-scroll { padding-top: calc(var(--safe-top, 0px) + 84px); }
+html.gos[data-master] .rb-title { font-size: calc(min(18vw, 76px) * var(--k-fs, 1)); padding-right: .06em; }
+
+/* ---------- a background is on (a colour, a picture, a video or weather): a soft fade of the floor's own colour behind the words ----------
+   Keyed to the background layer itself, so with no background none of this matches. Plain gradients and flat colours that scroll with
+   the page: no blur, nothing drawn again per frame. A light look fades to its own light floor. */
+html.gos[data-master] .gos-home .tm-overlay:has(> :is(.tm-bgcolour, .tm-p1-scene, .tm-bgvideo, .tm-bgvideo-clip, .tm-storm, .tm-rain)) {
+  --mx-fade: color-mix(in srgb, var(--mx-floor) 80%, transparent);
+}
+html.gos[data-master] .gos-home .tm-overlay:has(> :is(.tm-bgcolour, .tm-p1-scene, .tm-bgvideo, .tm-bgvideo-clip, .tm-storm, .tm-rain)) .mx-top {
+  margin-top: calc(-1 * var(--gos-top) - 60px); padding-top: calc(var(--gos-top) + 60px); padding-bottom: 40px; margin-bottom: -34px;
+  background: linear-gradient(var(--mx-fade), var(--mx-fade)) 0 0 / 100% calc(100% - 40px) no-repeat, linear-gradient(var(--mx-fade), transparent) 0 100% / 100% 40px no-repeat;
+}
+html.gos[data-master] .gos-home .tm-overlay:has(> :is(.tm-bgcolour, .tm-p1-scene, .tm-bgvideo, .tm-bgvideo-clip, .tm-storm, .tm-rain)) .tl-page > .tm-sec {
+  margin-left: -10px; margin-right: -10px; padding: 4px 10px 8px; border-radius: 20px; background: var(--mx-fade);
+}
+html.gos[data-master] .gos-home .tm-overlay:has(> :is(.tm-bgcolour, .tm-p1-scene, .tm-bgvideo, .tm-bgvideo-clip, .tm-storm, .tm-rain)) :is(.tm-sec-h, .tm-row:not(.working):not(.tm-editor), .tm-row.done:not(.working)) { background: none !important; box-shadow: none !important; }
+html.gos[data-master] .gos-home .tm-overlay:has(> :is(.tm-bgcolour, .tm-p1-scene, .tm-bgvideo, .tm-bgvideo-clip, .tm-storm, .tm-rain)) :is(.mx-foot, .rt-daybar) { background: var(--mx-fade); border-radius: 20px; border-top: 0; margin-left: 8px !important; margin-right: 8px !important; padding: 10px; margin-top: 12px; }
+html.gos[data-master] .gos-home .tm-overlay:has(> :is(.tm-bgcolour, .tm-p1-scene, .tm-bgvideo, .tm-bgvideo-clip, .tm-storm, .tm-rain)) .tm-side { background: linear-gradient(var(--mx-fade), var(--mx-fade)); }
+
+/* ---------- today's Fitness, only with the new Gym taken out (on.ts MASTER_GYM) ---------- */
+/* It has its own graphite and gold. The dark red would leak into half of them, so in there the design's colours do not count. A look
+   someone picked still does, as today. */
+html.gos[data-master]:not([data-look]):not([data-master-gym]) :is(.fit, .fit-pop) {
+  --k-base: initial; --k-surface: initial; --k-fg: initial; --k-acc: initial; --k-acc-t: initial; --k-on-acc: initial; --k-acc-bg: initial; --k-warn-t: initial; --k-acc2: initial; --k-acc2-t: initial;
+}

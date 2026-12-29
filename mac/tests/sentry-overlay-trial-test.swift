@@ -62,7 +62,7 @@ check("decoration only: no password field, no Touch ID call, never the key windo
 check("never reads what was typed: only the idle time (no key monitor, no event tap)", !main.contains("addGlobalMonitorForEvents") && !main.contains("CGEvent.tapCreate")
       && !main.contains("override func keyDown") && main.contains("HIDIdleTime"))
 check("aside means click through and invisible", main.contains("window.ignoresMouseEvents = !on") && main.contains("alphaValue = on ? 1 : 0"))
-check("the lock is the same call PS uses", main.contains("SACLockScreenImmediate") && read("Sources/RemoteCommand.swift").contains("SACLockScreenImmediate"))
+check("the lock is the same call Master uses", main.contains("SACLockScreenImmediate") && read("Sources/RemoteCommand.swift").contains("SACLockScreenImmediate"))
 check("windows show only after macOS says locked (made then, or made invisible and click through)", main.contains("case .locked:") && main.contains("if covers.isEmpty { makeCovers() }")
       && main.contains("window.alphaValue = 0\n    window.ignoresMouseEvents = true"))
 check("a watchdog off the main thread and the unlock notice both end it", main.contains("TrialCore.watchdogQuits") && main.contains("com.apple.screenIsUnlocked"))

@@ -20,7 +20,7 @@ import { fmtMins, sleepMins } from "../core/sleep";
 import { MAX_ALARMS, clockText, dawnRing, editedLog, newAlarmId, ringPlay, planLook, prefsOf, propose, ringDue, ringKey, sleepModeOf,
   stillRinging, type SleepAlarm, type SleepModeView, type Ring } from "../core/sleepmode";
 import { WHERE, breakBack, breakMore, breakUp, chooseBreak, chooseUp, clearSleepNote, confirmSleep, currentPlan, customiseJustClosed, discardSleep, goToSleep,
-  hideBreakAsk, leaveScreen, openCustomise, setWakeIn, sleepLog, sleepPsBase, sleepState, startSleepEngine, useSleepMode, useWakeInBump, wakeInNow, wokeUp } from "../sleepmode/engine";
+  hideBreakAsk, leaveScreen, openCustomise, setWakeIn, sleepLog, sleepMasterBase, sleepState, startSleepEngine, useSleepMode, useWakeInBump, wakeInNow, wokeUp } from "../sleepmode/engine";
 import { durText, styleOf, wakeInPick } from "../core/sleepwake";
 import { SoundPick, StylePick, WakeInPicker, WakeLightLayer, useWakeSound } from "./SleepWake";
 import { okLevel } from "../core/alarmsound";
@@ -87,7 +87,7 @@ export function SleepRow({ standalone, where }: { standalone?: boolean; where?: 
   const onBreak = fresh && !!o!.brk && !s.here && !s.woke;
   // V1.41: a Wake up pressed here hides the row at once (s.woke, s.choose), whether or not the vault write has landed yet.
   const elsewhere = fresh && !o!.brk && !o!.paused && !s.here && !s.woke && !s.choose;
-  // PS 1.88 Lullaby: while one is open (any device) the row says until when, and its button is Wake up.
+  // Master 1.88 Lullaby: while one is open (any device) the row says until when, and its button is Wake up.
   const lull = lullOpen(o, Date.now());
   const body = (
     <span className="slp-row">
@@ -125,12 +125,12 @@ export function SleepRow({ standalone, where }: { standalone?: boolean; where?: 
 // ---------- the pieces Sleep mode's own settings are made of (views/SleepSettings.tsx) ----------
 /** What this device does with Sleep mode, in plain words (drafts for the developer's yes). */
 export function sleepDeviceNote(where = WHERE): string {
-  if (where === "mac") return "On a Mac, Vogel keeps the screen on while Sleep mode is up. Plug in first: on battery it warns you and stops at 20%. "
+  if (where === "mac") return "On a Mac, Master keeps the screen on while Sleep mode is up. Plug in first: on battery it warns you and stops at 20%. "
     + "Your Mac stays unlocked underneath, because macOS does not let any app draw over the lock screen, so auto reboot does not count down "
-    + "while it is up. Leaving Sleep mode asks for Touch ID or your Mac password. Esc always leaves too, and locks Vogel, so opening "
+    + "while it is up. Leaving Sleep mode asks for Touch ID or your Mac password. Esc always leaves too, and locks Master, so opening "
     + "your list again asks for Touch ID or your password.";
   if (where === "phone") return "On your phone, the clock shows over the lock screen like an alarm clock, so the phone stays locked underneath. "
-    + "Alarms ring on time, even with Vogel Do Not Disturb on.";
+    + "Alarms ring on time, even with Master Do Not Disturb on.";
   return "In a browser or the iPhone web app, the screen stays on while the page is open. Alarms only ring while this page stays open and on screen, "
     + "so keep it plugged in and in front.";
 }
@@ -240,7 +240,7 @@ function WebSleepScreen({ since, wakeLock }: { since: number; wakeLock: "on" | "
   const s = useSleepMode();
   // V1.42: Customise over this screen shows its changes here at once (the draft), before they are saved.
   const draft = useLiveDraft();
-  const look = draft ? planLook(draft, sleepPsBase()) : plan.look;
+  const look = draft ? planLook(draft, sleepMasterBase()) : plan.look;
   const chime = useWakeSound();                // V1.43: each alarm's own wake style (core/sleepwake.ts)
   useAlarmSound();                             // V1.44: your own sound, if this browser keeps one (sleepmode/sound.ts)
   const done = useRef(new Set<string>());
@@ -301,7 +301,7 @@ function WebSleepScreen({ since, wakeLock }: { since: number; wakeLock: "on" | "
             {timer ? `${plan.words.wakeIn}: ${hm(timer.at)}` : plan.words.wakeIn}</button>}
           {!s.customising && <button type="button" className="slp-cust-btn" onClick={(e) => { e.stopPropagation(); sfx.click(); openCustomise(); }}>{plan.words.customise}</button>}
         </span>
-        {/* PS 1.65 Just tomorrow (views/AlarmOnce.tsx): the next morning only. A browser cannot ask Touch ID, so it says where to change it. */}
+        {/* Master 1.65 Just tomorrow (views/AlarmOnce.tsx): the next morning only. A browser cannot ask Touch ID, so it says where to change it. */}
         {!s.customising && plan.once && <div className="slp-once" onClick={(e) => e.stopPropagation()}><AlarmOnce screen /></div>}
         <span className="slp-honest">
           {plan.rings.length > 0 ? "Alarms only ring while this page stays open and on screen. " : ""}

@@ -1,18 +1,18 @@
-// Audio priority (PS 1.65, the developer's friend, 17 Nov 2026): "We want to select the ORDER in which we want to use the
+// Audio priority (Master 1.65, the developer's friend, 17 Nov 2026): "We want to select the ORDER in which we want to use the
 // microphones, and same for speakers. These settings get saved and remain like that forever."
 //
 // The pure part, no Core Audio and no clock of its own, so tests/audiopriority-test.swift checks every rule:
 // - Two ordered lists, Speakers and Microphones, of every device this Mac has ever seen, kept by Core Audio's stable
 //   device id (its UID), never by name. A device that is both (AirPods, a USB headset) is in both lists.
 // - A device seen for the first time goes into a sensible place (placement below), then the person's order rules.
-// - The highest connected device in each list is the one PS makes the Mac's default, each list on its own.
+// - The highest connected device in each list is the one Master makes the Mac's default, each list on its own.
 // - THE MANUAL CHANGE RULE (decide below): a default the person picks in macOS (the sound menu, System Settings, an
-//   app) is never fought. PS does nothing at all for 60 seconds after such a pick, and after that it only moves away
+//   app) is never fought. Master does nothing at all for 60 seconds after such a pick, and after that it only moves away
 //   from it when a device ranked ABOVE the pick connects. When the picked device goes away, the order rules again.
-//   A change counts as the person's when PS did not make it and no device connected or went away in the same moment
+//   A change counts as the person's when Master did not make it and no device connected or went away in the same moment
 //   (macOS moving the sound onto headphones that just connected, or off a device that just left, is not a pick).
-// - Calls: while an app is using the microphone, PS waits and switches when it is done, unless the person asks in
-//   PS (a new order, or a click on a device). An app that keeps the microphone open for more than 3 hours is not a call.
+// - Calls: while an app is using the microphone, Master waits and switches when it is done, unless the person asks in
+//   Master (a new order, or a click on a device). An app that keeps the microphone open for more than 3 hours is not a call.
 // - A virtual or combined device the person made the default (BlackHole, a Multi-Output device) is always left alone.
 import Foundation
 
@@ -43,7 +43,7 @@ struct APEntry: Codable, Equatable {
     let c = try d.container(keyedBy: CodingKeys.self)
     uid = try c.decode(String.self, forKey: .uid)
     name = (try? c.decode(String.self, forKey: .name)) ?? ""
-    kind = (try? c.decode(APKind.self, forKey: .kind)) ?? .other        // a kind a newer PS added reads as other
+    kind = (try? c.decode(APKind.self, forKey: .kind)) ?? .other        // a kind a newer Master added reads as other
     seen = (try? c.decode(Double.self, forKey: .seen)) ?? 0
   }
 }
@@ -75,13 +75,13 @@ struct APLists: Codable, Equatable {
   }
 }
 
-/// The person's own pick of a default (in macOS, or a click on a device in PS), per list.
+/// The person's own pick of a default (in macOS, or a click on a device in Master), per list.
 struct APHold: Equatable { var uid: String; var at: Double }
 
-/// Why PS looks again.
+/// Why Master looks again.
 enum APWhy: Equatable { case launch, wake, devices, order, callEnded }
 
-/// What PS does for one list.
+/// What Master does for one list.
 enum APDecision: Equatable {
   case stay(String)        // why nothing happens, in plain words for the log
   case wait                // a call is on: switch when it ends
@@ -169,8 +169,8 @@ enum APCore {
   /// The highest device in the list that is connected and awake.
   static func top(_ list: [APEntry], alive: Set<String>) -> String? { list.first { alive.contains($0.uid) }?.uid }
 
-  /// Who made a change of the Mac's default (`now` against what PS asked for and what happened in the same moment).
-  /// ps: PS asked for exactly this a moment ago. system: devices came or went in the same moment (macOS moving the
+  /// Who made a change of the Mac's default (`now` against what Master asked for and what happened in the same moment).
+  /// ps: Master asked for exactly this a moment ago. system: devices came or went in the same moment (macOS moving the
   /// sound onto headphones that just connected, or off a device that went away). person: anything else.
   static func who(newDefault: String?, expected: (uid: String, until: Double)?, devicesChanged: Bool, previousGone: Bool, now: Double) -> APWho {
     if let e = expected, e.uid == newDefault, now <= e.until { return .ps }
@@ -178,8 +178,8 @@ enum APCore {
     return .person
   }
 
-  /// What PS does for one list. `current`: the Mac's default now; `foreign`: it is a virtual or combined device (or one
-  /// this list does not know); `newly`: devices that connected since PS last looked; `inCall`: an app uses the microphone.
+  /// What Master does for one list. `current`: the Mac's default now; `foreign`: it is a virtual or combined device (or one
+  /// this list does not know); `newly`: devices that connected since Master last looked; `inCall`: an app uses the microphone.
   static func decide(_ list: [APEntry], alive: Set<String>, current: String?, foreign: Bool, hold: APHold?, newly: Set<String>,
                      why: APWhy, inCall: Bool, now: Double) -> APDecision {
     guard let target = top(list, alive: alive) else { return .stay("no device in the list is connected") }

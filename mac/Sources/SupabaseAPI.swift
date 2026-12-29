@@ -1,4 +1,4 @@
-// The Supabase Management API (api.supabase.com), only for PS's "Connect your own Supabase" setup
+// The Supabase Management API (api.supabase.com), only for Master's "Connect your own Supabase" setup
 // (ProjectSetup.swift): list organisations and projects, create the project, wait for it, run the
 // migrations, deploy the sign in function, read the public key. Authorised by the person's own
 // personal access token, which is never logged, printed or put in a page.
@@ -114,7 +114,7 @@ final class SupabaseAPI {
   private func jsonArray(_ d: Data) -> [[String: Any]] { (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] ?? [] }
   private func jsonObject(_ d: Data) -> [String: Any] { (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:] }
 
-  // MARK: the calls PS uses
+  // MARK: the calls Master uses
 
   func orgs() throws -> [SBOrg] {
     let (_, d) = try call("GET", "v1/organizations")
@@ -135,7 +135,7 @@ final class SupabaseAPI {
   }
   func project(ref: String) throws -> SBProject {
     let (_, d) = try call("GET", "v1/projects/\(ref)")
-    guard let p = project(jsonObject(d)) else { throw SBError(status: 0, message: "Supabase sent an answer Vogel does not understand.") }
+    guard let p = project(jsonObject(d)) else { throw SBError(status: 0, message: "Supabase sent an answer Master does not understand.") }
     return p
   }
 
@@ -144,7 +144,7 @@ final class SupabaseAPI {
     let body: [String: Any] = ["name": name, "organization_slug": org, "db_pass": dbPass, "region_selection": ["type": "specific", "code": region]]
     do {
       let (_, d) = try call("POST", "v1/projects", json: body, timeout: 45, retry: false)
-      guard let p = project(jsonObject(d)) else { throw SBError(status: 0, message: "Supabase sent an answer Vogel does not understand.") }
+      guard let p = project(jsonObject(d)) else { throw SBError(status: 0, message: "Supabase sent an answer Master does not understand.") }
       return p
     } catch let e as SBError where e.status == 400 || e.status == 422 {
       // An older form of the same call (organization_id and region).
@@ -173,7 +173,7 @@ final class SupabaseAPI {
 
   /// Deploys one function from its source files (Supabase bundles it on its side).
   func deployFunction(ref: String, slug: String, entry: String, files: [(String, Data)], verifyJWT: Bool) throws {
-    let boundary = "ps-" + UUID().uuidString
+    let boundary = "master-" + UUID().uuidString
     var b = Data()
     func part(_ head: String, _ data: Data) { b.append(Data("--\(boundary)\r\n\(head)\r\n\r\n".utf8)); b.append(data); b.append(Data("\r\n".utf8)) }
     let meta: [String: Any] = ["entrypoint_path": entry, "name": slug, "verify_jwt": verifyJWT]

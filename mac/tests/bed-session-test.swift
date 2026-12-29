@@ -1,5 +1,5 @@
 import Foundation
-// Run: bash tests/bed-session-test.sh. PS 1.88 (review finding 3): the bedtime card belongs to one unlock of one owner.
+// Run: bash tests/bed-session-test.sh. Master 1.88 (review finding 3): the bedtime card belongs to one unlock of one owner.
 setvbuf(stdout, nil, _IONBF, 0)
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }

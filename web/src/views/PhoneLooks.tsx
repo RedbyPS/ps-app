@@ -14,7 +14,7 @@ import { useVault } from "../ui/kit";
 import { settingsData } from "../core/select";
 import { saveSettings } from "../core/actions";
 import { vaultStore } from "../core/vault";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { cellBox, rowsUsed, type PhoneKind, type PhoneLayout } from "../core/phonelayout";
 import {
   canSaveMore, deleteLook, lookNamed, nextLookName, onlyKind, renameLook, replaceLook, restoreLook, saveLook,
@@ -37,10 +37,10 @@ const storeNow = (): LooksStore => {
   const s = vaultStore.get();
   return s.status === "unlocked" ? settingsData(s).looksSaved ?? {} : {};
 };
-/** Write this phone kind's looks. PS on a Mac holds no keys in the Tab list: there it goes to the main page as a
- *  settings patch (ps.ts cleanLooks merges only the kinds it names); everywhere else straight into the settings. */
+/** Write this phone kind's looks. Master on a Mac holds no keys in the Tab list: there it goes to the main page as a
+ *  settings patch (master.ts cleanLooks merges only the kinds it names); everywhere else straight into the settings. */
 export function savePhoneLooks(next: LooksStore, kind: PhoneKind): Promise<unknown> {
-  if (PS) { psPost({ type: "looks", patch: { looksSaved: onlyKind(next, kind) } }); return Promise.resolve(); }
+  if (MASTER_MAC) { masterPost({ type: "looks", patch: { looksSaved: onlyKind(next, kind) } }); return Promise.resolve(); }
   return saveSettings({ looksSaved: looksToSave(storeNow(), next, kind) });
 }
 
@@ -196,7 +196,7 @@ export function PhoneLooks({ layout, red, apply, sound, variant, onOpen }: Looks
       <div className="lk-ask-dim" onClick={() => setAsking(false)} aria-hidden="true" />
       <div className="lk-ask" role="alertdialog" aria-label="Reset to default">
         <b>Are you sure?</b>
-        <p>Every page, panel and the navbar go back to how Vogel starts. This setup is kept as Before reset, so you can come back to it.</p>
+        <p>Every page, panel and the navbar go back to how Master starts. This setup is kept as Before reset, so you can come back to it.</p>
         <div>
           <button type="button" className="lk-cancel" onClick={() => setAsking(false)}>Cancel</button>
           <button type="button" className="lk-go warn" onClick={reset} autoFocus>Reset</button>

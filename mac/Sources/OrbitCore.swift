@@ -25,7 +25,7 @@ enum OrbLayout: String, Codable, CaseIterable { case branches, straight, grid, s
 
 struct OrbitPrefs: Codable, Equatable {
   var enabled = true
-  /// PS 1.89 (the developer): the orb sounds only going into or coming out of the island, On unless switched off.
+  /// Master 1.89 (the developer): the orb sounds only going into or coming out of the island, On unless switched off.
   var sound = true
   var working = OrbitPrefs.defaults.work
   var done = OrbitPrefs.defaults.done
@@ -611,12 +611,12 @@ enum OrbRules {
   static let typingFor = 1.6
   /// The developer's Q2 (1.88 orbfix): the island away (switched off, hidden over a full screen app, a moment between layouts) for
   /// this long, a tucked in orb comes out as a free orb; it goes back in when the island returns (OrbitEngine.islandAway).
-  /// PS 1.90 follow-up: an island hidden ON PURPOSE (its grab line, Disappear for a time or for this meeting) is not
+  /// Master 1.90 follow-up: an island hidden ON PURPOSE (its grab line, Disappear for a time or for this meeting) is not
   /// waited for: its orb goes with it (OrbIslandHide).
   static let islandAwayWait = 3.0
 }
 
-// MARK: - the island hidden on purpose (PS 1.90 follow-up, the developer: the island went, its orb stayed over the tabs)
+// MARK: - the island hidden on purpose (Master 1.90 follow-up, the developer: the island went, its orb stayed over the tabs)
 
 /// Why there is no island to dock into, told by the island itself (Island.hiddenUntil: set only by its grab line and by
 /// Disappear for a time or for this meeting, also kept across a restart), never guessed from the island's frame: a
@@ -716,11 +716,11 @@ enum OrbWords {
   static func card(_ k: OrbCardKind) -> Card {
     switch k {
     case .new:
-      return Card(tag: "New in Vogel", title: "Meet Dynamic Orb", body: [
+      return Card(tag: "New in Master", title: "Meet Dynamic Orb", body: [
         "Dynamic Orb keeps every AI chat you have running in one small circle, with a branch for each chat.",
         "{work} Orange is working, {done} green is done and {need} red needs an answer from you.",
         "Press and hold the circle for 1 second to move it, click a chat to jump to it, and right click the circle for history and settings.",
-      ], button: "Got it", aria: "New in Vogel")
+      ], button: "Got it", aria: "New in Master")
     case .dock:
       return Card(tag: "Tip", title: "Tuck Dynamic Orb into the island", body: [
         "Hold the circle for 1 second, then drag it up into the Dynamic Island to tuck it away.",
@@ -778,7 +778,7 @@ enum OrbSfx: Equatable {
   /// Over the island while dragged, into the island, pulled out of the island, the note's tick.
   case nearIsland, dockIn, dragOut, opened
 
-  /// PS 1.89 (the developer): the only orb sounds left are going into the island and being pulled out of it. The island plays the
+  /// Master 1.89 (the developer): the only orb sounds left are going into the island and being pulled out of it. The island plays the
   /// click launch's own sound (OrbitIslandCore.plays), so each move in or out is heard once.
   var plays: Bool { self == .dockIn || self == .dragOut }
 
@@ -1160,7 +1160,7 @@ extension OrbGeo {
   }
 }
 
-// MARK: - the dark menus (the developer's Q8, 1.88 orbfix): the prototype's .menu, drawn by PS in place of the Mac's own menus
+// MARK: - the dark menus (the developer's Q8, 1.88 orbfix): the prototype's .menu, drawn by Master in place of the Mac's own menus
 
 /// The little pictures of the prototype's ICON set, by name.
 enum OrbMenuIcon: String, Equatable { case history, settings, open, close, dock, tuck, tidy, back, launch }

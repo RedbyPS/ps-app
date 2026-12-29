@@ -51,7 +51,7 @@ check("already-shown-stays-quiet-in-dnd", { var m = UpdateNudge(); m.didShow(key
 check("no-update-no-popup", step(UpdateNudge(), "", 0) == .quiet("no update"))
 
 // Kept across a restart.
-let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ps-nudge-test-\(getpid())")
+let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("master-nudge-test-\(getpid())")
 let file = dir.appendingPathComponent("nudge.json")
 n = UpdateNudge(); n.didShow(key: "a7"); n.later(now: at(0)); n.save(file)
 let back = UpdateNudge.load(file)

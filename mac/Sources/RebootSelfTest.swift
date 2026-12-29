@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 import WebKit
 
-// Self test for remote restart and auto reboot, the PS side (AutoReboot.swift, RemoteCommand.swift).
+// Self test for remote restart and auto reboot, the Master side (AutoReboot.swift, RemoteCommand.swift).
 // PS_SELFTEST_ONLY=reboot. The test copy never registers, connects to or asks the real helper
 // anything, so nothing here can restart, shut down or lock the developer's Mac: RemoteCommand only records what
 // it would have done (testDid). Checks: the helper is untouched; lock; restart on an unlocked Mac waits
@@ -99,11 +99,11 @@ extension SelfTest {
 // V1.28 (the developer, 1 Nov: "a security icon just to the left of the second computer button"): the card lives in the
 // Security window behind the padlock. Checked here: the padlock sits directly left of Second Computer, opens
 // Security on a real click, the window holds both Macs at a glance, the card, the other Mac's Lock, Restart,
-// Shut down and Postpone (each a real click that reaches PS as a Second Computer action), the phone, Are you
+// Shut down and Postpone (each a real click that reaches Master as a Second Computer action), the phone, Are you
 // sure and Sign out; Mac settings points there. The helper is a stand-in (AutoReboot.testShow): nothing is
 // registered, removed or asked, System Settings never opens, and the made up other Mac exists only in this
 // test copy's own pages (nothing is signed or sent). Each click must land on its own control (nothing lying
-// over it), reach PS, and come back as the new state.
+// over it), reach Master, and come back as the new state.
 // Pictures: security-top.png, security-window.png, reboot-card-list-off.png, reboot-card-list-on.png, reboot-card-machine.png.
 extension SelfTest {
   static func rebootCardCheck(_ a: App, _ dir: String, _ done: @escaping () -> Void) {
@@ -119,7 +119,7 @@ extension SelfTest {
     let cardJS = "[].find.call(document.querySelectorAll('section'), function (s) { var h = s.querySelector('h2'); return !!h && h.textContent.trim().indexOf('Auto reboot') === 0; })"
     ok("watch-only-by-default", ar.mode == "watch")
     ar.minutes = 1080   // a known start for Shorter and Longer, 18 hours (a test copy keeps it in memory)
-    // No click on the card may stall PS: the main thread beats every 50 ms throughout (pictures and the
+    // No click on the card may stall Master: the main thread beats every 50 ms throughout (pictures and the
     // Second Computer window's first load are left out of the measure).
     var lastBeat = CACurrentMediaTime(), worst = 0.0, paused = false
     let beat = Timer(timeInterval: 0.05, repeats: true) { _ in let n = CACurrentMediaTime(); if !paused { worst = max(worst, n - lastBeat) }; lastBeat = n }
@@ -204,7 +204,7 @@ extension SelfTest {
       """
     typealias Check = (_ card: [String: Any], _ sent: [String], _ did: [String]) -> Bool
     /// Clicks `t` on the card for real, then waits (up to 3 s) for the check: the card's new state, the
-    /// reboot messages PS got from this page since the click, and what the stand-in helper did since.
+    /// reboot messages Master got from this page since the click, and what the stand-in helper did since.
     func step(_ s: Surface, _ t: String, _ name: String, _ check: @escaping Check, _ next: @escaping () -> Void) {
       call(s, find, ["t": t]) { v in
         guard let p = obj(v), let x = p["x"] as? Double, let y = p["y"] as? Double else {
@@ -416,7 +416,7 @@ extension SelfTest {
         ("Not yet", "active-not-yet", { c, s, _ in s.isEmpty && ar.mode == "watch" && c["sure"] as? Bool == false && c["mode"] as? String == "Watch only" }),
         ("Active", "active-asks-again", { c, s, _ in s.isEmpty && c["sure"] as? Bool == true }),
         ("Yes, make it Active", "active-yes", { c, s, _ in setOnly(s) && ar.mode == "active" && c["mode"] as? String == "Active" && c["pill"] as? String == "Active"
-          && c["explain"] as? Bool == true && !((c["banners"] as? [String]) ?? []).contains { $0.contains("from an older PS app") } }),
+          && c["explain"] as? Bool == true && !((c["banners"] as? [String]) ?? []).contains { $0.contains("from an older Master app") } }),
         ("Watch only", "back-to-watch-only", { c, s, _ in setOnly(s) && ar.mode == "watch" && c["mode"] as? String == "Watch only" }),
         ("Shorter", "shorter", { c, s, _ in setOnly(s) && ar.minutes == 720 && c["hours"] as? String == "12 hours" }),
         ("Longer", "longer", { c, s, _ in setOnly(s) && ar.minutes == 1080 && c["hours"] as? String == "18 hours" }),
@@ -455,7 +455,7 @@ extension SelfTest {
         phone: tx(w.querySelector('.sec-phone')), status: tx(w.querySelector('[role=status]')), mac: !!document.querySelector('.mac-win:not(.sec-win)'),
         rset: !!rs, rmode: rm || '', rsure: rs ? !!rs.querySelector('.sec-confirm') : false, rstatus: rs ? tx(rs.querySelector('[role=status]')) : '' });
       """
-    /// What the Tab list sent PS as Second Computer actions since `from` (the overlay's "looks" messages).
+    /// What the Tab list sent Master as Second Computer actions since `from` (the overlay's "looks" messages).
     func ops(since from: Int) -> [String] {
       a.testRaw.dropFirst(from).compactMap { t -> String? in
         guard let j = obj(t), let o = (j["patch"] as? [String: Any])?["secondOp"] as? [String: Any], let op = o["op"] as? String else { return nil }
@@ -648,7 +648,7 @@ extension SelfTest {
     func statesPart(_ f: @escaping () -> Void) {
       let now = Date().timeIntervalSince1970
       ar.testShow("on", status: fakeStatus(old: true))
-      settle(tabList, { (($0["banners"] as? [String]) ?? []).contains { $0.contains("from an older PS app") } }) { good in
+      settle(tabList, { (($0["banners"] as? [String]) ?? []).contains { $0.contains("from an older Master app") } }) { good in
         ok("list-says-old-helper", good)
         ar.testShow("on", status: fakeStatus(["mode": "active", "effectiveMode": "active", "session": "locked", "counting": true, "deadline": now + 7200, "postponed": 7200]))
         settle(tabList, { ($0["next"] as? String ?? "").contains("Postponed 2 h") }) { good in

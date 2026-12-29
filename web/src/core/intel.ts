@@ -1,10 +1,10 @@
-// Vogel Intelligence, the engine (PS 1.91, the developer: "which task to focus next, or which to do before the selected one, ONLY if repeated
+// Master Intelligence, the engine (Master 1.91, the developer: "which task to focus next, or which to do before the selected one, ONLY if repeated
 // comparable timed runs support it"). Pure: no vault, no clock of its own, no DOM, no network. tests/intel.test.ts checks every rule
 // and every threshold at its edge. The recorder is core/intelrec.ts; the page side is src/intel.ts; the Mac draws the card.
 //
 // The rules (the coordinator and the manager, 17 Dec 2026):
 //  - Only runs recorded since the setting was turned on (no back-fill, no estimate) and only "comparable" ones: started by a click
-//    in PS on every span, ticked by a click in PS, no other clock or shared Pomodoro at the same time, no schedule (a due time, a
+//    in Master on every span, ticked by a click in Master, no other clock or shared Pomodoro at the same time, no schedule (a due time, a
 //    deadline, a do on day, a Send to day), no carried minutes from an untick, not caught up from another device, not unticked,
 //    2 to 240 minutes, within the last 120 days. Everything else is left out, never guessed.
 //  - Measured time only: a claim compares the MEDIAN minutes of two groups of runs of the same task (by its name, as Time spent
@@ -62,7 +62,7 @@ export interface Cand { id: string; title: string }
 // ---------- comparable runs ----------
 const keyMemo = new Map<string, string>();
 /** A title's key (core/timeest.ts nameKeyAll: the words, lower case, no small words, letters and digits of every script; an ASCII
- *  title gives exactly nameKey), worked out once per title. PS 1.91 r1 (review 16): a Cyrillic or Georgian name is never empty
+ *  title gives exactly nameKey), worked out once per title. Master 1.91 r1 (review 16): a Cyrillic or Georgian name is never empty
  *  and never only its digits. */
 export function keyOfTitle(t: string): string {
   let v = keyMemo.get(t);
@@ -323,7 +323,7 @@ export const INTEL_WORDS = {
   breakNoYes: (len: number) => `Advice only: your Pomodoro break is not ${len} minutes right now.`,
   onDay: (day: string) => `On ${day}s: `,
   // The evidence view
-  evTitle: "How Vogel knows",
+  evTitle: "How Master knows",
   evWith: { next: (p: string) => `Right after ${p}`, before: (p: string) => `Right after ${p}`, gym: () => "After a finished workout", break: (len: number) => `After a ${len} minute break` },
   evWithout: { next: () => "Otherwise", before: () => "Otherwise", gym: () => "No logged workout in the 24 hours before", break: () => "Straight after other work" },
   evGroup: (label: string, n: number, task: string, m: number) => `${label}: ${n} sessions of ${task}, median ${mn(m)} for ${task} alone`,
@@ -335,7 +335,7 @@ export const INTEL_WORDS = {
   evMore: (n: number) => `and ${n} more`,
   evGap: (task: string, gap: number, pct: number) => `Difference: ${task} took ${mn(gap)} less (${Math.round(pct * 100)} percent) between the medians.`,
   evAgree: (pct: number) => `${Math.round(pct * 100)} percent of pairs went the same way.`,
-  evProvenance: "From your own timed runs in this vault, recorded by Vogel from version 1.91 on, last 120 days. Only runs you started and ticked yourself, with no other task timed at the same time, no schedule, and not unticked.",
+  evProvenance: "From your own timed runs in this vault, recorded by Master from version 1.91 on, last 120 days. Only runs you started and ticked yourself, with no other task timed at the same time, no schedule, and not unticked.",
   evQualifier: "This is what happened before, not a promise. Something else may explain the difference.",
   weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],

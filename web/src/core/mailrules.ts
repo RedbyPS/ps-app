@@ -75,7 +75,7 @@ export function mergeMailRules(a: MailRules | undefined, b: MailRules | undefine
   return { e };
 }
 
-/** PS 1.83: the lists as every settings record of the account holds them, joined entry by entry. A device that saved before
+/** Master 1.83: the lists as every settings record of the account holds them, joined entry by entry. A device that saved before
  *  its first download makes a second settings record (core/select.ts settings), and the record that happens to come first
  *  may be that small one with no lists in it. Reading only the first one (core/vault.ts processMail did) dropped every
  *  email from the people on Always notify me until the records were folded again, so their emails seemed to be gone

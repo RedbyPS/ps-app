@@ -1,6 +1,6 @@
 // What the slash chord's two physical keys type on the developer's current keyboard layout (the developer, 20 Oct 2026).
 // The chord always uses the physical keys (ANSI 44 and 47: "/" and "." on US and British layouts);
-// this reads the layout so PS > Settings can say which characters those keys are, and the log
+// this reads the layout so Master > Settings can say which characters those keys are, and the log
 // notes it if a layout puts something else there. Read on the main thread only.
 import Carbon
 
@@ -65,7 +65,7 @@ enum KeyLayout {
   static func watch() {
     let log = {
       let k = slashKeys()
-      psLog("PS slash chord: on \(k.name) the chord keys type \"\(k.slash)\" and \"\(k.dot)\"" + (k.slash == "/" && k.dot == "." ? "" : " (not / and ., the chord stays on those same physical keys)"))
+      masterLog("Master slash chord: on \(k.name) the chord keys type \"\(k.slash)\" and \"\(k.dot)\"" + (k.slash == "/" && k.dot == "." ? "" : " (not / and ., the chord stays on those same physical keys)"))
     }
     log()
     DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main) { _ in log(); onChange?() }

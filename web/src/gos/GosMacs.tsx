@@ -1,4 +1,4 @@
-// "Your Macs" on the phone (PS GOS settings): restart, shut down or lock the developer's Macs, each command
+// "Your Macs" on the phone (Master GOS settings): restart, shut down or lock the developer's Macs, each command
 // signed by the phone's own key after his fingerprint (ps-gos CmdKey.kt, src/gos/cmdsign.ts). The
 // phone announces that key in an UNSIGNED sdev record; it counts only once the developer clicks Trust phone on
 // each Mac and checks the six digit code shown here. The Mac checks every signature, the 2 minute
@@ -65,7 +65,7 @@ export function GosMacs() {
     <section className="gos-group">
       <h3>Your Macs</h3>
       <p className="gos-note">Restart, shut down or lock a Mac from here. Each one asks for your fingerprint, and a Mac someone is using shows a 10 second Cancel first. First trust this phone once on each Mac: Second Computer, Machine, Trust phone, and check the code matches.</p>
-      {macs.length === 0 && <p className="gos-note">No Mac has announced itself yet (Vogel V1.23 on the Mac, Second Computer set up).</p>}
+      {macs.length === 0 && <p className="gos-note">No Mac has announced itself yet (Master V1.23 on the Mac, Second Computer set up).</p>}
       {macs.map((m) => {
         const st = stats.get(m.device), mc = st?.machine, online = isOnline(st);
         const s = sent[m.device], ack = s?.id ? ackOf(s.id) : null;

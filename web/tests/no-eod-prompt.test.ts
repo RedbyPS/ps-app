@@ -1,7 +1,7 @@
 // Run: node --experimental-strip-types tests/no-eod-prompt.test.ts
-// "Shall I end my day now?" is gone for good (the developer, 2 Nov 2026: "Remove it completely"). PS must never ask him to
+// "Shall I end my day now?" is gone for good (the developer, 2 Nov 2026: "Remove it completely"). Master must never ask him to
 // end his day, on the Mac, the phone or the website; ending it by hand (the moon button, Reset) stays.
-// The prompt had no single switch to test: it was a timer and a card in PS's main page (eodask.ts), a strip in
+// The prompt had no single switch to test: it was a timer and a card in Master's main page (eodask.ts), a strip in
 // the Tab list that the phone shows too and a card on the website (views/EodAsk.tsx), its rules (core/eod.ts)
 // and settings rows. So this reads every source file (comments taken out) and fails if any piece comes back.
 import assert from "node:assert/strict";
@@ -49,4 +49,4 @@ ok("ending the day by hand is still there (the moon button in the Tab list)", ()
   assert.ok(/function endDayNow\(/.test(tm));
 });
 
-console.log(`\n${n} checks passed: PS never prompts to end the day`);
+console.log(`\n${n} checks passed: Master never prompts to end the day`);

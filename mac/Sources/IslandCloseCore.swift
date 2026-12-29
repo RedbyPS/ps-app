@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.74 (the developer, 22 Nov 2026): "I should ONLY be able to see the task at hand on the dynamic island." With both timers
+// Master 1.74 (the developer, 22 Nov 2026): "I should ONLY be able to see the task at hand on the dynamic island." With both timers
 // running the closed island was full: the tick circle, the email and reply counts, the task cut to "Get b...", two timers
 // and "+1". Now the closed island shows only the task being worked on, with room to read it (in the middle of the island).
 // The tick circle, the counts, the timers, the leaf, the target icon and "+1" show on hover, inside the open island, which

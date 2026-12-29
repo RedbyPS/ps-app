@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/squadp1.test.ts
-// G Squad Priority 1 (PS 1.63, core/squadp1.ts): the 24 hour clock, which tasks are shared and which never are, the default for a new
+// G Squad Priority 1 (Master 1.63, core/squadp1.ts): the 24 hour clock, which tasks are shared and which never are, the default for a new
 // person versus the one question for everyone else, the panel's rows, the once per device alerts, and that the gate refuses an opted out
 // piece before it touches the key. Made up names and ids only. No network, no hub, no vault.
 import assert from "node:assert/strict";

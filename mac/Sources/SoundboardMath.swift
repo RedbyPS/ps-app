@@ -90,14 +90,14 @@ enum SbMath {
   }
 
   // ---------- the index ----------
-  // Safety rule (V1.47): PS only ever deletes files PS itself put there. `own` is true for a file PS wrote (an import,
+  // Safety rule (V1.47): Master only ever deletes files Master itself put there. `own` is true for a file Master wrote (an import,
   // a drop, a squad sound, a copy made while moving the storage); a file found in the folder that the index did not
   // know is adopted (`own` false) and is never deleted: removing it only hides it (`ignored`, so the next look does not
   // add it back) and moving the storage copies it but leaves the original where it was. Someone may pick their own
   // Music folder as the storage folder.
   struct Item: Equatable { var id: String; var path: String; var name: String; var added: Double; var own: Bool }
-  /// The index file. `inDefault`: it lives in the default folder (an old entry without `own` counts as PS's there, as
-  /// only PS ever wrote into that folder; anywhere else it counts as adopted).
+  /// The index file. `inDefault`: it lives in the default folder (an old entry without `own` counts as Master's there, as
+  /// only Master ever wrote into that folder; anywhere else it counts as adopted).
   static func items(_ json: Any?, inDefault: Bool) -> [Item] {
     guard let o = json as? [String: Any], let a = o["items"] as? [Any] else { return [] }
     var seenId = Set<String>(), seenPath = Set<String>(), out: [Item] = []
@@ -140,10 +140,10 @@ enum SbMath {
     }
     return (out, ign, changed)
   }
-  /// What removing one entry does: delete the file (PS's own) or only hide it (adopted: the path joins `ignored`).
+  /// What removing one entry does: delete the file (Master's own) or only hide it (adopted: the path joins `ignored`).
   static func removal(_ i: Item) -> (deleteFile: Bool, ignore: String?) { i.own ? (true, nil) : (false, i.path) }
   /// Two indexes into one (moving onto a folder that has its own): `theirs` stay as they are, `ours` keep their ids
-  /// (a fresh one on the rare clash) at the paths the move gave them, and are PS's own there (PS made those copies).
+  /// (a fresh one on the rare clash) at the paths the move gave them, and are Master's own there (Master made those copies).
   static func mergeIndexes(theirs: [Item], ours: [Item], newId: () -> String = newId) -> [Item] {
     var out = theirs, ids = Set(theirs.map(\.id)), paths = Set(theirs.map { $0.path.lowercased() })
     for var i in ours where !paths.contains(i.path.lowercased()) {
@@ -153,7 +153,7 @@ enum SbMath {
     }
     return out
   }
-  /// After a move, the old copies that may go: only PS's own. Adopted files stay where they were.
+  /// After a move, the old copies that may go: only Master's own. Adopted files stay where they were.
   static func oldToDelete(_ items: [Item], copied: Set<String>) -> [String] {
     items.filter { $0.own && copied.contains($0.path) }.map(\.path)
   }
@@ -196,7 +196,7 @@ enum SbMath {
 
   // ---------- byte ranges ----------
   /// A Range header against a file of `size` bytes: (start, end) inclusive and whether it was partial, or nil when it
-  /// cannot be met (416). No header or one PS cannot read: the whole file. `cap`: at most this many bytes at once.
+  /// cannot be met (416). No header or one Master cannot read: the whole file. `cap`: at most this many bytes at once.
   static func range(_ header: String?, size: Int64, cap: Int64) -> (start: Int64, end: Int64, partial: Bool)? {
     guard size > 0 else { return nil }
     var start: Int64 = 0, end: Int64 = size - 1, partial = false

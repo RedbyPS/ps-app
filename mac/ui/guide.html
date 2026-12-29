@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
-<title>Vogel guide</title>
+<title>Master guide</title>
 <!--
   The step card of the token guide (Sources/SetupGuide.swift), docked beside the browser. Built into the app.
-  No network, no data: PS app hands it the words of each step, and it passes Back, Next and Close to PS app.
+  No network, no data: Master app hands it the words of each step, and it passes Back, Next and Close to Master app.
   The pictures are small drawings of Supabase's own buttons, so people know what to look for.
   Animations move only transform and opacity.
 -->
@@ -137,7 +137,7 @@
 <div class="card" id="card">
   <div class="glow"></div>
   <div class="top">
-    <div class="mark">PS</div><span class="of" id="of"></span>
+    <div class="mark">M</div><span class="of" id="of"></span>
     <div class="dots" id="dots"></div>
     <button class="x" id="x" title="Close the guide (Esc)" aria-label="Close the guide"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 1.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
   </div>
@@ -172,7 +172,7 @@
     legacy: '<div style="position:relative;width:250px"><div style="font-size:11.5px;color:#EDEDED">Resource access</div>' +
       '<div style="font-size:11px;color:rgba(237,237,237,.55);margin-top:5px;line-height:1.45">Need a token with full access to your account? ' +
       '<span style="color:#EDEDED;text-decoration:underline;text-underline-offset:2px">Create legacy token</span></div><span class="click" style="left:72px;top:46px"></span></div>',
-    name: '<div><div class="row"><span class="lbl">Name</span><div class="sbin" style="width:170px"><span class="type">Vogel</span><span class="caret"></span></div></div>' +
+    name: '<div><div class="row"><span class="lbl">Name</span><div class="sbin" style="width:170px"><span class="type">Master</span><span class="caret"></span></div></div>' +
       '<div class="row" style="margin-top:8px"><span class="lbl">Expires in</span><div class="sbin" style="width:170px;box-shadow:0 0 0 1px var(--sb) inset">Never</div></div></div>',
     create: '<div class="row" style="position:relative"><div class="sbbtn faint">Cancel</div><div class="sbbtn g">Generate token</div>' +
       '<span class="click" style="left:118px;top:13px"></span></div>',
@@ -212,7 +212,7 @@
   $('reopen').addEventListener('click', () => send({ type: 'reopen' }));
   $('paste').addEventListener('click', () => send({ type: 'paste' }));
   $('x').addEventListener('click', () => send({ type: 'close' }));
-  // Esc always backs out (V1.41): it closes the guide and PS app's own window comes back.
+  // Esc always backs out (V1.41): it closes the guide and Master app's own window comes back.
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); send({ type: 'close' }); } }, true);
   send({ type: 'ready' });
 })();

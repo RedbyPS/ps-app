@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/sendto.test.ts
-// PS 1.90 Send to (core/sendto.ts, core/scheduled.ts sentMarked and tidySent, src/duewatch.ts fix A, views/TaskMenu.tsx): the days
+// Master 1.90 Send to (core/sendto.ts, core/scheduled.ts sentMarked and tidySent, src/duewatch.ts fix A, views/TaskMenu.tsx): the days
 // offered, the patch per kind of task, the marker that makes a sent task wait even with "Hide tasks until their day" off, its
 // clearing, Undo, merges with another device and an older build, the Priority 1 clock and alarm, and the menu's wiring. FICTIONAL.
 import assert from "node:assert/strict";
@@ -282,12 +282,12 @@ ok("the island's working task and the phone's count honour the marker with the s
 // ---------- the write path and the menu (source checks) ----------
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 ok("updateTodo clears a stale marker on every per task save", () => {
-  // PS 1.90 bundle: the same write also carries a phone tap's time (Lockstep taps189 madeAt), so the cleared marker counts from the tap too.
+  // Master 1.90 bundle: the same write also carries a phone tap's time (Lockstep taps189 madeAt), so the cleared marker counts from the tap too.
   assert.ok(read("../src/core/actions.ts").includes(`await put<Todo>("todo", tidySent({ ...d.data, ...patch }), { id, ws: null, expectedAccount, ...(madeAt !== undefined ? { madeAt } : {}) });`));
   assert.equal((read("../src/core/actions.ts").match(/await put<Todo>\("todo", \{ \.\.\.d\.data, \.\.\.patch \}/g) || []).length, 0, "no per task save skips tidySent");
 });
 ok("the Tab overlay's update carries doOn, sentTo and p1Since (no native change: the Mac relays it as it is)", () => {
-  const ps = read("../src/ps.ts");
+  const ps = read("../src/master.ts");
   assert.ok(ps.includes(`for (const k of ["doOn", "sentTo"] as const)`) && ps.includes("o.p1Since ="));
   assert.ok(read("../src/views/TaskMap.tsx").includes(`| "doOn" | "sentTo" | "p1Since">>;`));
   assert.ok(read("../src/core/completed.ts").includes("out.sentTo = day(t.sentTo)"), "a deleted task's Undo keeps it");

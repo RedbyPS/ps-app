@@ -1,4 +1,4 @@
-// PS 1.87 (the developer): one colour store and one set of effects for the Dynamic Island and the Routines widget.
+// Master 1.87 (the developer): one colour store and one set of effects for the Dynamic Island and the Routines widget.
 //  - Saved colours: a custom colour the person adds in either picker is kept as a swatch and offered in every picker
 //    (the island's text and lightning colours, the Routines widget's colours). Each can be removed.
 //  - The island's text colour, its effect (rain, snow or lightning) and the lightning colour. Off by default.
@@ -135,7 +135,7 @@ export function applyLookFx(stored: unknown, op: LookFxOp): Obj {
     raw.swatches = [...list, { id: op.id, c: op.addSwatch }];
     return raw;
   }
-  // PS 1.88 (review finding 13): two devices can save the same colour at once under two ids; the picker shows it once, so
+  // Master 1.88 (review finding 13): two devices can save the same colour at once under two ids; the picker shows it once, so
   // removing it removes every copy of that colour. A swatch this build cannot read is kept as it was.
   const gone = list.find((x) => x.id === op.removeSwatch), c = gone ? hexColour(gone.c) : null;
   raw.swatches = list.filter((x) => x.id !== op.removeSwatch && (c === null || hexColour(x.c) !== c));

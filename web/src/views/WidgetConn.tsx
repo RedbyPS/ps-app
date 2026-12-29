@@ -1,9 +1,9 @@
-// Settings > Claude widget (PS 1.91, local build: nothing deployed or registered). Mac only. Every switch is off until the
+// Settings > Claude widget (Master 1.91, local build: nothing deployed or registered). Mac only. Every switch is off until the
 // person switches it on; read only unless they allow more. Rules and the ONE tool schema: core/widgetconn.ts. The part that
 // runs: src/widgetconn.ts. The Mac's half: ps-mac WidgetConn.swift. Looks: taskapi.css (the AI task API's tokens).
 // Every word here waits for approval (v191/widget-report.md, Words for approval).
 import { useEffect, useState } from "react";
-import { PS, psPost, usePsSettings } from "../ps";
+import { MASTER_MAC, masterPost, useMasterSettings } from "../master";
 import { sfx } from "../ui/sfx";
 import { useVault } from "../ui/kit";
 import { settingsData } from "../core/select";
@@ -23,7 +23,7 @@ function Switch({ on, label, line, flip }: { on: boolean; label: string; line?: 
 }
 
 export function WidgetConnSettings() {
-  const ps = usePsSettings();
+  const ps = useMasterSettings();
   const mac = ps?.widgetConn;
   const v = useVault();
   const [url, setUrl] = useState("");
@@ -33,8 +33,8 @@ export function WidgetConnSettings() {
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 4000); return () => clearTimeout(t); }, [flash]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(null), 5000); return () => clearTimeout(t); }, [sure]);
 
-  if (!PS) return <p className="api-soft">The Claude widget connector runs in Vogel on your Mac: open Settings there.</p>;
-  if (v.status !== "unlocked" || v.role !== "owner") return <p className="api-soft">Unlock Vogel to set this up.</p>;
+  if (!MASTER_MAC) return <p className="api-soft">The Claude widget connector runs in Master on your Mac: open Settings there.</p>;
+  if (v.status !== "unlocked" || v.role !== "owner") return <p className="api-soft">Unlock Master to set this up.</p>;
   const st = settingsData(v);
   const c: WidgetConf = cleanWidgetConf(st.widgetConn);
   const lists = choosableLists({ settings: () => st });
@@ -88,15 +88,15 @@ export function WidgetConnSettings() {
           <label className="api-soft" htmlFor="wc-url">Relay address</label>
           <div className="api-row">
             <input id="wc-url" className="input" inputMode="url" placeholder="https://" value={url || (mac?.relayUrl ?? "")} onChange={(e) => setUrl(e.target.value)} />
-            <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); if (!/^https:\/\//i.test(url)) { setFlash("url"); return; } psPost({ type: "widget:relaySet", url }); setUrl(""); }}>Save</button>
-            {mac?.relayUrl ? <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); psPost({ type: "widget:relaySet", url: "" }); }}>Remove</button> : null}
+            <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); if (!/^https:\/\//i.test(url)) { setFlash("url"); return; } masterPost({ type: "widget:relaySet", url }); setUrl(""); }}>Save</button>
+            {mac?.relayUrl ? <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); masterPost({ type: "widget:relaySet", url: "" }); }}>Remove</button> : null}
           </div>
           {flash === "url" ? <span className="api-bad">This must start with https://</span> : null}
           <label className="api-soft" htmlFor="wc-key">Relay key</label>
           <div className="api-row">
             <input id="wc-key" className="input" type="password" autoComplete="off" placeholder="Paste the relay key" value={key} onChange={(e) => setKey(e.target.value)} />
-            <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); psPost({ type: "widget:relayKey", key }); setKey(""); }}>Save</button>
-            {mac?.relayKeySaved ? <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); psPost({ type: "widget:relayKeyRemove" }); }}>Remove</button> : null}
+            <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); masterPost({ type: "widget:relayKey", key }); setKey(""); }}>Save</button>
+            {mac?.relayKeySaved ? <button type="button" className="btn quiet sm" onClick={() => { sfx.click(); masterPost({ type: "widget:relayKeyRemove" }); }}>Remove</button> : null}
           </div>
           <p className="api-soft">{mac?.relayKeySaved ? "Saved on this Mac." : "Not set on this Mac yet."}</p>
           {address ? <p className="api-soft">Connector address: <code className="api-url">{address}</code></p> : null}

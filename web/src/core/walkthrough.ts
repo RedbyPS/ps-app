@@ -12,7 +12,7 @@
 //  - Mac app only (the island, Tab over 1Password and Signal and the Pomodoro button all live there). The website and
 //    the phone never show it and never mark it seen, so a person who opens the website first still gets it on the Mac;
 //  - the friends only step (Tab and the island over 1Password and Signal) never shows where the Mac says the list does
-//    not open over them (PS 1.71: per BUILD, so never in the developer's own build and on every account in the G Squad build);
+//    not open over them (Master 1.71: per BUILD, so never in the developer's own build and on every account in the G Squad build);
 //    an older Mac that does not say falls back to the account (never on the developer's);
 //  - it starts after What's new (or the "Updated to" card) has been up and closed on this device. A brand new install has
 //    no What's new, so it waits until the first use tips have finished (same gate as the V1.56 pop-ups);
@@ -36,7 +36,7 @@ export interface WalkStep {
   jump?: string;
   /** The little picture in the card. */
   picture: "menu" | "settings" | "topbar" | "pomodoro" | "standup" | "meeting" | "ai" | "protected";
-  /** Only where the list opens over 1Password and Signal: never in the developer's own build (PS 1.71: per build). */
+  /** Only where the list opens over 1Password and Signal: never in the developer's own build (Master 1.71: per build). */
   notRed?: boolean;
 }
 
@@ -97,11 +97,11 @@ export interface WalkFacts {
   synced: boolean;
   /** An owner's own account (a shared helper view never gets it). */
   owner: boolean;
-  /** This is the Mac app (PS). */
+  /** This is the Mac app (MASTER_MAC). */
   mac: boolean;
   /** The developer's own account (core/account.ts isRedAccount). */
   red: boolean;
-  /** The Mac says the list opens over 1Password and Signal in this build (PS 1.71: per build, before it per account;
+  /** The Mac says the list opens over 1Password and Signal in this build (Master 1.71: per build, before it per account;
    *  null: an older Mac that does not say). */
   overProtected: boolean | null;
   /** Steps whose feature the person switched off themselves (the Pomodoro button off): nothing to point at. */
@@ -120,7 +120,7 @@ export interface WalkFacts {
 export function stepApplies(f: Pick<WalkFacts, "mac" | "red" | "overProtected" | "off">, s: WalkStep): boolean {
   if (!f.mac) return false;
   if (f.off[s.id]) return false;
-  // PS 1.71: the Mac's answer is the BUILD's (G Squad on, the developer's own build off, whoever is signed in); only an older Mac
+  // Master 1.71: the Mac's answer is the BUILD's (G Squad on, the developer's own build off, whoever is signed in); only an older Mac
   // that does not say falls back to the account.
   if (s.notRed && (f.overProtected === false || (f.overProtected === null && f.red))) return false;
   return true;
@@ -161,4 +161,4 @@ export const skipAll = (f: Pick<WalkFacts, "mac" | "red" | "overProtected" | "of
 
 /** The words with the app's name and the count filled in. */
 export const fillWalk = (s: string, o: { app?: string; n?: number; total?: number }): string =>
-  s.replace(/\{app\}/g, o.app ?? "Vogel").replace(/\{n\}/g, String(o.n ?? "")).replace(/\{total\}/g, String(o.total ?? ""));
+  s.replace(/\{app\}/g, o.app ?? "Master").replace(/\{n\}/g, String(o.n ?? "")).replace(/\{total\}/g, String(o.total ?? ""));

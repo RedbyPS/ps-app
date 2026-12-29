@@ -5,13 +5,13 @@
 //    window.__psOpenIslandSettings) and by openIslandSettings();
 //  - Settings, its own "Dynamic Island" tab (core/settingsindex.ts group "island"): the same sections one under the
 //    other, right there (the developer: "this tab must hold the island settings THEMSELVES");
-//  - the older Mac settings page (views/PsSettings.tsx IslandPlace).
+//  - the older Mac settings page (views/MasterSettings.tsx IslandPlace).
 // Every row saves the same way as before (settings.island, synced; the island's spot on this Mac through
 // {type:"island:reset"}). While the island is away (right click > Disappear), the top row says until when and brings
 // it back now ({type:"island:show"}).
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost, usePsSettings } from "../ps";
+import { MASTER_MAC, masterPost, useMasterSettings } from "../master";
 import { sfx } from "../ui/sfx";
 import { cancelIslandBurst } from "../ui/islandburst";
 import { settingsFolded, settingsIslandBurst } from "./settingsmotion";
@@ -59,31 +59,31 @@ export function islandAwayText(a: { kind: string; until: number }): string {
 }
 /** While the island is away: until when, and Show it now. Nothing otherwise. */
 export function IslandAwayRow() {
-  const a = usePsSettings()?.islandAway;
+  const a = useMasterSettings()?.islandAway;
   const [, tick] = useState(0);
   useEffect(() => {
     if (!a) return;
     const t = window.setTimeout(() => tick((n) => n + 1), Math.max(1000, Math.min(60_000, a.until - Date.now() + 500)));
     return () => window.clearTimeout(t);
   });
-  if (!PS || !a || a.until <= Date.now()) return null;
+  if (!MASTER_MAC || !a || a.until <= Date.now()) return null;
   return (
     <div className="isl-away" role="status">
       <span className="tm-isl-l">The island is hidden<em>{islandAwayText(a)}</em></span>
-      <button type="button" className="isl-away-btn" onClick={() => { sfx.click(); psPost({ type: "island:show" }); }}>Show it now</button>
+      <button type="button" className="isl-away-btn" onClick={() => { sfx.click(); masterPost({ type: "island:show" }); }}>Show it now</button>
     </div>
   );
 }
 
 /** Where the island sits on this Mac (G Squad, Island.swift): moved by its grab line, put back here. */
 export function IslandPosRow() {
-  const ps = usePsSettings();
-  useEffect(() => { psPost({ type: "psSettings:get" }); }, []);
+  const ps = useMasterSettings();
+  useEffect(() => { masterPost({ type: "psSettings:get" }); }, []);
   const moved = !!ps?.islandMoved;
   return (
     <div className="tm-isl-pos">
       <span className="tm-isl-l">Position<em>{moved ? "Moved. Drag its top line to move it again" : "Drag its top line to move it anywhere, even into the top bar or a corner"}</em></span>
-      <button type="button" className="tm-isl-posbtn" disabled={!moved} onClick={() => { sfx.click(); psPost({ type: "island:reset" }); }}>Put back at the top</button>
+      <button type="button" className="tm-isl-posbtn" disabled={!moved} onClick={() => { sfx.click(); masterPost({ type: "island:reset" }); }}>Put back at the top</button>
     </div>
   );
 }
@@ -113,26 +113,26 @@ export function IslandSectionRows({ id, prefs, save, edit, setEdit }: { id: IslS
       ))}
     </div>
     {/* Which side of the island the tick circle sits on. */}
-    {PS && <IslandTickSideRow prefs={prefs} save={full} />}
+    {MASTER_MAC && <IslandTickSideRow prefs={prefs} save={full} />}
     <button type="button" role="switch" aria-checked={prefs.idle === "next"} disabled={!on}
       className={`tm-isl-sw${prefs.idle === "next" ? " sel" : ""}`} onClick={() => { sfx.click(); save({ idle: prefs.idle === "next" ? "none" : "next" }); }}>
       <span className="tm-isl-l">When nothing is in progress, show the next Priority 1 task<em>Dimmed, until you start a task</em></span>
       <i className="tm-isl-tog" aria-hidden="true"><b /></i>
     </button>
-    {/* PS 1.87: the island's text colour and effects (views/IslandFxRows.tsx). */}
+    {/* Master 1.87: the island's text colour and effects (views/IslandFxRows.tsx). */}
     <IslandFxRows prefs={prefs} />
   </>);
   if (id === "position") return (<>
     {/* G Squad: drag the island's grab line to move it anywhere (Island.swift); this puts it back. */}
-    {PS && <IslandPosRow />}
+    {MASTER_MAC && <IslandPosRow />}
     {/* V1.40: how long a click on the grab line hides it (1 minute unless set). */}
     <IslandHideRow value={prefs.hide} disabled={!on} onPick={(hide) => { sfx.click(); save({ hide }); }} />
-    {/* PS 1.80: the grey bar where the island was, while it is off (views/IslandBar.tsx). */}
-    {PS && <IslandBarRow />}
+    {/* Master 1.80: the grey bar where the island was, while it is off (views/IslandBar.tsx). */}
+    {MASTER_MAC && <IslandBarRow />}
   </>);
   if (id === "fullscreen") return (<>
     {/* Over a full screen app: sit in the top bar, the black band beside the notch (V1.58 words). */}
-    {PS && <IslandFullScreenRow prefs={prefs} save={full} />}
+    {MASTER_MAC && <IslandFullScreenRow prefs={prefs} save={full} />}
   </>);
   if (id === "progress") return (
     <>
@@ -145,9 +145,9 @@ export function IslandSectionRows({ id, prefs, save, edit, setEdit }: { id: IslS
   );
   return (<>
     {/* V1.55: the Mac's notification cards come out of the island, and which kinds go to the top right instead. */}
-    {PS && <IslandCardsRows prefs={prefs} save={full} />}
-    {/* PS 1.60: the chime of the island's big moments. */}
-    {PS && <IslandSoundsRow prefs={prefs} save={full} />}
+    {MASTER_MAC && <IslandCardsRows prefs={prefs} save={full} />}
+    {/* Master 1.60: the chime of the island's big moments. */}
+    {MASTER_MAC && <IslandSoundsRow prefs={prefs} save={full} />}
   </>);
 }
 
@@ -158,7 +158,7 @@ export function IslandSettingsPage({ prefs, save }: { prefs: IslandPrefs; save: 
     <div className="isp">
       <IslandOffRow off={prefs.mode === "off"} />
       <IslandAwayRow />
-      {islSections(PS).map((x) => (
+      {islSections(MASTER_MAC).map((x) => (
         <section key={x.id} className="isp-sec" aria-label={x.name}>
           <h3 className="isp-h">{x.name}<em>{x.line}</em></h3>
           <div className="isl-rows"><IslandSectionRows id={x.id} prefs={prefs} save={save} edit={x.id === "look" ? edit : null} setEdit={setEdit} /></div>
@@ -171,7 +171,7 @@ export function IslandSettingsPage({ prefs, save }: { prefs: IslandPrefs; save: 
 // ---------- the window ----------
 let want: IslSection | null = null;
 const subs = new Set<() => void>();
-/** The section last looked at, kept while PS runs, so the window opens where it was left. */
+/** The section last looked at, kept while Master runs, so the window opens where it was left. */
 let lastSection: IslSection = "look";
 /** Opens the island settings window (on a section, or where it was left); null closes it. */
 export function openIslandSettings(section?: IslSection | null) {
@@ -205,7 +205,7 @@ export function IslandSettingsWindow({ prefs, save }: { prefs: IslandPrefs; save
   const open = wanted !== null;
   const present = open || kept !== null;
   const on = prefs.mode !== "off";
-  const sections = islSections(PS, feature(PROGRESS_FEATURE));
+  const sections = islSections(MASTER_MAC, feature(PROGRESS_FEATURE));
   const selected = wanted ?? kept;
   const shown = selected && sections.some((x) => x.id === selected) ? selected : "look";
   const pick = (id: IslSection) => { if (id === shown && !edit) return; sfx.click(); lastSection = id; setEdit(null); openIslandSettings(id); };
@@ -213,7 +213,7 @@ export function IslandSettingsWindow({ prefs, save }: { prefs: IslandPrefs; save
   useLayoutEffect(() => { if (wanted !== null) setKept(wanted); }, [wanted]);
   // ps-mac Island.swift: Settings in the island's right click menu shows the Tab list and calls this.
   useEffect(() => {
-    if (!PS) return;
+    if (!MASTER_MAC) return;
     const g = window as Window & { __psOpenIslandSettings?: () => boolean };
     g.__psOpenIslandSettings = () => { openIslandSettings(); return true; };
     return () => { if (g.__psOpenIslandSettings) delete g.__psOpenIslandSettings; openIslandSettings(null); };

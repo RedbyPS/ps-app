@@ -1,4 +1,4 @@
-// PS Fitness: the one door to the exercise library and the trainer's sheet, so the screens never depend
+// Master Fitness: the one door to the exercise library and the trainer's sheet, so the screens never depend
 // on how those are built. The research session's modules (src/fitness/library.ts, src/fitness/sheet.ts)
 // sit behind it; this file turns their shapes into the program and workout shapes of core/fitness.ts.
 import { exKey, uidF, type FitKind, type FitPlanEx, type FitProgram, type FitWorkout } from "../core/fitness.ts";

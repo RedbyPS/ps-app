@@ -1,29 +1,29 @@
-// AI chat finished cards, the pure part (V1.53, the developer 12 Nov 2026: every PS user gets the "Claude finished" card, and
+// AI chat finished cards, the pure part (V1.53, the developer 12 Nov 2026: every Master user gets the "Claude finished" card, and
 // other AI tools too). Foundation only, no AppKit, so tests/aidone-test.sh can build it alone. AiDone.swift runs it.
 //
-// How a card gets to PS without any server or key:
-// 1. Settings, AI chat finished cards, On for a tool: PS writes a small shell script (hookScript) to
+// How a card gets to Master without any server or key:
+// 1. Settings, AI chat finished cards, On for a tool: Master writes a small shell script (hookScript) to
 //    ~/Library/PS/ai-done/hook.sh and adds one line that runs it to that tool's own settings. Everything already in
 //    those settings stays; a copy of the file as it was is kept beside it (<file>.ps-backup) before every change.
 // 2. The tool finishes a chat and runs the script. The script keeps only which tool, the chat's id, its folder and,
 //    for Claude Code, where its transcript is, in a file in ~/Library/PS/ai-done/inbox that only this user can read.
 //    Never the prompt or the answer: the script picks those few fields out of what the tool passes (plutil) and
 //    throws the rest away. It sends nothing anywhere.
-// 3. PS on the Mac picks the file up (AiDone.swift), works out the chat's name and, for Claude Code, whether the chat
+// 3. Master on the Mac picks the file up (AiDone.swift), works out the chat's name and, for Claude Code, whether the chat
 //    is really finished (the hold rules of the developer's own hook, ~/.claude/hooks/ps-chat-done.mts, ported in
 //    claudeTranscript below), and hands the page {tool, id, chat, at}. The page keeps it in the encrypted settings
 //    like any finished chat (web src/aidone.ts); the file is deleted once the page has it.
-// Off takes out exactly the lines PS added (found by the script's path), and the script and its folder when no tool
-// uses them. A settings file PS made itself (there was none) is removed again when nothing else is in it.
+// Off takes out exactly the lines Master added (found by the script's path), and the script and its folder when no tool
+// uses them. A settings file Master made itself (there was none) is removed again when nothing else is in it.
 //
 // Which tools (checked 12 Nov 2026 against each tool's own documentation):
 // - Claude Code (the terminal and the Claude app's Code tab): ~/.claude/settings.json, hooks.Stop.
 // - OpenAI Codex CLI: ~/.codex/config.toml top level `notify` (runs on agent-turn-complete, no trust step). When the
-//   person already has their own notify program, PS leaves it alone and uses ~/.codex/hooks.json, hooks.Stop
+//   person already has their own notify program, Master leaves it alone and uses ~/.codex/hooks.json, hooks.Stop
 //   instead, which Codex runs only once the person trusts it in Codex (/hooks).
 // - Gemini CLI: ~/.gemini/settings.json, hooks.AfterAgent (timeout in milliseconds).
 // - Cursor (its agent, and cursor-agent): ~/.cursor/hooks.json, version 1, hooks.stop, only when status is completed.
-// - The ChatGPT app and the Claude app's own chats have no hook or any other way to say a reply finished, so PS
+// - The ChatGPT app and the Claude app's own chats have no hook or any other way to say a reply finished, so Master
 //   cannot show a card for them (and never watches their windows to guess).
 // The developer's Mac: his own Claude Code hook (ps-chat-done.mts, a sealed package to his vault) is found and left alone, so
 // Claude Code shows "On through your own hook" and nothing is doubled.
@@ -58,7 +58,7 @@ struct AiPaths {
 }
 
 enum AiDoneCore {
-  /// What marks a line PS added: the script's place, which nothing else uses.
+  /// What marks a line Master added: the script's place, which nothing else uses.
   static let marker = "/Library/PS/ai-done/hook.sh"
   /// The developer's own Claude Code hook (a sealed package straight to his vault): found, never touched.
   static let ownHookMark = "ps-chat-done"
@@ -75,10 +75,10 @@ enum AiDoneCore {
   static func hookScript() -> String {
     #"""
     #!/bin/sh
-    # Added by PS (Settings, AI chat finished cards). Tells PS on this Mac that an AI chat finished.
+    # Added by Master (Settings, AI chat finished cards). Tells Master on this Mac that an AI chat finished.
     # It keeps only which tool, the chat's id, its folder and (Claude Code) where its transcript is, in a file only
-    # you can read, for PS to pick up. Never the prompt or the answer. Nothing is sent anywhere.
-    # Switching the setting off in PS removes this file and the line that runs it.
+    # you can read, for Master to pick up. Never the prompt or the answer. Nothing is sent anywhere.
+    # Switching the setting off in Master removes this file and the line that runs it.
     tool="$1"
     case "$tool" in claude|codex|gemini|cursor) ;; *) exit 0 ;; esac
     dir="$HOME/Library/PS/ai-done/inbox"
@@ -115,7 +115,7 @@ enum AiDoneCore {
 
   enum Shape { case grouped(event: String, matcher: String?, entry: [String: Any]), flat(event: String, entry: [String: Any]) }
 
-  /// What PS adds to a tool's JSON settings, by tool.
+  /// What Master adds to a tool's JSON settings, by tool.
   static func shape(_ t: AiTool, codexHooks: Bool = false, paths: AiPaths) -> Shape {
     let cmd = paths.command(t)
     switch t {
@@ -130,7 +130,7 @@ enum AiDoneCore {
   static func isOurs(_ v: Any, marker: String = AiDoneCore.marker) -> Bool { ((v as? [String: Any])?["command"] as? String)?.contains(marker) == true }
 
   /// Parses a settings file: nil text (no file) is an empty object; anything that is not a JSON object is nil
-  /// (comments, a typo): PS then leaves the file alone.
+  /// (comments, a typo): Master then leaves the file alone.
   static func parseObject(_ text: String?) -> [String: Any]? {
     guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [:] }
     return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
@@ -141,7 +141,7 @@ enum AiDoneCore {
     return String(decoding: d, as: UTF8.self) + "\n"
   }
 
-  /// True when the settings already run PS's script for this shape's event.
+  /// True when the settings already run Master's script for this shape's event.
   static func hasOurs(_ o: [String: Any], _ s: Shape, marker: String = AiDoneCore.marker) -> Bool {
     let hooks = o["hooks"] as? [String: Any] ?? [:]
     let ours = { (v: Any) in isOurs(v, marker: marker) }
@@ -158,7 +158,7 @@ enum AiDoneCore {
       ((($0 as? [String: Any])?["command"] as? String) ?? "").contains(ownHookMark) } }
   }
 
-  /// The settings with PS's line added at the end of that event's list. Everything else stays as it was.
+  /// The settings with Master's line added at the end of that event's list. Everything else stays as it was.
   static func adding(_ o: [String: Any], _ s: Shape, cursorVersion: Bool = false, marker: String = AiDoneCore.marker) -> [String: Any] {
     if hasOurs(o, s, marker: marker) { return o }
     var o = o
@@ -180,8 +180,8 @@ enum AiDoneCore {
     return o
   }
 
-  /// The settings with every line PS added taken out (only those). A group or event list left empty by that goes too,
-  /// unless `keepEmpty` says it was there before PS (the event's name, nil for `hooks` itself): then it stays, empty.
+  /// The settings with every line Master added taken out (only those). A group or event list left empty by that goes too,
+  /// unless `keepEmpty` says it was there before Master (the event's name, nil for `hooks` itself): then it stays, empty.
   static func removing(_ o: [String: Any], marker: String = AiDoneCore.marker, keepEmpty: ((String?) -> Bool)? = nil) -> [String: Any] {
     guard var hooks = o["hooks"] as? [String: Any] else { return o }
     let isOurs = { (v: Any) in AiDoneCore.isOurs(v, marker: marker) }
@@ -212,7 +212,7 @@ enum AiDoneCore {
     return o
   }
 
-  /// Nothing left but what PS put there itself (Cursor's version number): a file PS made can go again.
+  /// Nothing left but what Master put there itself (Cursor's version number): a file Master made can go again.
   static func isEmptyAfterRemove(_ o: [String: Any], cursor: Bool) -> Bool {
     o.isEmpty || (cursor && o.count == 1 && o["version"] != nil)
   }
@@ -233,8 +233,8 @@ enum AiDoneCore {
   }
   static func codexNotifyLine(_ p: AiPaths) -> String { "notify = [\(tomlString("/bin/sh")), \(tomlString(p.hook.path)), \(tomlString("codex"))]" }
 
-  /// The top level `notify` in a config.toml: none, PS's own, or the person's own (left alone). Read as TOML, so a
-  /// quoted key is the same key; a file that is not valid TOML counts as theirs, so PS never writes into it.
+  /// The top level `notify` in a config.toml: none, Master's own, or the person's own (left alone). Read as TOML, so a
+  /// quoted key is the same key; a file that is not valid TOML counts as theirs, so Master never writes into it.
   enum CodexNotify: Equatable { case none, ours, theirs }
   static func codexNotify(_ toml: String) -> CodexNotify {
     guard let doc = Toml.parse(toml) else { return .theirs }
@@ -242,7 +242,7 @@ enum AiDoneCore {
     if case .arr(let a) = v, a.contains(where: { if case .str(let s) = $0 { return s.contains(marker) }; return false }) { return .ours }
     return .theirs
   }
-  /// PS's notify put at the very top of the file (always top level), with a comment saying who added it.
+  /// Master's notify put at the very top of the file (always top level), with a comment saying who added it.
   static func addingNotify(_ toml: String, _ p: AiPaths) -> String {
     let head = codexComment + "\n" + codexNotifyLine(p) + "\n"
     return toml.isEmpty ? head : head + (toml.hasPrefix("\n") ? "" : "\n") + toml
@@ -252,7 +252,7 @@ enum AiDoneCore {
   private static func notifyIndex(_ lines: [String]) -> Int? {
     lines.firstIndex(where: { let t = $0.trimmingCharacters(in: .whitespaces); return t.hasPrefix("notify") && t.contains(marker) })
   }
-  /// The file with exactly the lines PS added taken out (its notify, its comment and the blank line it left).
+  /// The file with exactly the lines Master added taken out (its notify, its comment and the blank line it left).
   /// Gate 2 r2 (fable 3): when that notify is the Dynamic Orb's line chaining the cards' own, only the cards' part goes:
   /// the chained words, the orb's kept copy of the cards' line and the cards' comment. The orb's line stays and runs.
   static func removingNotify(_ toml: String) -> String {
@@ -269,7 +269,7 @@ enum AiDoneCore {
     lines.remove(at: i)
     var at = i
     if i > 0 && withoutCR(lines[i - 1]) == codexComment { lines.remove(at: i - 1); at = i - 1 }
-    if at == 0 && lines.first.map(withoutCR) == "" && lines.count > 1 { lines.removeFirst() }   // the blank line PS put after its two
+    if at == 0 && lines.first.map(withoutCR) == "" && lines.count > 1 { lines.removeFirst() }   // the blank line Master put after its two
     return lines.joined(separator: "\n")
   }
   /// The Dynamic Orb's notify line without the cards' notify chained after it, nil when it is not exactly that.
@@ -613,7 +613,7 @@ struct AiInstaller {
   let p: AiPaths
   private var fm: FileManager { .default }
 
-  /// What PS made itself (a file that was not there), so Off can take it away again. Kept in state.json.
+  /// What Master made itself (a file that was not there), so Off can take it away again. Kept in state.json.
   private func state() -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(contentsOf: p.state))) as? [String: Any] ?? [:] }
   private func saveState(_ s: [String: Any]) {
     if s.isEmpty { try? fm.removeItem(at: p.state); return }
@@ -633,7 +633,7 @@ struct AiInstaller {
   /// Why a write was not made (nothing was touched).
   struct LeftAlone: Error {}
   /// The real file a settings path stands for: a symbolic link (a dotfiles folder) is followed, so the link stays a link
-  /// and its target is what changes. nil: a link that leads nowhere or round in a loop (PS then leaves it alone).
+  /// and its target is what changes. nil: a link that leads nowhere or round in a loop (Master then leaves it alone).
   func realFile(_ url: URL) -> URL? {
     var u = url
     for _ in 0..<32 {
@@ -644,7 +644,7 @@ struct AiInstaller {
   }
   /// Writes a tool's settings file: a copy of its contents as they were first (<file>.ps-backup), the same permissions
   /// after. Gate 2: the file keeps what it is. A symbolic link stays a link and its target is written; a file with a
-  /// second hard link, a target PS may not write (a read only store) or a file that is not plain UTF-8 text is left
+  /// second hard link, a target Master may not write (a read only store) or a file that is not plain UTF-8 text is left
   /// alone. `ifStill`: the text the change was made from (nil: there was no file); when the file no longer holds
   /// exactly those bytes (someone saved it in between), nothing is written.
   /// Not private: the Dynamic Orb's hooks go in and out through this same write (OrbitFeedCore.swift, OrbitInstaller).
@@ -667,8 +667,8 @@ struct AiInstaller {
       try Data(text.utf8).write(to: real, options: .atomic)
       if let perms { try? fm.setAttributes([.posixPermissions: perms], ofItemAtPath: real.path) }
     } else {
-      if case .some(.some) = was { throw LeftAlone() }   // it was there when PS read it: someone took it away
-      if isLink { throw LeftAlone() }                    // a link to nowhere: not PS's to fill
+      if case .some(.some) = was { throw LeftAlone() }   // it was there when Master read it: someone took it away
+      if isLink { throw LeftAlone() }                    // a link to nowhere: not Master's to fill
       if (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil { throw LeftAlone() }
       try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       try Data(text.utf8).write(to: url, options: .atomic)
@@ -681,10 +681,10 @@ struct AiInstaller {
     return fm.fileExists(atPath: p.toolDir(t).path, isDirectory: &dir) && dir.boolValue
   }
 
-  /// The developer's own Claude Code hook is there (PS leaves Claude Code alone).
+  /// The developer's own Claude Code hook is there (Master leaves Claude Code alone).
   func ownClaudeHook() -> Bool { AiDoneCore.parseObject(read(p.claudeSettings)).map(AiDoneCore.hasOwnHook) ?? false }
 
-  /// Where a tool runs PS's script now, if anywhere. Codex: "notify" or "hooks".
+  /// Where a tool runs Master's script now, if anywhere. Codex: "notify" or "hooks".
   func how(_ t: AiTool) -> String? {
     switch t {
     case .claude: return AiDoneCore.parseObject(read(p.claudeSettings)).map { AiDoneCore.hasOurs($0, AiDoneCore.shape(.claude, paths: p)) } == true ? "hook" : nil
@@ -696,7 +696,7 @@ struct AiInstaller {
     }
   }
 
-  /// The script and its inbox, written fresh every time (a newer PS may have a newer script).
+  /// The script and its inbox, written fresh every time (a newer Master may have a newer script).
   func ensureScript() throws {
     try fm.createDirectory(at: p.inbox, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: p.dir.path)
@@ -710,44 +710,44 @@ struct AiInstaller {
 
   /// On: the script, then one line in the tool's settings. Returns a line for Settings when there is one to say.
   func install(_ t: AiTool) -> Outcome {
-    if t == .claude && ownClaudeHook() { return .refused("On through your own hook. Vogel leaves it alone.") }
+    if t == .claude && ownClaudeHook() { return .refused("On through your own hook. Master leaves it alone.") }
     do {
       try ensureScript()
       switch t {
       case .claude, .gemini, .cursor:
         let url = t == .claude ? p.claudeSettings : t == .gemini ? p.geminiSettings : p.cursorHooks
         let text = read(url)
-        guard let o = AiDoneCore.parseObject(text) else { return .refused("Vogel could not read \(display(url)), so it left it alone.") }
+        guard let o = AiDoneCore.parseObject(text) else { return .refused("Master could not read \(display(url)), so it left it alone.") }
         let s = AiDoneCore.shape(t, paths: p)
         if !AiDoneCore.hasOurs(o, s) { try write(AiDoneCore.render(AiDoneCore.adding(o, s, cursorVersion: t == .cursor)), to: url, ifStill: text) }
         return .done(nil)
       case .codex:
         let was = read(p.codexConfig)
-        if was == nil && fm.fileExists(atPath: p.codexConfig.path) { return .refused("Vogel could not read \(display(p.codexConfig)), so it left it alone.") }
+        if was == nil && fm.fileExists(atPath: p.codexConfig.path) { return .refused("Master could not read \(display(p.codexConfig)), so it left it alone.") }
         let toml = was ?? ""
         switch AiDoneCore.codexNotify(toml) {
         case .ours: return .done(nil)
         case .none:
           // Gate 2: written only when the whole new file reads back as TOML with nothing else changed
           let out = AiDoneCore.addingNotify(toml, p)
-          guard Toml.sameBut(toml, out, notify: .arr(["/bin/sh", p.hook.path, "codex"].map { .str($0) })) else { return .refused("Vogel could not change Codex's settings. Nothing was changed.") }
+          guard Toml.sameBut(toml, out, notify: .arr(["/bin/sh", p.hook.path, "codex"].map { .str($0) })) else { return .refused("Master could not change Codex's settings. Nothing was changed.") }
           try write(out, to: p.codexConfig, ifStill: was)
           return .done(nil)
         case .theirs:
           // Their own notify program stays; Codex's hooks need the person to trust them once.
           let text = read(p.codexHooks)
-          guard let o = AiDoneCore.parseObject(text) else { return .refused("Vogel could not read \(display(p.codexHooks)), so it left it alone.") }
+          guard let o = AiDoneCore.parseObject(text) else { return .refused("Master could not read \(display(p.codexHooks)), so it left it alone.") }
           let s = AiDoneCore.shape(.codex, paths: p)
           if !AiDoneCore.hasOurs(o, s) { try write(AiDoneCore.render(AiDoneCore.adding(o, s)), to: p.codexHooks, ifStill: text) }
           return .done(AiDoneCore.codexTrustNote)
         }
       }
     } catch {
-      return .refused("Vogel could not change \(t.name)'s settings. Nothing was changed.")
+      return .refused("Master could not change \(t.name)'s settings. Nothing was changed.")
     }
   }
 
-  /// Off: exactly the lines PS added, a file PS made that is empty again, and the script when no tool uses it.
+  /// Off: exactly the lines Master added, a file Master made that is empty again, and the script when no tool uses it.
   func uninstall(_ t: AiTool) -> Outcome {
     var bad: URL?
     func strip(_ url: URL, cursor: Bool = false) {
@@ -773,11 +773,11 @@ struct AiInstaller {
       strip(p.codexHooks)
     }
     tidy()
-    if let bad { return .refused("Vogel could not read \(display(bad)), so it left it alone.") }
+    if let bad { return .refused("Master could not read \(display(bad)), so it left it alone.") }
     return .done(nil)
   }
 
-  /// No tool runs the script any more: the script, the empty inbox and PS's folders go too.
+  /// No tool runs the script any more: the script, the empty inbox and Master's folders go too.
   func tidy() {
     guard AiTool.allCases.allSatisfy({ how($0) == nil }) else { return }
     try? fm.removeItem(at: p.hook)
@@ -791,18 +791,18 @@ struct AiInstaller {
 }
 
 extension AiDoneCore {
-  static let codexTrustNote = "On. You already have a notify program in Codex, so Vogel used a Codex hook instead: type /hooks in Codex once and trust it."
+  static let codexTrustNote = "On. You already have a notify program in Codex, so Master used a Codex hook instead: type /hooks in Codex once and trust it."
 }
 
-// MARK: - TOML read whole (Gate 2: PS edits config.toml only when the whole new file reads back as TOML)
+// MARK: - TOML read whole (Gate 2: Master edits config.toml only when the whole new file reads back as TOML)
 
-/// A strict TOML 1.0 reader, the rules of Python's tomllib ported: PS reads a whole config.toml with it before and
+/// A strict TOML 1.0 reader, the rules of Python's tomllib ported: Master reads a whole config.toml with it before and
 /// after an edit, and writes only when the new file is valid TOML and holds exactly what the old one held apart from the
 /// top level notify. Every spelling of a key is the same key here ("notify", 'notify', notify), so a quoted notify is
-/// found like a bare one. Anything this reader does not accept is never edited (PS leaves the file byte for byte).
+/// found like a bare one. Anything this reader does not accept is never edited (Master leaves the file byte for byte).
 /// Pure: no file, no log.
 enum Toml {
-  /// A value as read. Numbers and dates keep their text (PS only compares them, never does sums with them).
+  /// A value as read. Numbers and dates keep their text (Master only compares them, never does sums with them).
   indirect enum Value: Equatable { case str(String), num(String), bool(Bool), date(String), arr([Value]), table([String: Value]) }
   /// A key = value of the top level (before the first table) and the lines it spans (0 based, first and last).
   struct Entry: Equatable { let key: [String]; let first: Int; let last: Int }

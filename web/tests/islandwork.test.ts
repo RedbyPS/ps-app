@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/islandwork.test.ts
-// PS 1.80 (the developer, 1 Dec 2026: "Show me works. Real tasks still seem not to trigger the card"). What the island is told about the task
+// Master 1.80 (the developer, 1 Dec 2026: "Show me works. Real tasks still seem not to trigger the card"). What the island is told about the task
 // being worked on, driven the way the app drives it: Start and Working on through the writer's own rule (core/actions.ts
 // setWorkingOn uses workingNext), the Time spent clock (core/timeest.ts startClock and stopClock, the live record), the island's
 // task (core/island.ts islandState), then core/islandwork.ts as src/island.ts calls it, then the check-in rules the Mac runs
@@ -17,7 +17,7 @@ const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok - " + 
 const MIN = 60_000;
 const T0 = Date.UTC(2026, 11, 1, 18, 0);
 
-// ---------- a tiny PS: fictional tasks, settings, the Time spent live record, and the check-in clock ----------
+// ---------- a tiny Master: fictional tasks, settings, the Time spent live record, and the check-in clock ----------
 function world(o: { track?: boolean; est?: Record<string, number>; island?: object; clock?: object; dnd?: object; priv?: boolean } = {}) {
   const todos = new Map<string, any>([
     ["tWrite", { title: "Draft the garden plan", type: "once", done: false, order: 1, priority: 1, ...(o.est?.tWrite ? { est: o.est.tWrite } : {}) }],
@@ -133,7 +133,7 @@ ok("the explicit interval and Off are kept", () => {
   assert.ok(off.sent(T0 + 30 * MIN).clock, "the timer display is its own choice");
 });
 
-// PS 1.80 (the developer, 1 Dec 2026): check-ins and the island timer stay on in Do Not Disturb. The only automatic holds are a meeting on now
+// Master 1.80 (the developer, 1 Dec 2026): check-ins and the island timer stay on in Do Not Disturb. The only automatic holds are a meeting on now
 // and private mode; DND holds them only with "Hold island check-ins" switched on (Do Not Disturb settings). The Mac's gate
 // (IslandProgressCore.blocked, the same order as buzzBlocked) is run here with what the page sends.
 const DND = { on: true, until: 0, mute: { island: true, sounds: true } };
@@ -190,13 +190,13 @@ ok("Hold island check-ins switched on in the Do Not Disturb settings: none while
 
 ok("the Hold island check-ins switch lives in the Do Not Disturb settings (Mac), not under the island timer", () => {
   const dnd = readFileSync(new URL("../src/views/DndSettings.tsx", import.meta.url), "utf8");
-  assert.match(dnd, /\{PS && !PHONE && <HoldCheckIns st=\{st\} \/>\}/);
-  assert.match(dnd, /\{PS && !PHONE && <DndIslandSwitch st=\{st\} \/>\}/, "next to the moon on the island switch");
+  assert.match(dnd, /\{MASTER_MAC && !PHONE && <HoldCheckIns st=\{st\} \/>\}/);
+  assert.match(dnd, /\{MASTER_MAC && !PHONE && <DndIslandSwitch st=\{st\} \/>\}/, "next to the moon on the island switch");
   // Saved through the Tab list's own save: on a Mac this screen opens in the Tab list, which may not write settings itself
-  // (src/ps.ts setMirrorWriter refuses the kind). The main page's cleanLooks carries the key's other fields (clockWrite).
+  // (src/master.ts setMirrorWriter refuses the kind). The main page's cleanLooks carries the key's other fields (clockWrite).
   assert.match(dnd, /taskMapActions\.looks\(\{ islandClock: \{ dndHold: !hold \} \}\)/);
   assert.doesNotMatch(dnd, /saveSettings/, "never a settings write of its own from the Tab list");
-  const ps = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+  const ps = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   assert.match(ps, /const c = clockChange\(p\.islandClock\); if \(c\) o\.islandClock = clockWrite\(settings\(vaultStore\.get\(\)\)\?\.data\.islandClock, c\);/, "the main page keeps the key's other fields");
   assert.equal(C.clockChange({ dndHold: true })?.dndHold, true, "the bridge lets the hold through");
   assert.equal(C.clockChange({ dndHold: false })?.dndHold, false);
@@ -213,7 +213,7 @@ ok("a check-in held a moment (another card out) still names the step, not the la
   assert.equal(got[0].words, "You've been working on Draft the garden plan for 30 minutes");
 });
 
-ok("a page reload in the same PS run keeps the task's local clock (sessionStorage), sign out clears it", () => {
+ok("a page reload in the same Master run keeps the task's local clock (sessionStorage), sign out clears it", () => {
   let kept: unknown = null;
   const keep = { load: () => kept, save: (v: unknown) => { kept = JSON.parse(JSON.stringify(v)); } };
   const a = P.localProgressClock(keep);

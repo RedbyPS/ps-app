@@ -1,4 +1,4 @@
-// End to end, LOCAL ONLY: PS's real setup code (Project.swift, SupabaseAPI.swift, SetupGuideCore.swift, ProjectEngine.swift) against a
+// End to end, LOCAL ONLY: Master's real setup code (Project.swift, SupabaseAPI.swift, SetupGuideCore.swift, ProjectEngine.swift) against a
 // local stand in for api.supabase.com (web supabase/tests/own-project/mgmt-adapter.mjs) that drives a
 // local Supabase under Colima. Creates "ps-vault", waits, applies the kit, deploys vault-auth, checks it answers
 // on the LOCAL functions server, and leaves a setup code. Prints the result as JSON on the last line.
@@ -6,7 +6,7 @@
 import Foundation
 
 setvbuf(stdout, nil, _IONBF, 0)
-func psLog(_ s: String) { print("log: \(s)") }
+func masterLog(_ s: String) { print("log: \(s)") }
 let a = CommandLine.arguments
 guard a.count == 4, let adapter = URL(string: a[2]), adapter.host == "127.0.0.1", a[3].hasPrefix("http://127.0.0.1:") else { print("local only"); exit(2) }
 let local = a[3]

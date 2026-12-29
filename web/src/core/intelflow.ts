@@ -1,4 +1,4 @@
-// Vogel Intelligence, from the vault to a card and back (PS 1.91). Pure: a vault view in, a suggestion or a verdict out (no clock of
+// Master Intelligence, from the vault to a card and back (Master 1.91). Pure: a vault view in, a suggestion or a verdict out (no clock of
 // its own, no DOM, no network, no writes). tests/intelflow.test.ts checks it; src/intel.ts is the page side that calls it.
 //
 //  - The history: the runs and breaks the recorder kept (core/intelrec.ts), finished workouts (Fitness "fwork" records, Finish
@@ -48,7 +48,7 @@ export function ambiguousOn(v: FlowView, page: string): Set<string> {
   return out;
 }
 /** The history the engine reads, for a suggestion on list page `page`. */
-/** PS 1.91 r1 (review 2): a run whose finish Time spent took back (its month record, an untick from any device or build, made
+/** Master 1.91 r1 (review 2): a run whose finish Time spent took back (its month record, an untick from any device or build, made
  *  with the suggestions on or off, before or after the run arrived) is unticked here too. */
 export function histOf(v: FlowView, now: number, tz: string, page: string): I.Hist {
   const tt = [...v.docs.values()].filter((d) => d.kind === R.INTEL_KIND);
@@ -56,7 +56,7 @@ export function histOf(v: FlowView, now: number, tz: string, page: string): I.Hi
   const tms = tt.map((d) => cleanTMonth(d.data)).filter((m): m is TMonth => !!m);
   const fixed = new Set<string>();
   for (const d of tt) { const x = cleanTFix(d.data); if (x) for (const k of Object.keys(x.r)) fixed.add(k); }
-  // PS 1.91 r3 (review 5): a run whose finish Time spent now counts differently (recalculated after the run was saved, on any
+  // Master 1.91 r3 (review 5): a run whose finish Time spent now counts differently (recalculated after the run was saved, on any
   // device, with the suggestions on or off) is disqualified on read too.
   const total = new Map<string, TDone>();
   for (const m of tms) for (const [k, d] of Object.entries(m.r)) { const had = total.get(k); total.set(k, had ? mergeDone(had, d) : d); }

@@ -1,4 +1,4 @@
-// The Claude widget connector's way in for this Mac (PS 1.91): a Unix socket, never a network port. Rules:
+// The Claude widget connector's way in for this Mac (Master 1.91): a Unix socket, never a network port. Rules:
 // WidgetConnCore.swift. Used by WidgetConn.swift; no App, no windows, so tests/widgetconn-test.sh runs it on its own.
 // - The socket sits in its own folder (made 0700, and refused when it is a link or someone else's), the socket file is 0600,
 //   and each connection's peer must be this same user (getpeereid). A browser or another computer can never reach it.
@@ -45,7 +45,7 @@ final class WidgetConnSocket {
     // The folder: made private, or refused when it is not a plain folder of this user's.
     mkdir(folder, 0o700)
     var st = stat()
-    guard lstat(folder, &st) == 0, (st.st_mode & S_IFMT) == S_IFDIR, st.st_uid == getuid() else { return "The widget folder is not Vogel's own." }
+    guard lstat(folder, &st) == 0, (st.st_mode & S_IFMT) == S_IFDIR, st.st_uid == getuid() else { return "The widget folder is not Master's own." }
     if (st.st_mode & 0o077) != 0 { chmod(folder, 0o700) }
     // The path: free, or a stale socket of ours (replaced). Anything else stays and we do not listen.
     if lstat(path, &st) == 0 {
@@ -53,7 +53,7 @@ final class WidgetConnSocket {
       unlink(path)
     }
     let s = socket(AF_UNIX, SOCK_STREAM, 0)
-    guard s >= 0 else { return "Vogel could not open a socket." }
+    guard s >= 0 else { return "Master could not open a socket." }
     var yes: Int32 = 1
     setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
     var addr = sockaddr_un()
@@ -63,9 +63,9 @@ final class WidgetConnSocket {
     withUnsafeMutableBytes(of: &addr.sun_path) { p in for (i, b) in bytes.enumerated() { p[i] = b }; p[bytes.count] = 0 }
     addr.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
     let bound = withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(s, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
-    guard bound == 0 else { close(s); return "Vogel could not open the widget socket (error \(errno))." }
+    guard bound == 0 else { close(s); return "Master could not open the widget socket (error \(errno))." }
     chmod(path, 0o600)
-    guard Darwin.listen(s, 8) == 0 else { close(s); unlink(path); return "Vogel could not open the widget socket." }
+    guard Darwin.listen(s, 8) == 0 else { close(s); unlink(path); return "Master could not open the widget socket." }
     _ = fcntl(s, F_SETFL, fcntl(s, F_GETFL) | O_NONBLOCK)
     let src = DispatchSource.makeReadSource(fileDescriptor: s, queue: q)
     src.setEventHandler { [weak self] in self?.acceptAll(s) }

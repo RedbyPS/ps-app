@@ -1,4 +1,4 @@
-// PS Fitness home (V1.43, the developer: "make it much simpler"). What matters right now first: one big Start (or Continue while a
+// Master Fitness home (V1.43, the developer: "make it much simpler"). What matters right now first: one big Start (or Continue while a
 // workout is open). Under it a short summary: this week, the last workout, the next session. Then the two daily rows
 // that used to sit on the gym screen: last night's sleep and a run, walk, ride or swim. Everything else is in the menu.
 import { useMemo, useState } from "react";

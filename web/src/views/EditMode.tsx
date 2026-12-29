@@ -27,7 +27,7 @@
 // <CopySlots> into the original's column, or fixed where it was put; useInst() tells a panel which one it is.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { saveTabLayout } from "../core/actions";
 import {
   addPanel, canHide, cfgOf, copiesInPlace, drawsBare, inMenu, isOptIn, dropPage, gallery, hideSlot, isCopy, isWide, keepClear, kindOf, moveSlot, onPage, outOf, pageOf, pullOut, pushIn, putOnPage, resetLayout,
@@ -46,6 +46,14 @@ import { backupLook, canSaveMore, deleteLook, findLook, looksOf, lookNamed, next
 import { applyMacLook, macDefault, macPreview, macSnapshot, type MacLook } from "../core/maclook";
 import { PhoneMount } from "./PhoneEditor";
 import { PHONE_BTN, phoneButtonSpot } from "../core/phonedevices";   // V1.56: the bar keeps clear of the phone button
+import { newEdit, useNewEdit } from "../editway";
+import { macDesign } from "../master/mac/on";
+import { keptNow, withKept } from "../master/mac/kept";
+import { RAIL_LINE } from "../master/mac/pagesize";
+import { clearLayout } from "../core/clearrail";
+import { pickUnder, putOn as putPanel, roomFor, shortName, sizeStep, takeOff, under } from "../core/editplace";
+import { AddTray, BackPic, BackTray, Carried, EW, PagePic, PanelBar, Strip, Tray, type PageInfo } from "./EditNew";
+import { naturalSize } from "./editpics";
 import "./editmode.css";
 
 // ---------- one small store for everything Edit mode draws ----------
@@ -65,24 +73,28 @@ function setEditing(on: boolean) {
   if (next === phase) return;
   phase = next;
   emit();
-  if (PS) psPost({ type: "island:edit", on });   // the Dynamic Island shows itself, ready to be dragged
+  if (MASTER_MAC) masterPost({ type: "island:edit", on });   // the Dynamic Island shows itself, ready to be dragged
   if (next === "leaving") window.setTimeout(() => { if (phase === "leaving") { phase = "off"; emit(); } }, reducedMotion() ? 0 : 560);
 }
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-/** PS 1.68: the overview's own way out (the row glides home, then Done), for the Edit button that stays in its corner. */
+/** Master 1.68: the overview's own way out (the row glides home, then Done), for the Edit button that stays in its corner. */
 let leaveHook: (() => void) | null = null;
 
 // ---------- the layout: the vault's copy, or the one just changed here until the vault catches up ----------
 let pending: TabLayout | null = null;
 let saveTimer = 0;
+/** The change before the newest one, sent and not yet back from the account (24 Dec 2026). While it is on its way an Undo already looks like what the account
+ *  says, because the account's answer is still the old one: the newest change then has to stay until the one before has come by (or 3 s are over). */
+let onItsWay: { l: TabLayout; until: number } | null = null;
 function change(next: TabLayout, now = false) {
+  if (pending) { onItsWay = { l: pending, until: Date.now() + 3000 }; window.setTimeout(emit, 3050); }
   pending = next;
   emit();
   window.clearTimeout(saveTimer);
   const go = () => { saveTimer = 0; const p = pending; if (p) void saveTabLayout(p).catch(() => {}); emit(); };
   if (now) go(); else saveTimer = window.setTimeout(go, 500);
 }
-/** PS 1.80 (views/Travel.tsx): a change made outside Edit mode (the Travel mode button placed, removed or brought back),
+/** Master 1.80 (views/Travel.tsx): a change made outside Edit mode (the Travel mode button placed, removed or brought back),
  *  shown at once and saved at once through the same small layout record. */
 export const changeLayoutNow = (next: TabLayout) => change(next, true);
 function flush() { if (saveTimer) { window.clearTimeout(saveTimer); saveTimer = 0; const p = pending; if (p) void saveTabLayout(p).catch(() => {}); } }
@@ -90,7 +102,11 @@ const usePending = () => useStore(() => pending);
 /** The layout on screen: what was just changed here, else the account's saved one. */
 export function useTabLayout(saved: TabLayout): TabLayout {
   const p = usePending();
-  useEffect(() => { if (p && sameLayout(p, saved) && !saveTimer) { pending = null; emit(); } }, [p, saved]);
+  const beat = useStore(() => (onItsWay ? Date.now() > onItsWay.until : false));
+  useEffect(() => {
+    if (onItsWay && (Date.now() > onItsWay.until || sameLayout(onItsWay.l, saved))) onItsWay = null;
+    if (p && sameLayout(p, saved) && !saveTimer && !onItsWay) { pending = null; emit(); }
+  }, [p, saved, beat]);
   return p ?? saved;
 }
 const at = () => new Date().toISOString();
@@ -106,6 +122,10 @@ export type OvPages = {
   add: (index: number) => string | null;   // a new empty page at this place in ids; its id
   order: (ids: string[]) => void;
   remove: (id: string) => void;
+  /** The new Edit screen (views/EditNew.tsx): what a page shows, its own background, and its name. */
+  info?: (id: string) => Omit<PageInfo, "id" | "name"> & { own: string | null };
+  setBg?: (id: string, bg: string | null, all: boolean) => void;
+  rename?: (id: string, name: string) => void;
 };
 const ONE: OvPages = { ids: [MAIN_PAGE], cur: MAIN_PAGE, name: () => "Main list", secs: () => [], go: () => {}, add: () => null, order: () => {}, remove: () => {} };
 let pagesApi: OvPages = ONE;
@@ -130,8 +150,33 @@ let galleryOpen = false;
 function setGallery(on: boolean) { if (galleryOpen !== on) { galleryOpen = on; emit(); } }
 const useGallery = () => useStore(() => galleryOpen);
 
+// ---------- the pages that stand ready beside the one showing (core/pageflow.ts, views/pageflow.ts) ----------
+// Their panels are built, laid out and painted while nothing moves, and not seen ([data-park], pageflow.css), so a move to that page builds
+// nothing. Empty with the old way of moving, on the phones and on the website.
+let parked: ReadonlySet<string> = new Set();
+export function setParkedPages(ids: readonly string[]) { if (ids.length === parked.size && ids.every((x) => parked.has(x))) return; parked = new Set(ids); emit(); }
+export const useParkedPages = () => useStore(() => parked);
+
+// ---------- the new Edit screen: the panel he clicked, what is in hand from the tray, and the last change with its Undo ----------
+let sel: string | null = null;
+function setSel(id: string | null) { if (sel !== id) { sel = id; emit(); } }
+const useSel = () => useStore(() => sel);
+/** Where the panels are (page coordinates), as measured last: the small bar stands by them. */
+let boxesNow: { id: string; r: Rect }[] = [];
+const useBoxes = () => useStore(() => boxesNow);
+type Said = { text: string; undo: () => void; key: number };
+let said: Said | null = null, saidT = 0;
+function say2(text: string, undo: () => void) { said = { text, undo, key: Date.now() }; window.clearTimeout(saidT); saidT = window.setTimeout(() => { said = null; emit(); }, 10_000); emit(); }
+function unsay() { const u = said; if (!u) return; window.clearTimeout(saidT); said = null; emit(); u.undo(); }
+const useSaid = () => useStore(() => said);
+/** A change of the layout with its way back: the places as they were, whatever was sized or moved. */
+function changeWithUndo(before: TabLayout, next: TabLayout, text: string) { if (next === before) return; change(next, true); say2(text, () => { editSfx("edit-switch"); setSel(null); change({ ...before, at: at() }, true); }); }
+/** The new Edit screen with the new Mac design: the page looks as it does, so a panel nobody placed is not on it. */
+const asSeen = () => newEdit() && macDesign();
+
 // ---------- slots ----------
-type Ctx = { layout: TabLayout; page: string; pages: ReadonlySet<string>; red: boolean };
+/** own: the saved places, when what is drawn differs from them (the new Mac design, master/mac/kept.ts). Saves always start from these. */
+type Ctx = { layout: TabLayout; own: TabLayout; page: string; pages: ReadonlySet<string>; red: boolean };
 const SlotCtx = createContext<Ctx | null>(null);
 const InstCtx = createContext<string | null>(null);
 /** The element each original draws, handed to its copies (filled as the list draws, originals first). */
@@ -141,10 +186,10 @@ const made = new Map<string, ReactNode>();
 export const panelElement = (kind: string): ReactNode | undefined => made.get(kind);
 /** Only the floating list (never the website's To-do page or the phone) gets places and Edit mode. page: the page
  *  showing; pages: every page that exists; red: the developer's account. */
-export function EditScope({ layout, page = MAIN_PAGE, pages, red = false, children }: { layout: TabLayout | null; page?: string; pages?: string[]; red?: boolean; children: ReactNode }) {
+export function EditScope({ layout, own, page = MAIN_PAGE, pages, red = false, children }: { layout: TabLayout | null; own?: TabLayout; page?: string; pages?: string[]; red?: boolean; children: ReactNode }) {
   const key = pages?.join() ?? "";
   const set = useMemo(() => new Set(pages ?? [MAIN_PAGE]), [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const v = useMemo(() => (layout ? { layout, page, pages: set, red } : null), [layout, page, set, red]);
+  const v = useMemo(() => (layout ? { layout, own: own ?? layout, page, pages: set, red } : null), [layout, own, page, set, red]);
   return <SlotCtx.Provider value={v}>{children}</SlotCtx.Provider>;
 }
 /** Which panel this is (its Slot's id) with its own settings and the buttons dragged out of it. null: not in a Slot. */
@@ -160,7 +205,7 @@ export function useInstSave(): ((patch: Partial<InstCfg>) => void) | null {
   const id = useContext(InstCtx);
   const ref = useRef(c);
   ref.current = c;
-  return useMemo(() => (c && id ? (patch: Partial<InstCfg>) => { const l = ref.current?.layout; if (l) change(setCfg(l, id, patch, at()), true); } : null), [!!c, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => (c && id ? (patch: Partial<InstCfg>) => { const l = ref.current?.own; if (l) change(setCfg(l, id, patch, at()), true); } : null), [!!c, id]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 /** V1.57: is this panel on the page showing (true outside a Slot)? A panel kept open asks, so one on another page
  *  draws nothing (and runs no timer) until its page shows. */
@@ -173,11 +218,11 @@ export function useShownHere(): boolean {
 const shownHere = (c: Ctx, id: string) => {
   const s = slotInfo(id);
   if (s?.keep || inMenu(id)) return true;   // the gear, the menu and what lives in the menu are on every page
-  if (isOptIn(id)) return false;   // PS 1.65 G Squad pieces: off the page until a copy is added
+  if (isOptIn(id)) return false;   // Master 1.65 G Squad pieces: off the page until a copy is added
   if (!isCopy(id) && c.layout.hidden.includes(id)) return false;
   return pageOf(c.layout, id, c.pages) === c.page;
 };
-/** PS 1.87: is this drawn inside the Tab list's Edit mode scope (the floating list on a Mac or the website)? */
+/** Master 1.87: is this drawn inside the Tab list's Edit mode scope (the floating list on a Mac or the website)? */
 export function useInSlots(): boolean {
   return !!useContext(SlotCtx);
 }
@@ -185,9 +230,10 @@ export function Slot({ id, children }: { id: string; children: ReactNode }) {
   const c = useContext(SlotCtx);
   const d = useDrag();
   const f = useFresh();
+  const ready = useParkedPages();
   if (!isCopy(id)) made.set(id, children);   // V1.56: on the phone too (no Edit mode there), for its pages of panels
-  if (!c) return drawsBare(id) ? <>{children}</> : null;   // PS 1.65: a G Squad piece original is on no page, here either (the website To-do page drew all five)
-  // PS 1.70: an original that lives in the top right menu (views/TopMenu.tsx): drawn there on every page, never placed,
+  if (!c) return drawsBare(id) ? <>{children}</> : null;   // Master 1.65: a G Squad piece original is on no page, here either (the website To-do page drew all five)
+  // Master 1.70: an original that lives in the top right menu (views/TopMenu.tsx): drawn there on every page, never placed,
   // sized or outlined in Edit mode (a copy from the gallery is the button on the page).
   if (inMenu(id)) return <InstCtx.Provider value={id}><div data-slot={id} className="ed-slot ed-menu">{children}</div></InstCtx.Provider>;
   const here = shownHere(c, id);
@@ -198,6 +244,8 @@ export function Slot({ id, children }: { id: string; children: ReactNode }) {
   const removed = !isCopy(id) && (c.layout.hidden.includes(id) || isOptIn(id));
   const pg = slotInfo(id)?.keep || removed ? undefined : pageOf(c.layout, id, c.pages);
   const box = !here && !removed && !p && pg === MAIN_PAGE;
+  // One in a column that keeps no room there would push its neighbours if it stood ready: it comes in with a fade, as before.
+  const park = !here && !removed && !!pg && ready.has(pg) && (!!p || box);
   const z = sizeOf(c.layout, id);
   const dragging = d?.id === id;
   const style: Record<string, string> = dragging
@@ -207,7 +255,7 @@ export function Slot({ id, children }: { id: string; children: ReactNode }) {
   if (z !== 1) style["--ed-z"] = String(z);
   return (
     <InstCtx.Provider value={id}>
-      <div data-slot={id} data-pg={pg} style={style}
+      <div data-slot={id} data-pg={pg} data-park={park ? "" : undefined} inert={park || undefined} style={style}
         className={`ed-slot${p || dragging || follows ? " ed-moved" : ""}${here ? "" : " ed-hidden"}${box && !dragging ? " ed-box" : ""}${dragging ? " ed-dragging" : ""}${f.has(id) ? " ed-fresh" : ""}${z !== 1 ? " ed-z" : ""}${isCopy(id) ? " ed-copy" : ""}`}>
         {children}
       </div>
@@ -229,7 +277,7 @@ export function CopySlots() {
   if (!c) return null;
   return <>{(c.layout.extra ?? []).filter((id) => !copiesInPlace(kindOf(id))).map((id) => <CopyAt key={id} id={id} />)}</>;
 }
-/** PS 1.70: the copies of these kinds, drawn right here (Pomodoro just after its original between Time zones and Sentry
+/** Master 1.70: the copies of these kinds, drawn right here (Pomodoro just after its original between Time zones and Sentry
  *  mode; a button from the top right menu in the top right row). Put it AFTER the original's Slot, so the element is
  *  known on the first draw (core/tablayout.ts copiesInPlace). */
 export function InlineCopies({ kinds }: { kinds: readonly string[] }) {
@@ -259,7 +307,7 @@ export function EditButton({ ready = true, kept, onKeep, shown, red, saved, st, 
   const ph = usePhase();
   const keptBefore = useRef(false);
   const start = () => {
-    if (!ready) return;   // PS 1.68: the account's own layout is not in yet (core/tablayout.ts layoutReady)
+    if (!ready) return;   // Master 1.68: the account's own layout is not in yet (core/tablayout.ts layoutReady)
     editSfx("edit-in");
     keptBefore.current = kept;
     if (!kept) onKeep(true);   // the list stays up while you move things, with Tab let go
@@ -277,11 +325,11 @@ export function EditButton({ ready = true, kept, onKeep, shown, red, saved, st, 
     if (!keptBefore.current) onKeep(false, true);
   };
   // The list put away (or the page closing) ends Edit mode and saves.
-  useEffect(() => { if (!shown && phase !== "off") { flush(); setDrag(null); setGallery(false); phase = "off"; emit(); if (PS) psPost({ type: "island:edit", on: false }); } }, [shown]);
+  useEffect(() => { if (!shown && phase !== "off") { flush(); setDrag(null); setGallery(false); phase = "off"; emit(); if (MASTER_MAC) masterPost({ type: "island:edit", on: false }); } }, [shown]);
   useEffect(() => () => { flush(); if (phase !== "off") { setDrag(null); phase = "off"; emit(); } }, []);
   return (
     <>
-      {/* PS 1.68 (Jan, 18 Nov 2026: "when I click edit the edit button goes away so I don't see where edit is"): the
+      {/* Master 1.68 (Jan, 18 Nov 2026: "when I click edit the edit button goes away so I don't see where edit is"): the
           button stays in its place while editing, lit, so nothing is put under it (its spot is taken, core/tablayout.ts
           keepClear); a click on it finishes, the same as Done. */}
       <div className={`ed-corner${ph === "off" ? "" : " ed-corner-live"}`} onMouseDown={(e) => e.stopPropagation()} onPointerDown={(e) => { if (ph !== "off") e.stopPropagation(); }}>
@@ -410,7 +458,7 @@ const lastSeen = new Map<string, Rect>();
 let liveSize = { w: 1440, h: 900 };
 
 function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolean; saved: TabLayout; leaving: boolean; onDone: () => void; st?: Settings; onSettings?: (patch: Partial<Settings>) => void }) {
-  setPiecesOn(productivityPieces(st));   // PS 1.87: the gallery and page cards list Plan Today and Smart views only while switched On
+  setPiecesOn(productivityPieces(st));   // Master 1.87: the gallery and page cards list Plan Today and Smart views only while switched On
   const layout = useTabLayout(saved);
   const pg = usePages();
   const gal = useGallery();
@@ -420,8 +468,14 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
   const [vw, setVw] = useState(() => window.innerWidth), [vh, setVh] = useState(() => window.innerHeight);
   const [reorder, setReorder] = useState<{ id: string; dx: number; to: number } | null>(null);
   const [sure, setSure] = useState<"reset" | string | null>(null);
-  const s = scaleOf(gal);
-  const ty = gal ? -0.15 * vh : 0.02 * vh;
+  const neo = useNewEdit(), picked = useSel(), boxes2 = useBoxes(), tellNow = useSaid(), pend = usePending();
+  const [tray, setTray] = useState<"back" | "looks" | null>(null);
+  const [grab, setGrab] = useState<{ kind: string; x: number; y: number; over: boolean } | null>(null);
+  const safeTop = neo ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-top")) || 0 : 0;
+  // The new screen: the page as large as the room between the top row and what stands at the bottom allows.
+  const roomTop = safeTop + 74, roomBottom = vh - (gal || tray ? 292 : 166);
+  const s = neo ? Math.min(0.8, (roomBottom - roomTop) / vh) : scaleOf(gal);
+  const ty = neo ? (roomTop + roomBottom) / 2 - vh / 2 : gal ? -0.15 * vh : 0.02 * vh;
   // The page that was showing when Edit opened: a click on the room goes back to it (the developer, 13 Nov 2026).
   const start = useRef(pg.cur);
   const exiting = useRef(false);
@@ -441,8 +495,9 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
     h.style.setProperty("--ov-s", String(live ? s : 1));
     h.style.setProperty("--ov-inv", String(live ? 1 / s : 1));
     h.style.setProperty("--ov-y", `${live ? ty : 0}px`);
-  }, [on, leaving, s, ty]);
-  useEffect(() => () => { const h = document.documentElement; h.classList.remove("ov-on", "ov-panning"); for (const v of ["--ov-s", "--ov-inv", "--ov-y"]) h.style.removeProperty(v); camReset(); }, []);
+    h.classList.toggle("en-on", neo);
+  }, [on, leaving, s, ty, neo]);
+  useEffect(() => () => { const h = document.documentElement; h.classList.remove("ov-on", "ov-panning", "en-on"); setSel(null); window.clearTimeout(saidT); said = null; for (const v of ["--ov-s", "--ov-inv", "--ov-y"]) h.style.removeProperty(v); camReset(); }, []);
   useEffect(() => { const f = () => { setVw(window.innerWidth); setVh(window.innerHeight); }; window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   // Leaving (Done, Esc, a click): the row glides home while the card grows back to the whole screen.
   const flying = useRef(false);
@@ -457,13 +512,14 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
       e.preventDefault(); e.stopImmediatePropagation();
       if (calPickNow) setCalPick(null);
       else if (sure) setSure(null);
-      else if (popOpen.current) setPop(null);
+      else if (popOpen.current) { setPop(null); setTray(null); }
+      else if (neo && sel) { sfx.click(); setSel(null); }
       else if (galleryOpen) { sfx.click(); setGallery(false); }
       else leave();
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [sure, onDone]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sure, onDone, neo]); // eslint-disable-line react-hooks/exhaustive-deps
   const popOpen = useRef(false);
   useEffect(() => { if (!sure) return; const t = window.setTimeout(() => setSure(null), 3500); return () => window.clearTimeout(t); }, [sure]);
 
@@ -585,11 +641,65 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
   // Add panel adds to the page in the middle: the row glides back to it first.
   useEffect(() => { if (gal) camGlide(0); }, [gal]);
 
+  // ---- the new screen's own actions (views/EditNew.tsx) ----
+  const pageSize = () => { const ov = overlayEl(); return { w: ov?.offsetWidth || vw, h: ov?.offsetHeight || vh }; };
+  const takeNow = (id: string) => { editSfx("edit-page-remove"); setSel(null); changeWithUndo(live$.current.layout, takeOff(live$.current.layout, id, at(), macDesign()), EW.went(shortName(id))); };
+  const putNow = (kind: string, where: { page: string; x: number; y: number } | null) => {
+    const { w, h } = pageSize(), q0 = naturalSize(kind), n = q0.w ? q0 : { w: 180, h: 56 }, page = where?.page ?? pg.cur, l = live$.current.layout;
+    const list = overlayEl()?.querySelector<HTMLElement>(".tm-inner"), keep = list && list.offsetWidth < w * 0.8 ? { left: (w - list.offsetWidth) / 2, right: (w + list.offsetWidth) / 2 } : { left: w * 0.26, right: w * 0.74 };
+    const r = where ? { left: Math.max(EDGE, Math.min(w - EDGE - n.w, where.x - n.w / 2)), top: Math.max(EDGE, Math.min(h - EDGE - n.h, where.y - n.h / 2)), width: n.w, height: n.h }
+      : roomFor(n.w, n.h, w, h, boxesNow.map((b) => b.r), keep, 24, 104);
+    const q = putPanel(l, kind, page, at(), r, w, h, macDesign());
+    if (!q.id) return;
+    editSfx("edit-drop"); markFresh([q.id]); if (page === pg.cur) setSel(q.id);
+    changeWithUndo(l, q.layout, EW.came(shortName(q.id)));
+  };
+  const keys = useRef((_k: string, _far: boolean) => false as boolean);
+  keys.current = (k, far) => {
+    if (!sel) return false;
+    const l = live$.current.layout, id = sel, dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    if (k === "Backspace" || k === "Delete") { if (canHide(id)) takeNow(id); return true; }
+    if (k === "+" || k === "=" || k === "-") { const n = sizeStep(l, id, k === "-" ? -1 : 1, at()); if (n !== l) changeWithUndo(l, n, EW.sized(shortName(id))); return true; }
+    const b = boxesNow.find((x) => x.id === id);
+    if (!dir || !b) return false;
+    const { w, h } = pageSize(), z = sizeOf(l, id), d = far ? 32 : 8, left = Math.max(EDGE, Math.min(w - EDGE - b.r.width, b.r.left + dir[0] * d)), top = Math.max(EDGE, Math.min(h - EDGE - b.r.height, b.r.top + dir[1] * d));
+    changeWithUndo(l, moveSlot(l, id, { ...toPos({ ...b.r, left, top }, w, h), w: Math.round(b.r.width / z), h: Math.round(b.r.height / z) }, at()), EW.moved(shortName(id)));
+    return true;
+  };
+  /** A tile of the Add panel tray: a click adds it, a drag carries it onto the page or a page of the strip. */
+  const grabTile = (kind: string, e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const el = e.currentTarget as HTMLElement, x0 = e.clientX, y0 = e.clientY; let far = false;
+    const spot = (x: number, y: number) => { const t = dropTargetAt(x, y), lc = liveCard(); return t ? { target: t, on: null } : { target: null, on: lc && x >= lc.r.left && x <= lc.r.right && y >= lc.r.top && y <= lc.r.bottom ? { x: (x - lc.r.left) / lc.s, y: (y - lc.r.top) / lc.s } : null }; };
+    const mv = (q: PointerEvent) => { if (q.pointerId !== e.pointerId) return; if (!far && Math.hypot(q.clientX - x0, q.clientY - y0) < 7) return; if (!far) { far = true; el.setPointerCapture?.(q.pointerId); sfx.click(); } const p = spot(q.clientX, q.clientY); setHoverTarget(p.target); setGrab({ kind, x: q.clientX, y: q.clientY, over: !!p.on || !!p.target }); };
+    const end = (q: PointerEvent) => {
+      if (q.pointerId !== e.pointerId) return;
+      window.removeEventListener("pointermove", mv, true); window.removeEventListener("pointerup", end, true); window.removeEventListener("pointercancel", end, true); setGrab(null); setHoverTarget(null);
+      if (q.type === "pointercancel") return;
+      if (!far) { putNow(kind, null); return; }
+      const p = spot(q.clientX, q.clientY), size = pageSize();
+      if (p.on) putNow(kind, { page: pg.cur, ...p.on });
+      else if (p.target) { const page = p.target.startsWith("+") ? pg.add(pg.ids.length) : p.target; if (page) putNow(kind, { page, x: size.w * 0.7, y: size.h * 0.35 }); }
+    };
+    window.addEventListener("pointermove", mv, true); window.addEventListener("pointerup", end, true); window.addEventListener("pointercancel", end, true);
+  };
+  const deletePage = (id: string) => {
+    const l = live$.current.layout, was = { tmPages: live$.current.st?.tmPages, tmPageOrder: live$.current.st?.tmPageOrder }, name = pg.name(id);
+    editSfx("edit-page-remove"); setSel(null);
+    change(dropPage(l, id, at()), true); if (pg.cur === id) (pg.jump ?? pg.go)(MAIN_PAGE); pg.remove(id);
+    say2(EW.pageGone(name), () => { editSfx("edit-switch"); onSettings?.(was); change({ ...live$.current.layout, ...l, at: at() }, true); });
+  };
+  const setBack = (v: string | null, all: boolean) => {
+    const c = live$.current.st, was = c ? { tmBg: c.tmBg, tmBgPhone: c.tmBgPhone, tmPages: c.tmPages } : null;
+    pg.setBg?.(pg.cur, v, all); if (was) say2(EW.backed, () => { editSfx("edit-switch"); onSettings?.(was as Partial<Settings>); });
+  };
+  const openTray = (t: "add" | "back" | "looks") => { sfx.click(); setSel(null); setPop(null); const on = t === "add" ? !gal : tray !== t; setGallery(t === "add" && on); setTray(t !== "add" && on ? t : null); if (on) camGlide(0); };
+
   // ---- the pointer: clicks zoom in, drags slide the row, the screen's left and right edges slide it too ----
   const live = on && !leaving;
-  popOpen.current = !!pop;
-  const api = useRef({ ids, cur: pg.cur, zoomInto, live, sure, unsure: () => setSure(null), pop: !!pop, unpop: () => setPop(null) });
-  api.current = { ids, cur: pg.cur, zoomInto, live, sure, unsure: () => setSure(null), pop: !!pop, unpop: () => setPop(null) };
+  popOpen.current = !!pop || !!tray;
+  const api = useRef({ show: (id: string) => focusPage(id, false), ids, cur: pg.cur, zoomInto, live, sure, unsure: () => setSure(null), pop: !!pop || !!tray, unpop: () => { setPop(null); setTray(null); } });
+  api.current = { show: (id: string) => focusPage(id, false), ids, cur: pg.cur, zoomInto, live, sure, unsure: () => setSure(null), pop: !!pop || !!tray, unpop: () => { setPop(null); setTray(null); } };
   useEffect(() => {
     type Press = { x: number; y: number; pid: number; pan: boolean; moved: boolean; raw0: number; samples: { t: number; x: number }[] };
     let press: Press | null = null;
@@ -628,7 +738,7 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
       const p = press;
       if (!p || e.pointerId !== p.pid) return;
       press = null;
-      if (p.moved) eatClick = performance.now();   // a drag is never a click
+      if (p.moved) eatClick = e.timeStamp;   // a drag is never a click
       if (!cam.drag) return;
       cam.drag = false;
       document.documentElement.classList.remove("ov-panning");
@@ -639,13 +749,18 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
     };
     const click = (e: MouseEvent) => {
       if (!api.current.live) return;
-      if (performance.now() - eatClick < 400) { eatClick = 0; e.preventDefault(); e.stopPropagation(); return; }
+      // Only the click that belongs to that drag (it comes in the same breath), not a quick one after it, on Undo for one.
+      if (eatClick && e.timeStamp - eatClick < 60) { eatClick = 0; e.preventDefault(); e.stopPropagation(); return; }
       const hit = hitOf(e.target as Element | null, api.current.cur);
       if (hit.kind === "control") return;
       // A menu or a question open: the click only closes it.
       if (calPickNow) { e.preventDefault(); e.stopPropagation(); setCalPick(null); return; }
       if (api.current.sure) { e.preventDefault(); e.stopPropagation(); api.current.unsure(); return; }
       if (api.current.pop) { e.preventDefault(); e.stopPropagation(); api.current.unpop(); return; }
+      // The new screen: a click beside the panel he picked only lets go of it, and one beside an open tray only closes that.
+      if (newEdit() && sel) { e.preventDefault(); e.stopPropagation(); setSel(null); return; }
+      if (newEdit() && galleryOpen) { e.preventDefault(); e.stopPropagation(); sfx.click(); setGallery(false); return; }
+      if (newEdit() && hit.kind === "page" && hit.id !== api.current.cur) { e.preventDefault(); e.stopPropagation(); api.current.show(hit.id); return; }
       if (hit.kind === "room" && galleryOpen) { e.preventDefault(); e.stopPropagation(); sfx.click(); setGallery(false); return; }
       const id = clickPick(hit, start.current, api.current.ids);
       if (!id) return;
@@ -679,6 +794,10 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
     };
     // Left and Right glide one page; the list's own arrows are off while the overview is open (ListPager.tsx).
     const key = (e: KeyboardEvent) => {
+      if (newEdit() && api.current.live && !phoneUi(null) && !(document.activeElement as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true']")) {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !e.shiftKey && said) { e.preventDefault(); e.stopImmediatePropagation(); unsay(); return; }
+        if (sel && !e.metaKey && !e.ctrlKey && !e.altKey && keys.current(e.key, e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+      }
       if (!api.current.live || e.metaKey || e.ctrlKey || e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
       if (phoneUi(null)) return;   // V1.57: the phone canvas is open: its own arrows move its pages (views/usePhonePan.ts)
       if ((document.activeElement as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='slider']")) return;
@@ -731,6 +850,53 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
   const [placed, setPlaced] = useState(false);
   useEffect(() => { if (!barAt || placed) return; const r = requestAnimationFrame(() => requestAnimationFrame(() => setPlaced(true))); return () => cancelAnimationFrame(r); }, [barAt, placed]);
 
+  if (neo) {
+    const size = pageSize(), infos: PageInfo[] = ids.map((id) => ({ id, name: pg.name(id), ...(pg.info?.(id) ?? { bg: null, secs: [] }) })), now = infos[ci], fresh = macDesign();
+    const drawn = fresh ? clearLayout(withKept(layout, keptNow()), RAIL_LINE, size.w, size.h) : layout;   // as the page draws it
+    const seenAt = (id: string) => lastSeen.get(id) ?? lastSeen.get(kindOf(id)) ?? null, livePic = `${boxes2.length}|${fresh}`;
+    const pic = (p: PageInfo, w: number) => <PagePic p={p} layout={drawn} red={red} pages={pagesSet} size={size} seen={seenAt} w={w} fresh={fresh} live={livePic} />;
+    const lc = { left: cx - W / 2, top: cy - H / 2 }, b = picked && !drag ? boxes2.find((x) => x.id === picked) : null;
+    const box = islandBox(), row = 14 + safeTop, bump = box && box.top < row + 44 && box.right > vw - 660 ? box.bottom + 10 : row;   // Done stays; only an island put in that very corner moves the row under it
+    return (
+      <>
+        <div ref={room} className={`ov-room en-room${live ? " on" : ""}${leaving ? " leaving" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
+          <div className="en-behind" aria-hidden="true"><span><BackPic v={now?.bg ?? null} /></span><i /></div>
+          <div className="ov-track">
+            {infos.map((p, i) => (p.id === pg.cur || Math.abs(i - ci) > 1 ? null : <button key={p.id} type="button" className="en-side" data-ov-page={p.id} aria-label={p.name} style={{ transform: `translate(${slotLeft(i)}px, ${cy - H / 2}px)`, width: W, height: H }}>{pic(p, W)}</button>))}
+          </div>
+        </div>
+        <div className={`ov-top en-top${live ? " on" : ""}${leaving ? " leaving" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
+          <div className="en-row" style={{ top: bump }} role="toolbar" aria-label="Edit pages">
+            <span className="en-kept" role="status">{pend ? EW.saving : EW.saved}</span>
+            <button type="button" className={gal ? "on" : ""} aria-expanded={gal} onClick={() => openTray("add")}>{EW.add}</button>
+            <button type="button" className={tray === "back" ? "on" : ""} aria-expanded={tray === "back"} onClick={() => openTray("back")}>{EW.back}</button>
+            {canLooks && <button type="button" className={tray === "looks" ? "on" : ""} aria-expanded={tray === "looks"} onClick={() => openTray("looks")}>{EW.looks}</button>}
+            <button type="button" className="en-done" onClick={() => { sfx.click(); leave(); }}>{EW.done}</button>
+          </div>
+          {!gal && !tray && <Strip pages={infos} cur={pg.cur} over={hov} pic={pic} onGo={(id) => { sfx.click(); setSel(null); focusPage(id, false); }} onAdd={() => { setSel(null); editSfx("edit-page-add"); const id = pg.add(ids.length); if (!id) return; focusNext.current = { id, zoom: false, until: Date.now() + 1500 }; (pg.jump ?? pg.go)(id); window.setTimeout(() => setGallery(true), 320); }}
+            onOrder={(o) => { const was = ids; editSfx("edit-drop"); pg.order(o); say2(EW.ordered, () => { editSfx("edit-switch"); pg.order(was); }); }} onName={(id, n) => pg.rename?.(id, n)} onDelete={deletePage} />}
+          {gal && <AddTray layout={layout} red={red} page={pg.cur} pages={pagesSet} nameOf={pg.name} has={(k) => made.has(k)} fresh={fresh} onAdd={(k) => putNow(k, null)} onGrab={grabTile} onClose={() => setGallery(false)} />}
+          {tray === "back" && st && <BackTray st={st} page={pg.cur} name={pg.name(pg.cur)} own={pg.info?.(pg.cur).own ?? null} many={ids.length > 1} onPick={setBack} onClose={() => setTray(null)} />}
+          {tray === "looks" && canLooks && (
+            <Tray title={EW.looks} onClose={() => { setTray(null); setPop(null); }} tools={<button type="button" className="en-reset" onClick={() => { setTray(null); resetAll(); }}>Back to the default</button>}>
+              <div className="ov-looks en-looks">{pop === "save" ? <SaveLook store={storeNow()} onSave={saveAs} onCancel={() => setPop(null)} /> : <LooksMenu store={storeNow()} onPick={(l) => { switchTo(l); setTray(null); }} onDelete={removeLook} onRename={renameTo} onSave={() => setPop("save")} />}</div>
+            </Tray>
+          )}
+          {b && live && !grab && <PanelBar id={b.id} layout={layout} st={onSettings ? st : undefined} room={{ left: 14, top: roomTop - 14, right: vw - 14, bottom: roomBottom + 46 }} more={under(boxes2, b.r.left + b.r.width / 2, b.r.top + b.r.height / 2).length > 1}
+            r={{ left: lc.left + b.r.left * s, top: lc.top + b.r.top * s, width: b.r.width * s, height: b.r.height * s }}
+            onSize={(d) => { const n = sizeStep(layout, b.id, d, at()); if (n !== layout) { sfx.click(); changeWithUndo(layout, n, EW.sized(shortName(b.id))); } }}
+            onNext={() => { sfx.click(); setSel(pickUnder(under(boxes2, b.r.left + b.r.width / 2, b.r.top + b.r.height / 2), b.id)); }}
+            onTake={() => takeNow(b.id)} onCal={(x, y) => { sfx.click(); setCalPick({ id: b.id, x, y }); }}
+            onLook={(patch, back) => { sfx.click(); onSettings?.(patch); say2(EW.looked(shortName(b.id)), () => onSettings?.(back)); }} />}
+          {gal && <div className={`${overlayEl()?.className.replace(/\b(ed-able|tm-paused)\b/g, "") ?? ""} en-pic en-host`} aria-hidden="true" inert>{[...made].filter(([k]) => slotInfo(k)?.optIn).map(([k, el]) => <div key={k} data-host={k}>{el}</div>)}</div>}
+          {grab && <Carried kind={grab.kind} x={grab.x} y={grab.y} k={s} away={!grab.over} />}
+          {(tellNow || toast) && <div key={(tellNow ?? toast)!.key} className="en-said" role="status"><span>{(tellNow ?? toast)!.text}</span><button type="button" onClick={() => { sfx.click(); if (tellNow) unsay(); else toast!.undo(); }}>{EW.undo}</button></div>}
+          {pick && <CalMenu pick={pick} layout={layout} red={red} />}
+        </div>
+        <PhoneMount live={live} leaving={leaving} red={red} onDone={onDone} />
+      </>
+    );
+  }
   return (
     <>
     <div ref={room} className={`ov-room${live ? " on" : ""}${leaving ? " leaving" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
@@ -793,7 +959,7 @@ function Overview({ red, saved, leaving, onDone, st, onSettings }: { red: boolea
           <button type="button" className={`ed-btn${pop === "save" ? " on" : ""}`} aria-expanded={pop === "save"} title="Save this whole setup as a look you can come back to"
             onClick={() => { sfx.click(); setGallery(false); setPop(pop === "save" ? null : "save"); }}>Save</button>
         </>)}
-        <button type="button" className={`ed-btn${sure === "reset" ? " ov-sure" : ""}`} title={canLooks ? "Back to Vogel's default layout (this setup is kept as Before reset)" : "Every panel back where it started, on the main page"}
+        <button type="button" className={`ed-btn${sure === "reset" ? " ov-sure" : ""}`} title={canLooks ? "Back to Master's default layout (this setup is kept as Before reset)" : "Every panel back where it started, on the main page"}
           onClick={() => {
             if (sure !== "reset") { sfx.click(); setSure("reset"); return; }
             setSure(null);
@@ -982,7 +1148,7 @@ function LookThumb({ look }: { look: MacLook }) {
 /** Add panel: every panel and button there is (the developer's own only for him), always, removed ones included. */
 function Gallery({ layout, red, page, pages, pageName }: { layout: TabLayout; red: boolean; page: string; pages: ReadonlySet<string>; pageName: string }) {
   const [q, setQ] = useState("");
-  const list = gallery(layout, page, red, PS, pages).filter((g) => made.has(g.kind) && (!q || g.label.toLowerCase().includes(q.toLowerCase())));
+  const list = gallery(layout, page, red, MASTER_MAC, pages).filter((g) => made.has(g.kind) && (!q || g.label.toLowerCase().includes(q.toLowerCase())));
   const add = (kind: string) => {
     sfx.plop();
     const inner = slotInfo(kind)?.inner;
@@ -1016,10 +1182,10 @@ function Gallery({ layout, red, page, pages, pageName }: { layout: TabLayout; re
         ))}
         {list.length === 0 && <p className="ed-none">Nothing called that.</p>}
       </div>
-      {PS && (
+      {MASTER_MAC && (
         <div className="ed-isl">
           <span>Dynamic Island: drag its grab line to move it anywhere.</span>
-          <button type="button" className="ed-btn sm" onClick={() => { sfx.click(); psPost({ type: "island:reset" }); }}>Put it back at the top</button>
+          <button type="button" className="ed-btn sm" onClick={() => { sfx.click(); masterPost({ type: "island:reset" }); }}>Put it back at the top</button>
         </div>
       )}
     </div>
@@ -1090,10 +1256,11 @@ function measure(): Box[] {
   const out: Box[] = [];
   for (const el of ov.querySelectorAll<HTMLElement>("[data-slot]")) {
     if (el.classList.contains("ed-hidden") || el.closest(".ed-hidden")) continue;
-    if (el.classList.contains("ed-menu")) continue;   // PS 1.70: lives in the top right menu, not on the page
+    if (el.classList.contains("ed-menu")) continue;   // Master 1.70: lives in the top right menu, not on the page
+    const id = el.dataset.slot!;
+    if (asSeen() && !el.classList.contains("ed-moved") && !isCopy(id)) continue;
     const r = slotRect(el);
     if (!r) continue;
-    const id = el.dataset.slot!;
     const pr = toPage(r, o, s);
     out.push({ id, r: pr });
     lastSeen.set(id, pr);
@@ -1107,11 +1274,11 @@ function measure(): Box[] {
   }
   return out;
 }
-/** PS 1.68: the Edit button's rectangle in the page's own coordinates (its spot is taken while editing). */
+/** Master 1.68: the Edit button's rectangle in the page's own coordinates (its spot is taken while editing). */
 function cornerRect(): Rect | null {
   const ov = overlayEl();
   const el = ov?.querySelector<HTMLElement>(".ed-corner .ed-btn");
-  if (!ov || !el) return null;
+  if (!ov || !el || asSeen()) return null;
   const o = ov.getBoundingClientRect(), s = o.width / (ov.offsetWidth || 1);
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0 ? toPage(r, o, s) : null;
@@ -1139,6 +1306,7 @@ export function EditLayer({ saved }: { saved: TabLayout }) {
   const on = useEditing();
   const layout = useTabLayout(saved);
   const d = useDrag();
+  const picked = useSel();
   const pg = usePages();
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [ghost, setGhost] = useState<{ x: number; y: number; label: string } | null>(null);
@@ -1150,7 +1318,7 @@ export function EditLayer({ saved }: { saved: TabLayout }) {
   useLayoutEffect(() => {
     if (!on) { setBoxes([]); return; }
     // V1.56: drawn again only when something really moved (it used to draw every 0.4 s whatever happened).
-    const put = () => { if (live.current) return; const next = measure(); setBoxes((old) => (sameBoxes(old, next) ? old : next)); };
+    const put = () => { if (live.current) return; const next = measure(); setBoxes((old) => { if (sameBoxes(old, next)) return old; if (newEdit()) { boxesNow = next.filter((b) => !b.inner); queueMicrotask(emit); } return next; }); };
     let raf = requestAnimationFrame(put);
     const tick = window.setInterval(put, 400);
     const rs = put;
@@ -1238,7 +1406,7 @@ export function EditLayer({ saved }: { saved: TabLayout }) {
     // Out in the room (on the way to a page further along): a chip follows the pointer; let go here and it goes back.
     if (offCard(e)) { el.classList.add("ed-away"); setGhost({ x: e.clientX, y: e.clientY, label: slotLabel(g.id) }); guides(null, null); return; }
     if (ghost) setGhost(null);
-    const corner = slotInfo(g.id)?.keep ? null : cornerRect();   // PS 1.68: the Edit button's spot is taken (the gear sits beside it)
+    const corner = slotInfo(g.id)?.keep ? null : cornerRect();   // Master 1.68: the Edit button's spot is taken (the gear sits beside it)
     const others = [...boxes.filter((x) => x.id !== g.id && !x.inner).map((x) => x.r), ...(corner ? [corner] : [])];
     const { w, h } = room();
     const sn = snapRect({ ...g.base, left: g.base.left + dx, top: g.base.top + dy }, others, w, h);
@@ -1256,7 +1424,12 @@ export function EditLayer({ saved }: { saved: TabLayout }) {
     setGhost(null);
     const target = g.moved && (g.mode === "move" || g.mode === "out") && !slotInfo(g.id)?.keep ? dropTargetAt(e.clientX, e.clientY) : null;
     setHoverTarget(null);
-    if (!g.moved) return;
+    if (!g.moved) {
+      // The new screen: a click picks the panel, and on a pile the next one under it with every click.
+      if (newEdit() && g.mode === "move") { const lc = liveCard(); if (lc) { sfx.click(); setSel(pickUnder(under(boxesNow, (e.clientX - lc.r.left) / lc.s, (e.clientY - lc.r.top) / lc.s), sel)); } }
+      return;
+    }
+    if (newEdit() && g.mode !== "out") { const was = layout; queueMicrotask(() => { if (pending && pending !== was) say2((g.mode === "move" ? EW.moved : EW.sized)(shortName(g.id)), () => { editSfx("edit-switch"); change({ ...was, at: at() }, true); }); }); }
     const { w, h } = room();
     const s = scale();
     const z = sizeOf(layout, g.id);
@@ -1264,8 +1437,9 @@ export function EditLayer({ saved }: { saved: TabLayout }) {
     // Onto a page beside, or a + card (a new page there): the panel goes there, at the spot it was dropped.
     const landOn = (page: string, l: TabLayout, id: string, wPx: number, hPx: number, zz: number) => {
       const card = document.querySelector<HTMLElement>(`[data-ov-page="${CSS.escape(page)}"]`)?.getBoundingClientRect();
-      const left = card ? (e.clientX - card.left) / s - g.grab.x : w / 2 - wPx / 2;
-      const top = card ? (e.clientY - card.top) / s - g.grab.y : h / 3;
+      const ks = card && newEdit() ? card.width / w : s;   // on a small picture of the page a point is a larger step
+      const left = card ? (e.clientX - card.left) / ks - g.grab.x : w / 2 - wPx / 2;
+      const top = card ? (e.clientY - card.top) / ks - g.grab.y : h / 3;
       const pos = toPos(keepClear({ left: Math.max(EDGE, left), top: Math.max(EDGE, top), width: wPx, height: hPx }, cornerRect(), w, h), w, h);
       return putOnPage(moveSlot(l, id, { ...pos, w: Math.round(wPx / zz), h: Math.round(hPx / zz) }, time), id, page, time);
     };
@@ -1345,6 +1519,25 @@ export function EditLayer({ saved }: { saved: TabLayout }) {
       change(n);
     }, 180);
   };
+  if (newEdit()) {
+    // Nothing on the page but the panel under the mouse and the one he picked. Small ones lie over large ones.
+    const main = boxes.filter((b) => !b.inner).sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height), p = picked ? main.find((b) => b.id === picked) : null;
+    return (
+      <div className={`ed-layer en-layer${picked ? " has" : ""}`} onMouseDown={(e) => e.stopPropagation()} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+        {main.map((b) => (
+          <div key={b.id} className={`ed-box en-box${b.id === picked ? " on" : ""}${d?.id === b.id ? " ed-lift" : ""}`} data-for={b.id} style={{ left: b.r.left, top: b.r.top, width: b.r.width, height: b.r.height }} role="button" aria-label={shortName(b.id)} onPointerDown={(e) => begin(e, b, "move")}><span className="en-tag">{shortName(b.id)}</span></div>
+        ))}
+        {p && !d && <div className="en-hold" style={{ left: p.r.left, top: p.r.top, width: p.r.width, height: p.r.height }}>
+          <span className="en-rs" title={EW.bigger} onPointerDown={(e) => begin(e, p, "size")} />
+          {isWide(p.id) && <span className="en-rw" onPointerDown={(e) => begin(e, p, "width")} />}
+        </div>}
+        {p && !d && boxes.filter((b) => b.inner?.panel === p.id).map((b) => <div key={b.id} className="ed-box en-inner" style={{ left: b.r.left - 4, top: b.r.top - 4, width: b.r.width + 8, height: b.r.height + 8 }} onPointerDown={(e) => begin(e, b, "out")} role="button" aria-label={`Drag ${slotLabel(b.inner!.kind)} out to make it its own button`} title={`Drag ${slotLabel(b.inner!.kind)} out to make it its own button`} />)}
+        <div ref={guideX} className="ed-guide x" aria-hidden="true" />
+        <div ref={guideY} className="ed-guide y" aria-hidden="true" />
+        {ghost && createPortal(<div className="ov-ghost" style={{ transform: `translate(${Math.max(80, Math.min(window.innerWidth - 80, ghost.x))}px, ${ghost.y}px)` }}>{ghost.label}</div>, document.body)}
+      </div>
+    );
+  }
   const vis = boxes.filter((b) => !b.inner || !boxes.some((o) => o.id === b.inner!.panel && d?.id === o.id));
   return (
     <div className="ed-layer" onMouseDown={(e) => e.stopPropagation()} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>

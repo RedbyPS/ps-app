@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/gsquad-dm.test.ts
-// G Squad v3 (PS 1.65): direct messages, group chats and profile pictures, against a fake hub that keeps the very rules
+// G Squad v3 (Master 1.65): direct messages, group chats and profile pictures, against a fake hub that keeps the very rules
 // of the real one (membership, epochs, key drops, unread, change only). Names are fictional, nothing touches a network.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

@@ -1,7 +1,7 @@
 import SwiftUI
 
-// PS 1.90 Timeline widgets: the two cards' drawing, SwiftUI only (no window, no clock, no sound), so the offline frame proof
-// (tests/timeline-card-frames.sh) draws the very views PS shows. The Island reminder's card (TimelineReminder.swift puts it on the
+// Master 1.90 Timeline widgets: the two cards' drawing, SwiftUI only (no window, no clock, no sound), so the offline frame proof
+// (tests/timeline-card-frames.sh) draws the very views Master shows. The Island reminder's card (TimelineReminder.swift puts it on the
 // check-in stage, IslandCheckIn.swift) and the Keep on desktop card (TimelineDesk.swift puts it in its own panel). Every word is
 // the page's, laid out by TlwCore (TimelineReminderCore.swift); the only words of the Mac's own are the desktop card's Hide from
 // desktop and Move {title} (accessibility and tooltip).

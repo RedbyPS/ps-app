@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks on a core tree that read files and never run them (PS V1.58, the multiple developers design, section 7).
+// Checks on a core tree that read files and never run them (Master V1.58, the multiple developers design, section 7).
 // The pull request safety workflow runs this from main's copy against the pull request's files, so a pull request
 // can not change the checks that judge it.
 //

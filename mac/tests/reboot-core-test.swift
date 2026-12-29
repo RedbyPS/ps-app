@@ -144,7 +144,7 @@ final class Sim {
   }
   func lock() { session = .locked }
   func unlock() { session = .unlocked; if !asleep { step(.tick) } }
-  /// Postpone as PS hands it on (from the other Mac or the phone).
+  /// Postpone as Master hands it on (from the other Mac or the phone).
   @discardableResult
   func postpone(_ who: String) -> (ok: Bool, why: String?) {
     let simDeadline = max(lastReset + simPeriod + simPostponed, RebootEngine.minUptime)
@@ -308,7 +308,7 @@ do {
   check(s.restarts.count == 1 && abs(s.restarts[0].cont - t0 - H) <= 3, "shorter timer: 1 h after the change")
 }
 
-// 13. The same settings again change nothing (PS re-sends them on every launch).
+// 13. The same settings again change nothing (Master re-sends them on every launch).
 do {
   let s = Sim(cfg(.active)); s.lock(); s.advance(6 * H); let lockAt = s.lastReset
   s.setConfig(cfg(.active)); s.setConfig(cfg(.active)); s.advance(7 * H)
@@ -378,10 +378,10 @@ do {
   check(s.wakes.count == 2 && s.engine.state.wake == s.wakes[0], "wake asked again")
 }
 
-// 21. PS quit: the engine needs nothing from PS after its settings (rebootd keeps them in config.json).
+// 21. Master quit: the engine needs nothing from Master after its settings (rebootd keeps them in config.json).
 do {
   let s = Sim(cfg(.active)); s.lock(); s.goToSleep(); s.advance(13 * H)
-  check(s.restarts.count == 1, "no PS needed")
+  check(s.restarts.count == 1, "no Master needed")
 }
 
 // 22. Unlocked while the wake is due: woken early by the user exactly at the deadline, unlocked: no restart.
@@ -726,7 +726,7 @@ do {
 }
 
 // 59. The helper's own sign in record (rebootd's separate file) is missing although the state says an unlock was seen
-//     (eg PS was updated mid boot, or the file was removed): no restart, no wake, until an unlock writes it again.
+//     (eg Master was updated mid boot, or the file was removed): no restart, no wake, until an unlock writes it again.
 do {
   let s = Sim(cfg(.active)); s.lock(); s.advance(H)
   s.signedIn = false; s.advance(12 * H)

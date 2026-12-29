@@ -7,6 +7,8 @@
 //
 // When it opens big: any suggestion newer than the last minimize (settings.tmInboxMinAt), or the developer
 // hovered or clicked the bubble since the list opened. A new task arriving opens it big again.
+import { MASTER } from "../gos/master/on";
+import { useMacDesign, useMacTurn } from "../master/mac/store";   // the Master Mac design: one line on Today says they wait, the window opens on a click
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { DimxZone, Doc, Suggestion, Todo } from "../core/model";
@@ -118,11 +120,11 @@ export function NewTasks({ list, clients, minAt, docked, prio, daily }: {
   list: Suggestion[]; clients: ClientOpt[]; minAt?: string | null; docked?: boolean;
   prio: Doc<Todo>[]; daily: Doc<Todo>[];
 }) {
-  const box = useInbox();
+  const box = useInbox(), mm = useMacDesign();
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const left = list.filter((s) => !leaving.has(s.id));
   const floor = Math.max(Date.parse(minAt || "") || 0, box.minAt);
-  const fresh = list.some((s) => (Date.parse(s.createdAt) || 0) > floor);
+  const fresh = !MASTER && !mm && list.some((s) => (Date.parse(s.createdAt) || 0) > floor);   // the Master design (gos/master/, master/mac/): one line on Today says they wait; the window opens on a tap
   const want = list.length > 0 && (box.forced || fresh);
 
   // open: the pop-up is up. closing: it is morphing into the bubble. closed: only the bubble.
@@ -133,6 +135,13 @@ export function NewTasks({ list, clients, minAt, docked, prio, daily }: {
   const grow = useRef(false);
   const [host, setHost] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => { setHost(docked ? document.body : slot.current?.closest<HTMLElement>(".tm-overlay") ?? null); }, [docked]);
+
+  // The switch between the Mac designs: the window stays as it is, open or a bubble. What waits opens it by itself again the next time
+  // the app starts or a newer task comes, as always in the old design.
+  useMacTurn(({ toNew }) => {
+    if (toNew) { if (phase === "open") setInbox({ forced: true }); }
+    else if (phase !== "open") setInbox({ minAt: Math.max(box.minAt, Date.now(), ...list.map((s) => Date.parse(s.createdAt) || 0)) });
+  });
 
   useLayoutEffect(() => {
     if (want && phase !== "open") {
@@ -194,7 +203,7 @@ export function NewTasks({ list, clients, minAt, docked, prio, daily }: {
     el.style.overflow = "hidden";
     const close = el.animate([{ height: `${el.offsetHeight}px` }, { height: "0px", paddingBottom: "0px" }],
       { duration: 300, delay: delay + 330, easing: EASE_CSS, fill: "forwards" });
-    // If the save never lands (eg PS lost its main window), the card comes back after a few seconds.
+    // If the save never lands (eg Master lost its main window), the card comes back after a few seconds.
     void close.finished.catch(() => {}).then(() => act()).finally(() => window.setTimeout(() => {
       if (!el.isConnected) return;
       el.getAnimations({ subtree: true }).forEach((a) => a.cancel());
@@ -291,7 +300,7 @@ export function NewTasks({ list, clients, minAt, docked, prio, daily }: {
         {n > 0 && <>
           <span className="nt-glow" aria-hidden="true" />
           <button key={lands} type="button" className={`nt-bubble${lands ? " land" : ""}`} tabIndex={phase === "closed" ? 0 : -1}
-            onMouseEnter={() => { clearTimeout(dwell.current); dwell.current = window.setTimeout(expand, 200); }}
+            onMouseEnter={() => { if (mm) return; clearTimeout(dwell.current); dwell.current = window.setTimeout(expand, 200); }}
             onMouseLeave={() => clearTimeout(dwell.current)} onClick={expand}
             aria-label={`${n} new task${n > 1 ? "s" : ""} to accept or decline`} title="New tasks: accept or decline">
             <span className="nt-b-n num">{n}</span>

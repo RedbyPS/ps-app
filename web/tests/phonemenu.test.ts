@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/phonemenu.test.ts
-// PS 1.72 (the developer, 21 Nov 2026): the phone's 1.67 wheel (hold the round button bottom left) is gone: "this awkward GTA 5 looking
+// Master 1.72 (the developer, 21 Nov 2026): the phone's 1.67 wheel (hold the round button bottom left) is gone: "this awkward GTA 5 looking
 // radio station nav bar", "it sucks", and a button parked bottom left blocks what other apps put there. The hamburger is back
 // at the top left, always there, and a tap brings out a plain list with every destination the wheel had (gos/navitems.ts,
 // gos/GosLayer.tsx GosMenu, gos/launch.ts).

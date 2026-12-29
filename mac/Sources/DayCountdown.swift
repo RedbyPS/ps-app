@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// The day countdown on the Mac (PS 1.70; the rules are DayCountdownCore.swift and web src/core/daycount.ts):
+// The day countdown on the Mac (Master 1.70; the rules are DayCountdownCore.swift and web src/core/daycount.ts):
 //  - DayClocks: inside the island's task area, right of the task name: the task's own Priority 1 timer on the left, the day countdown on
 //    the right. Each ticks by itself once a second (no loop of ours). Lively near zero: a glow, then warmer, then a small rumble in the
 //    last 3 minutes, a slow heartbeat at zero. Reduce Motion: colours only.
@@ -10,13 +10,13 @@ import SwiftUI
 //    after. Esc is 15 more mins on the first and Acknowledged on the second. Held while Sentry mode or the Sleep mode screen is up.
 //    The answer goes to the page, which saves it in the vault, so the card goes on every device (and a card answered on the phone or
 //    the website closes here when the page sends no card).
-//    PS 1.91 (the developer, 17 Dec 2026): with a 1.91 page, the pointer on "Give me 15 more mins" lets the wheel and two fingers on a
+//    Master 1.91 (the developer, 17 Dec 2026): with a 1.91 page, the pointer on "Give me 15 more mins" lets the wheel and two fingers on a
 //    trackpad change it in 5 minute steps (5 minutes to 4 hours, DaySnoozeCore); a click snoozes for the length shown,
 //    scrolling never does, and Esc stays 15. VoiceOver adjusts it (increment and decrement). No key is ever read for it: the
 //    Esc watch is exactly as before, and the arrow keys go to the app in front untouched (the card never takes focus, so it
 //    never has the keyboard). The length stays while the same card is up (the page's minute re-send) and starts at 15 on
 //    every new card. An older page's card keeps its fixed 15.
-// PS never looks at 1Password or Signal: the Esc watch drops every key at once while either is in front (Protected.front), and no
+// Master never looks at 1Password or Signal: the Esc watch drops every key at once while either is in front (Protected.front), and no
 // window here ever takes focus.
 
 // ---------- in the island ----------
@@ -80,7 +80,23 @@ struct DayTick: View {
         .lineLimit(1).fixedSize()
         .animation(.easeInOut(duration: 0.8), value: st)
     }
+    .modifier(DaySpot())
     .accessibilityLabel("Time left today")
+  }
+}
+/// Where the day countdown is on the island, so a right click on it opens the island's menu (Island.dragEvent). Gone with it.
+struct DaySpot: ViewModifier {
+  final class Tag: ObservableObject { let id = UUID() }
+  @StateObject private var tag = Tag()
+  func body(content: Content) -> some View {
+    let id = tag.id
+    return content.background(GeometryReader { g in
+      let r = g.frame(in: .global)
+      Color.clear
+        .onAppear { Island.shared.daySpots[id] = r }
+        .onChange(of: r) { Island.shared.daySpots[id] = $0 }
+        .onDisappear { Island.shared.daySpots[id] = nil }
+    })
   }
 }
 /// The rumble (a small shake, transform only) and the heartbeat at zero. Paused (no frames at all) while neither is on.
@@ -111,7 +127,7 @@ final class DayCardModel: ObservableObject {
   /// The stand-in island (the real one is not on screen) and whether it shows.
   @Published var standIn = false
   @Published var standInShown = false
-  /// PS 1.91: the snooze length on the card that is up, and whether the pointer is on the snooze button.
+  /// Master 1.91: the snooze length on the card that is up, and whether the pointer is on the snooze button.
   @Published var snooze = DaySnoozeState()
   @Published var snoozeOver = false
 }
@@ -119,7 +135,7 @@ final class DayCardModel: ObservableObject {
 struct DayCardView: View {
   @ObservedObject var m: DayCardModel
   var answer: (String) -> Void
-  /// PS 1.91: the snooze button's wheel, arrows (VoiceOver's adjust) and click.
+  /// Master 1.91: the snooze button's wheel, arrows (VoiceOver's adjust) and click.
   var snooze: (DaySnoozeInput) -> Void = { _ in }
   static let w: CGFloat = 300, h: CGFloat = 108, pad: CGFloat = 24, gap: CGFloat = 8
   private let accent = Color(red: 0.93, green: 0.31, blue: 0.53)
@@ -185,9 +201,9 @@ struct DayCardView: View {
     }
     .buttonStyle(.plain)
   }
-  // PS 1.91: the snooze button that changes its length. The transparent ClockMouse on top hears the pointer, the wheel and
+  // Master 1.91: the snooze button that changes its length. The transparent ClockMouse on top hears the pointer, the wheel and
   // the click with no focus needed (this card never takes focus); the button under it is what VoiceOver reads and adjusts.
-  private func snoozePicker() -> some View {   // PS 1.91
+  private func snoozePicker() -> some View {   // Master 1.91
     let mins = m.snooze.mins
     return Button(action: { snooze(.click) }) {
       HStack(spacing: 5) {
@@ -227,7 +243,20 @@ final class DayCardWindow {
   private var answered: [String: Date] = [:]
   private let test = ProcessInfo.processInfo.environment["PS_SELFTEST"] != nil
   var isOpen: Bool { m.open }
-  /// PS 1.90 (DayCardSpaceCore.swift): the island's every desktop watchdog for the card's window, the screen it was placed
+  /// Yes with rules to check: the Tab list on the rule page, for that end of day. False: it may not open now.
+  var onRules: ((String) -> Bool)?
+  private var rulesUp = false
+  /// The list has gone. With 1Password or Signal in front the card keeps waiting: protectedChanged() asks again once they have gone.
+  func listHidden() { if rulesUp, !Protected.front { rulesUp = false; tryShow() } }
+  /// 1Password or Signal came to the front (main.swift, Protected.onChange): off the screen in this very moment, without the way back into
+  /// the island. Nothing is answered. It comes back when they have gone. listUp: the Tab list is showing now.
+  func protectedChanged(listUp: Bool) {
+    if Protected.front { waiting?.cancel(); waiting = nil; win?.orderOut(nil); return }
+    if rulesUp, !listUp { rulesUp = false }
+    guard let c = want, !rulesUp, closing == nil else { return }
+    if m.open, c.same(m.card), let w = win { if !w.isVisible { w.orderFrontRegardless(); followSpaceSoon("1Password or Signal has gone") } } else { tryShow() }
+  }
+  /// Master 1.90 (DayCardSpaceCore.swift): the island's every desktop watchdog for the card's window, the screen it was placed
   /// on, and the island's Dock state last seen.
   private var rejoin = IslandRejoinCore()
   private var rejoinCheck: DispatchWorkItem?
@@ -247,8 +276,8 @@ final class DayCardWindow {
     if m.open, c.same(m.card) {
       // A refresh can resend the question before the web view has received the click.
       if closeResponse != nil, !c.closing, c.note == nil { return }
-      let keep = DaySnoozeCore.forCard(m.snooze, card: c, refresh: true)   // PS 1.91: the same card keeps its length
-      if keep != m.snooze { m.snooze = keep }   // PS 1.91
+      let keep = DaySnoozeCore.forCard(m.snooze, card: c, refresh: true)   // Master 1.91: the same card keeps its length
+      if keep != m.snooze { m.snooze = keep }   // Master 1.91
       if m.card != c {
         m.card = c
         win?.setFrame(frame(standIn: m.standIn), display: true)
@@ -260,7 +289,7 @@ final class DayCardWindow {
 
   private func tryShow() {
     waiting?.cancel(); waiting = nil
-    guard let c = want else { return }
+    guard let c = want, !rulesUp, !Protected.front else { return }   // never over 1Password or Signal: protectedChanged() asks again
     if DayCore.held(sentry: Sentry.shared.engaged, sleepScreen: SleepScreen.shared.isUp) {
       let w = DispatchWorkItem { [weak self] in self?.tryShow() }
       waiting = w
@@ -308,6 +337,7 @@ final class DayCardWindow {
   private func show(_ c: DayCard) {
     closing?.cancel(); closing = nil
     standInAway?.cancel(); standInAway = nil
+    Island.shared.settle()   // 2.00: it hangs from the island at rest
     let real = Island.shared.timerAnchor() != nil
     let standIn = DayCore.needsStandIn(islandOnScreen: real)
     if win == nil { win = makePanel() }
@@ -316,7 +346,7 @@ final class DayCardWindow {
     if let a = Island.shared.timerAnchor() { w.level = a.panel.level }
     let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let wasOpen = m.open
-    m.snooze = DaySnoozeCore.forCard(m.snooze, card: c, refresh: wasOpen && c.same(m.card))   // PS 1.91: a new card starts at 15
+    m.snooze = DaySnoozeCore.forCard(m.snooze, card: c, refresh: wasOpen && c.same(m.card))   // Master 1.91: a new card starts at 15
     m.snoozeOver = false
     m.card = c
     m.standIn = standIn
@@ -324,12 +354,12 @@ final class DayCardWindow {
     let place = placement(standIn: standIn)
     w.setFrame(place.frame, display: true)
     placedOn = place.screen
-    // PS 1.90: ordered in fresh, it joins every desktop again first (the same window is kept for the life of PS).
+    // Master 1.90: ordered in fresh, it joins every desktop again first (the same window is kept for the life of Master).
     if !w.isVisible { w.collectionBehavior = []; w.collectionBehavior = IslandPlace.spaces }
     w.orderFrontRegardless()
     rejoin.shown(now: Date().timeIntervalSince1970)   // macOS gets its moment before the every desktop check judges it
     seenPresence = Island.shared.presence
-    psLog("PS day countdown: card \(c.kind.rawValue)\(standIn ? " (stand-in island)" : "")")
+    masterLog("Master day countdown: card \(c.kind.rawValue)\(standIn ? " (stand-in island)" : "")")
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
       if standIn {
@@ -346,22 +376,25 @@ final class DayCardWindow {
         self.standInAway = away
         DispatchQueue.main.asyncAfter(deadline: .now() + DayCore.standInStays + (calm ? 0 : 0.22), execute: away)
       }
-      self.followSpace("shown")   // PS 1.90: open now; looked at again once macOS has had its moment
+      self.followSpace("shown")   // Master 1.90: open now; looked at again once macOS has had its moment
     }
     startEsc()
   }
 
   /// The island moved or changed size: the card stays just below it.
   func follow() {
-    // PS 1.90: the island stepped out of the Dock for a full screen app, or back in (it put its own window back then).
+    // Master 1.90: the island stepped out of the Dock for a full screen app, or back in (it put its own window back then).
     if m.open, seenPresence != nil, seenPresence != Island.shared.presence { followSpace("island moved over or off a full screen app") }
     guard m.open, !m.standIn, let w = win, Island.shared.timerAnchor() != nil else { return }
     let p = placement(standIn: false)
-    if w.frame != p.frame { w.setFrame(p.frame, display: true) }
+    if w.frame != p.frame {
+      guard Island.shared.mayMove(w, inset: DayCardView.pad, shown: m.open, again: { [weak self] in self?.follow() }) else { return }   // 2.00: not from under the pointer
+      w.setFrame(p.frame, display: true)
+    }
     placedOn = p.screen
   }
 
-  // ---------- every desktop and every screen (PS 1.90, DayCardSpaceCore.swift) ----------
+  // ---------- every desktop and every screen (Master 1.90, DayCardSpaceCore.swift) ----------
   /// Desktop, screen, wake and unlock notices. Only looked at while a card is open; registered once, with the first card.
   private func watch() {
     guard !watching else { return }
@@ -393,7 +426,7 @@ final class DayCardWindow {
   /// by itself until it is back. Nothing while the card is closed, held, closing, or under Sentry, Sleep mode or the lock
   /// screen. Never answers, snoozes, closes or reopens a card, and never changes what it says.
   private func followSpace(_ why: String) {
-    guard let w = win else { return }
+    guard let w = win, !Protected.front else { return }   // hidden on purpose, not lost
     let now = Date().timeIntervalSince1970
     let held = DayCore.held(sentry: Sentry.shared.engaged, sleepScreen: SleepScreen.shared.isUp), locked = MacState.locked()
     let presence = Island.shared.presence
@@ -406,7 +439,7 @@ final class DayCardWindow {
     if shown { seenPresence = presence }
     let d = rejoin.step(DayCardSpaceCore.input(open: m.open, windowVisible: w.isVisible, closing: closing != nil, onActiveSpace: w.isOnActiveSpace,
                                                held: held, locked: locked, now: now), why: why)
-    DayCardSpaceCore.lines(d.logs).forEach { psLog($0) }
+    DayCardSpaceCore.lines(d.logs).forEach { masterLog($0) }
     switch d.action {
     case .none, .wait: break
     case .rejoin: joinAllSpaces(w)
@@ -424,7 +457,7 @@ final class DayCardWindow {
   }
   /// The island's put back (Island.joinAllSpaces): every desktop again (cleared and set, so AppKit really tells macOS),
   /// then, if the open card shows but is not on the desktop in front, ordered out and straight back in there. Same window,
-  /// size, place and level; it never becomes key and PS never activates.
+  /// size, place and level; it never becomes key and Master never activates.
   private func joinAllSpaces(_ w: IslandPanel) {
     w.collectionBehavior = []
     w.collectionBehavior = IslandPlace.spaces
@@ -448,7 +481,7 @@ final class DayCardWindow {
     p.orderFrontRegardless()
   }
 
-  /// PS 1.91: the snooze button's input (DaySnoozeCore): the wheel and arrows only change the length; a click snoozes for it.
+  /// Master 1.91: the snooze button's input (DaySnoozeCore): the wheel and arrows only change the length; a click snoozes for it.
   private func snoozeInput(_ i: DaySnoozeInput) {
     guard m.open, closing == nil, let c = m.card, !c.closing, let p = c.pick else { return }
     var s = m.snooze
@@ -459,6 +492,17 @@ final class DayCardWindow {
 
   private func answer(_ act: String, mins: Int? = nil) {
     guard m.open, let c = m.card, !c.closing, let a = DayCore.answer(c, act, mins: mins) else { return }
+    if act == "yes", c.check {
+      // The rules come first: the page notes which end of day waits, and the Tab list opens on them. Over 1Password or Signal
+      // nothing opens and nothing takes the keyboard: the page's note on this card says to finish the check.
+      Island.shared.onAction?(a.action, a.id)
+      let up = onRules?(c.key) == true
+      // The rules are up: this card steps back into the island, out of the way (and out of the way of Esc, which would snooze). It
+      // comes back when the list goes, if the day still has not ended.
+      if up { rulesUp = true; close() }
+      masterLog("Master day countdown: \(a.action) \(act), rules first\(up ? "" : " (the list stays away)")")
+      return
+    }
     if act == "yes", c.confirmsClose {
       var busy = c
       busy.closing = true
@@ -469,18 +513,18 @@ final class DayCardWindow {
         guard let self, var current = self.m.card, current.same(c) else { return }
         self.closeResponse = nil
         current.closing = false
-        current.note = "Vogel did not confirm the day ended. Try again."
+        current.note = "Master did not confirm the day ended. Try again."
         self.m.card = current
       }
       closeResponse = timeout
       DispatchQueue.main.asyncAfter(deadline: .now() + 40, execute: timeout)
       Island.shared.onAction?(a.action, a.id)
-      psLog("PS day countdown: \(a.action) \(act)")
+      masterLog("Master day countdown: \(a.action) \(act)")
       return
     }
     answered[c.key] = Date()
     Island.shared.onAction?(a.action, a.id)
-    psLog("PS day countdown: \(a.action) \(act)")
+    masterLog("Master day countdown: \(a.action) \(act)")
     want = nil
     close()
   }

@@ -1,4 +1,4 @@
-/* PS Fitness: History. Tokens only (var(--f-...)), so volt, chalk and pulse all work. Only transform,
+/* Master Fitness: History. Tokens only (var(--f-...)), so volt, chalk and pulse all work. Only transform,
    opacity (and the chart line's stroke-dashoffset) animate. */
 
 .fh { padding: calc(4px * var(--k-dn, 1)) calc(16px * var(--k-dn, 1)) calc(var(--fit-bottom, 24px) + 20px); color: var(--f-ink); }

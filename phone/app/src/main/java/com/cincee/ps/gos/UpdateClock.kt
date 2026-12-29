@@ -1,17 +1,17 @@
 package com.cincee.ps.gos
 
 /**
- * When PS looks for an update by itself, with no Android in it (unit tested in src/test).
+ * When Master looks for an update by itself, with no Android in it (unit tested in src/test).
  *
  * the developer's phone sat on code 26 for hours after 27 went out (1 Nov 2026): the only look was the
  * background check, at most once every 20 hours, the time was written BEFORE the look (so a look
  * that failed on no signal or a VPN reconnect still waited 20 hours), and it was skipped whenever
- * the PS screen was open. Now:
- *  - PS looks when it opens or comes back to the front, at most once every 5 minutes (the default choice), and
+ * the Master screen was open. Now:
+ *  - Master looks when it opens or comes back to the front, at most once every 5 minutes (the default choice), and
  *    while its screen stays open a timer in MainActivity asks again every 5 minutes (V1.54, the developer: "can you
  *    not change it to every five minutes the update instead of every 30 minutes?").
  *  - The background check looks too (the same pace), screen open or not. Android never runs
- *    a periodic job more often than every 15 minutes (WorkManager's floor), so with PS closed that is the
+ *    a periodic job more often than every 15 minutes (WorkManager's floor), so with Master closed that is the
  *    real rhythm: every look of the job, about every 15 minutes.
  *  - Only a look that got an answer counts. A failed one is tried again sooner, waiting longer
  *    after each failure in a row (5, 10, 20, then 30 minutes at most), never in a loop.
@@ -20,7 +20,7 @@ package com.cincee.ps.gos
  *    device; the page tells this app, Updater.setEvery). It sets the wait for both kinds of look and the screen
  *    timer; the failed-look back off only ever makes it longer. Anything else is 5.
  *  - One look at a time: Updater skips a look while another still runs (a slow network never piles them up).
- *  - Looking never installs anything: an update only shows (the PS dot, the card, one notification)
+ *  - Looking never installs anything: an update only shows (the Master dot, the card, one notification)
  *    and installs on the developer's tap.
  *  - V1.33 (the developer: "click update now or something to actually update"): the notification is quiet and comes
  *    once per version, remembered across restarts (shouldTell), so it never nags.
@@ -48,7 +48,7 @@ object UpdateClock {
         return (RETRY_FIRST shl steps).coerceAtMost(RETRY_MAX)
     }
 
-    /** Should PS look now? `open`: PS opened or came to the front; otherwise the background check. */
+    /** Should Master look now? `open`: Master opened or came to the front; otherwise the background check. */
     fun due(t: UpdateTimes, now: Long, open: Boolean, everyMin: Int = 5): Boolean {
         if (off(everyMin)) return false   // "Check for updates every" Off: only a tap on Check now looks
         // A clock that jumped backwards (a wrong time fixed by the network) must not stop looks for days.

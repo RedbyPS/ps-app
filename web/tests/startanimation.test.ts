@@ -22,17 +22,17 @@ ok("not hidden from anyone (no owner flag): the public build has it too", () => 
 });
 ok("the Settings row sends the switch and reads it, on unless switched off", () => {
   const g = src("src/views/SettingsGroups.tsx");
-  assert.match(g, /"start-animation": function StartAnimation[\s\S]*?st\?\.launchScene !== false[\s\S]*?psPost\(\{ type: "psSettings:launchScene", on \}\)/);
+  assert.match(g, /"start-animation": function StartAnimation[\s\S]*?st\?\.launchScene !== false[\s\S]*?masterPost\(\{ type: "psSettings:launchScene", on \}\)/);
 });
 ok("the Mac settings page has the same switch", () => {
-  const p = src("src/views/PsSettings.tsx");
+  const p = src("src/views/MasterSettings.tsx");
   assert.match(p, /<StartAnimationSection \/>/);
   assert.match(p, /st\.launchScene !== false : true/);
   assert.match(p, /type: "psSettings:launchScene", on: e\.target\.checked/);
 });
-ok("the setting is typed", () => { assert.match(src("src/ps.ts"), /launchScene\?: boolean;/); });
+ok("the setting is typed", () => { assert.match(src("src/master.ts"), /launchScene\?: boolean;/); });
 ok("no dashes in the new words", () => {
-  for (const f of ["src/views/PsSettings.tsx", "src/core/settingsindex.ts", "src/views/SettingsGroups.tsx"]) assert.ok(!/[–—]/.test(src(f)), f);
+  for (const f of ["src/views/MasterSettings.tsx", "src/core/settingsindex.ts", "src/views/SettingsGroups.tsx"]) assert.ok(!/[–—]/.test(src(f)), f);
 });
 // ---------- Replay the start animation (Settings, About and updates) ----------
 ok("the replay row is in About and updates, on the Mac only", () => {
@@ -56,14 +56,14 @@ ok("search finds it by the words people use", () => {
 });
 ok("the row is a button that asks the Mac to replay: no restart, no download, no What's new from the page", () => {
   const g = src("src/views/SettingsGroups.tsx");
-  assert.match(g, /"replay-update": function ReplayUpdate[\s\S]*?psPost\(\{ type: "psSettings:replayHatch" \}\)/);
+  assert.match(g, /"replay-update": function ReplayUpdate[\s\S]*?masterPost\(\{ type: "psSettings:replayHatch" \}\)/);
   assert.ok(!/replayHatch[\s\S]{0,200}(macUpdate|updater)/i.test(g.slice(g.indexOf('"replay-update"'), g.indexOf('"replay-update"') + 600)));
 });
-// ---------- PS Cake: the boot animation takes the switch; Replay the logo reveal (Settings, About and updates) ----------
+// ---------- Master Cake: the boot animation takes the switch; Replay the logo reveal (Settings, About and updates) ----------
 ok("the switch's line says what the Cake boot animation does", () => {
   const e = X.SETTINGS.find((x) => x.id === "start-animation");
   assert.equal(e!.line, "Shows the release name in one of three scenes whenever the app opens. Press Esc to skip.");
-  assert.match(src("src/views/PsSettings.tsx"), /One of three scenes shows the release name and builds the Dynamic Island/);
+  assert.match(src("src/views/MasterSettings.tsx"), /One of three scenes shows the release name and builds the Dynamic Island/);
 });
 ok("the logo reveal replay sits right under the start animation replay, Mac only", () => {
   const i = X.SETTINGS.findIndex((x) => x.id === "replay-update");
@@ -72,7 +72,7 @@ ok("the logo reveal replay sits right under the start animation replay, Mac only
   assert.equal(e.group, "about");
   assert.deepEqual(e.on, ["mac"]);
   assert.equal(e.name, "Replay the logo reveal");
-  assert.equal(e.line, "Plays the logo reveal again: the old PS icon turns into the new one. Esc skips it.");
+  assert.equal(e.line, "Plays the logo reveal again: the old Master icon turns into the new one. Esc skips it.");
 });
 ok("not hidden from anyone: the public build has the logo reveal replay too", () => {
   const e = X.SETTINGS.find((x) => x.id === "replay-reveal") as Record<string, unknown>;
@@ -87,6 +87,6 @@ ok("search finds the logo reveal by the words people use, and not on the website
 });
 ok("the row is a button that asks the Mac to replay the reveal, nothing else", () => {
   const g = src("src/views/SettingsGroups.tsx");
-  assert.match(g, /"replay-reveal": function ReplayReveal[\s\S]*?psPost\(\{ type: "psSettings:replayReveal" \}\)/);
+  assert.match(g, /"replay-reveal": function ReplayReveal[\s\S]*?masterPost\(\{ type: "psSettings:replayReveal" \}\)/);
 });
 console.log(`\n${n} passed`);

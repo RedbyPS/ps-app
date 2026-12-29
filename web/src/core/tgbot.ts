@@ -2,8 +2,8 @@
 // task rules in the way I send it, like letters at the start of a message meaning add a task. Make it so other people
 // can add a Telegram bot as well. Add that in the Settings menu as a tab called Add Telegram Bot.")
 //
-// Anyone makes their own bot with Telegram's BotFather, gives PS its key (the bot token) and links their own Telegram
-// chat. PS on their Mac or phone then reads the bot's messages itself (Telegram's getUpdates, src/tgbot.ts and
+// Anyone makes their own bot with Telegram's BotFather, gives Master its key (the bot token) and links their own Telegram
+// chat. Master on their Mac or phone then reads the bot's messages itself (Telegram's getUpdates, src/tgbot.ts and
 // core/tgpoll.ts), with no server in between, and puts each task on their list. The token lives only in that device's
 // Keychain (Mac) or Keystore (phone); this code never sees it.
 //
@@ -19,7 +19,7 @@ export type TgDue = "today" | "tomorrow";
  *  list, at `prio` when one was typed, due `due` when today or tomorrow ended it. */
 export interface BotTask { text: string; urgent: boolean; zone: TgZone | null; prio: PrioNum | null; due: TgDue | null }
 
-/** What PS keeps in the synced settings (never the token): the start word and the linked chat. */
+/** What Master keeps in the synced settings (never the token): the start word and the linked chat. */
 export interface TgBotPrefs {
   prefix: string;          // the word that starts a task message; "" = every message is a task
   chatId: number | null;   // the one Telegram chat whose messages count (a private chat's id is the person's own id)
@@ -146,8 +146,8 @@ export function undoneText(titles: string[]): string {
 export function notTaskText(prefix: string): string {
   return prefix ? `Not added. Start a task with ${prefix}, like: ${prefix} Email QLA P1` : "Not added.";
 }
-export const LINKED_TEXT = "Linked to Vogel. Send me a task, like: ";
-export const TEST_TEXT = "Vogel test: your bot works. Tasks you send here go on your Vogel list.";
+export const LINKED_TEXT = "Linked to Master. Send me a task, like: ";
+export const TEST_TEXT = "Master test: your bot works. Tasks you send here go on your Master list.";
 
 /** The short cheat sheet in Settings and the bot's /help. */
 export function cheatSheet(prefix: string): { say: string; does: string }[] {

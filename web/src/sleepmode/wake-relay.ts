@@ -3,12 +3,12 @@ import { vaultStore } from "../core/vault";
 import { homeTz } from "../core/tz";
 import { macWakeEvent, persistMacWake, retryMacWake, sameSleepAccount, sleepAccount } from "../core/sleepmode";
 import { savePrefs } from "../fitness/store";
-import { psInOverlay, psPost } from "../ps";
+import { masterInOverlay, masterPost } from "../master";
 const writes = new Map<string, Promise<"done" | "retry" | "wrongAccount">>();
 export async function writeMacWake(m: { account?: unknown; wakeId?: unknown; stopped?: unknown; woke?: unknown; wakeSince?: unknown }) {
   const id = typeof m.wakeId === "string" && /^[A-Za-z0-9_-]{1,24}$/.test(m.wakeId) ? m.wakeId : null;
   const wake = macWakeEvent(m, null), account = sleepAccount(m.account);
-  if (!id || !wake || !account || psInOverlay()) return;
+  if (!id || !wake || !account || masterInOverlay()) return;
   let result = writes.get(id);
   if (!result) {
     result = retryMacWake(async () => {
@@ -25,5 +25,5 @@ export async function writeMacWake(m: { account?: unknown; wakeId?: unknown; sto
   }
   const outcome = await result;
   if (outcome !== "done") writes.delete(id); else window.setTimeout(() => writes.delete(id), 120_000);
-  psPost({ type: "sleep:wakeSaved", id, account, ok: outcome === "done", wrongAccount: outcome === "wrongAccount" });
+  masterPost({ type: "sleep:wakeSaved", id, account, ok: outcome === "done", wrongAccount: outcome === "wrongAccount" });
 }

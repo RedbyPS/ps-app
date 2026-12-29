@@ -1,0 +1,149 @@
+/* Master Mac app: the Sign in window's page (MasterSignIn.tsx). One plain surface, no card, no scrollbar; Master sizes
+   the window to .master-si. Colours follow the "Master is active" pop-up: plum in dark, blush in light. */
+.master-si-page {
+  --si-bg: linear-gradient(180deg, #FFF8FB 0%, #FCEEF4 100%);
+  --si-glow: color-mix(in srgb, var(--pink) 16%, transparent);
+  --si-field: #FFFFFF; --si-field-line: #EAD9E0; --si-field-hover: #DCC5CF;
+  --si-text: #1B1A1D; --si-sub: #6F6873; --si-label: #5A5360;
+  --si-icon-shadow: drop-shadow(0 10px 14px rgba(166, 40, 87, .35));
+  --si-check-line: #D5BFC9;
+  min-height: 100vh; background: radial-gradient(70% 45% at 50% 0%, var(--si-glow), transparent 75%), var(--si-bg);
+  color: var(--si-text);
+}
+:root[data-theme="dark"] .master-si-page {
+  --si-bg: linear-gradient(180deg, #24121F 0%, #140A12 100%);
+  --si-glow: rgba(236, 78, 134, .16);
+  --si-field: rgba(255, 255, 255, .06); --si-field-line: rgba(255, 255, 255, .12); --si-field-hover: rgba(255, 255, 255, .2);
+  --si-text: #F7EEF3; --si-sub: #B9A9B4; --si-label: #CDBFC8;
+  --si-icon-shadow: drop-shadow(0 12px 16px rgba(0, 0, 0, .55));
+  --si-check-line: rgba(255, 255, 255, .28);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .master-si-page {
+    --si-bg: linear-gradient(180deg, #24121F 0%, #140A12 100%);
+    --si-glow: rgba(236, 78, 134, .16);
+    --si-field: rgba(255, 255, 255, .06); --si-field-line: rgba(255, 255, 255, .12); --si-field-hover: rgba(255, 255, 255, .2);
+    --si-text: #F7EEF3; --si-sub: #B9A9B4; --si-label: #CDBFC8;
+    --si-icon-shadow: drop-shadow(0 12px 16px rgba(0, 0, 0, .55));
+  --si-check-line: rgba(255, 255, 255, .28);
+  }
+}
+html.master-si-on, html.master-si-on body { overflow: hidden; }
+html.master-si-on::-webkit-scrollbar, html.master-si-on body::-webkit-scrollbar { display: none; }
+
+/* Top padding leaves room for the window's close button (transparent title bar). */
+.master-si { padding: 46px 34px 26px; display: grid; gap: 22px; }
+.master-si-head { display: grid; justify-items: center; text-align: center; gap: 6px; }
+/* The icon file has macOS's own margin around its rounded square: a drop shadow follows that shape. */
+.master-si-icon { width: 84px; height: 84px; filter: var(--si-icon-shadow); margin: -6px 0 2px; user-select: none; -webkit-user-drag: none; }
+.master-si-head h1 { margin: 0; font-size: 21px; font-weight: 750; letter-spacing: -.01em; }
+.master-si-head p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--si-sub); max-width: 290px; }
+
+.master-si-form { display: grid; gap: 14px; }
+.master-si-field { display: grid; gap: 6px; }
+.master-si-field > span:first-child { font-size: 12px; font-weight: 650; color: var(--si-label); }
+.master-si-field input, .master-si-field textarea {
+  width: 100%; font: inherit; font-size: 14px; color: var(--si-text); background: var(--si-field);
+  border: 1px solid var(--si-field-line); border-radius: 11px; padding: 0 12px; height: 40px; outline: none;
+  transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
+}
+.master-si-field textarea { height: 76px; padding: 10px 12px; resize: none; line-height: 1.5; }
+.master-si-field textarea.mono { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+.master-si-field input:hover, .master-si-field textarea:hover { border-color: var(--si-field-hover); }
+.master-si-field input:focus, .master-si-field textarea:focus { border-color: var(--pink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pink) 24%, transparent); }
+.master-si-pass { position: relative; display: block; }
+.master-si-pass input { padding-right: 42px; }
+.master-si-eye {
+  position: absolute; right: 5px; top: 5px; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--si-sub); display: grid; place-items: center; cursor: pointer;
+}
+.master-si-eye:hover { color: var(--si-text); background: color-mix(in srgb, var(--si-text) 8%, transparent); }
+
+.master-si-remember { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; margin-top: 2px; }
+.master-si-remember input {
+  appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; margin: 1px 0 0; border-radius: 6px; cursor: pointer;
+  border: 1.5px solid var(--si-check-line); background: var(--si-field) center / 12px 12px no-repeat;
+  transition: background-color .15s var(--ease), border-color .15s var(--ease);
+}
+.master-si-remember input:checked {
+  border-color: transparent; background-color: #EC4E86;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.master-si-remember input:focus-visible { outline: 3px solid color-mix(in srgb, var(--pink) 35%, transparent); outline-offset: 2px; }
+.master-si-remember span { display: grid; gap: 2px; }
+.master-si-remember b { font-size: 13px; font-weight: 600; }
+.master-si-remember small { font-size: 12px; color: var(--si-sub); line-height: 1.4; }
+
+/* The pop-up's pink pill. */
+.master-si-go {
+  height: 42px; border: 0; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 700; color: #fff; cursor: pointer;
+  background: linear-gradient(180deg, #F5729F, #EC4E86); margin-top: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 10px 24px -12px rgba(236, 78, 134, .9);
+  transition: filter .15s var(--ease), transform .15s var(--ease);
+}
+.master-si-go:hover { filter: brightness(1.06); }
+.master-si-go:active { transform: scale(.985); }
+.master-si-go:disabled { opacity: .65; cursor: default; }
+.master-si-go:focus-visible { outline: 3px solid color-mix(in srgb, var(--pink) 40%, transparent); outline-offset: 2px; }
+.master-si-note { margin: -4px 0 0; font-size: 12px; color: var(--si-sub); text-align: center; }
+/* 22 Dec 2026: "Log in and create a password later", the second way in on a Mac nobody used yet: clearly a button,
+   quieter than the pink pill. */
+.master-si-later { display: grid; gap: 8px; margin-top: 2px; }
+.master-si-later .master-si-note { margin: 0; }
+/* The shortest screens, with no picture left (MasterSignIn.tsx "tight"): compact, and the page scrolls inside the window if it
+   must, with no scrollbar. Every button keeps its words and stays reachable by Tab. */
+.master-si-page.tight { height: 100vh; overflow-y: auto; scrollbar-width: none; }
+.master-si-page.tight::-webkit-scrollbar { display: none; }
+.master-si-page.tight .master-si { padding: 38px 30px 16px; gap: 14px; }
+.master-si-page.tight .master-si-head { gap: 4px; }
+.master-si-page.tight .master-si-icon { width: 56px; height: 56px; margin: -4px 0 0; }
+.master-si-page.tight .master-si-form { gap: 10px; }
+.master-si-page.tight .master-si-field { gap: 4px; }
+.master-si-page.tight .master-si-later .master-si-note { display: none; }   /* the button stays, its line steps aside */
+.master-si-alt {
+  height: 40px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; color: var(--pink-d);
+  background: color-mix(in srgb, #EC4E86 8%, transparent); border: 1.5px solid color-mix(in srgb, #EC4E86 45%, transparent);
+  transition: background-color .15s var(--ease), transform .15s var(--ease);
+}
+.master-si-alt:hover { background: color-mix(in srgb, #EC4E86 14%, transparent); }
+.master-si-alt:active { transform: scale(.985); }
+.master-si-alt:disabled { opacity: .65; cursor: default; }
+.master-si-alt:focus-visible { outline: 3px solid color-mix(in srgb, var(--pink) 40%, transparent); outline-offset: 2px; }
+.master-si-link {
+  justify-self: center; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--pink-d);
+  cursor: pointer; padding: 4px 8px; border-radius: 8px;
+}
+.master-si-link.start { justify-self: start; padding-left: 0; margin-top: -4px; }
+.master-si-link:hover { text-decoration: underline; }
+.master-si-form .err { margin: 0; text-align: center; }
+
+/* 2.00, the new Mac design (html[data-mm]): the approved parts, near black and red, large type, one red button. Same page, same order. */
+html:root[data-mm] .master-si-page.master-si-page {   /* stronger than the light and dark rules above: the new design has one look */
+  --pink: #E3291F; --pink-d: #FF9A90;
+  --si-bg: linear-gradient(180deg, #1E0709 0%, #140405 60%); --si-glow: rgba(227, 41, 31, .2);
+  --si-field: rgba(251, 245, 244, .06); --si-field-line: rgba(251, 245, 244, .2); --si-field-hover: rgba(251, 245, 244, .36);
+  --si-text: #FBF5F4; --si-sub: rgba(251, 245, 244, .74); --si-label: rgba(251, 245, 244, .82); --si-check-line: rgba(251, 245, 244, .4);
+  --si-icon-shadow: drop-shadow(0 12px 18px rgba(0, 0, 0, .6));
+  color-scheme: dark; font-family: var(--mm-font);
+}
+html[data-mm] .master-si-head h1 { font-size: 26px; font-weight: 750; letter-spacing: -.02em; }
+html[data-mm] .master-si-head p { font-size: 15px; max-width: 320px; }
+html[data-mm] .master-si-field > span:first-child { font-size: 14px; font-weight: 600; }
+html[data-mm] .master-si-field input { height: 46px; font-size: 16px; }
+html[data-mm] .master-si-field :is(input, textarea) { border-radius: 12px; }
+html[data-mm] .master-si-eye { width: 36px; height: 36px; }
+html[data-mm] .master-si-remember b { font-size: 15px; }
+html[data-mm] :is(.master-si-remember small, .master-si-note) { font-size: 14px; }
+html[data-mm] .master-si-remember input:checked { background-color: #E3291F; }
+html[data-mm] .master-si-go { height: 50px; border-radius: 14px; font-size: 17px; font-weight: 650; background: #E3291F; box-shadow: none; }
+html[data-mm] .master-si-alt { height: 46px; border-radius: 14px; font-size: 16px; font-weight: 600; color: #FBF5F4; background: none; border: 1px solid rgba(251, 245, 244, .34); }
+html[data-mm] .master-si-alt:hover { background: rgba(251, 245, 244, .07); }
+html[data-mm] .master-si-icon { border-radius: 19px; }
+html[data-mm] .master-si-page.tight .master-si-icon { border-radius: 13px; }
+html[data-mm] .master-si-link { font-size: 14.5px; letter-spacing: -.01em; padding: 4px 0; color: rgba(251, 245, 244, .86); min-height: 32px; }
+/* The shortest screens keep their compact sizes. */
+html[data-mm] .master-si-page.tight .master-si-field input { height: 40px; }
+html[data-mm] .master-si-page.tight .master-si-go { height: 44px; } html[data-mm] .master-si-page.tight .master-si-alt { height: 40px; }
+html[data-mm] .master-si-page.tight .master-si-head h1 { font-size: 22px; }
+/* No picture here, the M alone. On a short screen it is as small as it was. */
+html[data-mm] .master-si-page:not(.tight) .master-si-icon { width: 148px; height: 148px; border-radius: 34px; margin: 6px 0 12px; }

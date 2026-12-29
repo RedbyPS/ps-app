@@ -2,7 +2,7 @@
 // with an episode title beside it ("October · The Comeback"), and any day, week or month can
 // hold a note on what happened. Year, Month and Week views. Everything is saved encrypted.
 // The Tab list opens the same map in a window (SeriesPill.tsx): embedded, with its saves sent
-// through PS to the main window, which holds the keys.
+// through Master to the main window, which holds the keys.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Doc, Goal, JournalEntry, ScreenTimeDay, Todo } from "../core/model";
 import { calendarSnap, dayLogs, journal, screenTimeDays, settingsData } from "../core/select";
@@ -22,11 +22,11 @@ import { parseYmd, utcDay } from "../core/calendar-date";
 import "./series.css";
 
 type View = "year" | "month" | "week" | "day" | "timeline";
-/** How the map saves: straight to the vault on the website, through PS in the Tab list. */
+/** How the map saves: straight to the vault on the website, through Master in the Tab list. */
 export interface MapSaves { journal: (key: string, patch: { title?: string | null; note?: string | null }) => Promise<unknown>; goals: (list: Goal[]) => Promise<unknown> }
 const SAVES: MapSaves = { journal: setJournal, goals: (list) => saveSettings({ goals: list }) };
 const Saves = createContext<MapSaves>(SAVES);
-/** Fuller task history (PS 1.65, core/taskhist.ts): per work day, what was missed, added, deleted, moved to Dimension X, and the totals. */
+/** Fuller task history (Master 1.65, core/taskhist.ts): per work day, what was missed, added, deleted, moved to Dimension X, and the totals. */
 type DayHist = ReturnType<typeof readDay>;
 const Hist = createContext<Map<string, DayHist>>(new Map());
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -139,7 +139,7 @@ export function SeriesMap({ onClose, embedded, saves = SAVES, escRef, routines =
     for (const [date, log] of dayLogs(s)) { const h = readDay(log.data); if (h.missed.length || h.totals || h.added.length || h.deleted.length || h.dimx.length) m.set(date, h); }
     return m;
   }, [s]);
-  // Screen time per local day, counted by PS.
+  // Screen time per local day, counted by Master.
   const screen = useMemo(() => screenTimeDays(s), [s]);
   const [q, setQ] = useState("");
   const jump = (k: string) => {
@@ -155,7 +155,7 @@ export function SeriesMap({ onClose, embedded, saves = SAVES, escRef, routines =
   });
   useEffect(() => {
     if (embedded) return;
-    // PS 1.74: a title or note being typed is saved first (it saves on blur), then the panel or the map closes.
+    // Master 1.74: a title or note being typed is saved first (it saves on blur), then the panel or the map closes.
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); if (dateOpen) { setDateOpen(false); return; } if (routineEsc.current?.() || goalsEsc()) return; (document.activeElement as HTMLElement | null)?.blur?.(); if (edit) setEdit(null); else onClose(); } };
     document.addEventListener("keydown", key);
     const prev = document.body.style.overflow;
@@ -250,7 +250,7 @@ function MonthTitle({ y, m, j, big }: { y: number; m: number; j: Map<string, Doc
   const save = useContext(Saves);
   const saved = j.get(k)?.data.title || "";
   const [v, setV] = useState(saved);
-  // PS 1.74: the saved copy coming back never replaces what is being typed in this box.
+  // Master 1.74: the saved copy coming back never replaces what is being typed in this box.
   const typing = useRef(false);
   useEffect(() => { if (!typing.current) setV(saved); }, [saved]);
   return (

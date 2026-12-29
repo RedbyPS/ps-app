@@ -1,4 +1,4 @@
-// PS 1.92: repeating tasks take the whole priority range (the developer: "Every day tasks only allow Priority 1 or No priority").
+// Master 1.92: repeating tasks take the whole priority range (the developer: "Every day tasks only allow Priority 1 or No priority").
 // Pure checks: Add (quick add's options), Edit (levelMove), sections and numbers (core/groups.ts tabLists, core/prio.ts),
 // a Reset round, Completed, the write normaliser (core/repeat.ts writeDailyPriority), old records, the CRM API and the
 // Priority 1 clocks (never on a numbered repeat). Run: node --experimental-strip-types tests/repeat-priority-v192.test.ts
@@ -253,7 +253,7 @@ ok("The CRM Tasks column and clientsact no longer clamp a repeat to 1 or 2", () 
   assert.ok(!/type === "daily" && priority !== 2/.test(act));
 });
 ok("No em or en dashes in the changed files", () => {
-  for (const f of ["src/core/repeatp1.ts", "src/core/repeat.ts", "src/core/quickadd.ts", "src/core/groups.ts", "src/core/completed.ts", "src/core/prio.ts", "src/core/clientsact.ts", "src/clients/Tasks.tsx", "src/views/TaskMap.tsx", "src/views/TaskMenu.tsx", "src/ps.ts", "tests/repeat-priority-v192.test.ts"]) {
+  for (const f of ["src/core/repeatp1.ts", "src/core/repeat.ts", "src/core/quickadd.ts", "src/core/groups.ts", "src/core/completed.ts", "src/core/prio.ts", "src/core/clientsact.ts", "src/clients/Tasks.tsx", "src/views/TaskMap.tsx", "src/views/TaskMenu.tsx", "src/master.ts", "tests/repeat-priority-v192.test.ts"]) {
     assert.ok(!/[\u2013\u2014]/.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")), f);
   }
 });

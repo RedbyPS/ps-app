@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- PS is signed with the hardened runtime (build.sh). These are the only exceptions it needs. -->
+  <!-- Master is signed with the hardened runtime (build.sh). These are the only exceptions it needs. -->
   <!-- Apple events: Reconfigure AirPods Max (Spotify, Music) and the auto-reboot setup prompt. -->
   <key>com.apple.security.automation.apple-events</key><true/>
   <!-- Audio input: the volume mixer reads each app's sound through Core Audio process taps. -->

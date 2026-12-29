@@ -7,7 +7,7 @@
 // The card: who it is from, the message, and the longer detail folded to three lines; a click opens the rest (and a
 // second click folds it again). Private mode makes it the usual pill until clicked (Toast's page does that for every
 // card). Words only: the page puts every text in with textContent, never as HTML.
-// PS 1.74 (Jan, 21 Nov 2026): a message tied to a task (POST /v1/island/message with "task") comes with markDone, and the card
+// Master 1.74 (Jan, 21 Nov 2026): a message tied to a task (POST /v1/island/message with "task") comes with markDone, and the card
 // then has a Mark done button first in its row. Its click sends the action "done"; the page ticks the task only if it still
 // may (the "Tick tasks done" switch on, the task open: web core/aimessage.ts markDoneOk) and then dismisses the message.
 // Everything the card page needs for it is here, so Toast.swift only carries a few one line hooks.
@@ -47,7 +47,7 @@ enum AiMessageCard {
           c.aiMore=document.createElement('span');c.aiMore.className='more';b.parentNode.insertBefore(c.aiMore,b.nextSibling);AiMsg.say(c);
         });
       },
-      // PS 1.74: Mark done, first in the buttons row, when the page said the message's task may be ticked.
+      // Master 1.74: Mark done, first in the buttons row, when the page said the message's task may be ticked.
       buttons:function(c,mb){
         if(!c.data||c.data.markDone!==true)return;
         var b=document.createElement('button');b.className='main done';b.textContent='Mark done';b.dataset.act='done';mb.appendChild(b);

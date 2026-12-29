@@ -2,7 +2,7 @@
 // make it so the backgrounds don't mimic what you have on the desktop ... make it so you can crop the video, with
 // different options for how you crop it so it fits the mobile device better").
 //
-// Two synced settings, both only read on a phone (PS GOS and the iPhone web app); the Mac never looks at them:
+// Two synced settings, both only read on a phone (Master GOS and the iPhone web app); the Mac never looks at them:
 //  - settings.tmBgPhone: the phone's own background. Unset or null means "Same as my Mac" (settings.tmBg), which is
 //    what every phone showed before, so nothing changes until the developer picks one.
 //  - settings.tmBgCrop: how each background fits the phone, keyed by the background ("video:<id>"):

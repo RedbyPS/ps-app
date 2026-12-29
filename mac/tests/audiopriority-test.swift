@@ -87,7 +87,7 @@ let mgs = APCore.merge(APCore.migrate(hp, mode: "headphones").speakers, [mac, po
 check("after migration, connected devices get their real kind and new ones are placed", mgs.first { $0.uid == mac.uid }?.kind == .builtIn && mgs.contains { $0.uid == hdmi.uid })
 
 // ---------- who changed the default ----------
-check("who: PS asked for it", APCore.who(newDefault: "a", expected: ("a", 10), devicesChanged: true, previousGone: false, now: 5) == .ps)
+check("who: Master asked for it", APCore.who(newDefault: "a", expected: ("a", 10), devicesChanged: true, previousGone: false, now: 5) == .ps)
 check("who: macOS, devices came or went", APCore.who(newDefault: "a", expected: nil, devicesChanged: true, previousGone: false, now: 5) == .system)
 check("who: macOS, the old default went away", APCore.who(newDefault: "a", expected: nil, devicesChanged: false, previousGone: true, now: 5) == .system)
 check("who: the person, nothing else happened", APCore.who(newDefault: "a", expected: ("b", 10), devicesChanged: false, previousGone: false, now: 5) == .person)
@@ -148,7 +148,7 @@ check("a connect: placed by kind, the order decides (AirPods stay)", uids(ap.lis
 // The person drags the JBL to the top: it applies at once.
 ap.handle(["op": "order", "side": "speakers", "order": [jbl.uid, pods.uid, mac.uid]]); wait(0.5); ap.syncForTest()
 check("a new order applies at once", f.out == jbl.uid)
-// The person picks the Mac speakers in the sound menu (nothing else happens): PS leaves it.
+// The person picks the Mac speakers in the sound menu (nothing else happens): Master leaves it.
 skew += 5
 f.out = mac.uid; f.fire(.defaults); wait(0.5); ap.syncForTest()
 check("a pick in macOS is never fought", f.out == mac.uid && ap.holdNow(.speakers)?.uid == mac.uid)
@@ -161,7 +161,7 @@ f.outs = [mac, pods]; f.fire(); wait(0.4); ap.syncForTest()
 check("after the minute, a device going away below nothing changes nothing", f.out == mac.uid)
 f.outs = [mac, pods, jbl]; f.fire(); wait(0.5); ap.syncForTest()
 check("after the minute, a device connecting above the pick takes over", f.out == jbl.uid && ap.holdNow(.speakers) == nil)
-// The JBL goes away: macOS falls back to the Mac speakers; PS picks the next in the order (AirPods).
+// The JBL goes away: macOS falls back to the Mac speakers; Master picks the next in the order (AirPods).
 f.outs = [mac, pods]; f.out = mac.uid; f.fire(); wait(0.5); ap.syncForTest()
 check("a disconnect: the next connected one in the order", f.out == pods.uid)
 
@@ -173,7 +173,7 @@ f.out = pods.uid; f.mic = podsMic.uid; f.fire(.defaults); wait(0.6); ap.syncForT
 check("macOS moving onto new AirPods is not a pick: the speaker stays AirPods, the microphone goes back to the Mac's",
       f.out == pods.uid && f.mic == macMic.uid && ap.holdNow(.mics) == nil)
 
-// A call: the microphone is in use; a higher microphone connects; PS waits until the call ends.
+// A call: the microphone is in use; a higher microphone connects; Master waits until the call ends.
 skew += 70
 f.micOn = true; f.fire(.mic); wait(0.3)
 f.ins = [macMic, podsMic, usbMic]; f.fire(); wait(0.5); ap.syncForTest()
@@ -224,7 +224,7 @@ check("Signal is never in the lists", !ap.listsNow.speakers.contains { $0.uid ==
 // The switch: off, nothing is switched; on again, the order applies.
 featureOn = false; ap.featuresChangedForTest()
 f.out = mac.uid; f.fire(.defaults); skew += 70; f.fire(); wait(0.5); ap.syncForTest()
-check("switched off: PS never changes the defaults", f.out == mac.uid)
+check("switched off: Master never changes the defaults", f.out == mac.uid)
 check("switched off: claims nothing for the developer's AirPods routing", HeadphonesMode.shared.claims(uid: pods.uid, name: "AirPods").out == false)
 featureOn = true; ap.featuresChangedForTest(); wait(0.6); ap.syncForTest()
 check("switched on again: the order applies", f.out == pods.uid && HeadphonesMode.shared.claims(uid: pods.uid, name: "AirPods") == (true, true))

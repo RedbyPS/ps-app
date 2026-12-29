@@ -22,7 +22,7 @@ ok("a first copy, page or size on an account that never moved anything is saved"
   assert.match(src("core/actions.ts"), /if \(!keep && isDefault\(data\)\) return;/);
 });
 ok("the gear and Tab and Lock show on every page and never move to another", () => {
-  assert.match(em, /if \(s\?\.keep \|\| inMenu\(id\)\) return true;/);   // PS 1.70: and what lives in the top right menu
+  assert.match(em, /if \(s\?\.keep \|\| inMenu\(id\)\) return true;/);   // Master 1.70: and what lives in the top right menu
   assert.match(em, /slotInfo\(g\.id\)\?\.keep \? null : dropTargetAt/);
 });
 ok("hidden wins over moved: a moved panel on another page (or removed) is never drawn", () => {
@@ -36,7 +36,7 @@ ok("The developer only Google calendars stay the developer only (onRedProject), 
   assert.match(em, /\{!red && accts\.map/);
 });
 ok("the gallery offers only what this device draws, and every panel and button of it", () => {
-  assert.match(em, /gallery\(layout, page, red, PS, pages\)\.filter\(\(g\) => made\.has\(g\.kind\)/);
+  assert.match(em, /gallery\(layout, page, red, MASTER_MAC, pages\)\.filter\(\(g\) => made\.has\(g\.kind\)/);
 });
 ok("the overview is the floating list's only; the phone and the website's To-do page never edit", () => {
   assert.match(tm, /const editable = !docked && !GOS;/);

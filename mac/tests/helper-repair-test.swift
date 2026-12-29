@@ -1,5 +1,5 @@
 // Offline test for Sources/HelperRepairCore.swift and the V1.51 pop up rules in Sources/HelperAlertCore.swift (the developer,
-// 12 Nov 2026: after an update the switch under Allow in the Background showed PS app on, but the helper only worked
+// 12 Nov 2026: after an update the switch under Allow in the Background showed Master app on, but the helper only worked
 // again once he switched it off and on). Asks macOS nothing. Run: tests/helper-repair-test.sh
 import Foundation
 
@@ -9,7 +9,7 @@ let here = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : FileMana
 let limit = HelperAlertCore.failLimit
 let dead = HelperRepairFacts(state: "on", failures: limit, build: "2611121200")
 
-// ---------- when PS repairs by itself ----------
+// ---------- when Master repairs by itself ----------
 check("auto-when-on-and-dead", HelperRepairCore.shouldAuto(dead))
 check("auto-not-before-the-limit", !HelperRepairCore.shouldAuto({ var f = dead; f.failures = limit - 1; return f }()))
 check("auto-not-when-answering", !HelperRepairCore.shouldAuto({ var f = dead; f.failures = 0; return f }()))
@@ -29,7 +29,7 @@ check("auto-again-after-the-next-update", HelperRepairCore.shouldAuto({ var f = 
 // ---------- never a loop: a helper that stays dead for a day, failures counted over and over ----------
 var f = dead, autoRuns = 0
 for launch in 0..<3 {
-  f.triedThisLaunch = false   // PS restarted (same build)
+  f.triedThisLaunch = false   // Master restarted (same build)
   for _ in 0..<500 {
     if HelperRepairCore.shouldAuto(f) { autoRuns += 1; f.triedThisLaunch = true; f.lastAutoBuild = f.build }
   }
@@ -73,7 +73,7 @@ check("no-clean-when-on", !HelperRepairCore.cleanSetUp(wasOn: true, state: "on")
 func step(_ p: HelperProblem?, repairing: Bool = false, prot: Bool = false) -> HelperAlertStep {
   HelperAlertCore.step(problem: p, wanted: true, now: now, memo: HelperAlertMemo(), protectedFront: prot, covered: nil, testCopy: false, repairing: repairing)
 }
-check("popup-waits-while-repairing", step(.notAnswering, repairing: true) == .wait("PS is repairing the helper"))
+check("popup-waits-while-repairing", step(.notAnswering, repairing: true) == .wait("Master is repairing the helper"))
 check("popup-shows-after-repair", step(.notAnswering) == .show(.notAnswering))
 check("popup-repairing-still-hidden-when-fine", step(nil, repairing: true) == .hide("the helper is on"))
 check("popup-snooze-beats-repairing", HelperAlertCore.step(problem: .notAnswering, wanted: true, now: now, memo: HelperAlertCore.later(HelperAlertMemo(), now: now), protectedFront: false, covered: nil, testCopy: false, repairing: true) == .hide("Remind me in 1 hour"))
@@ -84,24 +84,24 @@ check("popup-still-dead-is-not-answering", HelperAlertCore.problem(HelperFacts(s
 check("popup-fixed-is-nothing", HelperAlertCore.problem(HelperFacts(state: "on", failures: 0, repair: .fixed)) == nil)
 
 // ---------- the words (exact) ----------
-check("reason-not-answering", HelperAlertCore.reason(.notAnswering, app: "PS app") == "macOS lists it as on, but it is not answering.")
-check("reason-not-answering-after-repair", HelperAlertCore.reason(.notAnswering, app: "PS app", repaired: true) == "macOS lists it as on, but it is still not answering after PS app restarted it.")
-check("reason-approve-again", HelperAlertCore.reason(.approveAgain, app: "PS app") == "PS app restarted the helper, and macOS now wants your OK again.")
+check("reason-not-answering", HelperAlertCore.reason(.notAnswering, app: "Master app") == "macOS lists it as on, but it is not answering.")
+check("reason-not-answering-after-repair", HelperAlertCore.reason(.notAnswering, app: "Master app", repaired: true) == "macOS lists it as on, but it is still not answering after Master app restarted it.")
+check("reason-approve-again", HelperAlertCore.reason(.approveAgain, app: "Master app") == "Master app restarted the helper, and macOS now wants your OK again.")
 check("button-approve-again", HelperAlertCore.button(.approveAgain) == "Open System Settings")
 check("action-approve-again-opens-only", HelperAlertCore.action(.approveAgain) == "settings")
-check("steps-approve-again", HelperAlertCore.steps(.approveAgain, app: "PS app") == ["Click Open System Settings.", "Find PS app under Allow in the Background.", "Switch PS app on. If it already looks on, switch it off and then on again."])
-check("steps-not-answering", HelperAlertCore.steps(.notAnswering, app: "PS app") == ["Click Open System Settings.", "Find PS app under Allow in the Background.", "It looks on, but it is not working. Switch PS app off and then on again."])
-check("every-guide-says-off-then-on", HelperProblem.allCases.filter { $0 != .wrongPin }.allSatisfy { HelperAlertCore.steps($0, app: "PS app")[2].contains("off and then on again") } && HelperAlertCore.waitingNote.contains(HelperAlertCore.again))
+check("steps-approve-again", HelperAlertCore.steps(.approveAgain, app: "Master app") == ["Click Open System Settings.", "Find Master app under Allow in the Background.", "Switch Master app on. If it already looks on, switch it off and then on again."])
+check("steps-not-answering", HelperAlertCore.steps(.notAnswering, app: "Master app") == ["Click Open System Settings.", "Find Master app under Allow in the Background.", "It looks on, but it is not working. Switch Master app off and then on again."])
+check("every-guide-says-off-then-on", HelperProblem.allCases.filter { $0 != .wrongPin }.allSatisfy { HelperAlertCore.steps($0, app: "Master app")[2].contains("off and then on again") } && HelperAlertCore.waitingNote.contains(HelperAlertCore.again))
 check("retry-only-not-answering", HelperProblem.allCases.allSatisfy { HelperAlertCore.retry($0) == ($0 == .notAnswering) })
-check("text-carries-retry", HelperAlertCore.text(.notAnswering, app: "PS app", autoReboot: true, sentry: true, repaired: true).retry
-      && !HelperAlertCore.text(.approveAgain, app: "PS app", autoReboot: true, sentry: true).retry)
-check("text-repaired-reason", HelperAlertCore.text(.notAnswering, app: "PS app", autoReboot: true, sentry: true, repaired: true).reason.contains("after PS app restarted it"))
+check("text-carries-retry", HelperAlertCore.text(.notAnswering, app: "Master app", autoReboot: true, sentry: true, repaired: true).retry
+      && !HelperAlertCore.text(.approveAgain, app: "Master app", autoReboot: true, sentry: true).retry)
+check("text-repaired-reason", HelperAlertCore.text(.notAnswering, app: "Master app", autoReboot: true, sentry: true, repaired: true).reason.contains("after Master app restarted it"))
 check("retry-label", HelperRepairCore.retryLabel(waitLeft: 0) == "Try again")
 check("retry-label-busy", HelperRepairCore.retryLabel(waitLeft: .infinity) == "Restarting the helper")
 check("retry-label-seconds", HelperRepairCore.retryLabel(waitLeft: 24.2) == "Try again in 25 s")
 check("retry-label-minutes", HelperRepairCore.retryLabel(waitLeft: 61) == "Try again in 2 min" && HelperRepairCore.retryLabel(waitLeft: 600) == "Try again in 10 min")
 var words = [HelperRepairCore.retry, HelperRepairCore.retrying, HelperRepairCore.retryLabel(waitLeft: 20), HelperRepairCore.retryLabel(waitLeft: 200)]
-for p in HelperProblem.allCases { words += [HelperAlertCore.reason(p, app: "PS app"), HelperAlertCore.reason(p, app: "PS app", repaired: true), HelperAlertCore.button(p)] + HelperAlertCore.steps(p, app: "PS app") }
+for p in HelperProblem.allCases { words += [HelperAlertCore.reason(p, app: "Master app"), HelperAlertCore.reason(p, app: "Master app", repaired: true), HelperAlertCore.button(p)] + HelperAlertCore.steps(p, app: "Master app") }
 check("no-em-or-en-dashes-in-words", !words.contains { $0.contains("\u{2014}") || $0.contains("\u{2013}") })
 
 // ---------- the code keeps to it ----------
@@ -124,7 +124,7 @@ check("repair-never-in-test-copy", body.contains("if IS_TEST_COPY { testDid.appe
   guard let a = body.range(of: "if IS_TEST_COPY { testDid.append(\"repair\")"), let b = body.range(of: "svc.unregister") else { return false }
   return a.lowerBound < b.lowerBound }())
 check("repair-has-a-watch", body.contains("asyncAfter(deadline: .now() + 90"))
-check("repair-logs-clearly", body.contains("psLog(\"reboot: repair "))
+check("repair-logs-clearly", body.contains("masterLog(\"reboot: repair "))
 check("repair-keeps-memory", !body.contains("memory = HelperMemory(wasOn: false"))
 check("auto-only-from-the-last-miss", ar.contains("if repairPhase == .probing { finishRepair(.stillDead) } else { autoRepairIfDue() }"))
 check("auto-goes-through-the-rules", ar.contains("if HelperRepairCore.shouldAuto(f) { repair(manual: false) }"))

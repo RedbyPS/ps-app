@@ -293,9 +293,9 @@ ok("what the Tab list may ask is checked field by field", () => {
   assert.equal((cleanSquadOp({ op: "create", name: "x".repeat(99), me: "A\u0000B" }) as { name: string; me: string }).name.length, 40);
   assert.equal(cleanSquadOp({ op: "drop_table" }), null);
 });
-ok("the button and every switch show on every account in PS, never behind a the developer gate", () => {
+ok("the button and every switch show on every account in Master, never behind a the developer gate", () => {
   const tm = src("views/TaskMap.tsx");
-  assert.match(tm, /\{\(\(PS && !docked\) \|\| web\) && (?:<Slot id="gsquad">)?<GSquadButton \/>(?:<\/Slot>)?\}/);   // V1.44: and the website's To-do page   // inside its Edit mode Slot after the V1.40 merge
+  assert.match(tm, /\{\(\(MASTER_MAC && !docked\) \|\| web\) && (?:<Slot id="gsquad">)?<GSquadButton \/>(?:<\/Slot>)?\}/);   // V1.44: and the website's To-do page   // inside its Edit mode Slot after the V1.40 merge
   const g = src("views/GSquad.tsx");
   assert.ok(!/\bred\b|isRedAccount/.test(g), "no the developer gate in the pop-up");
   // V1.47: the switches live in views/GSquadSettings.tsx (Squad settings, What you share) and on the join screen.
@@ -304,14 +304,14 @@ ok("the button and every switch show on every account in PS, never behind a the 
   assert.ok(!/\bred\b|isRedAccount/.test(st), "no the developer gate in Squad settings");
   assert.match(g, /<SharingList \/>/, "the join screen shows every switch too");
 });
-ok("only the page that holds the vault runs the engine: PS's main page and the phone, never the website or the Tab list", () => {
-  assert.match(src("ps.ts"), /startSquad\(psPost\);/);   // V1.42: the poster for the "asked to join" card
+ok("only the page that holds the vault runs the engine: Master's main page and the phone, never the website or the Tab list", () => {
+  assert.match(src("master.ts"), /startSquad\(masterPost\);/);   // V1.42: the poster for the "asked to join" card
   assert.match(src("gos/bridge.ts"), /startSquad\(\);/);
   assert.ok(!/startSquad/.test(src("App.tsx")) && !/startSquad/.test(src("views/TaskMap.tsx")));
   assert.match(src("squad/engine.ts"), /s\.userId === "ps-overlay"/);
 });
 ok("the squad record (keys) never goes to the Tab list", () => {
-  const ps = src("ps.ts");
+  const ps = src("master.ts");
   const docsFilter = ps.slice(ps.indexOf("const docs = s.status === \"unlocked\""), ps.indexOf("if (cal) docs.push(cal);"));
   assert.ok(docsFilter.length > 100);
   assert.ok(!docsFilter.includes("\"squad\""), "kind squad is not mirrored");

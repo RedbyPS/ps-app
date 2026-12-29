@@ -10,7 +10,7 @@ var fails = 0
 func check(_ name: String, _ ok: Bool, _ info: String = "") { print("\(name)=\(ok ? "ok" : "FAIL")\(info.isEmpty ? "" : " (\(info))")"); if !ok { fails += 1 } }
 
 // A test copy's folders only (UpdatePaths reads these the first time it is touched).
-let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ps-update-latest-\(UUID().uuidString)", isDirectory: true)
+let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("master-update-latest-\(UUID().uuidString)", isDirectory: true)
 let channel = tmp.appendingPathComponent("channel", isDirectory: true)
 try! FileManager.default.createDirectory(at: channel.appendingPathComponent("updates"), withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: tmp) }

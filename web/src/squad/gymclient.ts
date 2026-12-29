@@ -1,19 +1,19 @@
-// G Squad Fitness (V1.40): how a Fitness screen reaches the squad. On PS's Tab list (no keys) it reads the copy the
-// main page sends and asks the main page; on the phone app's page and PS's main page it talks to the engine itself.
+// G Squad Fitness (V1.40): how a Fitness screen reaches the squad. On Master's Tab list (no keys) it reads the copy the
+// main page sends and asks the main page; on the phone app's page and Master's main page it talks to the engine itself.
 // On the website the engine never starts, so the view says "off" and the screens say where G Squad lives.
 import { useEffect, useSyncExternalStore } from "react";
-import { PS, psInOverlay, psPost } from "../ps";
+import { MASTER_MAC, masterInOverlay, masterPost } from "../master";
 import { gymStore, runGymOp } from "./gym";
 import { gymMirror, type GymOp, type GymSquadView } from "./gymview";
-import { lpClear, lpInterval } from "../core/lowpower.ts";   // PS 1.65 Low power mode: these timers stop while asleep
+import { lpClear, lpInterval } from "../core/lowpower.ts";   // Master 1.65 Low power mode: these timers stop while asleep
 
-const viaMain = () => PS && psInOverlay();
+const viaMain = () => MASTER_MAC && masterInOverlay();
 export function useGymSquad(): GymSquadView {
   const store = viaMain() ? gymMirror : gymStore;
   return useSyncExternalStore(store.subscribe, store.get);
 }
 export function gymOp(o: GymOp) {
-  if (viaMain()) { psPost({ type: "looks", patch: { gymOp: o } }); return; }
+  if (viaMain()) { masterPost({ type: "looks", patch: { gymOp: o } }); return; }
   void runGymOp(o);
 }
 

@@ -108,7 +108,7 @@ function waiting(st: Partial<Settings>, s: Snapshot): Partial<Record<DndKind, nu
     return {
       mail: st.mailCardsSince ? mailCards(s.docs.values(), st.mailCardsSince).length : 0,
       chats: chatDoneCards(st.chatDone, Date.now(), st.dnd).length,
-      leads: leadCards(irepFeed(s), st.leadCards, Date.now(), 20, kindOpts(st)).length,   // PS 1.89: people only (core/mailkind.ts)
+      leads: leadCards(irepFeed(s), st.leadCards, Date.now(), 20, kindOpts(st)).length,   // Master 1.89: people only (core/mailkind.ts)
     };
   } catch { return {}; }
 }

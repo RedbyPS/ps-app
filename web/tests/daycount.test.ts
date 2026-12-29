@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/daycount.test.ts
-// The day countdown (PS 1.70, core/daycount.ts): the prefs and their defaults, the zone, every end of day in a zone (daylight saving too),
+// The day countdown (Master 1.70, core/daycount.ts): the prefs and their defaults, the zone, every end of day in a zone (daylight saving too),
 // End day now? with Yes and 15 more mins, a zero nobody answered, the island reminders, the words and numbers, Lively near zero, the
 // Priority 1 timers, and that the Settings section, the feature and the intro are all in place. No clock, no network, no vault.
 import assert from "node:assert/strict";
@@ -181,7 +181,7 @@ ok("a Priority 1 task's timer runs out 24 hours after it became Priority 1; none
   assert.equal(D.p1Deadline({ p1: true, p1At: "2026-11-30T06:00:00Z" }, now), null);   // a start from the future is not believed
 });
 
-// ---------- PS 1.72: Same as reset time (Jan via the developer, 21 Nov 2026: "I think it should probably be setting both") ----------
+// ---------- Master 1.72: Same as reset time (Jan via the developer, 21 Nov 2026: "I think it should probably be setting both") ----------
 ok("1.72: nothing picked before (no settings, or only looks) follows the reset time; a time of your own keeps Every day at", () => {
   assert.equal(D.cleanCd(undefined).mode, "reset");
   assert.equal(D.cleanCd({}).mode, "reset");
@@ -309,7 +309,7 @@ ok("no em or en dashes in the new files", () => {
   }
 });
 
-// ---------- PS 1.91: the Mac card's snooze length ----------
+// ---------- Master 1.91: the Mac card's snooze length ----------
 const KEY = new Date(END).toISOString();
 const ses = (keys: string[] = [KEY], card = KEY): D.DaySession => ({ who: "acct-a", sid: "sid-a", keys: [...keys], n: 1, cards: { [card]: "sid-a-1" } });
 ok("1.91: 15 and 120 from a 1.91 Mac snooze that long", () => {

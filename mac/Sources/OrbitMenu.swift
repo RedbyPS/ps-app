@@ -6,7 +6,7 @@ import AppKit
 // VoiceOver reads it as a menu of menu items. A click anywhere else closes it (and goes on to where it was aimed).
 // 1Password and Signal: it never opens while either is in front, closes at once when one comes to the front, never takes
 // the keyboard then (canBecomeKey), and its Escape monitor looks at Protected.front before anything else. It never
-// activates PS. Closed, it is ordered out and tucked to 1x1 (ScreenGuard, Mission Control).
+// activates Master. Closed, it is ordered out and tucked to 1x1 (ScreenGuard, Mission Control).
 
 final class OrbMenuPanel: NSPanel {
   override var canBecomeKey: Bool { !Protected.front }
@@ -58,7 +58,7 @@ final class OrbMenu {
     view.setAccessibilityLabel(lines.first?.title)
     w.alphaValue = 1
     w.orderFrontRegardless()
-    if !test { w.makeKey() }                                 // the keyboard, without PS coming to the front (never a test copy's)
+    if !test { w.makeKey() }                                 // the keyboard, without Master coming to the front (never a test copy's)
     w.makeFirstResponder(view)
     view.appear(fromRight: place.fromRight, fromTop: place.fromTop, swap: swap)
     if !swap { sound?() }                                    // the prototype's soft click as a menu opens
@@ -115,7 +115,7 @@ final class OrbMenu {
     }
     if let l = NSEvent.addLocalMonitorForEvents(matching: down, handler: { [weak self] e in
       guard !Protected.front else { return e }
-      if let self, self.isOpen, e.window !== self.panel { self.close() }                      // a click in another PS window
+      if let self, self.isOpen, e.window !== self.panel { self.close() }                      // a click in another Master window
       return e
     }) { monitors.append(l) }
   }

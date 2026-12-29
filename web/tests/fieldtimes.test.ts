@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fieldtimes.test.ts
-// PS 1.89 syncmerge (the developer, 11 Dec 2026: the newest edit wins per field, a delete wins only over older edits). The pure rules
+// Master 1.89 syncmerge (the developer, 11 Dec 2026: the newest edit wins per field, a delete wins only over older edits). The pure rules
 // of core/fieldtimes.ts and the judge hook in core/keepedits.ts: what is stored, how an edit is timed, the merge, the gate
 // against copies an older build wrote, delete against edit, and wrong clocks. The two device runs against a fictional
 // server are in tests/sync-merge.test.ts. FICTIONAL data only. Silent, no network, nothing left running.
@@ -457,7 +457,7 @@ ok("a task put back after a delete (Undo) counts by the time it was put back", (
   assert.equal(F.editNewerThanDelete(a, undone, del(T0 + 10 * MIN), undefined), true);
   assert.equal(F.editNewerThanDelete(a, undone, del(T0 + 30 * MIN), undefined), false);
 });
-ok("only a person's delete carries a time: PS's own and an older build's always win", () => {
+ok("only a person's delete carries a time: Master's own and an older build's always win", () => {
   assert.deepEqual(F.tombstone(true, T0, "mac0000001"), { kind: "_deleted", data: null, at: T0, d: "mac0000001" });
   assert.deepEqual(F.tombstone(false, T0, "mac0000001"), { kind: "_deleted", data: null, sys: true });
   assert.deepEqual(F.deleteTime(F.tombstone(true, T0, "mac0000001")), { at: T0, d: "mac0000001" });
@@ -582,7 +582,7 @@ ok("vault.ts: times are timed, sealed, merged and judged at the vault's own merg
   const v = readFileSync(new URL("../src/core/vault.ts", import.meta.url), "utf8");
   const put = v.slice(v.indexOf("async function putRecord<T>("), v.indexOf("export function remove("));
   assert.match(put, /const madeAt = fieldClock\.now\(\);/);
-  // PS 1.89 taps189: a phone notification tap counts from when it was tapped (put's madeAt), held to the server's clock.
+  // Master 1.89 taps189: a phone notification tap counts from when it was tapped (put's madeAt), held to the server's clock.
   assert.match(put, /const editAt = resetAt \?\? tapAt \?\? madeAt;/, "review L4: a Reset's change counts from its day boundary, a tap from its tap, every other from now");
   assert.match(put, /let times = timedKind\(kind, ws\) \? await timeEdit\(existing, data, editAt, !existing && !!\(outbox\.get\(id\) \?\? rows\.get\(id\)\)\?\.deleted, resetAt !== undefined \? \{ made: madeAt \} : undefined\)\.catch\(\(\) => null\) : null;/);
   assert.match(put, /cap: before\(other === prev \? fieldClock\.cap\(\) : uploadCap\(other\)\)/, "review L2: the copy already here counts as older than this change");
@@ -595,7 +595,7 @@ ok("vault.ts: times are timed, sealed, merged and judged at the vault's own merg
   assert.match(put, /data: times \? joinTimes\(out, times, ftDevice\) : out/);
   const rm = v.slice(v.indexOf("async function removeRecord("), v.indexOf("// ---------- sync ----------"));
   assert.match(rm, /tombstone\(by === "person", deletedAt, ftDevice\)/);
-  const mi = v.slice(v.indexOf("async function mergeInto("), v.indexOf("// ---------- PS 1.89 syncmerge"));
+  const mi = v.slice(v.indexOf("async function mergeInto("), v.indexOf("// ---------- Master 1.89 syncmerge"));
   assert.match(mi, /mergeTimed\(a\.kind, \{ data: start, times: sent\.length \? landedTimes\(from, start, theirs\) : from\.times \}/);
   assert.match(mi, /if \(m\?\.byTime && m\.nothingMine && !mine\.sent\?\.length\) \{/);   // merge round 7: Row.insert went with the 1.88 import revert (import189)
   assert.match(mi, /if \(m\) \{ data = m\.data; merged = m\.times; \} else data = mergeRecordEdit\(a\.kind, start, a\.data, b\.data\);/);

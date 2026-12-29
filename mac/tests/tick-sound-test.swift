@@ -1,5 +1,5 @@
 import Foundation
-// Run: bash tests/tick-sound-test.sh. The Mac's half of the one tick sound (Sources/TickSoundCore.swift, PS 1.87). The page's copy of
+// Run: bash tests/tick-sound-test.sh. The Mac's half of the one tick sound (Sources/TickSoundCore.swift, Master 1.87). The page's copy of
 // the same rules is web src/core/ticksound.ts (tests/ticksound-everywhere.test.ts).
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
@@ -11,7 +11,7 @@ let here = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
 ok("read: name and volume", K.choice(["name": "done-pop", "vol": 0.4]) == K.Choice(name: "done-pop", volume: 0.4))
 ok("Off or muted on the page: nothing", K.choice(NSNull()) == nil && K.choice(nil) == nil && K.choice(["name": "done", "vol": 0]) == nil)
 ok("an older page (no tick in the island's state): nothing, as in 1.86", K.choice([String: Any]()["tick"]) == nil)
-ok("never a name PS has no tick sound for", K.choice(["name": "meet-alert", "vol": 0.4]) == nil && K.choice(["name": 3, "vol": 0.4]) == nil)
+ok("never a name Master has no tick sound for", K.choice(["name": "meet-alert", "vol": 0.4]) == nil && K.choice(["name": 3, "vol": 0.4]) == nil)
 ok("volume capped at full, bad volumes refused", K.choice(["name": "done", "vol": 7])?.volume == 1 && K.choice(["name": "done", "vol": "x"]) == nil
    && K.choice(["name": "done", "vol": Double.nan]) == nil && K.choice(["name": "done", "vol": -1]) == nil)
 ok("the six sounds, the same names as the page (nativeTickName)", K.names == ["done", "done-pop", "done-sparkle", "done-marimba", "done-rise", "done-bell"])

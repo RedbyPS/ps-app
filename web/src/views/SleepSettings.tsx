@@ -16,15 +16,16 @@ import "./macsettings.css";
 import "./moresettings.css";
 import "./settingsscreen.css";
 import "./sleepmode.css";
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { GOS, MWEB } from "../gos/bridge";
 import { sfx } from "../ui/sfx";
 import { useVault } from "../ui/kit";
 import { settingsData } from "../core/select";
 import { LOOK_DEF, PANEL_MAX, PANEL_MIN, inkHex, sleepModeOf } from "../core/sleepmode";
-import { SLEEP_GROUPS, searchSleep, sleepEntry, sleepGroup, sleepRowsOf, type SleepEntry, type SleepGroupId } from "../core/sleepsettings";
+import { SLEEP_ENTRIES, SLEEP_GROUPS, searchSleep, sleepEntry, sleepGroup, sleepRowsOf, type SleepEntry, type SleepGroupId } from "../core/sleepsettings";
 import { WHERE, goToSleep, openSleep, sleepState, useSleepMode } from "../sleepmode/engine";
 import { morph } from "./DimensionX";
+import { SetRow, type Controls, type RowProps } from "./SettingsScreen";
 import { PinnedPreview } from "../ui/PinnedPreview";
 import { LookPiece, SleepPreview, useDraftLook, type LookKey } from "./SleepCustomise";
 import { AlarmLoudness, OwnSoundRow, PlaylistSettings, StrobeSwitch, SunrisePick, WakeStyleList, WaveColour, wakeDeviceLine, wakeOverlayUp } from "./SleepWake";
@@ -81,7 +82,7 @@ function GroupIcon({ id, size = 18 }: { id: SleepGroupId; size?: number }) {
 export function SleepSettingsHost() {
   const w = useWant();
   // The gear on the Mac's or phone's clock (sleepmode/engine.ts sends this once the Tab list is up).
-  useEffect(() => { const f = () => openSleepSettings(); window.addEventListener("ps-sleep-settings", f); return () => window.removeEventListener("ps-sleep-settings", f); }, []);
+  useEffect(() => { const f = () => openSleepSettings(); window.addEventListener("master-sleep-settings", f); return () => window.removeEventListener("master-sleep-settings", f); }, []);
   const [phase, setPhase] = useState<"closed" | "open" | "closing">("closed");
   useEffect(() => {
     if (w && phase !== "open") setPhase("open");
@@ -123,11 +124,11 @@ function SleepSettingsScreen({ want: w, closing, onGone }: { want: Want | null; 
   const close = () => { flush(); sfx.drop(); closeSleepSettings(); };
   useLayoutEffect(() => {
     if (!closing) {
-      if (WHERE === "mac") psPost({ type: "dimx", open: true });   // PS pins the list and gives it the keyboard (Esc comes back here)
+      if (WHERE === "mac") masterPost({ type: "dimx", open: true });   // Master pins the list and gives it the keyboard (Esc comes back here)
       void morph(win.current, pen(), dim.current, "in", MORPH);
       if (!narrow) window.setTimeout(() => search.current?.focus({ preventScroll: true }), 60);
     } else {
-      if (WHERE === "mac") psPost({ type: "dimx", open: false });
+      if (WHERE === "mac") masterPost({ type: "dimx", open: false });
       void morph(win.current, pen(), dim.current, "out", MORPH).then(onGone);
     }
   }, [closing]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -278,6 +279,16 @@ function SleepSettingsScreen({ want: w, closing, onGone }: { want: Want | null; 
     </div>, host);
 }
 
+/** 2.00: every Sleep setting as a row of the new Settings (master/settings/), with the same control and save as on the screen here. */
+function SleepRow({ e }: RowProps) {
+  const p = sleepModeOf(settingsData(useVault())), [look, change, flush] = useDraftLook(), last = useRef(flush);
+  last.current = flush;
+  useEffect(() => () => last.current(), []);
+  const c = control(e.id.slice(6), { p, look, change }, () => {});
+  return <SetRow e={{ ...e, line: e.line && c.line ? c.line : e.line }} right={c.right} body={c.body} />;
+}
+export const SLEEP_CONTROLS: Controls = Object.fromEntries(SLEEP_ENTRIES.map((x) => [`sleep.${x.id}`, SleepRow]));
+
 type Ctl = { p: ReturnType<typeof sleepModeOf>; look: ReturnType<typeof useDraftLook>[0]; change: ReturnType<typeof useDraftLook>[1] };
 function Rows({ list, ctl, flash, onGo }: { list: SleepEntry[]; ctl: Ctl; flash: { id: string; n: number } | null; onGo: () => void }) {
   return (
@@ -323,7 +334,7 @@ function control(id: string, { p, look, change }: Ctl, onGo: () => void): { righ
     case "sentry-auto": return { right: <SentrySleepAutoSetting /> };
     case "sentry-restart": return { body: <SentryRestartSleepSetting /> };
     case "alarms": return { body: <><AlarmList p={p} /><AlarmOnce /></> };
-    // PS 1.65 Just tomorrow: the same switch as in From the squad (squadFeatures), and the control itself (views/AlarmOnce.tsx).
+    // Master 1.65 Just tomorrow: the same switch as in From the squad (squadFeatures), and the control itself (views/AlarmOnce.tsx).
     case "once": return { right: <OnceSwitch />, line: onceOn() ? undefined : "Off: no Just tomorrow on the sleep screen or under your alarms. They ring as usual." };
     case "ring-always": return {
       right: seg("Alarms ring even when Sleep mode is off", p.ringAlways, [[true, "On"], [false, "Off"]], (v) => savePrefs(p, { ringAlways: v })),
@@ -364,7 +375,7 @@ function control(id: string, { p, look, change }: Ctl, onGo: () => void): { righ
   }
 }
 
-/** PS 1.65: Just tomorrow on or off (the feature switch, the same one as Settings, G Squad, From the squad). */
+/** Master 1.65: Just tomorrow on or off (the feature switch, the same one as Settings, G Squad, From the squad). */
 function OnceSwitch() {
   const v = useVault();
   const mine = cleanSwitches(settingsData(v).squadFeatures);

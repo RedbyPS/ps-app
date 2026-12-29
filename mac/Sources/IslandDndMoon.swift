@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// PS 1.80 the Do Not Disturb moon on the island (the developer, 1 Dec 2026), the drawing and the first time card. The rules are in
+// Master 1.80 the Do Not Disturb moon on the island (the developer, 1 Dec 2026), the drawing and the first time card. The rules are in
 // IslandDndMoonCore.swift; the page's half is web src/core/dndisland.ts (the choice rides inside the Do Not Disturb
 // state, DND.swift `moon`). Hooks in Island.swift are kept to one line each: Island.update calls `update`, and each closed row
 // starts with IslandDndMoonMark.
@@ -78,7 +78,7 @@ final class IslandDndMoon: ObservableObject {
     guard hold == nil, let shape = isl.shapeOnScreen(), let m = moon else { return }
     askedHere = true
     isl.onAction?("dndIsland", Core.Answer.seen.rawValue)
-    psLog("PS dnd moon: asked once on the island")
+    masterLog("Master dnd moon: asked once on the island")
     card.open(m, under: shape) { a in Island.shared.onAction?("dndIsland", a.rawValue) }
     if (UserDefaults.standard.object(forKey: HatchCore.soundsKey) as? Bool) != false, !DND.shared.mutes("sounds"), !PrivateHold.shared.on {
       Sfx.shared.play("dnd-on", volume: 0.4)
@@ -258,9 +258,9 @@ final class DndAskCard {
       }
     }
     RunLoop.main.add(t, forMode: .common); check = t
-    // Esc closes it, only from PS's own windows (a local monitor: it never sees keys typed in other apps).
+    // Esc closes it, only from Master's own windows (a local monitor: it never sees keys typed in other apps).
     if let l = NSEvent.addLocalMonitorForEvents(matching: [.keyDown], handler: { [weak self] e in
-      guard !Protected.front else { return e }   // PS 1.88: 1Password or Signal in front: passed on, never read
+      guard !Protected.front else { return e }   // Master 1.88: 1Password or Signal in front: passed on, never read
       if e.keyCode == 53, self?.isOpen == true { self?.close(.closed) }
       return e
     }) { monitors.append(l) }

@@ -1,13 +1,13 @@
-// WhatsApp replies in PS (PS 1.60, pull request 9). A carbon copy of the client email cards for WhatsApp messages.
+// WhatsApp replies in Master (Master 1.60, pull request 9). A carbon copy of the client email cards for WhatsApp messages.
 // The server (supabase/functions/whatsapp-webhook) seals each message to the owner's key and puts it in the inbox;
 // the vault opens it here and folds it into ONE "wachat" record per sender (id worked out from their number, so two
 // devices write the same record and the merger joins them). Pure: no DOM, no network, so every rule is unit tested.
 //  * Dismiss and Remind live on the chat record (seenAt, remindAt), so a Dismiss on one device clears it on all of them.
 //  * Each message notifies once per device, keyed by its WhatsApp message id (the same ledger as client emails).
 //  * The 24 hour customer service window: a free text reply is allowed for 24 hours after the person's last message;
-//    after that PS shows "Send a template" instead (the server enforces the same rule).
+//    after that Master shows "Send a template" instead (the server enforces the same rule).
 //  * Photos, voice notes and files show as "Photo", "Voice note" or "File" with Open in WhatsApp. Text replies only.
-//  * PS never sends by itself: a reply leaves only after the person's Send click and the 10 second Undo.
+//  * Master never sends by itself: a reply leaves only after the person's Send click and the 10 second Undo.
 import type { ClientRec, Doc, Settings } from "./model.ts";
 import { firstSentences } from "./mail.ts";
 
@@ -43,6 +43,17 @@ export interface WaPrefs {
 }
 export const MSG_KEEP = 30;
 export const WINDOW_MS = 24 * 3600_000;
+/** A change to the WhatsApp settings handed over by the Mac's Tab list (src/master.ts): only the fields above, each of its kind. */
+export function cleanWaPatch(v: unknown): Partial<WaPrefs> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const p = v as Record<string, unknown>, o: Partial<WaPrefs> = {};
+  for (const k of ["on", "notify", "sound", "markRead"] as const) if (typeof p[k] === "boolean") o[k] = p[k];
+  for (const k of ["muted", "always"] as const) if (Array.isArray(p[k])) o[k] = [...new Set((p[k] as unknown[]).filter((x): x is string => typeof x === "string" && /^\d{4,20}$/.test(x)))].slice(0, 500);
+  if (typeof p.country === "string" && /^\d{0,4}$/.test(p.country)) o.country = p.country;
+  for (const k of ["templatesAt", "since"] as const) if (p[k] === null || (typeof p[k] === "string" && Number.isFinite(Date.parse(p[k])))) o[k] = p[k] as string | null;
+  if (Array.isArray(p.templates)) o.templates = (p.templates as Record<string, unknown>[]).filter((t) => !!t && ["name", "language", "text"].every((k) => typeof t[k] === "string" && (t[k] as string).length < 4000)).slice(0, 50).map((t) => ({ name: t.name as string, language: t.language as string, text: t.text as string }));
+  return Object.keys(o).length ? o : null;
+}
 export const prefsOf = (st: Pick<Settings, "wa"> | null | undefined): WaPrefs => (st?.wa ?? {}) as WaPrefs;
 
 // ---------- phone numbers ----------
@@ -309,7 +320,7 @@ export const firstOf = (name: string | null | undefined) => (name || "").trim().
 // ---------- sending ----------
 export const SEND_ERR = {
   closed: "The 24 hour window is closed. Send a template instead.",
-  noNumber: "This person hides their number, so Vogel cannot answer. Reply in WhatsApp.",
+  noNumber: "This person hides their number, so Master cannot answer. Reply in WhatsApp.",
   notLinked: "WhatsApp is not linked. Link it in Settings, WhatsApp settings.",
   failed: "Not sent. Try again.",
 } as const;

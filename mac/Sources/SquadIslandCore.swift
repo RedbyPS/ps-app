@@ -1,4 +1,4 @@
-// G Squad messages on the Dynamic Island (PS 1.63, feature "gsquad-island-reply"; the developer's friend, 15 Nov 2026: "make it
+// G Squad messages on the Dynamic Island (Master 1.63, feature "gsquad-island-reply"; the developer's friend, 15 Nov 2026: "make it
 // so you can reply to G Squad from the Dynamic Island ... it pops out with the message and then you can click Reply, kind of
 // like the Apple Watch reply"). Pure rules, no window, no sound, no clock of its own: tests/squad-island-test.sh checks them.
 // SquadIsland.swift draws them.
@@ -95,7 +95,7 @@ enum SquadIslandCore {
     if g.protectedFront && !g.islandOverProtected { return .old }   // the island is not shown over 1Password or Signal here
     return .island
   }
-  /// The global key watcher (Esc) is off while 1Password or Signal is in front (rule 7: PS never reads keys in those apps). The
+  /// The global key watcher (Esc) is off while 1Password or Signal is in front (rule 7: Master never reads keys in those apps). The
   /// card still closes with the local Esc, the auto shrink and its own buttons.
   static func globalEscAllowed(protectedFront: Bool) -> Bool { !protectedFront }
   /// Typing needs the keyboard: never while 1Password or Signal is in front (rule 7), the Reply pill opens the chat then.
@@ -213,7 +213,7 @@ struct SquadIslandQueue: Equatable {
     return active
   }
   /// The island turn was dropped (IslandQueue ttl, another card held the island too long): the waiting items come back out so the
-  /// caller can show them as corner cards. The queue is then empty and the next message is `.new` again (PS 1.63 review M4: before
+  /// caller can show them as corner cards. The queue is then empty and the next message is `.new` again (Master 1.63 review M4: before
   /// this, every later message joined the stuck waiting item and nothing showed until a restart).
   mutating func dropWaiting() -> [SquadItem] {
     let w = waiting
@@ -332,7 +332,7 @@ enum SquadReply {
     case (.sending(let t, let since), .tick):
       if now.timeIntervalSince(since) > SquadIslandCore.answerWithin { return stay(.failed(text: t, why: "Could not confirm it was sent")) }
       return stay(s)
-    // Esc always closes (rule 4, PS 1.63 review M5). The reply already went to the page, so closing cancels nothing: the controller
+    // Esc always closes (rule 4, Master 1.63 review M5). The reply already went to the page, so closing cancels nothing: the controller
     // parks it (SquadParked) and its late answer is handled in the background, a failure comes back as a card in the corner.
     case (.sending, .esc): return stay(.closed, .close)
 

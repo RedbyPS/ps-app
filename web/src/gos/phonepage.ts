@@ -33,7 +33,7 @@ export const usePhoneBg = () => useSyncExternalStore(sub, () => now.bg);
 /** The phone page's own look, or null (the usual one). */
 export const usePhoneLook = () => useSyncExternalStore(sub, () => now.look);
 
-/** Which phone kind this build is: PS GOS, or the mobile web app (the iPhone web app; the same page in any phone's
+/** Which phone kind this build is: Master GOS, or the mobile web app (the iPhone web app; the same page in any phone's
  *  browser). Null on the Mac and the website. */
 export function thisPhoneKind(): PhoneKind | null {
   const mode = import.meta.env.MODE;

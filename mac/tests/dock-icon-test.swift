@@ -21,7 +21,7 @@ let a = Data([1, 2, 3]), b = Data([1, 2, 4])
 ok("same icon: the Dock is left alone", !C.iconChanged(new: a, old: a))
 ok("a different icon: the Dock restarts", C.iconChanged(new: b, old: a))
 ok("unknown (a file is missing or empty): the Dock is left alone", !C.iconChanged(new: a, old: nil) && !C.iconChanged(new: nil, old: a) && !C.iconChanged(new: Data(), old: a))
-// PS 1.74: the icon's file name (its own hash since 1.72) says it changed even when the old file cannot be read
+// Master 1.74: the icon's file name (its own hash since 1.72) says it changed even when the old file cannot be read
 ok("another icon name: the Dock restarts, even with the old icon file gone", C.iconChanged(new: a, old: nil, newName: "AppIcon-0123abcdef", oldName: "AppIcon"))
 ok("another hashed name: the Dock restarts", C.iconChanged(new: a, old: a, newName: "AppIcon-0123abcdef", oldName: "AppIcon-fedcba9876"))
 ok("the same name, with or without .icns: by the bytes as before", !C.iconChanged(new: a, old: a, newName: "AppIcon-0123abcdef", oldName: "AppIcon-0123abcdef.icns") && C.iconChanged(new: b, old: a, newName: "X", oldName: "X"))
@@ -47,7 +47,7 @@ let updater = (try? String(contentsOf: here.appendingPathComponent("Sources/Upda
 let io = (try? String(contentsOf: here.appendingPathComponent("Sources/DockIcon.swift"), encoding: .utf8)) ?? ""
 ok("the updater starts it at launch", updater.contains("DockIcon.shared.start()"))
 let build = (try? String(contentsOf: here.appendingPathComponent("build.sh"), encoding: .utf8)) ?? ""
-ok("build.sh names the icns after its content and Info.plist names it", build.contains("ICON_NAME=\"AppIcon-$(shasum -a 256") && build.contains("-o \"$APP/Contents/Resources/$ICON_NAME.icns\"") && build.contains("Set :CFBundleIconFile $ICON_NAME"))
+ok("build.sh names the icns after its content and Info.plist names it", build.contains("ICON_NAME=\"AppIcon-$(cat \"$HERE/icon/icon-1024.png\" \"$HERE/icon/icon-small-1024.png\" | shasum -a 256") && build.contains("-o \"$APP/Contents/Resources/$ICON_NAME.icns\"") && build.contains("Set :CFBundleIconFile $ICON_NAME"))
 ok("the refresh compares each build's own named icon", io.contains("DockIconCore.iconName(infoPlist:") && io.contains("Contents/Info.plist"))
 ok("the files and commands run off the main thread, each with a time limit", io.contains("DispatchQueue.global(qos: .utility).async { DockIcon.refresh") && io.contains("done.wait(timeout: .now() + 20)"))
 ok("the touch is a new modification date on the app", io.contains("setAttributes([.modificationDate: Date()]"))

@@ -1,4 +1,4 @@
-// DEV ONLY: Just tomorrow (PS 1.65) with fictional alarms, for screenshots. /dev-alarm-once?once=none|later|skip[&screen]
+// DEV ONLY: Just tomorrow (Master 1.65) with fictional alarms, for screenshots. /dev-alarm-once?once=none|later|skip[&screen]
 // Never imported in production builds (guarded by import.meta.env.DEV in App.tsx).
 import { fakeDocs } from "./fake";
 import { __devLoad } from "../core/vault";

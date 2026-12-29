@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds one flavour of PS (V1.58, layers/README.md): core alone ("gsquad") or core + a person's layer.
+// Builds one flavour of Master (V1.58, layers/README.md): core alone ("gsquad") or core + a person's layer.
 //
 //   node tools/build.mjs <gsquad | path/to/layer.json> [web|mac|phone|all] [--check] [--tests]
 //                        [--out <dir>] [--root web=<dir>] [--allow-fail a,b] [--repin]
@@ -12,7 +12,7 @@
 // --check builds nothing: web tsc (+ the web unit tests with --tests), mac swiftc -typecheck, phone compileDebugKotlin.
 // --allow-fail names web tests (file name without .test.ts) that may fail (ones that already fail on main).
 // Nothing is installed, signed with anyone else's key, published or pushed here.
-// PS 1.71: a layer build (not --check) whose profile has no channel of its own stops before anything is built.
+// Master 1.71: a layer build (not --check) whose profile has no channel of its own stops before anything is built.
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { cpus } from "node:os";
@@ -43,14 +43,14 @@ for (let i = 0; i < a.length; i++) {
 if (which !== "gsquad") opt.layerPath = which;
 
 const { out, name, build } = assemble(opt);
-// PS 1.71: a person's own Mac or phone build follows a channel of its own (tools/assemble.mjs channelProblem), never
+// Master 1.71: a person's own Mac or phone build follows a channel of its own (tools/assemble.mjs channelProblem), never
 // the G Squad one: the next G Squad release would replace it. A check (--check) builds nothing and is not stopped.
 if (opt.layerPath && !check && (part === "all" || part === "mac" || part === "phone")) {
   const why = channelProblem(build.profile);
   if (why) stop(`this is your own build, but ${why} in your profile.json, so it would follow the G Squad channel and the next G Squad release would replace it. Give it a channel of its own: {"kind": "local"}, {"kind": "url", ...} or {"kind": "folder", ...} (see the skill, layers-and-versions.md). Nothing was built.`);
 }
 // The layer's own Mac folder (its signing keys and, next to it for Mac code before V1.90, its middle-click helper), never
-// copied into .build/. From V1.90 the middle click runs inside PS and mac/build.sh ignores PS_MIDDLECLICK_DIR.
+// copied into .build/. From V1.90 the middle click runs inside Master and mac/build.sh ignores PS_MIDDLECLICK_DIR.
 const layerMacRoot = opt.layerPath ? (opt.rootOverrides.mac || readLayer(resolve(opt.layerPath)).roots.mac) : null;
 const parts = part === "all" ? PARTS : [part];
 const results = [];
@@ -64,6 +64,11 @@ const sh = (label, cmd, args, cwd, env = {}) => {
 
 /** Every web unit test (tests/*.test.ts), a few at a time; resolves to the names that failed. */
 function webTests(dir) {
+  // Every test runs under the silent harness (nothing plays, no browser starts). A copy from before it: none of its tests run.
+  if (!existsSync(join(dir, "tests/silent-preload.mjs"))) {
+    console.error("[tests] this copy has no tests/silent-preload.mjs, so its tests could be heard: none were run. Take a newer copy.");
+    return Promise.resolve({ total: 1, failed: ["not run: no silent harness"] });
+  }
   const names = readdirSync(join(dir, "tests")).filter((n) => n.endsWith(".test.ts")).sort();
   const failed = [];
   let next = 0;
@@ -71,7 +76,7 @@ function webTests(dir) {
     const go = () => {
       if (next >= names.length) return done();
       const n = names[next++];
-      const c = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", join("tests", n)], { cwd: dir, stdio: "ignore" });
+      const c = spawn(process.execPath, ["--import", "./tests/silent-preload.mjs", "--experimental-strip-types", "--no-warnings", join("tests", n)], { cwd: dir, stdio: "ignore" });
       const t = setTimeout(() => c.kill("SIGKILL"), 180_000);
       c.on("exit", (code) => { clearTimeout(t); if (code !== 0) failed.push(n.replace(/\.test\.ts$/, "")); go(); });
     };
@@ -81,7 +86,7 @@ function webTests(dir) {
 }
 
 /**
- * PS 1.80: the phone app shows the web app from its own files (assets/client: the web part's vite build --mode gos), the
+ * Master 1.80: the phone app shows the web app from its own files (assets/client: the web part's vite build --mode gos), the
  * way phone/scripts/build-web.sh puts it there for a build made by hand. This tool never did, so every phone app it built
  * up to 1.79 (the G Squad's, on GitHub) opened on an empty page: nothing answered /client/ inside the app.
  * A phone build must stop if its web files cannot be made. An APK without them cannot open the app.

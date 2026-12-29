@@ -1,8 +1,8 @@
 /* G Squad screen (V1.47): views/GSquadWindow.tsx. The developer 10 Nov 2026: "a full screen thing, a bit like a Telegram chat,
    but make everything much bigger". It fills the Tab list's screen; the list of sections on the left, the open section
-   on the right, Close at the top right. Every colour reads a look token (--k-*), with dark glass fallbacks, so each PS
+   on the right, Close at the top right. Every colour reads a look token (--k-*), with dark glass fallbacks, so each Master
    look dresses it; Appearance (squad/looks.ts) may set light or dark (th-), a colour (inline --k-acc), bubbles (bb-),
-   the text size (inline --k-fs, already times PS's own) and a background (bg-). Only transform and opacity animate.
+   the text size (inline --k-fs, already times Master's own) and a background (bg-). Only transform and opacity animate.
    Class prefix gsw- (gss- for Squad settings). */
 .gsw {
   --gw-line: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(9% * var(--k-ia, 1))), transparent);
@@ -25,7 +25,7 @@
 :where(.gsw) button { font-family: inherit; }
 :where(.gsw) button:focus-visible { outline: 2px solid var(--k-acc, #EC4E86); outline-offset: 2px; }
 
-/* ---------- light or dark, whatever the PS look is (Appearance) ---------- */
+/* ---------- light or dark, whatever the Master look is (Appearance) ---------- */
 .gsw.th-light {
   --k-base: #EEEAF2; /* k-keep */
   --k-surface: #FFFFFF; /* k-keep */
@@ -74,7 +74,7 @@
   --k-acc2-t: #B69CFF; /* k-keep */
   --k-bad-t: #FF8A8A; /* k-keep */
 }
-/* An own colour on a PS look: the text tint follows it too. */
+/* An own colour on a Master look: the text tint follows it too. */
 .gsw.th-ps.acc-own { --k-acc-t: color-mix(in srgb, var(--k-acc, #EC4E86) 72%, var(--k-fg, #FFFFFF)); }
 
 /* ---------- the background (Appearance): behind the chat and the join screen ---------- */

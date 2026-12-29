@@ -38,7 +38,7 @@ class NoteLedgerTest {
     @Test fun restartWithAnAlreadySeenItemGivesNone() {
         val s = Store()
         assertEquals(NoteLedger.Act.NEW, ledger(s).decide("m:reply-42", "2026-11-02T09:00:00.000Z|", false, t0))
-        // PS restarts (or a background check builds a fresh page): a new ledger on the same storage.
+        // Master restarts (or a background check builds a fresh page): a new ledger on the same storage.
         val after = ledger(s)
         assertEquals(NoteLedger.Act.SKIP, after.decide("m:reply-42", "2026-11-02T09:00:00.000Z|", false, t0 + 3_600_000))
         // Still in the shade after the restart: updated in place, no sound.
@@ -90,7 +90,7 @@ class NoteLedgerTest {
         assertEquals(true, NoteLedger.swipeDismisses("m:r1"))
         assertEquals(true, NoteLedger.swipeDismisses("n:em1"))
         assertEquals(true, NoteLedger.swipeDismisses("c:chat1"))
-        assertEquals(true, NoteLedger.swipeDismisses("g:msg1"))   // a G Squad message (PS 1.60)
+        assertEquals(true, NoteLedger.swipeDismisses("g:msg1"))   // a G Squad message (Master 1.60)
         assertEquals(false, NoteLedger.swipeDismisses("b:meet1"))
         // The page keeps re-sending it until the Dismiss lands: never back in the shade, also after a restart.
         val s = Store(); val l = ledger(s)

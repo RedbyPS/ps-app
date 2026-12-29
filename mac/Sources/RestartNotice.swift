@@ -1,15 +1,15 @@
 import AppKit
 import SwiftUI
 
-// PS 1.89 the restart notice (the developer, 11 Dec 2026: tell me when PS restarted my Mac). When the restart helper's own timer (Auto
-// reboot: the Mac stayed locked for the set time) restarted this Mac, the first time PS opens or the Tab list comes up after
-// that restart an island card says "PS restarted your Mac after X of it being locked" and when, offers the timer right there
+// Master 1.89 the restart notice (the developer, 11 Dec 2026: tell me when Master restarted my Mac). When the restart helper's own timer (Auto
+// reboot: the Mac stayed locked for the set time) restarted this Mac, the first time Master opens or the Tab list comes up after
+// that restart an island card says "Master restarted your Mac after X of it being locked" and when, offers the timer right there
 // (the same lengths, limits and helper path as Security's "Restart after"), and has Close.
 //
 // The rules are RestartNoticeCore.swift (tested: tests/restart-notice-test.sh), the face is RestartNoticeView.swift (drawn
 // offscreen frame by frame: tests/restart-notice-frames.sh). This file only reads the Mac and carries things out:
 //  - It reads what the helper already reports (AutoReboot.helper: its history and lock periods), this boot's start
-//    (kern.boottime) and boot id, Travel mode's state, and PS's own note of what it showed. The helper is not changed and
+//    (kern.boottime) and boot id, Travel mode's state, and Master's own note of what it showed. The helper is not changed and
 //    is asked nothing new.
 //  - The card comes out of the island on the 1.87 check-in stage (IslandCheckIn: one still window, the island's own shape
 //    growing into a centred card on one spring, and back with its landing bounce), through the shared island queue, so it is
@@ -18,13 +18,13 @@ import SwiftUI
 //    comes back when they have gone (it was not closed by the person). It never takes the keyboard or the focus. It also
 //    waits while the Mac is locked, in private mode, and while Sleep mode or Sentry mode is up (locked or private: no timer,
 //    the unlock and private mode off events bring it back).
-//  - Once per restart: the moment the card is on screen PS writes that restart and this boot down (its own defaults; a self
+//  - Once per restart: the moment the card is on screen Master writes that restart and this boot down (its own defaults; a self
 //    test copy keeps the note in memory and never touches the real ones).
-//  - The timer: a press changes PS's own setting exactly as Security does (AutoReboot.minutes, which sends setConfig to the
-//    helper), then PS asks the helper for its status once more and only says "Saved" when that fresh answer holds the new
+//  - The timer: a press changes Master's own setting exactly as Security does (AutoReboot.minutes, which sends setConfig to the
+//    helper), then Master asks the helper for its status once more and only says "Saved" when that fresh answer holds the new
 //    length. Nothing here waits on the main thread: it looks again every 0.15 s for at most 8 s. Like Security's own control
-//    it works only while PS is unlocked (the Tab list, where Security lives, opens only then); locked, the card says so.
-//  - Sound: one soft sound as it opens and the stage's own soft landing sound on Close, only with PS's island sounds on,
+//    it works only while Master is unlocked (the Tab list, where Security lives, opens only then); locked, the card says so.
+//  - Sound: one soft sound as it opens and the stage's own soft landing sound on Close, only with Master's island sounds on,
 //    never while Do Not Disturb mutes sounds, never in private mode, never in a test copy.
 final class RestartNotice {
   static let shared = RestartNotice()
@@ -51,9 +51,9 @@ final class RestartNotice {
   private var confirmed: Int?
   private var unconfirmed: Int?
 
-  /// PS itself is unlocked (main.swift: the vault). Security's control is reachable only then, so the card's is too.
-  var psUnlocked: () -> Bool = { false }
-  /// While the card is out: one look a second at whether its control may be used (PS unlocking, the helper going).
+  /// Master itself is unlocked (main.swift: the vault). Security's control is reachable only then, so the card's is too.
+  var masterUnlocked: () -> Bool = { false }
+  /// While the card is out: one look a second at whether its control may be used (Master unlocking, the helper going).
   private var gateWork: DispatchWorkItem?
   private var gateWas = false
 
@@ -80,7 +80,7 @@ final class RestartNotice {
 
   // MARK: deciding
 
-  /// At launch (main.swift, after AutoReboot.start): PS opening is the first of the two moments.
+  /// At launch (main.swift, after AutoReboot.start): Master opening is the first of the two moments.
   func start() {
     guard !started else { return }
     started = true
@@ -91,7 +91,7 @@ final class RestartNotice {
       DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self?.waitEnded() }
     }
     PrivateHold.shared.watchOff { [weak self] in self?.waitEnded() }
-    check("PS opened")
+    check("Master opened")
   }
   /// The Tab list came up (main.swift showOverlay): the second moment. Asks the helper afresh when it has not answered yet.
   func tabShown() {
@@ -123,11 +123,11 @@ final class RestartNotice {
     decided = true
     if let s = Core.seenAfter(o, seen: seen) { writeSeen(s) }
     if let r = o.show {
-      psLog("PS restart notice: the restart helper's timer restarted this Mac\(r.locked.map { " after \(Core.lockedText($0)) locked" } ?? ""); the card comes out (\(at))")
+      masterLog("Master restart notice: the restart helper's timer restarted this Mac\(r.locked.map { " after \(Core.lockedText($0)) locked" } ?? ""); the card comes out (\(at))")
       want = r
       tryShow()
     } else {
-      psLog("PS restart notice: no card (\(o.why.rawValue))")
+      masterLog("Master restart notice: no card (\(o.why.rawValue))")
     }
   }
 
@@ -191,16 +191,16 @@ final class RestartNotice {
     watchGate()
     writeSeen(Core.seenShown(rec, seen: readSeen(), boot: Self.sysctlString("kern.bootsessionuuid")))   // once per restart, from now
     if !calm && soundsOn { playOpen() }
-    psLog("PS restart notice: card shown")
+    masterLog("Master restart notice: card shown")
   }
 
-  /// Close or Escape: back into the island with the bounce (and its soft sound when PS's sounds are on). It does not return.
+  /// Close or Escape: back into the island with the bounce (and its soft sound when Master's sounds are on). It does not return.
   func close() {
     guard isOpen else { return }
     sendPending(watch: false)
     stopLooking()
     isOpen = false; want = nil
-    psLog("PS restart notice: closed")
+    masterLog("Master restart notice: closed")
     let ci = IslandCheckIn.shared
     if ci.isOpen && ci.kind == .restart { ci.close(sound: soundsOn) { [weak self] in self?.finishQueue() } } else { finishQueue() }
   }
@@ -249,11 +249,11 @@ final class RestartNotice {
 
   // MARK: the timer
 
-  /// The helper is on and answering, and PS is unlocked: the timer can be changed from here, as it could in Security.
+  /// The helper is on and answering, and Master is unlocked: the timer can be changed from here, as it could in Security.
   private var helperOn: Bool { let a = AutoReboot.shared; return !a.helper.isEmpty && a.helperState == "on" }
-  private var canChange: Bool { Core.canChange(helperOn: helperOn, unlocked: psUnlocked()) }
-  private var resting: Core.Status { Core.resting(minutes: minutes, helperOn: helperOn, unlocked: psUnlocked(), app: AppName.brief) }
-  /// While the card is out, once a second: PS was unlocked or locked, or the helper went. The buttons and the resting line
+  private var canChange: Bool { Core.canChange(helperOn: helperOn, unlocked: masterUnlocked()) }
+  private var resting: Core.Status { Core.resting(minutes: minutes, helperOn: helperOn, unlocked: masterUnlocked(), app: AppName.brief) }
+  /// While the card is out, once a second: Master was unlocked or locked, or the helper went. The buttons and the resting line
   /// follow (a save on its way, or its result, is left alone).
   private func watchGate() {
     gateWork?.cancel(); gateWork = nil
@@ -320,15 +320,15 @@ final class RestartNotice {
   }
   private func stopLooking() { lookWork?.cancel(); lookWork = nil; saving = nil; gateWork?.cancel(); gateWork = nil }
 
-  /// Sends the length the way Security does: PS's own setting, which AutoReboot hands to the helper with setConfig.
+  /// Sends the length the way Security does: Master's own setting, which AutoReboot hands to the helper with setConfig.
   private func save(_ n: Int, watch: Bool) {
     let a = AutoReboot.shared
     guard AutoReboot.minuteRange.contains(n) else { return }
-    if n == a.minutes {   // nothing to send: back where PS's setting already is
+    if n == a.minutes {   // nothing to send: back where Master's setting already is
       if watch { setStatus(n == confirmed && n != floor ? .saved(n) : resting) }
       return
     }
-    psLog("PS restart notice: restart timer \(a.minutes) -> \(n) min, from the card")
+    masterLog("Master restart notice: restart timer \(a.minutes) -> \(n) min, from the card")
     let t0 = Date().timeIntervalSince1970
     a.minutes = n
     guard watch else { return }
@@ -365,7 +365,7 @@ final class RestartNotice {
     case .took, .held: confirmed = asked; unconfirmed = nil
     case .unconfirmed: unconfirmed = asked
     }
-    psLog("PS restart notice: restart timer \(asked) min, \(r == .took ? "the helper confirmed it" : r == .unconfirmed(nil) ? "the helper did not answer in time" : "read back: \(r)")")
+    masterLog("Master restart notice: restart timer \(asked) min, \(r == .took ? "the helper confirmed it" : r == .unconfirmed(nil) ? "the helper did not answer in time" : "read back: \(r)")")
     guard isOpen, asked == minutes else { return }
     setStatus(Core.status(after: r, asked: asked, hold: Travel.stateNow().on ? .travel : .sleep))
     buttons()

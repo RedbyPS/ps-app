@@ -50,7 +50,7 @@ test("Map Off stops new and stale writes and hides only blocks belonging to the 
   assert.deepEqual(routineBlockPatch({ routineBlocks: { routine } }, { type: "block", id: "block", block }), { mapTimeBlocks: { block } });
 });
 
-// ---------- PS 1.87: out of sight by default, opt-ins kept, buttons added with Edit ----------
+// ---------- Master 1.87: out of sight by default, opt-ins kept, buttons added with Edit ----------
 const PIECE_IDS = Object.keys(PRODUCTIVITY_PIECES) as (keyof typeof PRODUCTIVITY_PIECES)[];
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -102,7 +102,7 @@ test("the stamp merges per feature across devices, and a save without it keeps i
   assert.deepEqual(merged.productivitySet, { "plan-today": PRODUCTIVITY_STAMP });
 });
 
-// ---------- PS 1.88 (review finding 11): a mixed 1.86 and 1.88 round trip ----------
+// ---------- Master 1.88 (review finding 11): a mixed 1.86 and 1.88 round trip ----------
 /** Exactly what a 1.86 device saves for a choice (1.86 src/productivityprefs.ts): the value only, never a stamp. */
 const save186 = (cur: Settings, id: string, on: boolean) => ({ ...cur, productivity: { ...cur.productivity, [id]: on } }) as Settings;
 const save188 = (cur: Settings, id: "plan-today" | "smart-views", on: boolean) => ({ ...cur, ...choicePatch(cur, { id, on }) }) as Settings;
@@ -136,7 +136,7 @@ test("one way upgrade stays as 1.87 had it: a 1.88 On needs the button added; a 
   assert.equal(legacyPlaced(later187, "plan-today"), false);
 });
 
-// ---------- PS 1.88 (review finding 5): the website, which has no Edit mode ----------
+// ---------- Master 1.88 (review finding 5): the website, which has no Edit mode ----------
 test("a website only account can place the button itself: only On, only a feature with a button, only while not placed", () => {
   const on = save188({} as Settings, "plan-today", true);
   assert.equal(placeable(on, "plan-today", []), true);
@@ -155,7 +155,7 @@ test("a website only account can place the button itself: only On, only a featur
 });
 test("wired in: Settings offers it on the website only (no Edit mode there), never by itself", () => {
   const sg = read("../src/views/SettingsGroups.tsx");
-  assert.match(sg, /const place = !PS && !GOS && s\.lastSync && placeable\(settingsData\(s\), id, layout\.extra\) \? \(\) => \{/);
+  assert.match(sg, /const place = !MASTER_MAC && !GOS && s\.lastSync && placeable\(settingsData\(s\), id, layout\.extra\) \? \(\) => \{/);
   assert.match(sg, /if \(r\.id\) void saveTabLayout\(r\.layout\)/);
   assert.match(read("../src/views/ProductivityChoices.tsx"), /<p>\{feature\.how\}<\/p>\n\s*\{action\}/);
   // the approved 1.87 explainer words are unchanged
@@ -203,5 +203,5 @@ test("Edit mode sets its own gate from Settings, so the page cards never wait fo
   assert.match(src, /setPiecesOn\(productivityPieces\(st\)\)/);
   // The page cards and the gallery both list through onPage / gallery, which apply the gate (slotOk, pieceOn).
   assert.match(src, /const ids = onPage\(layout, id, red, pages\)/);
-  assert.match(src, /const list = gallery\(layout, page, red, PS, pages\)/);
+  assert.match(src, /const list = gallery\(layout, page, red, MASTER_MAC, pages\)/);
 });

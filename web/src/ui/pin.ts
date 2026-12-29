@@ -5,14 +5,14 @@
 // - A screen is any [role="dialog"], [data-pin-screen], .tm-pop or labelled aside, section or
 //   article in the floating list; its top bar is the first header-like element inside it
 //   (core/pinrules.ts). A double click there pins it; the bar lights up slightly white. Again unpins.
-// - Letting go of Tab or / hides everything as always (PS is told, see ps-mac "pin"). While a pin
-//   is held the list is not rebuilt when it hides (PsApp.tsx), so on the next hold the screen is
+// - Letting go of Tab or / hides everything as always (Master is told, see ps-mac "pin"). While a pin
+//   is held the list is not rebuilt when it hides (MasterApp.tsx), so on the next hold the screen is
 //   simply still there: no click, no delay, no flash of the list, same scroll and state.
 // - Only one pin: pinning another screen replaces it. Closing the pinned screen yourself (its x,
 //   Esc inside it, a click outside) unpins it.
-// - It survives a PS restart: the pin (which screen, and the button that opened it) is kept in this
+// - It survives a Master restart: the pin (which screen, and the button that opened it) is kept in this
 //   Mac's local storage, and once the list is back the opening click is replayed while it is hidden.
-import { PS, psOverlayShown, psPost } from "../ps";
+import { MASTER_MAC, masterOverlayShown, masterPost } from "../master";
 import { BAR_SEL, DANGER, INTERACTIVE, NOT_SCREEN, SCREEN_SEL, keyOf, launchFrom, parsePin, type Pin, type Launch } from "../core/pinrules";
 import "./pin.css";
 
@@ -22,14 +22,14 @@ let el: HTMLElement | null = null;          // the pinned screen while it is in 
 let started = false, restoring = false;
 const listeners = new Set<() => void>();
 
-/** Is a screen pinned? (PsApp keeps the list as it is when it hides.) */
+/** Is a screen pinned? (MasterApp keeps the list as it is when it hides.) */
 export function pinHeld(): boolean { return !!pin; }
 export function pinnedKey(): string | null { return pin?.key ?? null; }
 export function onPinChange(f: () => void) { listeners.add(f); return () => void listeners.delete(f); }
 
 function save() {
   try { if (pin) localStorage.setItem(STORE, JSON.stringify(pin)); else localStorage.removeItem(STORE); } catch { /* private storage off: the pin lasts this session */ }
-  psPost({ type: "pin", on: !!pin });
+  masterPost({ type: "pin", on: !!pin });
   listeners.forEach((f) => f());
 }
 
@@ -52,8 +52,8 @@ function find(key: string): HTMLElement | null {
 function mark(root: HTMLElement | null, on: boolean) {
   if (!root) return;
   const bar = barOf(root);
-  if (on) { root.setAttribute("data-ps-pinned-screen", ""); bar?.setAttribute("data-ps-pinned", ""); }
-  else { root.removeAttribute("data-ps-pinned-screen"); root.querySelectorAll("[data-ps-pinned]").forEach((b) => b.removeAttribute("data-ps-pinned")); }
+  if (on) { root.setAttribute("data-master-pinned-screen", ""); bar?.setAttribute("data-master-pinned", ""); }
+  else { root.removeAttribute("data-master-pinned-screen"); root.querySelectorAll("[data-master-pinned]").forEach((b) => b.removeAttribute("data-master-pinned")); }
 }
 function flash(root: HTMLElement) {
   barOf(root)?.animate([{ boxShadow: "inset 0 0 0 100vmax rgba(255,255,255,.22), inset 0 0 0 2px rgba(255,255,255,.75), 0 0 34px rgba(255,255,255,.45)" }, { boxShadow: "inset 0 0 0 100vmax rgba(255,255,255,0), inset 0 0 0 1px rgba(255,255,255,0), 0 0 22px -4px rgba(255,255,255,0)" }], { duration: 380, easing: "ease-out" });
@@ -95,9 +95,13 @@ const recent: { sel: string; at: number }[] = [];
 const launches = new WeakMap<Element, Launch>();
 function noteClick(e: MouseEvent) {
   const b = (e.target as Element | null)?.closest?.("button, [role='button'], [role='tab'], a");
-  if (!b || b.closest(".tm-list, .mt-panel") || screenOf(b)?.hasAttribute("data-ps-pinned-screen")) return;
+  if (!b || b.closest(".tm-list, .mt-panel") || screenOf(b)?.hasAttribute("data-master-pinned-screen")) return;
   if (DANGER.test(`${b.getAttribute("aria-label") || ""} ${b.textContent || ""}`)) return;
-  const sel = describe(b);
+  // The new Mac design's own buttons (master/mac/) are not in the old one, and most press the real button, whose click comes here next.
+  // Settings opens straight away: it is remembered as the gear, which both designs have, so a restart finds it in either.
+  const mm = b.closest(".mm-rail, .mm-pane, .mm-top, .mm-foot"), gear = mm && b.matches("[data-item='settings']") ? document.querySelector(".tm-overlay:not(.tm-docked) [data-slot='gear'] button") : null;
+  if (mm && !gear) return;
+  const sel = describe(gear ?? b);
   if (!sel) return;
   recent.push({ sel, at: performance.now() });
   if (recent.length > 6) recent.shift();
@@ -116,11 +120,11 @@ function sync() {
   const r = find(pin.key);
   if (r) {
     if (r !== el) { mark(el, false); el = r; }
-    if (!barOf(r)?.hasAttribute("data-ps-pinned") || !r.hasAttribute("data-ps-pinned-screen")) mark(r, true);
+    if (!barOf(r)?.hasAttribute("data-master-pinned") || !r.hasAttribute("data-master-pinned-screen")) mark(r, true);
     return;
   }
   // Gone while the list is up and still there: the developer closed it himself, so the pin goes too.
-  if (el && !restoring && psOverlayShown() && document.querySelector(".tm-overlay:not(.tm-docked)")) { el = null; pin = null; save(); return; }
+  if (el && !restoring && masterOverlayShown() && document.querySelector(".tm-overlay:not(.tm-docked)")) { el = null; pin = null; save(); return; }
   el = null;
 }
 let raf = 0;
@@ -189,12 +193,12 @@ export async function restorePin() {
   } finally { restoring = false; }
 }
 
-/** PS's floating list only (PsApp.tsx). */
+/** Master's floating list only (MasterApp.tsx). */
 export function startPins() {
-  if (!PS || started) return;
+  if (!MASTER_MAC || started) return;
   started = true;
   try { pin = parsePin(localStorage.getItem(STORE)); } catch { pin = null; }
-  if (pin) psPost({ type: "pin", on: true });
+  if (pin) masterPost({ type: "pin", on: true });
   document.addEventListener("dblclick", dbl, true);
   document.addEventListener("click", noteClick, true);
   window.addEventListener("mouseout", keepHover, true);

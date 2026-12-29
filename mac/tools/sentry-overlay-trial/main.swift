@@ -1,4 +1,4 @@
-// Sentry overlay trial (sentry-real-lock, the developer 12 Nov 2026, option d: "Ideally I want the protected by a PS lock screen",
+// Sentry overlay trial (sentry-real-lock, the developer 12 Nov 2026, option d: "Ideally I want the protected by a Master lock screen",
 // then "Yes, try it"). NOT part of PS.app: build.sh compiles Sources/ only, so this never ships. The developer runs it by hand:
 //   bash tools/sentry-overlay-trial/run.sh            (windows made after the lock)
 //   bash tools/sentry-overlay-trial/run.sh --prepare  (windows made, invisible and click through, just before the lock)
@@ -6,8 +6,8 @@
 // What it does:
 //  1. Checks it can work at all (unlocked now, the lock call, the input idle time, the SkyLight calls). If not, it stops
 //     before locking anything.
-//  2. Locks the Mac for real with the same call PS uses (SACLockScreenImmediate, as Control Command Q).
-//  3. Once macOS says locked, shows a black "Protected by PS" screen on every display, ABOVE Apple's lock screen, by
+//  2. Locks the Mac for real with the same call Master uses (SACLockScreenImmediate, as Control Command Q).
+//  3. Once macOS says locked, shows a black "Protected by Master" screen on every display, ABOVE Apple's lock screen, by
 //     putting its windows in a private SkyLight space at absolute level 400 (the level of Notification Center on the
 //     lock screen; the lock screen is 300). PRIVATE API: it may stop working after any macOS update.
 //  4. Decoration only: no password field, no Touch ID call, never the key window (typing always goes to Apple's
@@ -42,10 +42,10 @@ func end(_ why: String, code: Int32 = 0) -> Never {
   exit(code)
 }
 
-// MARK: the Mac (the same calls as PS's RemoteCommand.swift; read only apart from the lock)
+// MARK: the Mac (the same calls as Master's RemoteCommand.swift; read only apart from the lock)
 
 enum Mac {
-  /// macOS says the console screen is locked (as PS's RemoteCommand.screenLocked).
+  /// macOS says the console screen is locked (as Master's RemoteCommand.screenLocked).
   static func locked() -> Bool {
     guard let d = CGSessionCopyCurrentDictionary() as? [String: Any] else { return true }
     if (d["kCGSSessionOnConsoleKey"] as? Bool) == false { return true }
@@ -56,7 +56,7 @@ enum Mac {
     return dlsym(h, "SACLockScreenImmediate")
   }()
   static var canLock: Bool { lockSym != nil }
-  /// The same lock as Control Command Q (as PS's RemoteCommand.lockScreen).
+  /// The same lock as Control Command Q (as Master's RemoteCommand.lockScreen).
   static func lock() -> Bool {
     guard let sym = lockSym else { return false }
     typealias Fn = @convention(c) () -> Void
@@ -108,7 +108,7 @@ final class Sky {
   func raise(_ w: NSWindow) -> Int32 { add(cid, space, [w.windowNumber] as CFArray, 7) }
 }
 
-// MARK: the cover (a look alike of PS's Sentry screen; decoration only)
+// MARK: the cover (a look alike of Master's Sentry screen; decoration only)
 
 final class CoverWindow: NSPanel {
   override var canBecomeKey: Bool { false }    // never the key window: keys always go to Apple's password field
@@ -154,7 +154,7 @@ final class Cover {
     let ink = NSColor(srgbRed: 0.93, green: 0.95, blue: 1, alpha: 0.94), soft = NSColor(srgbRed: 0.66, green: 0.74, blue: 1, alpha: 1)
     let blue = NSColor(srgbRed: 0.56, green: 0.66, blue: 1, alpha: 1), violet = NSColor(srgbRed: 0.79, green: 0.64, blue: 1, alpha: 1)
     let s: CGFloat = min(110, max(72, H * 0.1)), cx = W / 2, top = H / 2 + s * 1.15
-    // The shield, as PS's SentryCover.shieldPath.
+    // The shield, as Master's SentryCover.shieldPath.
     let p = CGMutablePath(), k = s / 24
     func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * k, y: (24 - y) * k) }
     p.move(to: pt(12, 3)); p.addLine(to: pt(19, 6)); p.addLine(to: pt(19, 12))
@@ -180,7 +180,7 @@ final class Cover {
       y -= h; l.frame = CGRect(x: cx - 320, y: y, width: 640, height: h); y -= gap
       root.addSublayer(l)
     }
-    text("Protected by PS", size: 38, weight: .semibold, color: ink, h: 48, gap: 6)
+    text("Protected by Master", size: 38, weight: .semibold, color: ink, h: 48, gap: 6)
     text("Sentry mode engaged", size: 19, weight: .medium, color: soft, h: 26, gap: 30)
     text("Trial. Touch anything to see your lock screen. Touch ID or your password ends it.", size: 13, weight: .regular, color: ink.withAlphaComponent(0.5), h: 18, gap: 0)
   }
@@ -220,7 +220,7 @@ final class Trial: NSObject, NSApplicationDelegate {
     if prepare { makeCovers() }   // invisible and click through until the lock is seen
     // The lock screen turns the display off quickly; keep it on for the trial so the developer can see (let go when this ends).
     IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                "PS Sentry overlay trial" as CFString, &displayHold)
+                                "Master Sentry overlay trial" as CFString, &displayHold)
     DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
       end("macOS said unlocked")
     }
@@ -267,7 +267,7 @@ final class Trial: NSObject, NSApplicationDelegate {
       if covers.isEmpty { makeCovers() }
     case .show:
       everShown = true
-      log("trial: showing Protected by PS above the lock screen (idle \(String(format: "%.1f", idle ?? -1)) s)")
+      log("trial: showing Protected by Master above the lock screen (idle \(String(format: "%.1f", idle ?? -1)) s)")
       for c in covers { c.window.orderFrontRegardless(); c.fade(in: true, quick: false) }
       reportWindows()
     case .stepAside:

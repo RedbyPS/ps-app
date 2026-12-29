@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/stage-key.test.ts
-// PS 1.74 check: a stage edit, move or remove from the Mac's Tab list went to the main page by place (stage 2), and
+// Master 1.74 check: a stage edit, move or remove from the Mac's Tab list went to the main page by place (stage 2), and
 // ran there on the newest copy. When the Tab list's copy is out of date (a stage moved or removed on the phone or the website,
 // or a save of its own still on its way while the main page reloads) the place points at another stage: the wrong stage is
 // removed or renamed. Stages have a key; the op now carries it and the main page finds the stage again by it. The real
@@ -12,8 +12,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const root = new URL("..", import.meta.url).pathname;
-const dir = realpathSync(mkdtempSync(join(tmpdir(), "ps-zzc-stage-")));
-const vaultShim = join(dir, "vault.ts"), actShim = join(dir, "actions.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
+const dir = realpathSync(mkdtempSync(join(tmpdir(), "master-zzc-stage-")));
+const vaultShim = join(dir, "vault.ts"), actShim = join(dir, "actions.ts"), servicesShim = join(dir, "services.ts"), entry = join(dir, "entry.ts"), out = join(dir, "out.mjs");
 writeFileSync(vaultShim, `
 export const DB = new Map();
 export const STATE = { local: null };
@@ -26,19 +26,29 @@ export async function remove(id) { DB.delete(id); }
 `);
 writeFileSync(actShim, `
 import { DB } from ${JSON.stringify(vaultShim)};
+export function tabListsNow() { return { ranked: [] }; } export async function setLevelTag() {}
 export const privOf = () => undefined;
 export async function updateProject(id, patch) { const d = DB.get(id); if (!d) return; d.data = typeof patch === "function" ? patch(structuredClone(d.data)) : { ...d.data, ...patch }; }
 export async function updatePrivate() {} export async function toggleTodo() {} export async function setTodoDone() {}
 export async function updateTodo() {} export async function deleteTodo() {} export async function addTodo() { return "t"; }
 export async function addClient() { return "c"; } export async function addProject() { return "p"; } export async function updateClient() {}
 `);
+writeFileSync(servicesShim, `
+export async function addCrmActivity() {}
+export async function removeCrmActivity() {}
+export async function removeCrmDoc() {}
+export function crmProjectDocs() { return []; }
+export async function addDraftReminder() {}
+`);
 writeFileSync(entry, `export * from ${JSON.stringify(root + "src/core/clientsact.ts")}; export { DB } from ${JSON.stringify(vaultShim)};`);
 await build({
   plugins: [{ name: "shims", setup(b) {
     b.onResolve({ filter: /^\.\/vault$/ }, (a) => a.importer.endsWith("clientsact.ts") ? { path: vaultShim } : undefined);
     b.onResolve({ filter: /^\.\/actions$/ }, (a) => a.importer.endsWith("clientsact.ts") ? { path: actShim } : undefined);
+    b.onResolve({ filter: /^\.\/(?:crmstore|nlremind)$/ }, (a) => a.importer.endsWith("clientsact.ts") ? { path: servicesShim } : undefined);
   } }],
   entryPoints: [entry], outfile: out, bundle: true, format: "esm", platform: "node", logLevel: "silent",
+  define: { "import.meta.env": JSON.stringify({ MODE: "test", DEV: false }) },
 });
 const M = await import(pathToFileURL(out).href);
 const { cleanClientsOp } = await import("../src/core/clientsop.ts");

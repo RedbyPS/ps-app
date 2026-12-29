@@ -56,7 +56,7 @@ function Row({ v, e, right, bar, sub }: { v: SquadView; e: BoardEntry; right?: R
 // ---------- Leaderboard ----------
 function Leaderboard(p: SquadTabProps) { return v3On() ? <MoneyBoard {...p} /> : <OldLeaderboard {...p} />; }
 
-// PS 1.65 (feature gsquad-v3): money only, as simple as it can be. What you made last month is asked at the top (when it is
+// Master 1.65 (feature gsquad-v3): money only, as simple as it can be. What you made last month is asked at the top (when it is
 // due), then one list, best first, with Last month, 3 months or 6 months. No tasks done, no past boards, no sharing list
 // (the money switch is in Squad settings, What you share). Your own amounts stay one tap away, folded.
 function MoneyBoard({ view }: SquadTabProps) {
@@ -152,8 +152,8 @@ function OldLeaderboard({ view }: SquadTabProps) {
   );
 }
 
-// ---------- PS 1.64 Past boards: the monthly boards from before PS, read only (core/squadpast.ts) ----------
-// Nothing shows while there are none (PS 1.64 ships with none; the squad's owner adds them). Newest month first;
+// ---------- Master 1.64 Past boards: the monthly boards from before Master, read only (core/squadpast.ts) ----------
+// Nothing shows while there are none (Master 1.64 ships with none; the squad's owner adds them). Newest month first;
 // the month chips slide, the card fades in on each switch.
 function PastBoards({ past }: { past: PastMonth[] }) {
   const [pick, setPick] = useState(past[0].month);
@@ -274,7 +274,7 @@ function ScreenTab({ view }: SquadTabProps) {
         ))}
       </ul>
       {!b.loaded && <p className="gs-note">Loading...</p>}
-      <p className="gs-note">Updated every 15 minutes while Vogel runs. 1Password and Signal are never counted.</p>
+      <p className="gs-note">Updated every 15 minutes while Master runs. 1Password and Signal are never counted.</p>
       <SharingList only="screen" />
     </div>
   );

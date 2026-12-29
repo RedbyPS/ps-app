@@ -2,9 +2,9 @@
 //   AddFriendPanel   Settings, Add friend (top of Settings; the phone, the Mac Tab list and the website): a big QR code
 //                    drawn here (core/qrcode.ts, no outside service), Copy link and New code. A fresh code each time
 //                    it opens; closing it (Esc, back, leaving the page) calls an unused code off on the hub.
-//   FriendLanding    what someone who scanned sees on the website before PS is open: their name and Join (when the
+//   FriendLanding    what someone who scanned sees on the website before Master is open: their name and Join (when the
 //                    local first start is in), or Sign in, plus Get the Mac app and Get the phone app.
-//   FriendJoinCard   once PS is open as owner with a scanned link waiting: joins (or asks) at once and says so.
+//   FriendJoinCard   once Master is open as owner with a scanned link waiting: joins (or asks) at once and says so.
 // The squad steps are in squad/addfriend.ts and squad/engine.ts (acceptFriendLink is the entry point).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makeQr, qrPath } from "../core/qrcode";
@@ -15,7 +15,7 @@ import { useVault } from "../ui/kit";
 import { isRedAccount } from "../core/account";
 import { squadNameFromSettings } from "../core/squadauto";
 import { sfx } from "../ui/sfx";
-import { PS } from "../ps";
+import { MASTER_MAC } from "../master";
 import { squadOp, useSquad } from "../squad/mirror";
 import type { FriendView } from "../squad/view";
 import type { FriendResult } from "../squad/addfriend";
@@ -48,8 +48,8 @@ function devCode(k: string | null): FriendView | null {
 if (devQ("friendstart") !== null) setFriendStarter(async () => { await new Promise((r) => setTimeout(r, 600)); });
 
 // ---------- Settings, Add friend ----------
-/** The Tab list holds no keys: it asks the main page for the code (squadOp) and reads it from the state PS sends. */
-const inTabList = () => PS && vaultStore.get().userId === "ps-overlay";
+/** The Tab list holds no keys: it asks the main page for the code (squadOp) and reads it from the state Master sends. */
+const inTabList = () => MASTER_MAC && vaultStore.get().userId === "ps-overlay";
 
 function useFriendCode(): { v: FriendView | null; again: () => void } {
   const remote = inTabList();
@@ -91,13 +91,13 @@ export function AddFriendPanel() {
   return (
     <div className="af" data-kind={v?.kind ?? "busy"}>
       <div className={`af-qr${url ? "" : " wait"}`}>
-        {url ? <QrCode text={url} label={v?.kind === "none" ? "QR code: get Vogel" : "QR code: add a friend to G Squad"} /> : <span className="af-spin" aria-label="Making a code" />}
+        {url ? <QrCode text={url} label={v?.kind === "none" ? "QR code: get Master" : "QR code: add a friend to G Squad"} /> : <span className="af-spin" aria-label="Making a code" />}
       </div>
       <div className="af-say" role="status" aria-live="polite">
         {!v || v.kind === "busy" ? <><b>Making a code</b><span>One moment.</span></>
-          : v.kind === "join" ? <><b>Scan with any phone camera</b><span>They open Vogel in the browser and join {squad} straight away.</span></>
-          : v.kind === "ask" ? <><b>Scan with any phone camera</b><span>They open Vogel in the browser and ask to join {squad}. The admin lets them in.</span></>
-          : v.kind === "none" ? <><b>This code gets them Vogel</b><span>{v.why === "private"
+          : v.kind === "join" ? <><b>Scan with any phone camera</b><span>They open Master in the browser and join {squad} straight away.</span></>
+          : v.kind === "ask" ? <><b>Scan with any phone camera</b><span>They open Master in the browser and ask to join {squad}. The admin lets them in.</span></>
+          : v.kind === "none" ? <><b>This code gets them Master</b><span>{v.why === "private"
             ? "Only your squad's admin can add people with a code. Ask your admin to show theirs."
             : "You are not in a G Squad yet. Join or start one, then this code adds people to it."}</span></>
           : <><b>No code right now</b><span>{v.message}</span></>}
@@ -128,7 +128,7 @@ function GetApp() {
   );
 }
 
-/** The website before PS is open, with a scanned link waiting. */
+/** The website before Master is open, with a scanned link waiting. */
 export function FriendLanding({ onSignIn }: { onSignIn: () => void }) {
   const link = pendingFriendLink();
   const start = friendStarter();
@@ -147,14 +147,14 @@ export function FriendLanding({ onSignIn }: { onSignIn: () => void }) {
       <h1>This code has run out</h1>
       <p>Ask for a new one: it works for 24 hours.</p>
       <GetApp />
-      <button type="button" className="af-link" onClick={() => { dropFriendLink(); onSignIn(); }}>Sign in to Vogel</button>
+      <button type="button" className="af-link" onClick={() => { dropFriendLink(); onSignIn(); }}>Sign in to Master</button>
     </div></main>
   );
   const go = async () => {
     const n = name.replace(/\s+/g, " ").trim();
     if (!n || !start || busy) return;
     setBusy(true); setErr(null);
-    try { await start(n); } catch { setErr("Vogel could not start. Try again."); setBusy(false); }
+    try { await start(n); } catch { setErr("Master could not start. Try again."); setBusy(false); }
     // The vault is open now: FriendJoinCard takes it from here.
   };
   return (
@@ -168,11 +168,11 @@ export function FriendLanding({ onSignIn }: { onSignIn: () => void }) {
             <button type="submit" className="gs-go" disabled={!name.trim() || busy}>{busy ? "Starting..." : "Join"}</button>
           </form>
           {err && <p className="af-err" role="alert">{err}</p>}
-          <button type="button" className="af-link" onClick={onSignIn}>I already use Vogel: sign in</button>
+          <button type="button" className="af-link" onClick={onSignIn}>I already use Master: sign in</button>
         </> : <>
-          <p>Already use Vogel? Sign in and you join straight away.</p>
-          <button type="button" className="gs-go" onClick={onSignIn}>Sign in to Vogel</button>
-          <p>New to Vogel? Get the app first, then scan the code again.</p>
+          <p>Already use Master? Sign in and you join straight away.</p>
+          <button type="button" className="gs-go" onClick={onSignIn}>Sign in to Master</button>
+          <p>New to Master? Get the app first, then scan the code again.</p>
         </>}
         <GetApp />
         <p className="gsl-small">The key in this link stays on your device. It is never sent to any server.</p>
@@ -181,7 +181,7 @@ export function FriendLanding({ onSignIn }: { onSignIn: () => void }) {
   );
 }
 
-/** PS is open as owner and a scanned link waits: join (or ask) at once, then say how it went. Esc or OK closes. */
+/** Master is open as owner and a scanned link waits: join (or ask) at once, then say how it went. Esc or OK closes. */
 export function FriendJoinCard() {
   const s = useVault();
   const [link] = useState(() => pendingFriendLink());
@@ -220,8 +220,8 @@ export function FriendJoinCard() {
         <button type="submit" className="gs-go" disabled={!name.trim()}>Join</button>
       </form>
     </>
-    : r.state === "in" ? <><h2>You are in {r.squad}</h2><p>Your squad sees you now. Get Vogel on your Mac or phone to keep it with you.</p><GetApp /></>
-    : r.state === "asked" ? <><h2>You asked to join {r.squad}</h2><p>The admin lets you in. Get Vogel on your Mac or phone meanwhile.</p><GetApp /></>
+    : r.state === "in" ? <><h2>You are in {r.squad}</h2><p>Your squad sees you now. Get Master on your Mac or phone to keep it with you.</p><GetApp /></>
+    : r.state === "asked" ? <><h2>You asked to join {r.squad}</h2><p>The admin lets you in. Get Master on your Mac or phone meanwhile.</p><GetApp /></>
     : r.state === "already" ? <><h2>You are already in a G Squad</h2><p>Leave it first (G Squad, Members, Leave the squad), then scan a new code.</p></>
     : r.state === "expired" ? <><h2>This code has run out</h2><p>Ask for a new one: it works for 24 hours.</p></>
     : r.state === "none" ? null

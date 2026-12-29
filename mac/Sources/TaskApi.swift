@@ -1,8 +1,8 @@
 // The Task API, the part that runs on the Mac (rules: TaskApiCore.swift; endpoints and the vault work: web
-// core/taskapi.ts and src/taskapi.ts; Settings: views/TaskApi.tsx). For everyone, the public PS too. Off until switched
+// core/taskapi.ts and src/taskapi.ts; Settings: views/TaskApi.tsx). For everyone, the public Master too. Off until switched
 // on in Settings, AI task API.
 // - Listens on 127.0.0.1 port 47836 only (a loopback socket: no other computer can reach it, and nothing goes out to
-//   the internet, so the VPN rules are untouched), only while it is on and PS runs. A self test copy never listens.
+//   the internet, so the VPN rules are untouched), only while it is on and Master runs. A self test copy never listens.
 // - Each connection: one request read on its own queue (5 s at most), checked by TaskApiCore (browser, Host, key, rate),
 //   then handed to the main page with this Mac's switches ({type:"api:req"}). The page answers {type:"api:res"}; the
 //   answer goes back and the connection closes. No answer in 15 s (40 s for starting Sentry mode): 503.
@@ -35,7 +35,7 @@ enum TaskApiKeychain {
     q[kSecValueData as String] = d
     q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     q[kSecAttrSynchronizable as String] = false
-    q[kSecAttrLabel as String] = "PS AI task API key (this Mac only)"
+    q[kSecAttrLabel as String] = "Master AI task API key (this Mac only)"
     return KeychainQuiet.run { SecItemAdd(q as CFDictionary, nil) } == errSecSuccess
   }
 }
@@ -86,19 +86,19 @@ final class TaskApi {
       if let o = msg["on"] as? Bool, o != on {
         on = o
         UserDefaults.standard.set(o, forKey: Self.onKey)
-        psLog("PS task api: switched \(o ? "on" : "off")")
+        masterLog("Master task api: switched \(o ? "on" : "off")")
         if o { switchOn() } else { switchOff() }
       }
       app?.sendSettings()
     case "api:regen" where fromMain || fromOverlay: regen()
-    case "api:copyKey" where fromMain || fromOverlay: withKey { [weak self] k in self?.copy(k); psLog("PS task api: key copied") }
+    case "api:copyKey" where fromMain || fromOverlay: withKey { [weak self] k in self?.copy(k); masterLog("Master task api: key copied") }
     case "api:show" where fromOverlay:
       withKey { [weak self] k in self?.tellOverlay(["type": "api:key", "key": k]) }
     case "api:copyGuide" where fromMain || fromOverlay:
       guard let text = msg["text"] as? String else { break }
       withKey { [weak self] k in
         guard let full = TaskApiCore.fillGuide(text, key: k) else { NSSound.beep(); return }
-        self?.copy(full); psLog("PS task api: instructions for an AI copied")
+        self?.copy(full); masterLog("Master task api: instructions for an AI copied")
       }
     default: break
     }
@@ -118,14 +118,14 @@ final class TaskApi {
     if test { error = "A test copy never opens the API."; app?.sendSettings(); return }
     q.async { [self] in
       let k = loadOrMakeKey()
-      var problem: String? = k == nil ? "This Mac's Keychain did not give PS a key. Try again." : nil
+      var problem: String? = k == nil ? "This Mac's Keychain did not give Master a key. Try again." : nil
       if k != nil && listenFd < 0 { problem = listen() }
       let ok = problem == nil && listenFd >= 0
       DispatchQueue.main.async { [self] in
         // Switched off again while this ran: close what was opened.
         if !on { q.async { [self] in closeListener() }; return }
         running = ok; error = problem; keyTail = k.map(TaskApiCore.tail)
-        psLog("PS task api: \(ok ? "listening on 127.0.0.1:\(port)" : "not listening (\(problem ?? "unknown"))")")
+        masterLog("Master task api: \(ok ? "listening on 127.0.0.1:\(port)" : "not listening (\(problem ?? "unknown"))")")
         app?.sendSettings()
       }
     }
@@ -148,7 +148,7 @@ final class TaskApi {
     if let have { return have }
     guard let k = TaskApiCore.newKey() else { return nil }
     let saved = TaskApiKeychain.write(k)
-    psLog("PS task api: a new key made (\(saved ? "kept in the Keychain" : "kept for this run only, the Keychain said no"))")
+    masterLog("Master task api: a new key made (\(saved ? "kept in the Keychain" : "kept for this run only, the Keychain said no"))")
     mu.lock(); key = k; mu.unlock()
     return k
   }
@@ -166,7 +166,7 @@ final class TaskApi {
       let saved = TaskApiKeychain.write(k)
       loaded = true
       mu.lock(); key = k; limiter = TaskApiCore.RateLimit(); mu.unlock()
-      psLog("PS task api: new key (\(saved ? "kept in the Keychain" : "kept for this run only")); the old one no longer works")
+      masterLog("Master task api: new key (\(saved ? "kept in the Keychain" : "kept for this run only")); the old one no longer works")
       DispatchQueue.main.async { [self] in keyTail = TaskApiCore.tail(k); app?.sendSettings() }
     }
   }
@@ -186,7 +186,7 @@ final class TaskApi {
   /// nil when listening, else why not.
   private func listen() -> String? {
     let s = socket(AF_INET, SOCK_STREAM, 0)
-    guard s >= 0 else { return "PS could not open a socket." }
+    guard s >= 0 else { return "Master could not open a socket." }
     var yes: Int32 = 1
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
     setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
@@ -199,9 +199,9 @@ final class TaskApi {
     if bound != 0 {
       let e = errno
       close(s)
-      return e == EADDRINUSE ? "Port \(port) is used by another app on this Mac." : "PS could not listen on port \(port) (error \(e))."
+      return e == EADDRINUSE ? "Port \(port) is used by another app on this Mac." : "Master could not listen on port \(port) (error \(e))."
     }
-    guard Darwin.listen(s, 16) == 0 else { close(s); return "PS could not listen on port \(port)." }
+    guard Darwin.listen(s, 16) == 0 else { close(s); return "Master could not listen on port \(port)." }
     _ = fcntl(s, F_SETFL, fcntl(s, F_GETFL) | O_NONBLOCK)
     let src = DispatchSource.makeReadSource(fileDescriptor: s, queue: q)
     src.setEventHandler { [weak self] in self?.acceptAll(s) }
@@ -227,7 +227,7 @@ final class TaskApi {
       // Bound to 127.0.0.1, so only this Mac can connect; checked again all the same.
       guard peer.sin_addr.s_addr == inet_addr("127.0.0.1") else { close(c); continue }
       mu.lock(); let busy = active >= 8; if !busy { active += 1 }; mu.unlock()
-      if busy { connQ.async { [self] in send(c, TaskApiCore.response(503, TaskApiCore.errorJSON("not_ready", "PS is busy with other requests. Try again in a moment."))); close(c) }; continue }
+      if busy { connQ.async { [self] in send(c, TaskApiCore.response(503, TaskApiCore.errorJSON("not_ready", "Master is busy with other requests. Try again in a moment."))); close(c) }; continue }
       connQ.async { [weak self] in self?.serve(c) }
     }
   }
@@ -273,7 +273,7 @@ final class TaskApi {
     if case .reject(let s, let code, let m) = ok { done(s, TaskApiCore.errorJSON(code, m), nil, r.what); return }
     let id = TaskApiCore.newId()
     DispatchQueue.main.async { [self] in
-      guard on, running else { done(503, TaskApiCore.errorJSON("not_ready", "The AI task API is switched off in PS."), nil, r.what); return }
+      guard on, running else { done(503, TaskApiCore.errorJSON("not_ready", "The AI task API is switched off in Master."), nil, r.what); return }
       let allowed = scopes
       pending[id] = (c, t0, r.what)
       connQ.async { [self] in
@@ -282,17 +282,17 @@ final class TaskApi {
         DispatchQueue.main.async { [self] in
           guard pending[id] != nil else { return }
           guard let json, let main = app?.main else {
-            finish(id, 503, TaskApiCore.errorJSON("not_ready", "PS is starting. Try again in a few seconds."))
+            finish(id, 503, TaskApiCore.errorJSON("not_ready", "Master is starting. Try again in a few seconds."))
             return
           }
           main.callAsyncJavaScript("if (!window.__ps) return false; window.__ps.apply(JSON.parse(m)); return true", arguments: ["m": json], in: nil, in: .page) { [weak self] res in
             if case .success(let v) = res, (v as? Bool) == true { return }
-            self?.finish(id, 503, TaskApiCore.errorJSON("not_ready", "PS is starting. Try again in a few seconds."))
+            self?.finish(id, 503, TaskApiCore.errorJSON("not_ready", "Master is starting. Try again in a few seconds."))
           }
         }
       }
       DispatchQueue.main.asyncAfter(deadline: .now() + TaskApiCore.answerWait(r)) { [weak self] in
-        self?.finish(id, 503, TaskApiCore.errorJSON("not_ready", "PS did not answer in time. Read the item before retrying."))
+        self?.finish(id, 503, TaskApiCore.errorJSON("not_ready", "Master did not answer in time. Read the item before retrying."))
       }
     }
   }
@@ -327,7 +327,7 @@ final class TaskApi {
   }
   /// Main thread: the log line and Settings' "Last request" (at most one Settings update every 3 s).
   private func note(_ what: String, _ status: Int, _ ms: Int) {
-    psLog(TaskApiCore.logLine(what, status, ms: ms))
+    masterLog(TaskApiCore.logLine(what, status, ms: ms))
     last = ["at": Int(Date().timeIntervalSince1970 * 1000), "what": String(what.prefix(90)), "status": status]
     count += 1
     if !settingsSoon {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for one Claude completion, one presentation (Sources/DoneOnceCore.swift, PS 1.90): pure values only, no window
+# Unit tests for one Claude completion, one presentation (Sources/DoneOnceCore.swift, Master 1.90): pure values only, no window
 # opens, nothing on screen, no sound. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

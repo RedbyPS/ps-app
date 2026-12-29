@@ -23,7 +23,7 @@ export async function waInvoke(body: Record<string, unknown>): Promise<any> {
 const groupOf = (chatId: string) => groupChats(docs("wachat")).find((g) => g.id === chatId || g.ids.includes(chatId));
 
 /** Dismiss (Done): the chat stays quiet until a newer message, on every device (the record itself says so). */
-export async function setWaSeen(chatId: string, expectedAccount?: string, expect?: string) {   // expectedAccount: a phone tap's own vault only (PS 1.89 taps189)
+export async function setWaSeen(chatId: string, expectedAccount?: string, expect?: string) {   // expectedAccount: a phone tap's own vault only (Master 1.89 taps189)
   const g = groupOf(chatId);
   if (!g) return;
   if (expect !== undefined && g.chat.lastKey !== expect) return;   // taps189 fix2 (Astra M5): a newer message came since the tap
@@ -78,7 +78,11 @@ export async function refreshWaTemplates(): Promise<{ ok: boolean; count?: numbe
   await saveWaPrefs({ templates: r.templates.slice(0, 50), templatesAt: now() });
   return { ok: true, count: r.templates.length };
 }
+let relay: ((patch: Partial<WaPrefs>) => void) | null = null;
+/** The Mac's Tab list holds no keys: it hands a change to the main page (src/master.ts). */
+export function setWaPrefsRelay(f: (patch: Partial<WaPrefs>) => void) { relay = f; }
 export function saveWaPrefs(patch: Partial<WaPrefs>): Promise<void> {
+  if (relay) { relay(patch); return Promise.resolve(); }
   return saveSettings({ wa: { ...prefs(), ...patch } });
 }
 export type { Doc };

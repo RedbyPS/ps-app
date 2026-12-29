@@ -1,4 +1,4 @@
-// The mobile web app's "Remember me": a phone signed in from the Mac (V1.55, src/core/phonepair.ts), and since PS 1.71 a
+// The mobile web app's "Remember me": a phone signed in from the Mac (V1.55, src/core/phonepair.ts), and since Master 1.71 a
 // passphrase sign in on the phone with Stay signed in on (src/core/phonestay.ts, vault.ts keepPhoneSignIn).
 //
 // What the Mac sends, or what the phone derived from the typed passphrase (the account's derived login password and key
@@ -7,11 +7,11 @@
 // lets this site's own page use it, but no script can read its bytes out. Both sit in this site's IndexedDB, one entry
 // per project.
 //
-// Plainly: this is weaker than the PS GOS app (Android Keystore, hardware backed, behind the fingerprint) and the Mac
+// Plainly: this is weaker than the Master GOS app (Android Keystore, hardware backed, behind the fingerprint) and the Mac
 // (Keychain, Touch ID). On an iPhone the key and the box live in Safari's (or the Home Screen app's) storage, protected
 // by iOS's file encryption while the phone is locked, not by the Secure Enclave and not by Face ID. Anyone who can run
-// script on cincee.com in that browser, or who has the unlocked phone in hand, can open PS. That is the same as any web
-// app that keeps you signed in. Lock in PS on the phone forgets it (the passphrase is needed again), Remove on the Mac
+// script on cincee.com in that browser, or who has the unlocked phone in hand, can open Master. That is the same as any web
+// app that keeps you signed in. Lock in Master on the phone forgets it (the passphrase is needed again), Remove on the Mac
 // makes the phone forget it the next time it opens or comes back to the front, a new passphrase does the same (1.71),
 // Stay signed in off and Change project forget it, and a lost phone is closed for good by changing the passphrase.
 import { setStay } from "./phonestay.ts";

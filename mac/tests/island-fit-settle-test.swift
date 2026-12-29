@@ -2,7 +2,7 @@ import AppKit
 // Run: bash tests/island-fit-settle-test.sh. Gate 2 (Astra 14): after a scroll the open island's list comes to rest on a
 // row boundary (IslandFitSettleView in Sources/IslandFit.swift). Until then the list stayed wherever the swipe or the
 // wheel left it, often with a row cut through the middle by the island's edge. A bare NSScrollView with no window (the
-// list's own kind of scroll view), moved the way a mouse wheel and a trackpad swipe move it: nothing is shown, PS is
+// list's own kind of scroll view), moved the way a mouse wheel and a trackpad swipe move it: nothing is shown, Master is
 // never started, no input is sent.
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool, _ info: String = "") { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)\(info.isEmpty ? "" : " (\(info))")") } }

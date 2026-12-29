@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-// PS 1.80 the island's grey bar (the developer, 1 Dec 2026: when the Dynamic Island is off "the small grey bar" stays where the
+// Master 1.80 the island's grey bar (the developer, 1 Dec 2026: when the Dynamic Island is off "the small grey bar" stays where the
 // island last was, so it is easy to bring back; "When you go on the tab overlay, I want the small grey bar to be visible").
 // The rules, pure (no window, no clock, no sound), so tests/island-ghostbar-test.sh checks them on their own:
 //  - when the bar shows (look): only while the island is not on screen (off, hidden by its grey line or its menu, or with

@@ -116,7 +116,7 @@ ok("a failure then Back: the person is exactly where they were, and a later try 
   await sameAsLocal(t, s);
 });
 
-ok("PS quits mid move (no error path runs): the next start carries on from the journal into the same account", async () => {
+ok("Master quits mid move (no error path runs): the next start carries on from the journal into the same account", async () => {
   const t = await setup(260);
   const s = await fakeServer();
   // The save after the second batch is where the Mac "dies": the move stops there and nothing else runs.
@@ -218,7 +218,7 @@ ok("a journal for another account never continues there by itself: it asks again
 });
 
 // ---------- the key ----------
-ok("a key that needs Allow (a new PS build): asked, Allow, then the move runs", async () => {
+ok("a key that needs Allow (a new Master build): asked, Allow, then the move runs", async () => {
   const t = await setup(12, { answers: ["allow"] });
   t.kc.mode = "denied"; t.dev.mode = "unavailable";
   const s = await fakeServer();

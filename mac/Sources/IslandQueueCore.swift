@@ -1,4 +1,4 @@
-// One shared queue for every card that comes out of the island (PS 1.60, the developer 14 Nov 2026: "never a notification on
+// One shared queue for every card that comes out of the island (Master 1.60, the developer 14 Nov 2026: "never a notification on
 // top of another ... one card at a time, queue the rest, never overlapping, one shared queue for all island cards").
 //
 // Pure Foundation: no windows, no clock of its own, no sounds. tests/island-queue-test.sh runs it on any Mac, and the web

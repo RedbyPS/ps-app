@@ -20,7 +20,7 @@ ok("an allowed read becomes a calendar copy like Google's, sorted by start", () 
   assert.equal(snap.at, iso(T0));
   assert.deepEqual(snap.events.map((e) => e.title), ["Call 1", "Call 3"]);
 });
-ok("nothing is stored when access is off, asked for, a test copy or the developer's PS", () => {
+ok("nothing is stored when access is off, asked for, a test copy or the developer's Master", () => {
   for (const st of ["denied", "ask", "test", "red", "error", "weird"]) assert.equal(L.localSnap(msg([ev(1)], st)), null, st);
   assert.equal(L.localSnap({ status: "ok", events: [] }), null);   // no times
 });

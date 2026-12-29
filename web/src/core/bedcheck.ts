@@ -1,4 +1,4 @@
-// PS 1.87 bedtime check-in (the developer, 9 Dec 2026): when the end of day reminder ("End day now?", core/daycount.ts) is snoozed for the
+// Master 1.87 bedtime check-in (the developer, 9 Dec 2026): when the end of day reminder ("End day now?", core/daycount.ts) is snoozed for the
 // third time in one evening AND the person has gone to bed late 3 or more evenings in a row, a check-in comes out of the island:
 // "You've been going to bed late", by how much on average over that streak, with "I know what I'm doing" (then type yes) and
 // "I will go to bed right now". Neither button ends the day or changes anything else. Pure rules only (tests/bedcheck.test.ts).
@@ -41,7 +41,7 @@ export const BED = {
   toMs: 8 * 3_600_000,
 } as const;
 
-/** One evening: c, when its end of day was ended (ms); n, how many times it was snoozed; s, the check-in showed; u (PS 1.88), the
+/** One evening: c, when its end of day was ended (ms); n, how many times it was snoozed; s, the check-in showed; u (Master 1.88), the
  *  closes an Undo of End day took back, so no copy of the log brings one back (review finding 10). */
 export interface BedNight { c?: number; n?: number; s?: 1; u?: number[] }
 /** How many undone closes a night remembers. */
@@ -110,7 +110,7 @@ export function bedClose(log: unknown, key: string, at: number): BedLog {
   if (!k || !okTs(at) || l[k]?.c !== undefined) return l;
   return prune({ ...l, [k]: { ...l[k], c: Math.round(at) } });
 }
-/** PS 1.88 (review finding 10): Undo of End day takes back the close that End day wrote (`at`), and only that one: snoozes, the
+/** Master 1.88 (review finding 10): Undo of End day takes back the close that End day wrote (`at`), and only that one: snoozes, the
  *  shown mark and a close made elsewhere stay. It is remembered as undone, so an older copy of the log never brings it back. */
 export function bedUnclose(log: unknown, key: string, at: number): BedLog {
   const l = cleanBedLog(log), k = iso(key);
@@ -236,7 +236,7 @@ export function bedCard(i: BedIn): BedCard | null {
     type: BED_WORDS.type, hint: BED_WORDS.hint, nights: s.nights, avgMin: Math.round(s.avgMin) };
 }
 
-// ---------- PS 1.88 (review finding 3): the card belongs to one unlock of one owner ----------
+// ---------- Master 1.88 (review finding 3): the card belongs to one unlock of one owner ----------
 /** One unlock of one owner account: a random id the Mac gets with every bedtime message, and the cards sent in it. A lock,
  *  a client account or another account ends it; the next unlock starts a new one. */
 export interface BedSession { who: string; sid: string; keys: string[] }

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/dnd.test.ts
-// PS Do Not Disturb (src/core/dnd.ts): on and off, what each toggle mutes on the Mac and the phone, when it
+// Master Do Not Disturb (src/core/dnd.ts): on and off, what each toggle mutes on the Mac and the phone, when it
 // ends, held chat cards keeping their place, the island lighting up instead of popping. FICTIONAL data.
 import assert from "node:assert/strict";
 const D = await import("../src/core/dnd.ts");
@@ -119,7 +119,7 @@ ok("cleanDndOp only lets known actions through", () => {
   assert.equal(D.cleanDndOp(null), null);
 });
 
-ok("every card PS raises maps to its toggle; VPN alarms, private mode and notes are never muted", () => {
+ok("every card Master raises maps to its toggle; VPN alarms, private mode and notes are never muted", () => {
   assert.equal(D.cardKind("m:abc"), "mail");
   assert.equal(D.cardKind("c:sess"), "chats");
   assert.equal(D.cardKind("n:thread"), "leads");

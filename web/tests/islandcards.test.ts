@@ -112,12 +112,12 @@ ok("only AI chat cards get a time: client emails and lead replies stay until dis
 
 // ---------- where the developer finds them ----------
 ok("the switch and the list live in the Dynamic Island's own settings (the island menu and Settings > Mac)", () => {
-  const tm = src("src/views/TaskMap.tsx"), ps = src("src/views/PsSettings.tsx");
+  const tm = src("src/views/TaskMap.tsx"), ps = src("src/views/MasterSettings.tsx");
   // V1.58: one shared island settings component (views/IslandSettings.tsx) with a Notifications section, shown in the
   // island settings window, Settings > Dynamic Island and the older Mac settings page.
   const isl = src("src/views/IslandSettings.tsx");
   assert.match(isl, /\{ id: "notify", name: "Notifications"/);
-  assert.match(isl, /\{PS && <IslandCardsRows prefs=\{prefs\}/);
+  assert.match(isl, /\{MASTER_MAC && <IslandCardsRows prefs=\{prefs\}/);
   assert.match(ps, /<IslandSettingsPage prefs=\{prefs\}/);
   assert.match(tm, /<IslandSettingsWindow /);
   const e = X.settingById("island");
@@ -127,7 +127,7 @@ ok("no second switch anywhere else (one synced setting, never two)", () => {
   assert.equal(X.settingById("island-cards"), undefined);
   assert.doesNotMatch(src("src/views/SettingsGroups.tsx"), /island-cards|IslandCardsRows/);
   assert.doesNotMatch(ps(), /IslandCardsSetting/);
-  function ps() { return src("src/views/PsSettings.tsx"); }
+  function ps() { return src("src/views/MasterSettings.tsx"); }
 });
 ok("the list greys out while the switch is off; the developer's own kinds are hidden from everyone else", () => {
   const c = src("src/views/IslandCards.tsx");

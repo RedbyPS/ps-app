@@ -11,9 +11,9 @@ import android.net.Uri
 import android.provider.Settings
 
 /**
- * PS 1.72 (the developer, 21 Nov 2026: "when I do actually get the calls as well, it doesn't always actually go on my like lock
+ * Master 1.72 (the developer, 21 Nov 2026: "when I do actually get the calls as well, it doesn't always actually go on my like lock
  * screen at first ... I've had to literally go ... onto the notification that is like ringing me and then somehow stop
- * it"). Every PS ring that rings like a call (the gym ring and the alarms in Gym.kt, the Annoying 15 min reminder ring in
+ * it"). Every Master ring that rings like a call (the gym ring and the alarms in Gym.kt, the Annoying 15 min reminder ring in
  * RemRing.kt, the Sleep mode alarm in Sleep.kt) comes to the screen the same way, here:
  *
  *  1. The ring's own notification carries a full screen intent on a HIGH channel with CATEGORY_ALARM (as before). Android
@@ -21,13 +21,13 @@ import android.provider.Settings
  *     "Full screen notifications" (USE_FULL_SCREEN_INTENT, Android 14 and later) is on. With it off, or while the phone
  *     is unlocked and in use, Android shows only a heads up instead: that is what the developer had to dig into.
  *  2. So the ring card is ALSO started straight away, over other apps: Android lets an app that may draw over other apps
- *     ("Display over other apps", which the PS island already has) start its screen from the background. The card has
+ *     ("Display over other apps", which the Master island already has) start its screen from the background. The card has
  *     showWhenLocked and turnScreenOn, so it comes up over the lock screen too. Where Android refuses the start anyway
  *     (Android 15 and later only allow it while one of the app's overlay windows shows, so while the island is up) the
  *     full screen intent above still covers the lock screen.
  *  3. The heads up is never a dead end: each ring's notification keeps its one tap stop buttons (Yes, I'm going / Later,
  *     the alarm's own button, Stop alarm, the reminder's snooze and its one tap confirm).
- *  4. With the full screen access off, PS tells the developer ONCE, with a notification (the words of the permission row in the
+ *  4. With the full screen access off, Master tells the developer ONCE, with a notification (the words of the permission row in the
  *     phone's Settings, nothing new) that opens Android's page for it. Told again only after it was on and went off.
  *
  * The choices are pure (way, tellNow) and unit tested in src/test; nothing here plays a sound.
@@ -70,7 +70,7 @@ object RingScreen {
         tellOnce(c, fs)
     }
 
-    /** Settles the told flag, and tells once while the full screen access is off. Also on PS coming to the front. */
+    /** Settles the told flag, and tells once while the full screen access is off. Also on Master coming to the front. */
     fun tellOnce(c: Context, fs: Boolean = fullScreenOk(c)) {
         val told = sp(c).getBoolean("told", false)
         if (tellNow(fs, told)) {
@@ -79,7 +79,7 @@ object RingScreen {
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             c.getSystemService(NotificationManager::class.java).notify(TELL_ID, Notification.Builder(c, Gym.NOTE)
-                .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#F5C542"))
+                .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#F5C542"))
                 .setContentTitle(TELL_TITLE).setContentText(TELL_TEXT).setStyle(Notification.BigTextStyle().bigText(TELL_TEXT))
                 .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setAutoCancel(true).setContentIntent(open).build())

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-scan.test.ts
-// PS Fitness, Gym scan (src/fitness/scan-logic.ts): the text the phone's camera read, cleaned, put into English, and
+// Master Fitness, Gym scan (src/fitness/scan-logic.ts): the text the phone's camera read, cleaned, put into English, and
 // matched to an exercise. German and English labels, camera typos, makers' names, the developer's own names, and no match.
 // FICTIONAL plan names.
 import assert from "node:assert/strict";

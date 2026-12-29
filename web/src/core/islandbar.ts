@@ -1,4 +1,4 @@
-// PS 1.80 the island's grey bar (the developer, 1 Dec 2026: when the Dynamic Island is off, "the small grey bar" stays where the
+// Master 1.80 the island's grey bar (the developer, 1 Dec 2026: when the Dynamic Island is off, "the small grey bar" stays where the
 // island last was, so it is easy to bring back; "When you go on the tab overlay, I want the small grey bar to be visible").
 // Right click the bar: Turn on (the island comes back with an animation and a sound). Right click the island's own grey
 // line: Turn off, or Turn off and hide the bar ("the grey bar disappears"); Settings brings it back.

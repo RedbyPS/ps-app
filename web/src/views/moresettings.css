@@ -42,7 +42,7 @@
 .ms-peek-chip i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--k-acc, #EC4E86); transform-origin: left; animation: ms-count linear both; }
 @keyframes ms-count { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 /* the gear menu's door to it */
-/* The version at the top of the gear menu: "PS V1.07 · Wisdom" (one version for the Mac and the phone). */
+/* The version at the top of the gear menu: "Master V1.07 · Wisdom" (one version for the Mac and the phone). */
 .tm-ver { display: flex; align-items: baseline; gap: calc(7px * var(--k-dn, 1)); margin: 0 2px 2px; font-size: calc(12.5px * var(--k-fs, 1)); line-height: 1.2; }
 .tm-ver b { font-weight: 800; letter-spacing: .02em; color: var(--k-fg, #FFFFFF); }
 .tm-ver i { font-style: normal; color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(35% * var(--k-ia, 1))), transparent); }
@@ -62,7 +62,7 @@
 .tm-overlay.tm-light { background: rgba(14, 11, 13, calc(var(--tm-tint, .58) / .58)); -webkit-backdrop-filter: none; backdrop-filter: none; filter: invert(1) hue-rotate(180deg); }
 .tm-overlay.tm-light.tm-hovermode { background: rgba(14, 11, 13, var(--tm-tint, .58)); }
 .tm-light img, .tm-light video, .tm-light picture { filter: invert(1) hue-rotate(180deg); }
-.tm-light-on .ps-ovl-ctl:not(.inline), .tm-light-on .tm-ghost, .tm-light-on .tm-newgroup, .tm-light-on .dx-ghost { filter: invert(1) hue-rotate(180deg); }
+.tm-light-on .master-ovl-ctl:not(.inline), .tm-light-on .tm-ghost, .tm-light-on .tm-newgroup, .tm-light-on .dx-ghost { filter: invert(1) hue-rotate(180deg); }
 /* The developer's own background video (TaskMap BgVideoLayer): behind everything, cover, its strength follows the glass slider */
 .tm-bgvideo { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
   opacity: calc((.3 + .7 * var(--tm-tint, .58)) * var(--tm-bgfade, 1)); }
@@ -71,7 +71,7 @@
 /* V1.53: the storm rain and its flash rest too while a full screen (Settings, Fitness, the Soundboard) covers the list (core/screenrest.ts). */
 .tm-overlay.scr-open .tm-rain { visibility: hidden; }
 .tm-bgvideo-sample { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* PS 1.70: Neon city, the developer's picture as a background (TaskMap.tsx): drawn like a video, on the globe in its middle. */
+/* Master 1.70: Neon city, the developer's picture as a background (TaskMap.tsx): drawn like a video, on the globe in its middle. */
 .tm-bgimage { object-position: 50% 32%; user-select: none; }
 /* V1.33 video brightness (views/BgBright.tsx): a black layer over the video, as strong as the video shows */
 .tm-bgvideo-dim { position: absolute; inset: 0; z-index: 0; background: #000; /* k-keep */ pointer-events: none; opacity: calc(var(--bgv-dim, 0) * (.3 + .7 * var(--tm-tint, .58)) * var(--tm-bgfade, 1)); }
@@ -82,7 +82,7 @@
 .ms-add-note { max-width: 220px; }
 /* The Campaigns envelope opens only on a click (23 Oct 2026): no "about to open" bar on hover. */
 .cs-btn.hot:not(.on)::after { opacity: 0; transform: scaleX(0); transition: none; }
-/* Background, Add video (the developer's own videos, PS only) */
+/* Background, Add video (the developer's own videos, Master only) */
 .ms-add .ms-add-plus { display: grid; place-items: center; font-size: calc(30px * var(--k-fs, 1)); font-weight: 300; color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(75% * var(--k-ia, 1))), transparent); border: 1.5px dashed color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(28% * var(--k-ia, 1))), transparent); border-radius: calc(10px * var(--k-rd, 1)); }
 .ms-add:hover .ms-add-plus { color: var(--k-fg, #FFFFFF); border-color: var(--k-acc, #EC4E86); }
 

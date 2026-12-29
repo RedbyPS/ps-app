@@ -1,8 +1,8 @@
 import Foundation
-// Run: bash tests/island-stage-watch-test.sh. The island stage's own watch (Sources/IslandStageWatchCore.swift, PS 1.91).
+// Run: bash tests/island-stage-watch-test.sh. The island stage's own watch (Sources/IslandStageWatchCore.swift, Master 1.91).
 // A fixture plays the Sleep click of 17 Dec 2026 (16:02:00Z: "island check-in lull card out" and "lullaby chooser out", no
 // refusal, then nothing on screen but the grab line until a restart at 16:02:54Z) on a pretend stage, first with no watch (the
-// stuck state, reproduced) and then with the watch. Pure values only: no window opens, no sound plays, PS is never started.
+// stuck state, reproduced) and then with the watch. Pure values only: no window opens, no sound plays, Master is never started.
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
 typealias W = StageWatchCore
@@ -55,7 +55,7 @@ struct World {
   /// A Sleep press: LullIsland.fromPage, then IslandCheckIn.open (with the rules each keeps).
   mutating func pressSleep() {
     if chooserOpen {
-      // before PS 1.91: "a second press while it is out changes nothing"; now the stage is looked at again
+      // before Master 1.91: "a second press while it is out changes nothing"; now the stage is looked at again
       if watching && stageOpen { look("Sleep pressed again") }
       if chooserOpen { return }
     }
@@ -63,9 +63,9 @@ struct World {
     stageOpen = true; closing = false
     if windows == 0 { windows = 1 }
     orderIn()
-    logs.append("PS island check-in: lull card out")
+    logs.append("Master island check-in: lull card out")
     chooserOpen = true; choosersOpened += 1
-    logs.append("PS lullaby: chooser out")
+    logs.append("Master lullaby: chooser out")
     buzzOut = true   // the next turn: the real island fades out under the stage (it was on screen, not calm)
     token += 1
     if watching { watch.opened(now: t, token: token); nextLook = t + W.settle + 0.05 }
@@ -102,11 +102,11 @@ struct World {
   }
 }
 
-// ---------- 1. the stuck state, reproduced (no watch: PS 1.90 and 1.91 before this fix) ----------
+// ---------- 1. the stuck state, reproduced (no watch: Master 1.90 and 1.91 before this fix) ----------
 do {
   var w = World(.droppedWindow, watching: false)
   w.pressSleep()
-  ok("repro: both lines are written, no refusal (as in the 16:02:00Z log)", w.logs == ["PS island check-in: lull card out", "PS lullaby: chooser out"])
+  ok("repro: both lines are written, no refusal (as in the 16:02:00Z log)", w.logs == ["Master island check-in: lull card out", "Master lullaby: chooser out"])
   w.run(until: 54)
   ok("repro: 54 s later the stage is still not on the desktop in front", !w.seen)
   ok("repro: the real island is faded out (buzzOut) behind a stage nobody sees: only the grab line is left", w.buzzOut && !w.islandShapeShows)
@@ -123,12 +123,12 @@ do {
   w.run(until: 0.6)
   ok("watch: macOS gets its moment first (nothing done inside settle)", w.rejoins == 0 && w.windows == 1)
   w.run(until: 0.7)
-  ok("watch: missing after its moment, put back once", w.rejoins == 1 && w.logs.last == "PS island check-in: stage not on screen (check)")
+  ok("watch: missing after its moment, put back once", w.rejoins == 1 && w.logs.last == "Master island check-in: stage not on screen (check)")
   w.run(until: 1.4)
   ok("watch: still missing (macOS dropped that window), made a new window", w.windows == 2)
   w.run(until: 2.1)
   ok("watch: on a new window the chooser is on screen", w.seen && w.chooserOpen && w.islandShapeShows)
-  ok("watch: one line when back, with the count", w.logs.last == "PS island check-in: stage back on this desktop after 2 checks in 1 s, on a new window")
+  ok("watch: one line when back, with the count", w.logs.last == "Master island check-in: stage back on this desktop after 2 checks in 1 s, on a new window")
   ok("watch: nothing more is looked at while it is seen", w.nextLook == nil)
   ok("watch: lines in all: out, chooser, missing, new window, back", w.logs.count == 5)
 }
@@ -139,7 +139,7 @@ do {
   w.pressSleep()
   w.run(until: 5)
   ok("give up: one put back and one new window, then it stops", w.rejoins == 1 && w.windows == 2 && w.nextLook == nil)
-  ok("give up: within about two seconds of the click", w.watch.gaveUp && w.logs.contains("PS island check-in: stage given up after 3 checks, the island is back"))
+  ok("give up: within about two seconds of the click", w.watch.gaveUp && w.logs.contains("Master island check-in: stage given up after 3 checks, the island is back"))
   ok("give up: the island shape shows again (buzzOut cleared)", !w.buzzOut && w.islandShapeShows)
   ok("give up: the stage and the chooser's open state go together", !w.stageOpen && !w.chooserOpen)
   ok("give up: the page hears cancel (as for 1Password or Signal)", w.pageHeard == ["cancel"])
@@ -167,7 +167,7 @@ do {
   w.pressSleep()
   w.run(until: 0.7)
   ok("screen gone: given up at its first look, never put back, never a new window", w.rejoins == 0 && w.windows == 1 && !w.stageOpen && !w.chooserOpen)
-  ok("screen gone: says so", w.logs.contains("PS island check-in: stage not on screen (check, its screen is gone)"))
+  ok("screen gone: says so", w.logs.contains("Master island check-in: stage not on screen (check, its screen is gone)"))
   ok("screen gone: island back", w.islandShapeShows && !w.buzzOut)
 }
 
@@ -188,7 +188,7 @@ do {
   w.run(until: 5)
   w.mac = .droppedWindow; w.windows = 1; w.onSpace = false   // macOS drops it on the switch
   w.look("desktop change")
-  ok("desktop change: missing, put back at once (its moment is long over)", w.rejoins == 1 && w.logs.last == "PS island check-in: stage not on screen (desktop change)")
+  ok("desktop change: missing, put back at once (its moment is long over)", w.rejoins == 1 && w.logs.last == "Master island check-in: stage not on screen (desktop change)")
   w.run(until: 7)
   ok("desktop change: then a new window, and back", w.windows == 2 && w.seen && w.chooserOpen)
 }

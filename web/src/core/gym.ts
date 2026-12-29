@@ -1,12 +1,12 @@
 // The gym reminder (the developer, 2 Nov 2026): every day at 08:00 by default (since 1.72 only once saved); Fitness settings change the time, the
-// days and on/off. Mac PS shows one card 2 h, 1 h, 30 min and 10 min before (the same card, its words move
+// days and on/off. Mac Master shows one card 2 h, 1 h, 30 min and 10 min before (the same card, its words move
 // on); the phone gets a notification at the same four times and RINGS at gym time minus 16 minutes, full
 // screen, until the developer taps Yes (ps-gos Gym.kt). Yes (it said Acknowledge until V1.57) on either device is saved
 // in the vault (settings.gymAck, the day), so the ring stops, the Mac card goes and that day's later reminders
 // stay quiet. Gym already shows in the Meetings panel from his calendar, so nothing is added there.
 // The developer's choices (2 Nov 2026): each phone ring stops by itself after 10 minutes and leaves a missed-gym
 // notification; Later is 5 minutes, then it rings again (the Mac card's Later: back in 5 minutes with its
-// chime); the ring is an alarm and rings through PS Do Not Disturb, the Mac card stays quiet under it.
+// chime); the ring is an alarm and rings through Master Do Not Disturb, the Mac card stays quiet under it.
 //
 // V1.57 (the developer, 13 Nov 2026: "gym reminder that nags every 15 minutes until I say Yes, plus a settable ring time"):
 //  - Nag mode: from a start time (default 10:00) a reminder every 15 minutes (settable) on the Mac and the phone,
@@ -57,10 +57,10 @@ export const gymRingAt = (p: Pick<GymPrefs, "time" | "ringAt">) => p.ringAt || h
 
 /** Prefs from the vault (or an old or broken copy), with the defaults filled in field by field. `defOn`: whether it is
  *  on before anything was saved. The developer's is on (unchanged); anyone else's starts off until they switch it on in Fitness
- *  settings (7 Nov 2026: the public PS has the gym reminder too, but it never rings a stranger's phone uninvited).
+ *  settings (7 Nov 2026: the public Master has the gym reminder too, but it never rings a stranger's phone uninvited).
  *  Settings saved before V1.57 (on, time, days only) load with nag mode off, no end time and no ring time, so they
  *  work exactly as before. */
-/** PS 1.72 (the developer, 21 Nov 2026: "at like seven forty four AM I still get the calls on my phone telling me to go to the gym
+/** Master 1.72 (the developer, 21 Nov 2026: "at like seven forty four AM I still get the calls on my phone telling me to go to the gym
  *  ... I don't even go to the gym in the morning now. So I want you to remove that"): a gym reminder that was NEVER saved
  *  (no gym record in the settings at all) is OFF, the developer's too. Before, the developer's unsaved reminder was on at the 08:00 default,
  *  so the phone rang at 07:44 (08:00 minus 16 minutes) every morning and the Mac showed its 06:00 to 07:50 cards, for a
@@ -195,7 +195,7 @@ export function gymLater(day: string, now: number): GymSnooze { return { day, un
 /** Is the card for `day` put away by Later right now? */
 export function gymSnoozed(s: GymSnooze | null | undefined, day: string, now: number) { return !!s && s.day === day && now < s.until; }
 
-/** Quiet under PS Do Not Disturb? The Mac card yes (it follows meetings), the phone's ring never: it is an
+/** Quiet under Master Do Not Disturb? The Mac card yes (it follows meetings), the phone's ring never: it is an
  *  alarm (the developer, 2 Nov 2026). So the phone plan (gymPlan) never looks at DND. */
 export function gymQuiet(what: "card" | "ring", dnd: Dnd | null | undefined, now: number) {
   return what === "card" && dndMutes(dnd, "meetings", now, "mac");
@@ -220,7 +220,7 @@ export function pruneFired(fired: string[], now: number, tz: string) {
   return fired.filter((f) => f.slice(0, 10) >= y).slice(-80);
 }
 
-/** What the phone shell needs to remind and ring by itself while PS sleeps (ps-gos Gym.kt). Only times, never a
+/** What the phone shell needs to remind and ring by itself while Master sleeps (ps-gos Gym.kt). Only times, never a
  *  title: the shell words it. The days with a Yes are left out. Each item carries its own ring time, end and, in nag
  *  mode, the first reminder and the interval (`before` and `ring` stay for a phone app older than V1.57). */
 export function gymPlan(p: GymPrefs, now: number, tz: string, acked: string[]) {

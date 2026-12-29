@@ -1,4 +1,4 @@
-// Posture reminder (PS 1.65): every so often a pop-up shows a stick figure slouching, then sitting up straight, and one
+// Posture reminder (Master 1.65): every so often a pop-up shows a stick figure slouching, then sitting up straight, and one
 // button, "Sitting straight". The pop-up looks like the Annoying 15 min reminder card (core/remind.ts, ps-mac Reminders.swift).
 //
 // Pure: no clock of its own, no storage, no React, no DOM. src/posturewatch.ts runs it and draws the pop-up (the Mac's
@@ -117,7 +117,7 @@ export function nextSlot(p: PosturePrefs, now: number): number | null {
 /** The setting as one short key (on, how often, the hours). When it changes the watch starts fresh (posturePrime). */
 export const postureKey = (p: PosturePrefs): string => `${p.on ? 1 : 0}|${p.every}|${p.from}|${p.to}`;
 /** The first look, and every look after the setting changed (switched on, a new interval, new hours): the slot that is already
- *  running counts as dealt with, so a pop-up never lands the moment PS opens or a setting is touched. The next slot comes as usual. */
+ *  running counts as dealt with, so a pop-up never lands the moment Master opens or a setting is touched. The next slot comes as usual. */
 export function posturePrime(p: PosturePrefs, now: number, handled: number): number {
   const l = latestSlot(p, now);
   return l !== null && l > handled ? l : handled;

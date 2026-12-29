@@ -1,5 +1,5 @@
 /* The Soundboard (V1.47, src/soundboard/). One look for the Mac's Tab list, the phone and the website, built from the
-   PS look's own colours (--k-*), with a soft accent. Animations move only transform and opacity. */
+   Master look's own colours (--k-*), with a soft accent. Animations move only transform and opacity. */
 .sb-layer { position: fixed; inset: 0; z-index: 65; pointer-events: none; }   /* over the Tab list's Edit corner (60) */
 .sb-layer.docked { z-index: 96; }
 .sb-layer.gos { z-index: 210; }

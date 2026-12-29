@@ -1,4 +1,4 @@
-// PS Fitness, the Program screen: the developer's week of days. The phone gets it in a full height sheet (a day
+// Master Fitness, the Program screen: the developer's week of days. The phone gets it in a full height sheet (a day
 // switcher on top, the day's exercises as big cards); the desk gets days on the left and the day on the
 // right. Everything is editable with big targets: days (add, rename, title, move, delete), exercises
 // (from the library or his own, sets, per set reps and kg, each side, target RIR, rest, note), programs

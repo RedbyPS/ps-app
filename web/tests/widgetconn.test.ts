@@ -1,4 +1,4 @@
-// The Claude widget connector's contract (core/widgetconn.ts, PS 1.91 local build): the ONE tool schema, the settings
+// The Claude widget connector's contract (core/widgetconn.ts, Master 1.91 local build): the ONE tool schema, the settings
 // and their defaults, scopes, the read only default, the two opt ins, revocation, account boundaries, locked or offline
 // failing closed, duplicates and ambiguity, the answer and write boundaries, and the whole path from a stand-in for Claude's
 // MCP client through the relay Worker (workers/widget-relay, in process, never deployed) to a stand-in Mac running these
@@ -408,7 +408,7 @@ ok("review 2: the account switches while list_tasks is reading: nothing is hande
   const r = await send(m, "tools/call", { name: "list_tasks", arguments: {} });
   assert.deepEqual(r, { status: 503, body: { error: "unavailable" } });
 });
-ok("review 2: PS locks while list_tasks is reading: nothing is handed out", async () => {
+ok("review 2: Master locks while list_tasks is reading: nothing is handed out", async () => {
   const m = mac();
   m.s.hook = () => m.store.lock(true);
   assert.deepEqual(await send(m, "tools/call", { name: "list_tasks", arguments: {} }), { status: 503, body: { error: "unavailable" } });
@@ -532,7 +532,7 @@ ok("end to end through the relay: revoked, wrong account, locked and Mac gone al
   m.s.conf = CONF();
   w.room.webSocketClose(w.ctx.sockets[0], 1006);
   w.ctx.sockets[0].closed = [1006, "gone"];
-  assert.deepEqual((await w.claude(rpc("tools/list"))).body, { error: "unavailable" }, "PS closed or offline: the same 503");
+  assert.deepEqual((await w.claude(rpc("tools/list"))).body, { error: "unavailable" }, "Master closed or offline: the same 503");
   // The fake room's storage throws on any touch: reaching here means the relay never stored anything.
 });
 

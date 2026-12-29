@@ -1,7 +1,7 @@
 // Unit tests for the reminder card's colours on a Mac (V1.58, Sources/Reminders.swift, between ">>> rem look" and
 // "<<< rem look" in its page). The developer, 13 Nov 2026: "when you choose the white coloured theme for the fifteen minute
 // reminder, the text almost becomes invisible. The text doesn't adapt to the colour." The model is read straight out
-// of Reminders.swift, so this checks the code PS ships: every theme, light custom colours and a sweep of backgrounds
+// of Reminders.swift, so this checks the code Master ships: every theme, light custom colours and a sweep of backgrounds
 // read at 4.5 to 1, and the page's CSS takes every colour from it. No window, nothing on screen.
 // Run: node tests/remind-look-test.mjs
 import { readFileSync } from "node:fs";

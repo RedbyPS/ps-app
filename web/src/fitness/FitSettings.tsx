@@ -1,4 +1,4 @@
-// PS Fitness: Fitness settings. The look (three live previews; a tap switches the whole Fitness screen with
+// Master Fitness: Fitness settings. The look (three live previews; a tap switches the whole Fitness screen with
 // a crossfade), rest times, the week goal, which day is next and its lock, the Mac's rest sound, a short
 // "How this works" for a beginner, and the privacy line. Everything saves to the vault's "fit" record, except the
 // gym reminder (core/gym.ts), which lives in the settings record with the cards it drives.

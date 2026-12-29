@@ -1,4 +1,4 @@
-// Vogel Intelligence, the main page's half (PS 1.91): core/intelpage.ts is the logic (tested with every dependency faked); this
+// Master Intelligence, the main page's half (Master 1.91): core/intelpage.ts is the logic (tested with every dependency faked); this
 // file only wires it to the real vault, the Mac and the clock. ps-mac draws the card and the evidence view (the bridge contract,
 // core/intelbridge.ts, version 1).
 //  - Looked for only after a click here (core/intelhook.ts): a tick by a click, or Working on chosen by a click. Never after a sync,
@@ -24,7 +24,7 @@ export function intelMessage(m: { type?: string }): boolean {
   return page ? page.message(m) : m.type === "intelAnswer";
 }
 
-/** Starts listening for the clicks (main page, inside PS on the Mac only). */
+/** Starts listening for the clicks (main page, inside Master on the Mac only). */
 export function startIntel(post: (m: object) => void) {
   // 6e4fdf62 kept cooldowns in localStorage ("ps.intel.seen.<hash>"); nothing is kept there any more, and an old one goes.
   try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k?.startsWith("ps.intel.seen.")) localStorage.removeItem(k); } } catch { /* storage off */ }

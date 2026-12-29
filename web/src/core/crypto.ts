@@ -70,12 +70,12 @@ export interface Derived {
   kek: CryptoKey;       // wraps the vault key
 }
 
-// extractableKek: only the PS Mac app asks for it, to keep the derived key in the macOS Keychain.
+// extractableKek: only the Master Mac app asks for it, to keep the derived key in the macOS Keychain.
 export async function deriveFromPassphrase(passphrase: string, email: string, iters = KDF_ITERS, extractableKek = false): Promise<Derived> {
   return deriveWithSalt(passphrase, "cincee-vault-v1|" + normEmail(email), iters, extractableKek);
 }
 
-// V1.49 (the developer, 12 Nov 2026: "all it needs is the passphrase really"): an account made in PS on a Supabase project of
+// V1.49 (the developer, 12 Nov 2026: "all it needs is the passphrase really"): an account made in Master on a Supabase project of
 // the person's own has no username. That project holds exactly one account (vault-auth owner_setup makes only the
 // primary owner), so the project's own id, its ref, stands in for the username. It is not secret (it is in the
 // project's address) and does not need to be: like the username before, it only makes the PBKDF2 salt and the

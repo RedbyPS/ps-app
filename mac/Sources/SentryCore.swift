@@ -13,10 +13,10 @@ struct SentryPlanN: Equatable {
   /// Restart if not unlocked, hours after engaging (0 off; SentryRules.restartHours). Default 8. From Sleep mode's AI
   /// Sentry mode button the page sends its Sleep mode time here instead (V1.52, default 18).
   var restartH = 8
-  /// PS 1.88 Lullaby (LullSystem.swift): an AI Yes sleep's restart if not unlocked, seconds after engaging, stretched to
+  /// Master 1.88 Lullaby (LullSystem.swift): an AI Yes sleep's restart if not unlocked, seconds after engaging, stretched to
   /// cover the sleep plus 4 hours (LullEngine.sentryRestartSecs; 0 is Off). Nil: restartH as always. Never from the page.
   var restartSecs: Double?
-  /// PS 1.88 Gate 2 finding 6: Sentry mode engaged by a Lullaby sleep (AI Yes, on battery) runs with no battery stop for
+  /// Master 1.88 Gate 2 finding 6: Sentry mode engaged by a Lullaby sleep (AI Yes, on battery) runs with no battery stop for
   /// that sleep only; this is the person's own battery stop it goes back to when the sleep ends (SentryRules.afterLull).
   /// Nil: any other Sentry mode, the person's own, which keeps its own rules. Never from the page.
   var lull: LullTie?
@@ -45,7 +45,7 @@ enum SentryRules {
   /// Which ends of Sentry mode cancel the restart: only a real unlock (Touch ID or the password, on the lock screen or
   /// the fallback sheet). Esc into the lock screen, the battery stop and a crash leave it armed.
   static func endCancelsRestart(_ why: String) -> Bool { why == "unlock" || why == "auth" }
-  /// After engaging, how long PS waits to become the active app before it counts another app in front as a way past
+  /// After engaging, how long Master waits to become the active app before it counts another app in front as a way past
   /// the cover (the click on the AI button and the Tab list going away settle first).
   static let settle: Double = 1.5
   /// Recheck an existing Sleep cover after wake. The foreground alone does not prove the clock is visible.
@@ -88,12 +88,12 @@ enum SentryRules {
       return .restoreClock
     }
   }
-  /// How long PS waits for macOS to say the screen is locked after asking for the lock.
+  /// How long Master waits for macOS to say the screen is locked after asking for the lock.
   static let lockWait: Double = 3
-  /// The cover's backlight while dimmed (0 to 1), on screens whose brightness PS can set; never above the person's own.
-  /// sentry-real-lock (the developer, 12 Nov 2026: "fully black ... no matter what computer PS is installed on"): 0, the backlight
+  /// The cover's backlight while dimmed (0 to 1), on screens whose brightness Master can set; never above the person's own.
+  /// sentry-real-lock (the developer, 12 Nov 2026: "fully black ... no matter what computer Master is installed on"): 0, the backlight
   /// off, on every Mac, on top of the pure black cover. The person's own brightness is saved before (and into the flag
-  /// for the guard and the next launch), so 0 never sticks. Screens PS cannot set stay pure black pixels.
+  /// for the guard and the next launch), so 0 never sticks. Screens Master cannot set stay pure black pixels.
   static let dimBright: Float = 0
   /// V1.49 (the developer, 12 Nov 2026): the cover no longer dims by itself. The pointer resting on the Dim Screen button dims
   /// every screen smoothly; the moment it leaves, the screens fade back. Seconds for each fade (core/sentry.ts MAC).
@@ -107,8 +107,8 @@ enum SentryRules {
   /// Dim Screen button itself, the shield, Unlock and the pointer are hidden too: pure black pixels on every screen
   /// (mini LED zones switch off). The button's area stays live while invisible.
   static let dimContent: Float = 0
-  /// The Sentry screen's words. The headline is always exactly "Protected by PS": never the app's name or a rename.
-  static let title = "Protected by Vogel"
+  /// The Sentry screen's words. The headline is always exactly "Protected by Master": never the app's name or a rename.
+  static let title = "Protected by Master"
   static let dimButton = "Dim Screen"
   static let dimLine = "Battery saver, dims screen to save on battery life"
 
@@ -125,7 +125,7 @@ enum SentryRules {
     return DimState(dark: true, woke: false)
   }
 
-  /// PS 1.88 Gate 2 finding 6: the Lullaby sleep a Sentry mode was engaged for has ended. Its plan with the person's own
+  /// Master 1.88 Gate 2 finding 6: the Lullaby sleep a Sentry mode was engaged for has ended. Its plan with the person's own
   /// battery stop back and no tie to the sleep; nil for a Sentry mode the person started (it keeps its own rules).
   static func afterLull(_ p: SentryPlanN) -> SentryPlanN? {
     guard let t = p.lull else { return nil }
@@ -212,7 +212,7 @@ enum SentryRules {
       return f
     }
   }
-  /// At PS's launch with a flag left behind (PS quit or crashed while engaged): lock the Mac at once unless it is
+  /// At Master's launch with a flag left behind (Master quit or crashed while engaged): lock the Mac at once unless it is
   /// already locked, or the Mac restarted since (then macOS already asked for the password at login).
   enum Recovery: Equatable { case nothing, lockNow, alreadySafe }
   static func recovery(flag: Flag?, bootNow: Double, screenLocked: Bool) -> Recovery {
@@ -220,7 +220,7 @@ enum SentryRules {
     if flag.boot > 0, bootNow > 0, abs(flag.boot - bootNow) > 2 { return .alreadySafe }   // restarted since
     return screenLocked ? .alreadySafe : .lockNow
   }
-  /// The guard process (PS's own binary, `--ps-sentry-guard <pid> <flag>`) when its PS is gone: lock if the flag is
-  /// still there (PS did not end Sentry mode itself), else just leave.
+  /// The guard process (Master's own binary, `--ps-sentry-guard <pid> <flag>`) when its Master is gone: lock if the flag is
+  /// still there (Master did not end Sentry mode itself), else just leave.
   static func guardActs(flagExists: Bool) -> Bool { flagExists }
 }

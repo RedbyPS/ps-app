@@ -1,5 +1,5 @@
-// G Squad chat (V1.40) on the page that holds the vault: PS's main page on the Mac, and the website's own page (where
-// the vault is unlocked in the page itself). The Tab list holds no keys: it gets chatView() in the state PS already
+// G Squad chat (V1.40) on the page that holds the vault: Master's main page on the Mac, and the website's own page (where
+// the vault is unlocked in the page itself). The Tab list holds no keys: it gets chatView() in the state Master already
 // sends it and sends its buttons back as a `sqChatOp` (squad/chatview.ts). The website calls runChatOp directly.
 // Not on the phone yet: the phone has no G Squad screen (gos/GosLayer.tsx), so it would have nowhere to show it.
 //
@@ -34,10 +34,10 @@ import { buildConvs, sendRoute, SQUAD_CONV, type ConvInput } from "./dmview";
 import type { HubMember } from "../core/squadrec";
 import type { ReactEvent } from "./chatreact";
 import { EMPTY_CHAT, EMPTY_GIF, type GifView, type ChatJump, type ChatLine, type ChatOp, type ChatView, type ChatVoteView, type QuoteView } from "./chatview";
-import { lpClear, lpInterval } from "../core/lowpower.ts";   // PS 1.65 Low power mode: these timers stop while asleep
+import { lpClear, lpInterval } from "../core/lowpower.ts";   // Master 1.65 Low power mode: these timers stop while asleep
 
 const TICK_MS = 2 * 60_000, OPEN_PULL_MS = 5_000, PAGE = 150;
-const PS_PAGE = import.meta.env.MODE === "ps";
+const MASTER_PAGE = import.meta.env.MODE === "ps";
 const SEEN = "ps.sqChatAgainSeen";
 type Post = (m: object) => void;
 
@@ -49,14 +49,14 @@ let open = false, limit = PAGE, error: string | null = null;
 let tickTimer: number | undefined, pullTimer: number | undefined;
 let ticking = false, pulling = false;
 const pending = new Map<string, { t: string; a?: ChatMsg["a"]; q?: ChatMsg["q"]; failed: boolean; at: string; conv: string }>();
-// PS 1.65 (G Squad v3): DMs, group chats and pictures (squad/dmflows.ts). "squad" is the main chat above, exactly as before.
+// Master 1.65 (G Squad v3): DMs, group chats and pictures (squad/dmflows.ts). "squad" is the main chat above, exactly as before.
 // With the hub's `dm` function missing (404) or the feature off, `dm.available` is not true and none of it shows or runs.
 const DM_FEATURE = "gsquad-dm";
 const GONE_NOTE = "A message was not sent because that chat is gone.";
 let dm = null as DmSession | null, active = SQUAD_CONV;
 const dmOn = () => !!dm && dm.available === true && feature(DM_FEATURE);
 const avStore = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage off */ } } };
-let jump: ChatJump | null = null, jumpN = 0, seeking = false;   // PS 1.64: the last "go to the original" and its answer
+let jump: ChatJump | null = null, jumpN = 0, seeking = false;   // Master 1.64: the last "go to the original" and its answer
 const cards = new Map<string, string>();       // vote cards on screen (Mac): card id to its JSON
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -79,7 +79,7 @@ const say = (e: unknown) => (e instanceof HubError
   : "G Squad could not be reached. Try again in a moment."
   : "Something went wrong. Try again.");
 
-// ---------- GIFs (PS 1.63, squad/gifhub.ts) ----------
+// ---------- GIFs (Master 1.63, squad/gifhub.ts) ----------
 // Whether the hub's `gif` function is deployed and has its key is asked ONCE per session and remembered on this device
 // (a yes for a week, a no for 6 hours); until it says yes the GIF button stays hidden, and any trouble is a quiet no.
 const GIF_MEM = "ps.sqGifOn";
@@ -144,7 +144,7 @@ function lines(): ChatLine[] {
   for (const [id, p] of pending) if (p.conv === active && !c.msgs.has(id)) { const q = p.q ? quoteOf(p.q, c) : null; out.push({ id, from: me, name: "You", mine: true, t: p.t, ...(p.a ? { a: p.a } : {}), ...(q ? { q } : {}), at: p.at, edited: false, left: false, ...(p.failed ? { failed: true } : { sending: true }) }); }
   return out;
 }
-/** PS 1.64: the quote above a reply. The original's words as they are now when it is here (an edit shows); the line the
+/** Master 1.64: the quote above a reply. The original's words as they are now when it is here (an edit shows); the line the
  *  reply carried while the original is further up; "not available" once it is known deleted or not there for you. */
 function quoteOf(q: NonNullable<ChatMsg["q"]>, c: Src): QuoteView {
   const cur = s!;
@@ -165,7 +165,7 @@ function votes(): ChatVoteView[] {
     return { id: v.id, joiner: v.j, name, stage, mine: v.mine, n: v.n, k: v.k, ...w };
   });
 }
-/** The conversation list and the members with their pictures (PS 1.65). Messages are only decoded for the one on screen. */
+/** The conversation list and the members with their pictures (Master 1.65). Messages are only decoded for the one on screen. */
 function convList(): ConvInput[] {
   if (!s) return [];
   const me = s.rec.memberId, name = (id: string) => (id === me ? "You" : s!.people.get(id)?.name ?? "Someone");
@@ -189,7 +189,7 @@ function rebuild() {
   view = {
     in: !!s, ready: !!s && !!st && !st.rot && s.keys.has(st.epoch), open, unread: open ? 0 : (st?.u ?? 0) + (dmOn() ? [...dm!.convs.values()].reduce((n, c) => n + c.status.u, 0) : 0),
     lines: open ? lines() : [], more: !!s?.more, votes: votes(), note: s ? joinerLine(mine, s.hasHistory()) : null,
-    sound: settings().squadChatSound === true, notify: feature(NOTIFY_FEATURE), notifyOn: settings().squadNotify !== false, noteSound: settings().squadNotifySound !== false, islandOk: PS_PAGE && feature(ISLAND_FEATURE), noteIsland: settings().squadNoteIsland !== false, sending: [...pending.values()].filter((p) => !p.failed).length, error, loaded: !!s?.loaded, gif: gifView(),
+    sound: settings().squadChatSound === true, notify: feature(NOTIFY_FEATURE), notifyOn: settings().squadNotify !== false, noteSound: settings().squadNotifySound !== false, islandOk: MASTER_PAGE && feature(ISLAND_FEATURE), noteIsland: settings().squadNoteIsland !== false, sending: [...pending.values()].filter((p) => !p.failed).length, error, loaded: !!s?.loaded, gif: gifView(),
     convs: buildConvs(convList()), activeConv: active, dm: dmOn(),
     members: open && s ? [...s.people.values()].filter((p) => !p.left).map((p) => ({ id: p.id, name: p.me ? "You" : p.name, me: p.me, left: false, ...(dm?.pics.get(p.id) ? { pic: dm.pics.get(p.id)! } : {}) })) : [],
   };
@@ -197,9 +197,9 @@ function rebuild() {
   showCards();
 }
 
-// ---------- the history vote pop-up on the Mac (a PS card, top right, with Yes and No; it stays until answered) ----------
+// ---------- the history vote pop-up on the Mac (a Master card, top right, with Yes and No; it stays until answered) ----------
 function showCards() {
-  if (!post || !PS_PAGE) return;
+  if (!post || !MASTER_PAGE) return;
   const want = new Map<string, string>();
   for (const v of view.votes) {
     if (!v.stage) continue;
@@ -218,7 +218,7 @@ export function chatCardMessage(m: { type?: string; id?: string; action?: string
   return true;
 }
 
-// ---------- message notifications (PS 1.60, PR 10, core/squadnotify.ts has the rules) ----------
+// ---------- message notifications (Master 1.60, PR 10, core/squadnotify.ts has the rules) ----------
 // A new message from someone else becomes a card: the Mac's top right stack (cardShow path "meetCard", tone "squad"), the
 // website's corner (noteStore, drawn by views/SquadNoteCards.tsx) or the phone's notification (notePost, gos/bridge.ts).
 // Reply goes through the same send request as the chat's box (squad/chatsend.ts buildSend).
@@ -236,7 +236,7 @@ export const noteStore = {
 export function devShowNote(c: NoteCard) { noteShown.set(c.id, c); publishNotes(); }
 /** The phone's page: where its notifications go (gos/bridge.ts hands its card poster). */
 export function setNotePost(p: Post | null) { notePost = p; }
-const noteDevice = (): "mac" | "phone" | "web" => (PS_PAGE ? "mac" : notePost ? "phone" : "web");
+const noteDevice = (): "mac" | "phone" | "web" => (MASTER_PAGE ? "mac" : notePost ? "phone" : "web");
 // Read from storage each time, so two tabs of the website share one list.
 const readLedger = () => { try { noteLedger = cleanNoteLedger(JSON.parse(localStorage.getItem(LEDGER_KEY) || "{}")); } catch { noteLedger = noteLedger ?? {}; } return noteLedger!; };
 const writeLedger = (l: Record<string, number>) => { noteLedger = l; try { localStorage.setItem(LEDGER_KEY, JSON.stringify(l)); } catch { /* storage blocked: this run's list still holds */ } };
@@ -245,12 +245,12 @@ const setSince = (v: string | null) => { try { if (v) localStorage.setItem(SINCE
 const noteEnabled = () => noteOn(feature("gsquad-notify"), settings());
 const putNote = (c: NoteCard) => {
   noteShown.set(c.id, c);
-  if (PS_PAGE && post) post({ type: "meetCard", card: c });
+  if (MASTER_PAGE && post) post({ type: "meetCard", card: c });
   else if (notePost) notePost({ type: "meetCard", card: c });
 };
 const dropNote = (id: string) => {
   if (!noteShown.delete(id)) return;
-  if (PS_PAGE && post) post({ type: "cardHide", id });
+  if (MASTER_PAGE && post) post({ type: "cardHide", id });
   else if (notePost) notePost({ type: "cardHide", id });
 };
 function publishNotes() {
@@ -278,10 +278,10 @@ function refreshNotes(announce = true) {
     const msgs: NoteMsg[] = cur.list(60).map((m) => ({ id: m.id, from: m.from, name: cur.people.get(m.from)?.name ?? "Someone", t: m.t, at: m.at }));
     const plan = planNotes(msgs, { me: cur.rec.memberId, since: getSince(), read, seen, chatOpen: open, muted, now, ledger: readLedger() });
     writeLedger(plan.ledger);
-    // PS 1.63: on the Mac the card says whether the person wants it on the island; the Mac decides if the island can take it.
-    const island = PS_PAGE && noteIsland(feature(ISLAND_FEATURE), st), sound = noteSound(st, now, noteDevice());
+    // Master 1.63: on the Mac the card says whether the person wants it on the island; the Mac decides if the island can take it.
+    const island = MASTER_PAGE && noteIsland(feature(ISLAND_FEATURE), st), sound = noteSound(st, now, noteDevice());
     for (const m of plan.show) { putNote(noteCard(m, { island, sound })); changed = true; }
-    if (plan.show.length && noteSound(st, now, noteDevice()) && post && PS_PAGE) post({ type: "sfx", name: "note-drop", vol: Math.max(0.3, (st.tmSound ?? 40) / 100), card: true });
+    if (plan.show.length && noteSound(st, now, noteDevice()) && post && MASTER_PAGE) post({ type: "sfx", name: "note-drop", vol: Math.max(0.3, (st.tmSound ?? 40) / 100), card: true });
   }
   if (changed) publishNotes();
 }
@@ -293,7 +293,7 @@ function finishNote(id: string) {
   publishNotes();
   if (c) void saveSettings({ squadNoteSeen: laterSeen(settings().squadNoteSeen, c.at) });
 }
-/** PS 1.89 taps189: a phone's Dismiss on a G Squad message, kept on its shell's disk until this says "saved"
+/** Master 1.89 taps189: a phone's Dismiss on a G Squad message, kept on its shell's disk until this says "saved"
  *  (src/phonetaps.ts): saved only in `account`'s vault. The card's time comes with the tap, so a Dismiss replayed after the
  *  page restarted (the card not shown here yet) still marks what it saw. Not a message card: undefined. */
 export function noteTap(m: Record<string, unknown>, account: string): Promise<TapResult> | undefined {
@@ -313,8 +313,8 @@ export function noteAction(id: string, action: string, text?: string): void {
   if (action === "dismiss") { finishNote(id); return; }
   if (action === "open") {
     finishNote(id);
-    // The Mac shell brings the Tab list up on the chat by itself (ps-mac main.swift, "squadOpen" to the Tab list, ps.ts).
-    if (!PS_PAGE) void import("./chatopen").then((m) => m.openSquadChat({}));
+    // The Mac shell brings the Tab list up on the chat by itself (ps-mac main.swift, "squadOpen" to the Tab list, master.ts).
+    if (!MASTER_PAGE) void import("./chatopen").then((m) => m.openSquadChat({}));
     return;
   }
   if (action === "reply" && typeof text === "string") {
@@ -322,7 +322,7 @@ export function noteAction(id: string, action: string, text?: string): void {
     sendIslandReply(id, text);
     return;
   }
-  // PS 1.63: Retry on the island's "Not sent": the chat still holds the failed reply, so it is sent again, never typed twice.
+  // Master 1.63: Retry on the island's "Not sent": the chat still holds the failed reply, so it is sent again, never typed twice.
   // A reply that never reached the chat (it was locked or gone during the Undo) is kept in `held` and goes now.
   if (action === "retry") {
     const h = held.get(id);
@@ -338,7 +338,7 @@ function sendIslandReply(id: string, text: string) {
   const op = buildSend(text);
   if (!op) { tellIsland(id, "Nothing to send"); return; }
   if (!chatReady()) {
-    // The island must never show Sent for a reply that went nowhere (PS 1.63 review M7): say so, and keep the words for Retry.
+    // The island must never show Sent for a reply that went nowhere (Master 1.63 review M7): say so, and keep the words for Retry.
     held.set(id, text);
     if (held.size > 20) held.delete(held.keys().next().value as string);
     tellIsland(id, NOT_CONNECTED);
@@ -348,7 +348,7 @@ function sendIslandReply(id: string, text: string) {
 }
 /** The Mac's island waits for the answer to a reply (ps-mac SquadIsland.swift): it went, or the chat still holds it as not sent. */
 function tellIsland(id: string, why?: string) {
-  if (!PS_PAGE || !post) return;
+  if (!MASTER_PAGE || !post) return;
   const o = why ? { ok: false, why } : replyOutcome([...pending.values()].filter((p) => p.failed).length, error);
   post({ type: "sqresult", id, ok: o.ok, ...(o.why ? { why: o.why } : {}) });
 }
@@ -356,7 +356,7 @@ function tellIsland(id: string, why?: string) {
 // ---------- the hub ----------
 async function tick() {
   if (!s || ticking || !navigator.onLine) return;
-  if (!PS_PAGE && document.visibilityState === "hidden") return;
+  if (!MASTER_PAGE && document.visibilityState === "hidden") return;
   ticking = true;
   const cur = s;
   try {
@@ -383,21 +383,21 @@ async function pull() {
     if (inDm()) {
       // A DM or group is on screen: only its change is read (the squad chat's unread count still comes from the 2 minute tick).
       await dm!.pull(active);
-      if (open && (PS_PAGE || document.visibilityState === "visible")) await dm!.markRead(active);
+      if (open && (MASTER_PAGE || document.visibilityState === "visible")) await dm!.markRead(active);
       if (cur === s) { error = null; rebuild(); }
       return;
     }
     await cur.pull();
     if (cur.status?.rot) await cur.rotateIfDue();
     if (cur.status?.give.length) await cur.giveIfDue();
-    if (open && (PS_PAGE || document.visibilityState === "visible")) await cur.markRead();
+    if (open && (MASTER_PAGE || document.visibilityState === "visible")) await cur.markRead();
     if (cur === s) { error = null; rebuild(); }
   } catch (e) { if (!gone(e) && cur === s) { error = say(e); rebuild(); } }
   finally { pulling = false; }
 }
 function chime() {
   const st = settings();
-  if (st.squadChatSound !== true || !post || !PS_PAGE || st.tmMuted || dndMutes(st.dnd, "sounds", Date.now(), "mac") || dndMutes(st.dnd, "gsquad", Date.now(), "mac")) return;
+  if (st.squadChatSound !== true || !post || !MASTER_PAGE || st.tmMuted || dndMutes(st.dnd, "sounds", Date.now(), "mac") || dndMutes(st.dnd, "gsquad", Date.now(), "mac")) return;
   post({ type: "sfx", name: "note-drop", vol: Math.max(0.3, (st.tmSound ?? 40) / 100), card: true });   // card: silent in private mode (V1.57)
 }
 /** The hub no longer knows you: the core's engine drops your squad record; the chat just stops. */
@@ -412,13 +412,13 @@ function setOpen(on: boolean) {
   if (pullTimer !== undefined) { lpClear(pullTimer); pullTimer = undefined; }
   if (on) {
     void pull();
-    pullTimer = lpInterval("squad-chat", () => { if (PS_PAGE || document.visibilityState === "visible") void pull(); }, OPEN_PULL_MS);
+    pullTimer = lpInterval("squad-chat", () => { if (MASTER_PAGE || document.visibilityState === "visible") void pull(); }, OPEN_PULL_MS);
   } else limit = PAGE;
   rebuild();
   refreshNotes(false);   // the chat opened: its cards are done with
 }
 
-// ---------- DMs, groups and pictures (PS 1.65) ----------
+// ---------- DMs, groups and pictures (Master 1.65) ----------
 const inDm = () => active !== SQUAD_CONV && dmOn() && !!dm!.convs.get(active);
 const DM_OPS = new Set(["openConv", "newDm", "newGroup", "setAvatar", "clearAvatar", "groupAdd", "groupRemove", "leaveConv"]);
 const isDmOp = (o: ChatOp): o is Extract<ChatOp, { op: "openConv" | "newDm" | "newGroup" | "setAvatar" | "clearAvatar" | "groupAdd" | "groupRemove" | "leaveConv" }> => DM_OPS.has(o.op);
@@ -452,7 +452,7 @@ async function runDmOp(cur: ChatSession, o: Extract<ChatOp, { op: "openConv" | "
 /** One cheap look at the DMs and groups (rides on the chat's own 2 minute tick): only changed conversations are pulled,
  *  and only a few at a time. Quiet when the hub has no `dm` function. */
 async function dmTick(cur: ChatSession) {
-  if (!dm || !feature(DM_FEATURE) || (!PS_PAGE && document.visibilityState === "hidden")) return;
+  if (!dm || !feature(DM_FEATURE) || (!MASTER_PAGE && document.visibilityState === "hidden")) return;
   const changed = await dm.tick();
   if (!dm.available || !changed.length) return;
   if (!cur.rows.size) await cur.pull();
@@ -480,7 +480,7 @@ export async function runChatOp(o: ChatOp): Promise<void> {
       case "send": {
         const id = globalThis.crypto.randomUUID();
         pending.set(id, { t: o.text, ...(o.a ? { a: o.a } : {}), ...(o.q ? { q: o.q } : {}), failed: false, at: new Date().toISOString(), conv: active });
-        rewindNote("squadSent");   // Rewind (PS 1.64): a count only, never the words (src/rewind.ts)
+        rewindNote("squadSent");   // Rewind (Master 1.64): a count only, never the words (src/rewind.ts)
         rebuild();
         await send(cur, id);
         return;
@@ -578,7 +578,7 @@ function sync() {
 }
 
 let started = false;
-/** PS's main page (post = PS's message to the shell, for the vote card and the sound) and the website (null). */
+/** Master's main page (post = Master's message to the shell, for the vote card and the sound) and the website (null). */
 export function startChat(p: Post | null) {
   if (started) return;
   started = true;
@@ -586,5 +586,5 @@ export function startChat(p: Post | null) {
   vaultStore.subscribe(sync);
   sync();
   window.addEventListener("online", () => void tick());
-  if (!PS_PAGE) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void tick(); });
+  if (!MASTER_PAGE) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void tick(); });
 }

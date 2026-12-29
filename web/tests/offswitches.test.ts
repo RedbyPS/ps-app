@@ -38,8 +38,8 @@ ok("G Squad enrolls only after an explicit Join, with no automatic switch in Set
 });
 
 ok("Presence: the private channel is joined only while the switch is on", () => {
-  const ps = rd("../src/ps.ts");
-  const start = ps.slice(ps.indexOf("export function startPsPresence"), ps.indexOf("// ---------- PS settings"));
+  const ps = rd("../src/master.ts");
+  const start = ps.slice(ps.indexOf("export function startMasterPresence"), ps.indexOf("// ---------- Master settings"));
   assert.match(start, /const want = [^;]*&& presenceOn\(settingsData\(s\)\.psPresence\);/);
   assert.match(start, /if \(chan && \(!want \|\| topic !== chanTopic\)\) leavePresence\(\);/, "switching off leaves at once");
 });
@@ -70,7 +70,7 @@ ok("Dynamic Island: Settings has Off, the same settings.island.mode as the islan
   assert.equal(off.mode, "off");
   assert.equal(off.notch.fill, "#ffffff", "turning the island off does not forget its colour");
   assert.equal(L.patchIslandPrefs(off, { mode: "notch" }).notch.fill, "#ffffff");
-  assert.match(rd("../src/views/PsSettings.tsx"), /<IslandSettingsPage prefs=\{prefs\} save=\{\(p\) => save\(\{ island: p \} as Partial<Settings>\)\} \/>/);
+  assert.match(rd("../src/views/MasterSettings.tsx"), /<IslandSettingsPage prefs=\{prefs\} save=\{\(p\) => save\(\{ island: p \} as Partial<Settings>\)\} \/>/);
 });
 
 ok("Claude Code hook: tools start Off and say what On does", () => {
@@ -80,11 +80,11 @@ ok("Claude Code hook: tools start Off and say what On does", () => {
 ok("Restart helper reminder: a switch in Security next to Auto reboot, for every account", () => {
   const s = rd("../src/views/Security.tsx");
   assert.match(s, /<RebootCard title="Auto reboot on this Mac" \/>\s*<HelperRemindRow \/>/);
-  assert.match(s, /psPost\(\{ type: "psSettings:helperRemind", on: v \}\)/);
+  assert.match(s, /masterPost\(\{ type: "psSettings:helperRemind", on: v \}\)/);
   assert.match(s, /st\.helperRemind !== false/);
 });
 
-ok("Tab blocked card (PS 1.70): a switch in Keyboard and Tab, on unless switched off, for every account", () => {
+ok("Tab blocked card (Master 1.70): a switch in Keyboard and Tab, on unless switched off, for every account", () => {
   const e = I.SETTINGS.find((x: { id: string }) => x.id === "tab-blocked");
   assert.ok(e, "tab-blocked is in the settings index");
   assert.equal(e.group, "keys");
@@ -94,22 +94,22 @@ ok("Tab blocked card (PS 1.70): a switch in Keyboard and Tab, on unless switched
   const g = rd("../src/views/SettingsGroups.tsx");
   assert.match(g, /"tab-blocked": function TabBlocked/);
   assert.match(g, /on=\{st\?\.tabBlocked !== false\}/);
-  assert.match(g, /psPost\(\{ type: "psSettings:tabBlocked", on \}\)/);
+  assert.match(g, /masterPost\(\{ type: "psSettings:tabBlocked", on \}\)/);
 });
 
-ok("the synced switches survive the save path (ps.ts cleanLooks keeps them)", () => {
-  const ps = rd("../src/ps.ts");
+ok("the synced switches survive the save path (master.ts cleanLooks keeps them)", () => {
+  const ps = rd("../src/master.ts");
   for (const k of ["squadAutoJoin", "psPresence", "tipsShow"]) assert.ok(new RegExp(`if \\(typeof p\\.${k} === "boolean"\\) o\\.${k} = p\\.${k};`).test(ps), k);
   assert.match(ps, /o\.updateEvery = cleanUpdateEvery\(p\.updateEvery\)/);
   const g = rd("../src/views/SettingsGroups.tsx");
-  assert.doesNotMatch(g, /"gs-auto-join"/, "PS 1.68 one squad for everyone: no Join automatically row");
-  assert.match(g, /"ps-presence": function PsPresence[^\n]*field="psPresence"/);
+  assert.doesNotMatch(g, /"gs-auto-join"/, "Master 1.68 one squad for everyone: no Join automatically row");
+  assert.match(g, /"ps-presence": function MasterPresence[^\n]*field="psPresence"/);
   assert.match(g, /"tips-show": function TipsShow[^\n]*field="tipsShow"/);
 });
 
 ok("every new row is in Settings for everyone it applies to (never the developer only)", () => {
   const rows: [string, string, string][] = [
-    ["ps-presence", "privacy", "Tell the website Vogel is open"],
+    ["ps-presence", "privacy", "Tell the website Master is open"],
     ["tips-show", "about", "Show first use tips"], ["phone-screen-time", "time", "Track my screen time"],
     ["helper-remind", "privacy", "Remind me to set up the restart helper"],
   ];
@@ -117,7 +117,7 @@ ok("every new row is in Settings for everyone it applies to (never the developer
     const e = I.settingById(id)!;
     assert.ok(e, id); assert.equal(e.group, group, id); assert.equal(e.name, name, id); assert.ok(!e.red, `${id} is not the developer only`);
   }
-  assert.match(I.settingById("ps-presence")!.line, /Lets the website know Vogel is open on this Mac/);
+  assert.match(I.settingById("ps-presence")!.line, /Lets the website know Master is open on this Mac/);
   for (const ctx of [RED_MAC, FRIEND_MAC]) for (const id of ["ps-presence", "tips-show", "helper-remind", "island", "update-every"]) assert.ok(visible(id, ctx), `${id} on a Mac`);
   for (const id of ["ps-presence", "tips-show", "update-every"]) assert.ok(visible(id, FRIEND_WEB), `${id} on the website`);
   for (const id of ["tips-show", "phone-screen-time", "update-every"]) assert.ok(visible(id, FRIEND_GOS), `${id} on the phone`);

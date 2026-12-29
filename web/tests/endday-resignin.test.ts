@@ -1,10 +1,10 @@
-// PS 1.88 endday: the developer's installed 1.87 Mac opened the vault offline after an update relaunch (cal401) and then logged
+// Master 1.88 endday: the developer's installed 1.87 Mac opened the vault offline after an update relaunch (cal401) and then logged
 // "12 hour vault check stopped: permission denied for table blobs (42501)" and "end day failed: Your day did not end. Try
 // again. Your list is still syncing." cal401 signs in again on sync, online, wake and an owner function's 401. This covers
 // every other server call: a request refused because it went out with the publishable key alone signs in again (at most
 // every 30 s) and is sent once more; a change refused for want of a login is never dropped; and End day says the existing
 // sign in line instead of "still syncing" when no login can be had.
-// Real vault, End day and REAL supabase-js in the PS (Mac) build; only fetch is fictional (a small PostgREST and auth server
+// Real vault, End day and REAL supabase-js in the Master (Mac) build; only fetch is fictional (a small PostgREST and auth server
 // that answers the publishable key alone with 401 42501, as the developer's project does). IndexedDB is in memory. FICTIONAL data only.
 // Silent: no audio, no browser, nothing left running.
 // Run: node --experimental-strip-types tests/endday-resignin.test.ts
@@ -32,9 +32,9 @@ async function bundle() {
   ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: "ps", DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
-      __PS_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-      __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+      __MASTER_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }),
+      __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+      __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
   });
   return new vm.Script(outputFiles[0].text, { filename: "endday.cjs" });
 }
@@ -182,7 +182,7 @@ const check = async (name: string, f: () => Promise<void>) => {
   catch (e) { failed++; console.log(`not ok - ${name}\n    ${String((e as Error).message || e).split("\n")[0]}`); }
 };
 
-await check("the 12 hour video check: no login, the server answers 42501, PS signs in again and asks once more", async () => {
+await check("the 12 hour video check: no login, the server answers 42501, Master signs in again and asks once more", async () => {
   const m = await mac();
   await offlineOpen(m);
   m.server.blobs.add("piece-a"); m.server.blobs.add("piece-b");

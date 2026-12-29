@@ -1,4 +1,4 @@
-// This phone's own screen time line, live from the PS GOS shell (V1.31). A tiny store with no other
+// This phone's own screen time line, live from the Master GOS shell (V1.31). A tiny store with no other
 // imports so the shared screen time pop-up (views/TaskMap.tsx) can read it without pulling the
 // phone's bridge into the Mac or website builds. src/gos/bridge.ts fills it and sets the ask.
 import { useSyncExternalStore } from "react";

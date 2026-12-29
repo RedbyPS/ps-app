@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/phonetaps.test.ts
-// PS 1.89 taps189: a tap on a phone notification action is never lost and never lands in the wrong account. The page side:
+// Master 1.89 taps189: a tap on a phone notification action is never lost and never lands in the wrong account. The page side:
 // the REAL tap engine (src/core/phonetaps.ts), the REAL kinds (src/phonetaps.ts: gymwatch, daycount, remwatch, mailcards,
 // squad/chatengine) and the REAL task and settings writers (core/actions.ts), bundled with esbuild in the phone's mode;
 // only the vault's storage is an in memory stand in (tests/fakevault-bundle.ts: no keys, no network). The shell side (on

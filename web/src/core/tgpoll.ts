@@ -1,4 +1,4 @@
-// The reader for Add Telegram Bot (core/tgbot.ts says what it is). While PS runs, it asks Telegram for the bot's new
+// The reader for Add Telegram Bot (core/tgbot.ts says what it is). While Master runs, it asks Telegram for the bot's new
 // messages (getUpdates long polling: one request waits up to 25 seconds for a message), turns task messages into tasks,
 // answers with a short confirmation and an Undo button, and asks again. No server: the person's own Mac or phone does
 // it. The token is never here: `api.call` is the native shell (src/tgbot.ts), which adds it from the Keychain or
@@ -6,7 +6,7 @@
 //
 // Rules it keeps:
 //  - Only the linked chat counts (fromLinked). Anything else is ignored and logged without its text or who sent it.
-//  - Before linking, only a message carrying the six digit code PS is showing links a chat.
+//  - Before linking, only a message carrying the six digit code Master is showing links a chat.
 //  - Errors back off: 2 s, 4 s, 8 s ... up to 5 minutes, and back to normal after one good answer. Telegram's own
 //    "retry after" is honoured. A webhook on the bot (another app or server reads it), a wrong token or another
 //    device reading the same bot stop or slow it, with a plain reason for Settings.
@@ -60,14 +60,14 @@ export function backoffMs(failures: number): number {
 export function classify(r: TgReply): { state: TgState; wait: number | null; problem: string } {
   const d = (r.description || "").toLowerCase();
   if (r.error_code === 409 && d.includes("webhook"))
-    return { state: "webhook", wait: null, problem: "This bot already sends its messages somewhere else (a webhook), so Vogel cannot read them. Make a new bot for Vogel with BotFather." };
+    return { state: "webhook", wait: null, problem: "This bot already sends its messages somewhere else (a webhook), so Master cannot read them. Make a new bot for Master with BotFather." };
   if (r.error_code === 409)
-    return { state: "conflict", wait: CONFLICT_MS, problem: "Another device or app is reading this bot right now. Vogel tries again in a minute." };
+    return { state: "conflict", wait: CONFLICT_MS, problem: "Another device or app is reading this bot right now. Master tries again in a minute." };
   if (r.error_code === 401 || r.error_code === 404)
     return { state: "badToken", wait: null, problem: "Telegram did not accept this bot key. Paste it again from BotFather." };
   if (r.error_code === 429)
-    return { state: "running", wait: Math.max(1, Math.min(600, r.parameters?.retry_after ?? 5)) * 1000, problem: "Telegram asked Vogel to slow down for a moment." };
-  return { state: "offline", wait: null, problem: "Telegram did not answer. Vogel tries again soon." };
+    return { state: "running", wait: Math.max(1, Math.min(600, r.parameters?.retry_after ?? 5)) * 1000, problem: "Telegram asked Master to slow down for a moment." };
+  return { state: "offline", wait: null, problem: "Telegram did not answer. Master tries again soon." };
 }
 
 export class TgPoller {
@@ -106,7 +106,7 @@ export class TgPoller {
         const msg = e instanceof Error ? e.message : String(e);
         if (/no key/i.test(msg)) { this.say("noKey", null); this.log("no bot key on this device, stopped"); this.running = false; break; }
         this.log(`no answer (${msg.slice(0, 80)}), waiting ${backoffMs(this.failures) / 1000} s`);
-        this.say("offline", "Telegram did not answer. Vogel tries again soon.");
+        this.say("offline", "Telegram did not answer. Master tries again soon.");
         await this.d.sleep(backoffMs(this.failures));
         continue;
       }
@@ -161,7 +161,7 @@ export class TgPoller {
     const m = u.message;
     if (!m) { if (u.edited_message) this.log("ignored an edited message"); return; }
     const text = m.text ?? m.caption ?? "";
-    // Linking: only the code PS is showing, only in a private chat.
+    // Linking: only the code Master is showing, only in a private chat.
     const code = this.d.linkCode();
     if (code && m.chat?.type === "private" && linkCodeIn(text) === code && (!m.from || (m.from.id === m.chat.id && !m.from.is_bot))) {
       const who = whoOf(m.from ?? m.chat);

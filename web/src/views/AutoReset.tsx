@@ -2,6 +2,7 @@
 // the time as well, so for example if you want to change it to 4am you can"). One control for every place it shows:
 // Mac settings (End of day, in the Tab list), the website's To-do page and Settings, and the phone (the same web
 // pages). Everyone's, public build included. The rules are in core/resetday.ts.
+import { useNewSettings } from "../master/settings/on";
 import { useEffect, useState } from "react";
 import type { Settings } from "../core/model";
 import { okResetAt, resetAtOf, resetAtWords, RESET_AT_DEFAULT } from "../core/resetday";
@@ -11,12 +12,13 @@ import { feature } from "../core/features";
 import { isRedAccount } from "../core/account";
 import { useVault } from "../ui/kit";
 
-/** onCountdown (Settings, Time and reset): shows the day countdown's own end right under the reset time (PS 1.72, Jan: "I wanted
+/** onCountdown (Settings, Time and reset): shows the day countdown's own end right under the reset time (Master 1.72, Jan: "I wanted
  *  ... the timer I see on the screen [at midnight], but my tasks should reset at 5am"), with a link to Countdown text. Two times,
  *  side by side: the countdown follows the reset time until you set its own. */
 export function AutoResetSetting({ st, save, className = "st-switch", onCountdown }: {
   st: Pick<Settings, "autoReset" | "autoResetAt" | "countdown">; save: (patch: Partial<Settings>) => void; className?: string; onCountdown?: () => void;
 }) {
+  const fresh = useNewSettings();   // 2.00: the new Settings call that part Time left
   const on = st.autoReset === "midnight";
   const at = resetAtOf(st);
   const [v, setV] = useState(at);
@@ -67,7 +69,8 @@ export function AutoResetSetting({ st, save, className = "st-switch", onCountdow
                 <button type="button" className="btn ghost sm" onClick={() => pickCd(RESET_AT_DEFAULT)}>Midnight</button>
               )}
             </>)}
-            <button type="button" className="cds-link" onClick={onCountdown}>Countdown text</button>
+            {fresh ? <button type="button" className="cds-link" onClick={onCountdown}>Time left</button>
+              : <button type="button" className="cds-link" onClick={onCountdown}>Countdown text</button>}
           </span>
         )}
       </span>

@@ -1,18 +1,18 @@
-// Minecraft mode, the torch: the bridge to PS (ps-mac Sources/Torch.swift).
+// Minecraft mode, the torch: the bridge to Master (ps-mac Sources/Torch.swift).
 //   page -> shell: {type:"torch:open", color:"#rrggbb", bright}   openTorch(): on, or a new colour while on
 //                  {type:"torch:close"}                           closeTorch()
 //                  {type:"torch:state", bright?}                   askTorch(): the state now (and keeps the setting)
 //   shell -> page: window.__psTorch({open, color, bright, canBright, refused?})
 //                  the answer, and again on every change (Esc, sleep, 1Password or Signal in front)
-// Installs itself on import (like power-bridge.ts), so ps.ts needs no line for it. Works with no network:
+// Installs itself on import (like power-bridge.ts), so master.ts needs no line for it. Works with no network:
 // nothing here is fetched or stored online.
-// Outside PS (the website, the phone) the same calls light the page itself: a full screen layer of the
+// Outside Master (the website, the phone) the same calls light the page itself: a full screen layer of the
 // colour, keeping the screen awake where the browser allows. Only Esc turns it off (the developer, 4 Nov 2026: a
 // bumped trackpad or key must never turn it off in the dark); on a touch screen with no keyboard, a
 // double tap does, and leaving full screen (the system back gesture) too. A faint "Press Esc to turn
 // off" shows at the bottom for 2 s.
 import { useSyncExternalStore } from "react";
-import { PS, psPost } from "../../ps";
+import { MASTER_MAC, masterPost } from "../../master";
 import { cleanColor, cleanTorchState, EMPTY_TORCH, hintInk, TORCH_HINT, type TorchState } from "./torch-logic";
 
 export type { TorchState } from "./torch-logic";
@@ -21,7 +21,7 @@ let cur: TorchState = EMPTY_TORCH;
 const subs = new Set<() => void>();
 function set(s: TorchState) { cur = s; subs.forEach((f) => f()); }
 
-if (PS && typeof window !== "undefined") {
+if (MASTER_MAC && typeof window !== "undefined") {
   (window as Window & { __psTorch?: (m: unknown) => void }).__psTorch = (m) => set(cleanTorchState(m));
 }
 
@@ -29,22 +29,22 @@ export function useTorch(): TorchState {
   return useSyncExternalStore((l) => { subs.add(l); return () => { subs.delete(l); }; }, () => cur);
 }
 
-/** On in this colour (or the new colour while on). `bright`: full brightness while on (PS only). */
+/** On in this colour (or the new colour while on). `bright`: full brightness while on (Master only). */
 export function openTorch(color: string, bright: boolean) {
   const c = cleanColor(color) ?? "#ffffff";
-  if (PS) { psPost({ type: "torch:open", color: c, bright }); return; }
+  if (MASTER_MAC) { masterPost({ type: "torch:open", color: c, bright }); return; }
   webOpen(c);
 }
 export function closeTorch() {
-  if (PS) { psPost({ type: "torch:close" }); return; }
+  if (MASTER_MAC) { masterPost({ type: "torch:close" }); return; }
   webClose();
 }
-/** Ask PS for the state (the panel does this when it mounts); `bright` also saves the setting there. */
+/** Ask Master for the state (the panel does this when it mounts); `bright` also saves the setting there. */
 export function askTorch(bright?: boolean) {
-  if (PS) psPost(bright === undefined ? { type: "torch:state" } : { type: "torch:state", bright });
+  if (MASTER_MAC) masterPost(bright === undefined ? { type: "torch:state" } : { type: "torch:state", bright });
 }
 
-// ---------- outside PS: the page lights itself ----------
+// ---------- outside Master: the page lights itself ----------
 
 let layer: HTMLDivElement | null = null;
 let lock: { release(): Promise<void> } | null = null;

@@ -1,4 +1,4 @@
-# PS relay Worker (Remote screen, From anywhere, PS 1.77)
+# Master relay Worker (Remote screen, From anywhere, Master 1.77)
 
 Not deployed. Deploy only on the developer's yes. The steps are in `~/Projects/ps-handover-notes/remote-anywhere-177.md`.
 

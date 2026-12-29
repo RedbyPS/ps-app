@@ -28,7 +28,7 @@ struct MCPack: Codable, Equatable { let id: String; let title: String; let files
 enum MCPacks {
   /// Pinned to exact revisions: a file that changed upstream fails its hash instead of being trusted.
   /// Model: OpenNMT's own CTranslate2 conversion of facebook/nllb-200-distilled-1.3B (CC BY-NC 4.0: fine for
-  /// The developer's own use; it is never shipped with PS). Tokenizer: Meta's sentencepiece model from the original repo.
+  /// The developer's own use; it is never shipped with Master). Tokenizer: Meta's sentencepiece model from the original repo.
   static let nllb13 = MCPack(id: "nllb-1.3b-int8", title: "NLLB-200 1.3B (Meta), int8", files: [
     MCFile(name: "config.json", url: "https://huggingface.co/OpenNMT/nllb-200-distilled-1.3B-ct2-int8/resolve/70f572adafa4794890ce7826156a4209717855af/config.json",
            size: 1071, sha256: "bb11352c2579e31d4251500cd3d813beb6ab083c8a60268db52e9698c1c9cda2"),
@@ -45,7 +45,7 @@ final class MinecraftMode: NSObject, URLSessionDownloadDelegate {
   static let shared = MinecraftMode()
   /// Answers for the overlay page (window.__psMc). Set by App.
   var deliver: ((String) -> Void)?
-  let q = DispatchQueue(label: "PS minecraft", qos: .userInitiated)
+  let q = DispatchQueue(label: "Master minecraft", qos: .userInitiated)
   private(set) var testDir: String?
   private(set) var pack = MCPacks.nllb13
   /// Application Support/PS/Translate (a test copy: <test dir>/mc).
@@ -184,7 +184,7 @@ final class MinecraftMode: NSObject, URLSessionDownloadDelegate {
       let cfg = URLSessionConfiguration.default
       cfg.waitsForConnectivity = false
       cfg.timeoutIntervalForRequest = 60
-      cfg.httpAdditionalHeaders = ["User-Agent": "PS"]
+      cfg.httpAdditionalHeaders = ["User-Agent": "Master"]
       let oq = OperationQueue(); oq.underlyingQueue = q; oq.maxConcurrentOperationCount = 1
       session = URLSession(configuration: cfg, delegate: self, delegateQueue: oq)
     }
@@ -248,7 +248,7 @@ final class MinecraftMode: NSObject, URLSessionDownloadDelegate {
     session?.finishTasksAndInvalidate(); session = nil; task = nil
     state = isReady() ? "ready" : "error"
     if state == "error" { error = "The model is incomplete. Press Download again." }
-    psLog("PS minecraft: model \(pack.id) \(state)")
+    masterLog("Master minecraft: model \(pack.id) \(state)")
     sendStatus()
   }
 
@@ -269,7 +269,7 @@ final class MinecraftMode: NSObject, URLSessionDownloadDelegate {
 
   private func fail(_ why: String) {
     state = "error"; error = why
-    psLog("PS minecraft: download error: \(why)")
+    masterLog("Master minecraft: download error: \(why)")
     sendStatus()
   }
 
@@ -322,7 +322,7 @@ final class MinecraftMode: NSObject, URLSessionDownloadDelegate {
   }
 
   /// Apple Vision loads its text model the first time it is used after the Mac starts: about a minute (4 Nov 2026,
-  /// 57 s, then 0.1 s). PS reads one tiny blank picture when Minecraft mode opens, once per launch, at low priority,
+  /// 57 s, then 0.1 s). Master reads one tiny blank picture when Minecraft mode opens, once per launch, at low priority,
   /// so a pasted screenshot is read at once.
   private var warmed = false
   func warmVision() {
@@ -363,7 +363,7 @@ final class MinecraftMode: NSObject, URLSessionDownloadDelegate {
 
 final class MCEngine {
   static let shared = MCEngine()
-  private let q = DispatchQueue(label: "PS minecraft engine", qos: .userInitiated)
+  private let q = DispatchQueue(label: "Master minecraft engine", qos: .userInitiated)
   private var proc: Process?
   private var stdin: FileHandle?
   private var ready = false
@@ -411,13 +411,13 @@ final class MCEngine {
 
   private func launch() {
     guard let exe = MinecraftMode.shared.helperPath, FileManager.default.isExecutableFile(atPath: exe) else {
-      for r in queue { reply(r.id, ok: false, text: "This Vogel build has no translator inside.", ms: 0) }
+      for r in queue { reply(r.id, ok: false, text: "This Master build has no translator inside.", ms: 0) }
       queue.removeAll(); return
     }
     let p = Process()
     p.executableURL = URL(fileURLWithPath: exe)
     p.arguments = [MinecraftMode.shared.modelDir.path, String(threads)]
-    p.environment = [:]                                  // nothing of PS's own environment
+    p.environment = [:]                                  // nothing of Master's own environment
     p.qualityOfService = .userInitiated
     let inP = Pipe(), outP = Pipe()
     p.standardInput = inP; p.standardOutput = outP; p.standardError = FileHandle.nullDevice
@@ -443,13 +443,13 @@ final class MCEngine {
       let f = line.components(separatedBy: "\t")
       if f.first == "ready" {
         ready = true; stateName = "ready"
-        psLog("PS minecraft: translator ready in \(f.count > 1 ? f[1] : "?") ms")
+        masterLog("Master minecraft: translator ready in \(f.count > 1 ? f[1] : "?") ms")
         MinecraftMode.shared.q.async { MinecraftMode.shared.sendStatus() }
         pump(); continue
       }
       if f.first == "fail" {
         let why = f.count > 1 ? String(decoding: Data(base64Encoded: f[1]) ?? Data(), as: UTF8.self) : ""
-        psLog("PS minecraft: translator failed to load: \(why)")
+        masterLog("Master minecraft: translator failed to load: \(why)")
         for r in queue { reply(r.id, ok: false, text: "The model could not be loaded. Try removing it and downloading again.", ms: 0) }
         queue.removeAll(); kill(); continue
       }

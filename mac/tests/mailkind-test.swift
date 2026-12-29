@@ -306,11 +306,11 @@ for pick in [AssistPick.claude, .chatgpt] {
   var forced = MailKindWire.parse(wideMsg)!; forced.client = true
   let g = MailKindCloudGuard(client: forced.client, allowed: true, inner: cloud)
   var refused = false
-  do { _ = try g.complete(AssistRequest(id: forced.id, text: "", settings: []), prompt: MailKindPrompt.cloudPrompt(forced), cancel: AssistCancel()) } catch AssistFailure.unavailable { refused = true } catch {}
+  do { _ = try g.complete(AssistRequest(id: forced.id), prompt: MailKindPrompt.cloudPrompt(forced), cancel: AssistCancel()) } catch AssistFailure.unavailable { refused = true } catch {}
   ok("H1: the guard refuses a client's email before any call (\(pick.rawValue))", refused && rec.runs.isEmpty && rec.finds.isEmpty && rec.posts.isEmpty)
   let off = MailKindCloudGuard(client: false, allowed: false, inner: cloud)
   refused = false
-  do { _ = try off.complete(AssistRequest(id: "x", text: "", settings: []), prompt: "p", cancel: AssistCancel()) } catch AssistFailure.unavailable { refused = true } catch {}
+  do { _ = try off.complete(AssistRequest(id: "x"), prompt: "p", cancel: AssistCancel()) } catch AssistFailure.unavailable { refused = true } catch {}
   ok("H1: and an email the person did not allow (\(pick.rawValue))", refused && rec.runs.isEmpty && rec.posts.isEmpty)
 }
 ok("H1: every cloud step the engine builds is guarded", MailKindEngine.steps(wide, pick: .claude, appleReady: true, apple: appleStub, cloud: cloudStub).first?.provider is MailKindCloudGuard)

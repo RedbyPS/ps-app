@@ -3,7 +3,7 @@ package com.cincee.ps.gos
 import org.json.JSONObject
 
 /**
- * The day countdown's plan from the page (PS 1.70, web src/daycount.ts planOf): times and keys only. Pure, so
+ * The day countdown's plan from the page (Master 1.70, web src/daycount.ts planOf): times and keys only. Pure, so
  * DayPlanTest checks it on the JVM. DayEnd.kt acts on it.
  *  ask: when "End day now?" is due (ms) and the end of day it is for (ISO key).
  *  rem: when the next "You have X left" is due, the end of day it counts to, and its key.

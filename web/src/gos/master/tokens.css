@@ -1,0 +1,22 @@
+/* The approved Master design in names (23 Dec 2026): colours, type, spacing and sizes, with no phone layout in here, so the Mac and
+   Gym can use the same ones. Turned on by html[data-master] (gos/master/on.ts). A picked look, accent or font sets the same --k-
+   values and wins. */
+html[data-master]:not([data-look]) {
+  /* the very dark red floor, a raised plate, the light, the logo's metal, amber for late */
+  --k-base: #140405; --k-surface: #240B0D; --k-fg: #FBF5F4; --k-acc: #E3291F; --k-acc-t: #FF9A90; --k-on-acc: #FFFFFF; --k-acc-bg: #3B0F11;
+  --k-warn-t: #FFC46B; --k-acc2: #A9A2A6; --k-acc2-t: #E6E1E3;   /* the second colour is the metal, not purple */
+}
+html[data-master] {
+  --mx-floor: var(--k-base, #140405);
+  --mx-dim: color-mix(in srgb, var(--k-fg, #FBF5F4) 74%, transparent);      /* quieter text: still reads in sunlight */
+  --mx-line: color-mix(in srgb, var(--k-fg, #FBF5F4) 13%, transparent);     /* the thin line between rows */
+  --mx-press: color-mix(in srgb, var(--k-fg, #FBF5F4) 9%, transparent);     /* a pressed row */
+  --mx-edge: color-mix(in srgb, var(--k-fg, #FBF5F4) 34%, transparent);     /* the outline of a plain button */
+  --mx-late: var(--k-warn-t, #FFC46B);
+  --mx-font: var(--k-font, "Inter Variable", Inter, system-ui, -apple-system, sans-serif);
+  --mx-pad: 18px;      /* from the screen's edge */
+  --mx-hit: 48px;      /* the smallest thing to press */
+  --mx-round: 14px;    /* buttons */
+  --mx-round-l: 24px;  /* sheets */
+  --mx-t-page: 33px; --mx-t-head: 18px; --mx-t-row: 17px; --mx-t-line: 15px; --mx-t-small: 13px;   /* page, section, task, line, small print */
+}

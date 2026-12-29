@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The rest countdown in the notification and on the lock screen (Fitness.kt). The chronometer
-     counts down by itself in the system UI, so PS never wakes up to tick it. -->
+     counts down by itself in the system UI, so Master never wakes up to tick it. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

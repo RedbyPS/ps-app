@@ -1,5 +1,5 @@
 import Foundation
-// Run: bash tests/audio-edit-test.sh. The audio editor's rules (Sources/AudioEditCore.swift, PS 1.90). Pure values: no media, no window.
+// Run: bash tests/audio-edit-test.sh. The audio editor's rules (Sources/AudioEditCore.swift, Master 1.90). Pure values: no media, no window.
 setvbuf(stdout, nil, _IOLBF, 0)
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
@@ -105,10 +105,10 @@ ok("the original itself is refused", AESave.isOriginal(URL(fileURLWithPath: "/Us
 ok("another name is fine", !AESave.isOriginal(URL(fileURLWithPath: "/Users/x/Movies/PS Recordings/2026-12-15 Design review edited.m4a"), orig))
 let dest = URL(fileURLWithPath: "/Users/x/Desktop/cut.m4a")
 ok("r4 recheck: the export's workspace is never the chosen folder or inside it (paths compared without case)",
-   AESave.isOutside("/private/var/folders/x/T/TemporaryItems/NSIRD_PS_a/ps-export-12345678", of: "/Users/x/Desktop")
+   AESave.isOutside("/private/var/folders/x/T/TemporaryItems/NSIRD_MASTER_a/master-export-12345678", of: "/Users/x/Desktop")
    && AESave.isOutside("/Users/x/Desktop2/w", of: "/Users/x/Desktop") && AESave.isOutside("/Users/x/w", of: "/Users/x/Desktop/")
    && !AESave.isOutside("/Users/x/Desktop", of: "/Users/x/Desktop") && !AESave.isOutside("/Users/x/Desktop/.TemporaryItems/w", of: "/Users/x/Desktop")
-   && !AESave.isOutside("/Volumes/USB/.TemporaryItems/folders.501/TemporaryItems/NSIRD_PS_a/ps-export-1", of: "/Volumes/USB")
+   && !AESave.isOutside("/Volumes/USB/.TemporaryItems/folders.501/TemporaryItems/NSIRD_MASTER_a/master-export-1", of: "/Volumes/USB")
    && !AESave.isOutside("/Users/x/desktop/w", of: "/Users/x/Desktop") && !AESave.isOutside("/Volumes/USB/w", of: "/"))
 ok("always an .m4a", AESave.m4a(URL(fileURLWithPath: "/a/b")).pathExtension == "m4a" && AESave.m4a(dest) == dest)
 ok("room needed grows with length", AESave.bytesNeeded(seconds: 3600, bitsPerSecond: 128_000) > 60_000_000)
@@ -127,6 +127,6 @@ ok("never over a protected app", !AEOpen.auto(audioOnly: true, fileMatches: true
 ok("never for some other file", !AEOpen.auto(audioOnly: true, fileMatches: false, deliberate: true, privateOn: false, protectedFront: false))
 ok("every saved audio take is kept for Edit later; a video take is not", AEOpen.remember(audioOnly: true, fileMatches: true) && !AEOpen.remember(audioOnly: false, fileMatches: true))
 
-ok("words: round 3 draft for a taken name, exactly, and only for that", AEWords.failExists == "Pick a new name. Vogel saves edits as a new file and never replaces one that is already there. Your edits are still here." && AEWords.failure(.exists) == AEWords.failExists && AEWords.failure(.other("volume")) == AEWords.failOther && AEWords.all.contains(AEWords.failExists))
+ok("words: round 3 draft for a taken name, exactly, and only for that", AEWords.failExists == "Pick a new name. Master saves edits as a new file and never replaces one that is already there. Your edits are still here." && AEWords.failure(.exists) == AEWords.failExists && AEWords.failure(.other("volume")) == AEWords.failOther && AEWords.all.contains(AEWords.failExists))
 print(bad == 0 ? "\(n) of \(n) passed" : "\(bad) of \(n) FAILED")
 exit(bad == 0 ? 0 : 1)

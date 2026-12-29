@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /*
- * Receipt scan (PS 1.65, the developer, 17 Nov 2026: "scan receipts, mostly Georgian, nothing leaves my devices"). The page
+ * Receipt scan (Master 1.65, the developer, 17 Nov 2026: "scan receipts, mostly Georgian, nothing leaves my devices"). The page
  * (web src/views/ReceiptScan.tsx, src/gos/receiptscan.ts) takes one still from its own camera view and sends it here as a data
  * URL. The same offline Tesseract as the gym scan reads it with the Georgian (kat) and English (eng) "fast" models bundled in
  * assets/tessdata (pinned by SHA-256 in app/build.gradle.kts, checkTessdata), and the text goes back to the page, which finds the
@@ -26,14 +26,14 @@ import org.json.JSONObject
 object ReceiptScan {
     private const val LANGS = "kat+eng"
     private const val IDLE_MS = 90_000L
-    private val thread = HandlerThread("ps-receipt").apply { start() }
+    private val thread = HandlerThread("master-receipt").apply { start() }
     private val h = Handler(thread.looper)
-    private var tess: TessBaseAPI? = null   // only touched on the ps-receipt thread
+    private var tess: TessBaseAPI? = null   // only touched on the master-receipt thread
     @Volatile private var busy = false
     private val idle = Runnable { release() }
     private val ID = Regex("^[A-Za-z0-9_-]{1,40}$")
 
-    /** True when the message was a Receipt scan one. Called on the bridge thread; the work goes to the ps-receipt thread. */
+    /** True when the message was a Receipt scan one. Called on the bridge thread; the work goes to the master-receipt thread. */
     fun handle(c: Context, type: String, m: JSONObject, post: (JSONObject) -> Unit): Boolean {
         when (type) {
             "receiptscan:warm" -> h.post { runCatching { api(c) }; later() }

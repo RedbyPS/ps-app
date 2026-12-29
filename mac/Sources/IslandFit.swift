@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The open island's list when it is taller than the room even closed up (PS 1.88 islandfit, IslandFitCore.fit): it
+/// The open island's list when it is taller than the room even closed up (Master 1.88 islandfit, IslandFitCore.fit): it
 /// scrolls inside the island, with a soft fade at each edge that has more to see (IslandFitCore.fades). At rest the
 /// island ends on a whole row, so nothing is cut through its middle; the fade below says there is more. After a scroll it
 /// settles on a row boundary (IslandFitSettle, IslandFitCore.rest), never at whatever offset the swipe stopped. Gate 2

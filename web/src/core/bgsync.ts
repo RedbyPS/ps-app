@@ -1,7 +1,7 @@
 // The developer's background videos, the pure rules of the Drive folder sync (4 Nov 2026). No vault, no DOM:
 // src/core/bgvault.ts uses these, tests/bgsync.test.ts checks them.
 //
-// The developer: "after every 12 hours the PS app refreshes this folder, and any background videos in it get
+// The developer: "after every 12 hours the Master app refreshes this folder, and any background videos in it get
 // linked automatically and transferred to every device. If it fails to refresh, give a little pop up
 // with a copy to clipboard error code that I can paste to you in chat."
 //
@@ -48,10 +48,10 @@ export function backoffMs(fails: number): number {
 export function problem(code: string, name: string, detail: string): BgProblem {
   const n = name || "a video";
   const text = code === "BG-QUOTA" ? `Your vault is full, so ${n} could not be sent to your phone and other Mac. It plays on this Mac.`
-    : code === "BG-UPLOAD" ? `Vogel could not put ${n} in your vault, so your phone and other Mac do not have it yet. It tries again later.`
-    : code === "BG-REMOVE" ? `Vogel could not take ${n} out of your vault after it left the folder. It tries again later.`
+    : code === "BG-UPLOAD" ? `Master could not put ${n} in your vault, so your phone and other Mac do not have it yet. It tries again later.`
+    : code === "BG-REMOVE" ? `Master could not take ${n} out of your vault after it left the folder. It tries again later.`
     : code === "BG-VAULT-MISSING" ? `Part of ${n} is missing from your vault, so a new device cannot download it. Add it again to fix it.`
-    : code === "BG-DOWNLOAD" ? `Vogel could not download ${n} from your vault onto this device. It tries again later.`
+    : code === "BG-DOWNLOAD" ? `Master could not download ${n} from your vault onto this device. It tries again later.`
     : `Background videos did not sync.`;
   return { code, subject: name, text, detail };
 }
@@ -66,8 +66,8 @@ export function showable(p: BgProblem | null, dismissed: string | null): boolean
  * (no key, no file, no folder path, no account). */
 export function report(p: BgProblem, o: { device: string; version: string; at: Date; videos: number; here: number; lastOk?: string | null }): string {
   return [
-    `PS error code ${p.code}`,
-    `Device: ${o.device}, PS ${o.version || "?"}`,
+    `Master error code ${p.code}`,
+    `Device: ${o.device}, Master ${o.version || "?"}`,
     `When: ${o.at.toISOString().replace(/\.\d+Z$/, "Z")}`,
     `Problem: ${p.detail || p.text}`,
     `Videos in the vault: ${o.videos}, on this device: ${o.here}`,

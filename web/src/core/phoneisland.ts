@@ -1,4 +1,4 @@
-// The island inside PS on the phone (PS 1.66, the developer, 17 Nov 2026: "the phone has no system island following you, so draw PS's
+// The island inside Master on the phone (Master 1.66, the developer, 17 Nov 2026: "the phone has no system island following you, so draw Master's
 // island inside the app at the top, just below the status bar, centred, showing the same moments the Mac island shows").
 // This file only decides WHAT it shows, from the same island state the Mac gets (src/island.ts), the G Squad message cards
 // (squad/chatengine.ts) and the reminders that are showing now (core/remind.ts). gos/PhoneIsland.tsx draws it.
@@ -10,7 +10,7 @@
 
 export type MomentKind = "squad" | "mail" | "lead" | "chat" | "rem" | "fit" | "rest" | "meet" | "stand" | "pomo" | "task";
 export type MomentTone = "squad" | "mail" | "rem" | "fit" | "meet" | "calm" | "plain";
-/** Where a tap goes: a page or screen of PS on the phone. */
+/** Where a tap goes: a page or screen of Master on the phone. */
 export type MomentOpen = "gsquad" | "inbox" | "plan" | "list" | "gym" | `task:${string}`;
 
 export interface PhoneMoment {
@@ -147,11 +147,11 @@ export function nextLook(m: PhoneMoment | null, st: IslandIn | null | undefined,
   return Math.max(250, Math.min(30_000, ...next));
 }
 
-// ---------- PS 1.72: like the Mac's island (the developer, 21 Nov 2026) ----------
+// ---------- Master 1.72: like the Mac's island (the developer, 21 Nov 2026) ----------
 // "By default the island shows my current task. Reminders and other moments come OUT of the island with a fancy animation.
 // Tapping it does something." Before this a reminder sat on the island until it was answered and a tap only went to the
 // list, so nothing happened. Now a reminder comes out for POP_MS, goes back in to the task with a small bell while it
-// waits, and comes out again at its own snooze rhythm (the ring's) and each time PS comes to the front. A tap opens the
+// waits, and comes out again at its own snooze rhythm (the ring's) and each time Master comes to the front. A tap opens the
 // card (gos/PhoneIsland.tsx) with the reminder's real buttons, the same rules as the ring card and the Mac card.
 
 /** How long a reminder stays out of the island before it goes back in to the task. */

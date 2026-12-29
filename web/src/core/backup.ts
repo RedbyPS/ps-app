@@ -14,7 +14,7 @@ export const BACKUP_FORMAT = "ps-backup";
 export const NOT_IN_BACKUP: ReadonlySet<string> = new Set(["rwd"]);
 const AAD = "ps-backup-v1";
 export interface BackupRecord { id: string; kind: string; data: unknown }
-/** `made` (PS 1.89 review fix 2, Astra Low 1): the PS version that wrote the file, outside the sealed part, so PS on the
+/** `made` (Master 1.89 review fix 2, Astra Low 1): the Master version that wrote the file, outside the sealed part, so Master on the
  *  Mac can tell a 1.87 rescue export (1.87 and 1.88 never wrote it) from a later one without the passphrase (ps-mac
  *  CarryCore.madeBy). Every reader ignores it, 1.87's and 1.88's too. */
 export interface BackupFile { format: typeof BACKUP_FORMAT; v: 1; kdf: { alg: "PBKDF2-SHA256"; iters: number; salt: string }; ct: string; made?: string }
@@ -41,10 +41,10 @@ export async function makeBackup(records: BackupRecord[], pass: string, o: { nam
 /** Opens a backup file. Throws plain words for a wrong passphrase, a damaged file, or something that is not one. */
 export async function openBackup(text: string, pass: string): Promise<{ exportedAt: string; name: string; records: BackupRecord[] }> {
   let f: BackupFile;
-  try { f = JSON.parse(text) as BackupFile; } catch { throw new Error("That file is not a Vogel backup."); }
-  if (!f || f.format !== BACKUP_FORMAT || f.v !== 1 || f.kdf?.alg !== "PBKDF2-SHA256" || typeof f.ct !== "string") throw new Error("That file is not a Vogel backup.");
+  try { f = JSON.parse(text) as BackupFile; } catch { throw new Error("That file is not a Master backup."); }
+  if (!f || f.format !== BACKUP_FORMAT || f.v !== 1 || f.kdf?.alg !== "PBKDF2-SHA256" || typeof f.ct !== "string") throw new Error("That file is not a Master backup.");
   const iters = Number(f.kdf.iters);
-  if (!Number.isInteger(iters) || iters < 1000 || iters > 5_000_000) throw new Error("That file is not a Vogel backup.");
+  if (!Number.isInteger(iters) || iters < 1000 || iters > 5_000_000) throw new Error("That file is not a Master backup.");
   let inner: Inner;
   try { inner = await C.decryptJson<Inner>(await fileKey(pass, C.unb64(f.kdf.salt), iters), f.ct, AAD); }
   catch { throw new Error("Wrong passphrase for this file, or the file is damaged."); }
@@ -73,7 +73,7 @@ export function planImport(file: BackupRecord[], have: Map<string, { kind: strin
 }
 
 /**
- * PS 1.89 import189 (review 2, Medium 3): a record of a newer export carries its sealed change times (`_t`, `_d`, `_h`,
+ * Master 1.89 import189 (review 2, Medium 3): a record of a newer export carries its sealed change times (`_t`, `_d`, `_h`,
  * core/fieldtimes.ts, checked by `_h` and inside the file's own encryption). Where the server already has that record,
  * the backup's value of a field wins only where its time proves it newer than the server's value: the server's own time
  * for that field on a copy a build with times wrote, or else the server's upload time. 1.90 Gate 2 r1 finding 1: a field

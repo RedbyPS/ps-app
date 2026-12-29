@@ -1,4 +1,4 @@
-// PS 1.73: the nag for tasks due today and the Priority 1 alarm at work (core/duealerts.ts has the rules). Runs in the page
+// Master 1.73: the nag for tasks due today and the Priority 1 alarm at work (core/duealerts.ts has the rules). Runs in the page
 // that holds the vault, from the two watchers that already hand the shells their plans:
 //  - remwatch.ts adds the nags (and, on the Mac and the iPhone web app, the P1 alarms) to the Annoying reminders' plan;
 //  - gymwatch.ts adds the P1 alarms to the phone's rings (the gym ring, full screen, RingScreen.kt), next to your own alarms.
@@ -31,14 +31,14 @@ export function addDueSource(name: string, fn: Source): () => void {
   return () => { if (sources.get(name) === fn) sources.delete(name); };
 }
 
-// PS 1.73: the Clients workspace hands in its due tasks (clients/clientsday.ts clientDueTasks).
+// Master 1.73: the Clients workspace hands in its due tasks (clients/clientsday.ts clientDueTasks).
 addDueSource("clients", (ctx) => clientDueTasks(vaultStore.get(), ctx.now));
 
 /** The day end maths for this vault: the zone and "the first day end after". */
 export function dueCtx(s: Snapshot, now: number): DueCtx {
   const p = dayPrefs(s), tz = dayZone(s, p);
   const st = settingsData(s), eff = cdEffective(p, resetAtOf(st));
-  // PS 1.90: the Priority 1 alarm's timing, "24h" (the developer's default) or "dayend" (everyone else's, as before); a saved choice wins.
+  // Master 1.90: the Priority 1 alarm's timing, "24h" (the developer's default) or "dayend" (everyone else's, as before); a saved choice wins.
   return { now, tz, dayEndAfter: (t) => nextEnd(eff, tz, t), dayEndAtOrBefore: (t) => prevEnd(eff, tz, t), listTz: overdueZone(st.tmHomeTz), p1Timing: p1TimingOf(st, !!s.red) };
 }
 
@@ -50,8 +50,8 @@ export function duePlan(s: Snapshot, now: number): { nags: PlanItem[]; p1: PlanI
   const ctx = dueCtx(s, now);
   const extra: DueTask[] = [];
   for (const f of sources.values()) { try { extra.push(...f(ctx)); } catch { /* a broken source never stops the rest */ } }
-  // PS 1.75 (core/scheduled.ts): a task scheduled for a later day is never nagged and its P1 alarm waits for its day.
-  // PS 1.90 (fix A): a one day task waiting for its client do date (doOn) waits here too, whatever the switch says, as it does in the
+  // Master 1.75 (core/scheduled.ts): a task scheduled for a later day is never nagged and its P1 alarm waits for its day.
+  // Master 1.90 (fix A): a one day task waiting for its client do date (doOn) waits here too, whatever the switch says, as it does in the
   // list (core/clientwork.ts waitsToLand): before 1.90 its Priority 1 alarm and nags could come while it was not in the list yet.
   const land = landDayNow(s, now);
   const mine = withoutWaiting(allTodos(s).filter((d) => d.ws === null), land).filter((d) => !waitsToLand(d.data as Todo, land));
@@ -85,9 +85,9 @@ export function stampP1Own(s: Snapshot) {
   if (s.syncing || !(s.lastSync || s.local)) return;   // never on a list that has not really come yet
   if (syncStale()) return;   // P1 vanish: lastSync is the saved one at open, so also wait for this session's first download
   const now = Date.now();
-  // PS 1.75: a scheduled task gets no clock until its day; on that day it starts when the day started (core/scheduled.ts).
+  // Master 1.75: a scheduled task gets no clock until its day; on that day it starts when the day started (core/scheduled.ts).
   const on = scheduledOn(), day = landDayNow(s, now);
-  // PS 1.90: whatever the switch says, a task that waits (a client do date, fix A; a Send to marker, core/scheduled.ts) gets no clock
+  // Master 1.90: whatever the switch says, a task that waits (a client do date, fix A; a Send to marker, core/scheduled.ts) gets no clock
   // until it lands. The landing start time stays a switch on rule, as before.
   const todo = p1OwnStamps(allTodos(s).filter((d) => d.ws === null), now, {
     waits: (t) => waitsToLand(t as Parameters<typeof waitsToLand>[0], day), ...(on ? landedAt(s, now, day) : {}),

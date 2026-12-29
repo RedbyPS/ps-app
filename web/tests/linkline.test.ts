@@ -1,4 +1,4 @@
-// PS 1.89 link, the line (src/views/LinkLine.tsx), review L9: a screen reader is told the line's words only when the
+// Master 1.89 link, the line (src/views/LinkLine.tsx), review L9: a screen reader is told the line's words only when the
 // state changes, never every 20 seconds as "4 min ago" moves on. Rendered to HTML with the real component (the vault is
 // a stand in: the line only asks it whether this is the Mac's Tab list), and the pure rule (core/linkhealth.ts
 // linkAnnounce) across ticks and changes. No browser, no network, no sound.
@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const root = new URL("..", import.meta.url).pathname;
-const dir = mkdtempSync(join(tmpdir(), "ps-linkline-"));
+const dir = mkdtempSync(join(tmpdir(), "master-linkline-"));
 const entry = join(dir, "entry.tsx"), out = join(dir, "out.mjs");
 writeFileSync(entry, `
 import { createElement } from "react";

@@ -1,4 +1,4 @@
-// PS Fitness, Gym scan on the iPhone web app (PS 1.80): how a label is read, the same search the phone app runs
+// Master Fitness, Gym scan on the iPhone web app (Master 1.80): how a label is read, the same search the phone app runs
 // (ps-gos GymScan.kt, ScanText.search), here in the page. Pure: the reader is passed in (Tesseract in the browser,
 // src/fitness/webocr.ts, or recorded reads in tests/fitness-scanread.test.ts), so the iPhone and the GOS phone answer
 // the same thing for the same label.

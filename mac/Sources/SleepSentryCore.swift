@@ -3,7 +3,7 @@
 // directly while the developer uses the Mac.
 // The developer, 12 Nov 2026: "when you've engaged the sleep mode, on the left of your screen, and you can change this in the
 // sleep settings, but by default have it on the left center of your screen, there's a little AI Sentry mode button and
-// you can click that and then that button will turn into the Protected by PS shield symbol as well and then activate
+// you can click that and then that button will turn into the Protected by Master shield symbol as well and then activate
 // the AI Sentry mode with sleep mode engaged."
 import Foundation
 import CoreGraphics
@@ -26,9 +26,9 @@ struct SleepSentryN {
   var check: Check?
   var words: [String: String] = [:]
   var restartOn = SleepSentryRules.restartOnHours
-  /// PS 1.65: AI Sentry mode starts by itself when Sleep mode starts (on until the person turns it off in Sleep settings).
+  /// Master 1.65: AI Sentry mode starts by itself when Sleep mode starts (on until the person turns it off in Sleep settings).
   var auto = true
-  /// PS 1.65: the person switched "keep awake with the lid closed" on themselves (core/sentry.ts lidSet). Only then does a
+  /// Master 1.65: the person switched "keep awake with the lid closed" on themselves (core/sentry.ts lidSet). Only then does a
   /// Sentry mode that started by itself keep a closed Mac awake; the default never does.
   var autoLid = false
 
@@ -64,7 +64,7 @@ enum SleepSentryRules {
   static let restartSleepDef = 18
   static let restartOnHours = restartSleepDef
   /// The words the sleep screen says (the page sends the same in the plan; core/sentry.ts SLEEP_SENTRY_WORDS).
-  /// "on" is always exactly "Protected by PS", like the Sentry screen's headline (SentryRules.title).
+  /// "on" is always exactly "Protected by Master", like the Sentry screen's headline (SentryRules.title).
   static let words: [String: String] = [
     "button": "AI Sentry mode",
     "on": SentryRules.title,
@@ -74,7 +74,7 @@ enum SleepSentryRules {
     "batteryOn": "On battery. Sentry mode keeps your Mac awake.",
     "refusedProtected": "Sentry mode did not start: a protected app is in front.",
     "refusedBattery": "Sentry mode did not start: the battery is under your stop level. Plug in first.",
-    "refusedNolock": "Sentry mode did not start: this macOS has no way for Vogel to lock it.",
+    "refusedNolock": "Sentry mode did not start: this macOS has no way for Master to lock it.",
     "refusedOther": "Sentry mode did not start.",
     // V1.54 (lid-notice-154): the lid row of the pop up before engaging (core/sentry.ts LID_WARN).
     "lidTitle": "Your Mac will sleep when the lid is closed",
@@ -134,7 +134,7 @@ enum SleepSentryRules {
     return left
   }
 
-  /// PS 1.65 (the developer's friend, 17 Nov 2026): AI Sentry mode turns on by itself whenever Sleep mode starts, unless the person
+  /// Master 1.65 (the developer's friend, 17 Nov 2026): AI Sentry mode turns on by itself whenever Sleep mode starts, unless the person
   /// opted out (Sleep settings) or hid the button (Hidden is a no). Once per sleep screen, a real Sleep mode only (not an
   /// alarm alone), nothing already protecting, busy or asking. It needs nothing from a person: it arms no restart and keeps
   /// no closed lid awake by default (autoPlan), so the restart check's pop up is not for it.
@@ -142,7 +142,7 @@ enum SleepSentryRules {
     guard let s, s.auto, !tried, !alarmOnly, !on, !busy, !panel else { return false }
     return okSpot(spot) != "hidden"
   }
-  /// PS 1.65 (security review 17 Nov 2026): the plan an AUTOMATIC start uses. Nobody pressed the button, so the stricter rule
+  /// Master 1.65 (security review 17 Nov 2026): the plan an AUTOMATIC start uses. Nobody pressed the button, so the stricter rule
   /// wins everywhere: Sleep mode's own battery stop (sleepStopPct, 20 percent) always holds (the stop is on and never
   /// lower than it); a closed lid keeps the Mac awake only when the person switched that on themselves (`autoLid`), never by
   /// default; the restart if not unlocked is not armed (unsaved work is never lost to a start nobody asked for). Pressing the
@@ -165,7 +165,7 @@ enum SleepSentryRules {
   /// The reason Sentry gets for the lock: Esc is Esc, everything else is the person leaving (Unlock).
   static func lockWhy(_ sleepWhy: String) -> String { sleepWhy == "esc" ? "esc" : "unlock" }
   /// Sleep's close once macOS says locked and nothing on the sleep screen asked (Sentry locked for its own reason:
-  /// another screen's Unlock, its battery, PS losing the front).
+  /// another screen's Unlock, its battery, Master losing the front).
   static func closeWhy(lockWhy w: String) -> String {
     switch w {
     case "unlock": return "wake"
@@ -183,8 +183,8 @@ enum SleepSentryRules {
     default: return "locked"
     }
   }
-  /// After these PS locks too (the padlock), the same as Esc in Sleep mode.
-  static func locksPS(_ sleepWhy: String) -> Bool { sleepWhy == "esc" || sleepWhy == "locked" }
+  /// After these Master locks too (the padlock), the same as Esc in Sleep mode.
+  static func locksMaster(_ sleepWhy: String) -> Bool { sleepWhy == "esc" || sleepWhy == "locked" }
 
   /// Sleep mode's own battery stop, percent (the same as SleepRules.stopPct in SleepScreen.swift; the test checks they match).
   static let sleepStopPct = 20

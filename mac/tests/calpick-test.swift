@@ -1,4 +1,4 @@
-// Offline test for Sources/CalPickCore.swift (15 Nov 2026, which calendars PS works with): a colour as "#rrggbb", one calendar as the
+// Offline test for Sources/CalPickCore.swift (15 Nov 2026, which calendars Master works with): a colour as "#rrggbb", one calendar as the
 // page gets it, the list (no duplicates, steady order, capped) and the fields an event carries. FICTIONAL calendars only; no
 // EventKit, no app, no permission prompt.
 //   mkdir -p build/calpick && cp tests/calpick-test.swift build/calpick/main.swift && swiftc build/calpick/main.swift Sources/CalPickCore.swift -o build/calpick/test && build/calpick/test

@@ -1,4 +1,4 @@
-// Settings, Countdown text (PS 1.70, core/settingsindex.ts group "countdown"): one control per row, keyed by the row's id in
+// Settings, Countdown text (Master 1.70, core/settingsindex.ts group "countdown"): one control per row, keyed by the row's id in
 // views/SettingsGroups.tsx. Saved like every other setting (settings.countdown, only what differs from the defaults, change only).
 import { useState, type ReactNode } from "react";
 import { useVault } from "../ui/kit";
@@ -24,7 +24,7 @@ function useCd() {
   const p = cleanCd(st.countdown, red);
   const ready = v.status === "unlocked";
   const set = (change: Partial<CdPrefs>) => { if (ready) void taskMapActions.looks({ countdown: cdPatch(p, change) }); };
-  // PS 1.72: Day ends can follow the reset time (Settings, Time and reset, Reset automatically at), in the reset's own zone.
+  // Master 1.72: Day ends can follow the reset time (Settings, Time and reset, Reset automatically at), in the reset's own zone.
   return { p, ready, set, red, resetAt: resetAtOf(st), resetTz: overdueZone(st.tmHomeTz) };
 }
 function Seg({ label, ready, children }: { label: string; ready: boolean; children: ReactNode }) {

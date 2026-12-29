@@ -12,40 +12,40 @@ let T = 1_765_600_000.0
 func orb(_ t: Double, visible: Bool = true, on: Bool = false, orbOn: Bool = true, blocked: Bool = false, held: Bool = false) -> C.Input {
   S.rejoinInput(panelVisible: visible, onActiveSpace: on, orbOn: orbOn, blocked: blocked, held: held, now: t)
 }
-/// Before PS 1.90 the only way the orb's panel was ordered in again: the frame code, and only when it was ordered out.
+/// Before Master 1.90 the only way the orb's panel was ordered in again: the frame code, and only when it was ordered out.
 func oldOrdersIn(visible: Bool, onActiveSpace: Bool) -> Bool { !visible }
-/// Before PS 1.90 the frame was set again only when this held.
+/// Before Master 1.90 the frame was set again only when this held.
 func oldNeedsFrame(rect: CGRect, placed: CGRect?, visible: Bool) -> Bool { rect != placed || !visible }
 
 // ---------- the regression: ordered in (isVisible) but off the desktop in front ----------
 do {
   ok("old logic: a panel that is visible but off the desktop in front is never ordered in again", oldOrdersIn(visible: true, onActiveSpace: false) == false)
   ok("the frame code keeps that rule (a second order in is the watchdog's, never the frame code's)", S.orderIn(visible: true) == false && S.orderIn(visible: false) == true)
-  var c = C(who: "PS orb")
+  var c = C(who: "Master orb")
   let d = c.step(orb(T), why: "desktop change")
   ok("new: the desktop change finds it missing and puts it back, with no chat change", d.action == .rejoin)
-  ok("one line, the orb's own name, with why", d.logs == ["PS orb: missing from this desktop (desktop change), putting it back"])
+  ok("one line, the orb's own name, with why", d.logs == ["Master orb: missing from this desktop (desktop change), putting it back"])
   ok("and looks again by itself (the resting display link does not matter)", d.recheckIn == C.settle + 0.05)
   let r = c.step(orb(T + 0.65), why: "check")
   ok("still missing after the put back: a new window", r.action == .rebuild)
-  ok("which it says once", r.logs == ["PS orb: still missing after putting it back (2 checks), making it a new window (1 this hour)"])
+  ok("which it says once", r.logs == ["Master orb: still missing after putting it back (2 checks), making it a new window (1 this hour)"])
   let b = c.step(orb(T + 1.3, on: true), why: "check")
-  ok("back on the new window: one line, then quiet", b.action == .none && b.recheckIn == nil && b.logs == ["PS orb: back on this desktop after 2 checks in 1 s, on a new window"])
+  ok("back on the new window: one line, then quiet", b.action == .none && b.recheckIn == nil && b.logs == ["Master orb: back on this desktop after 2 checks in 1 s, on a new window"])
   ok("state cleared for next time", c.missingSince == nil && c.checks == 0 && c.rejoinsThisWindow == 0)
 }
 
 // ---------- the put back alone mends it ----------
 do {
-  var c = C(who: "PS orb")
+  var c = C(who: "Master orb")
   _ = c.step(orb(T), why: "desktop change")
   let b = c.step(orb(T + 0.65, on: true), why: "check")
-  ok("back after one put back: no new window", b.action == .none && b.logs == ["PS orb: back on this desktop after 1 checks in 1 s"])
+  ok("back after one put back: no new window", b.action == .none && b.logs == ["Master orb: back on this desktop after 1 checks in 1 s"])
   ok("on the desktop in front from the start: nothing done, nothing written", c.step(orb(T + 5, on: true), why: "desktop change") == C.Decision(action: .none, recheckIn: nil))
 }
 
 // ---------- just shown: macOS gets its moment ----------
 do {
-  var c = C(who: "PS orb")
+  var c = C(who: "Master orb")
   c.shown(now: T)
   let d = c.step(orb(T + 0.1), why: "placed")
   ok("missing right after it was ordered in waits, writes nothing", d.action == .wait && d.logs.isEmpty && (d.recheckIn ?? 0) > 0)
@@ -54,7 +54,7 @@ do {
 
 // ---------- suppression: never shows an orb the rest of the code hides ----------
 do {
-  var c = C(who: "PS orb")
+  var c = C(who: "Master orb")
   let none = C.Decision(action: .none, recheckIn: nil)
   ok("blocked (1Password or Signal in front, Sleep, Lullaby, Sentry, screen saver, lock): nothing, no look again", c.step(orb(T, blocked: true), why: "desktop change") == none)
   ok("blocked also when the panel is somehow still visible: input says not visible and paused", orb(T, blocked: true).visible == false && orb(T, blocked: true).paused)
@@ -66,12 +66,12 @@ do {
 
 // ---------- a switch while the pointer holds it, then the release ----------
 do {
-  var c = C(who: "PS orb")
+  var c = C(who: "Master orb")
   let d = c.step(orb(T, held: true), why: "desktop change")
   ok("missing while dragged: no action and no look again (no retries while held)", d == C.Decision(action: .none, recheckIn: nil))
   let r = c.step(orb(T + 2), why: "drag")
-  ok("on release the next look finds it and puts it back", r.action == .rejoin && r.logs == ["PS orb: missing from this desktop (drag), putting it back"])
-  var c2 = C(who: "PS orb")
+  ok("on release the next look finds it and puts it back", r.action == .rejoin && r.logs == ["Master orb: missing from this desktop (drag), putting it back"])
+  var c2 = C(who: "Master orb")
   _ = c2.step(orb(T, held: true), why: "desktop change")
   c2.shown(now: T + 1.9)                         // the release ordered it in again a moment ago
   let w = c2.step(orb(T + 2), why: "drag")
@@ -82,7 +82,7 @@ do {
 
 // ---------- many switches in a row: no loop, the limit holds, quiet logs ----------
 do {
-  var c = C(who: "PS orb")
+  var c = C(who: "Master orb")
   var t = T, logs: [String] = [], rebuilds: [Double] = [], rejoins = 0
   for i in 0 ..< 400 {                           // a switch every 3 s for 20 min, stranded each time, plus its own looks again
     let d = c.step(orb(t), why: i % 2 == 0 ? "desktop change" : "check")
@@ -95,11 +95,11 @@ do {
   ok("at most \(C.maxRebuildsPerHour) new windows in the hour", rebuilds.count <= C.maxRebuildsPerHour)
   ok("one put back per window", rejoins <= rebuilds.count + 1)
   ok("a few lines, never one per switch (\(logs.count))", logs.count <= 2 * C.maxRebuildsPerHour + 2)
-  ok("every line is the orb's", logs.allSatisfy { $0.hasPrefix("PS orb: ") })
+  ok("every line is the orb's", logs.allSatisfy { $0.hasPrefix("Master orb: ") })
 }
 do {
   // the same switches, each one found it fine: nothing at all
-  var c = C(who: "PS orb")
+  var c = C(who: "Master orb")
   var quiet = true
   for i in 0 ..< 200 { let d = c.step(orb(T + Double(i), on: true), why: "desktop change"); if d != C.Decision(action: .none, recheckIn: nil) { quiet = false } }
   ok("200 switches with the orb in place: no action, no line, no look again", quiet)
@@ -108,7 +108,7 @@ do {
 // ---------- the island keeps its own words ----------
 do {
   var c = C()
-  ok("the island's lines are unchanged", c.step(C.Input(visible: true, onActiveSpace: false, dragging: false, paused: false, now: T), why: "desktop change").logs == ["PS island: missing from this desktop (desktop change), putting it back"])
+  ok("the island's lines are unchanged", c.step(C.Input(visible: true, onActiveSpace: false, dragging: false, paused: false, now: T), why: "desktop change").logs == ["Master island: missing from this desktop (desktop change), putting it back"])
 }
 
 // ---------- displays: the same rectangle on another screen is another place ----------

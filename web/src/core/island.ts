@@ -1,8 +1,8 @@
-// PS Dynamic Island (the developer, 30 Oct 2026): a black island that grows out of the MacBook notch (or a pill
+// Master Dynamic Island (the developer, 30 Oct 2026): a black island that grows out of the MacBook notch (or a pill
 // just below it, or off) and always shows the task he is working on, with a tick. A mail icon counts
 // client emails waiting and a reply icon counts Instantly replies; a new one pops the island open for
 // a few seconds. The native side (ps-mac Island.swift) draws it; this works out what it shows.
-// Pure: no vault, no clock, no storage. src/island.ts (the PS main window) feeds it and posts the
+// Pure: no vault, no clock, no storage. src/island.ts (the Master main window) feeds it and posts the
 // result as {type:"island", state}. Read only: the island never sends anything anywhere (Rule Zero).
 import type { Doc, Settings, Todo } from "./model";
 import { tabLists } from "./groups.ts";
@@ -31,13 +31,13 @@ export type IslandMode = "notch" | "pill" | "off";
  *  Nov 2026: "Make it so it's always on the left. Make this adjustable in the dynamic island settings too"). Left
  *  unless set. Before, the resting row drew it on the right and the open row on the left, so it jumped on hover. */
 export type TickSide = "left" | "right";
-/** PS 1.74 (the developer, 22 Nov 2026: "I should ONLY be able to see the task at hand on the dynamic island"): the closed island
+/** Master 1.74 (the developer, 22 Nov 2026: "I should ONLY be able to see the task at hand on the dynamic island"): the closed island
  *  shows only the task being worked on, with room to read it. The tick circle, the email and reply counts, the timers, "+1"
  *  and everything else show on hover, inside the open island (ps-mac Island.swift, IslandCloseCore.swift). On for everyone;
  *  its switch is in Settings, Dynamic Island, and in From the squad. Off: the full closed island as before. */
 export const TASK_ONLY_FEATURE = "island-task-only";
 export interface IslandPrefs { mode: IslandMode; idle: "next" | "none"; pill: PillLook; notch: NotchLook; hide: number; cards: boolean; top: CardKind[]; fsMove: boolean; tickSide: TickSide; sounds: boolean;
-  /** PS 1.77 progress check-ins and task timers (core/islandprogress.ts): on by default. */
+  /** Master 1.77 progress check-ins and task timers (core/islandprogress.ts): on by default. */
   progress: ProgressPrefs }
 /** An editor sends only what the person touched, not the look it opened with. */
 export type IslandPrefsPatch = Omit<Partial<IslandPrefs>, "pill" | "notch" | "progress"> & {
@@ -59,7 +59,7 @@ export const CARD_KINDS: { k: CardKind; label: string; red?: boolean; pop?: bool
   { k: "leads", label: "Lead replies", red: true },
   { k: "meetings", label: "Meetings" },
   { k: "network", label: "Network and VPN" },
-  { k: "mac", label: "Everything else (AirPods, files, Vogel notices)" },
+  { k: "mac", label: "Everything else (AirPods, files, Master notices)" },
   { k: "reminders", label: "Reminders (15 min and task reminders)", pop: true },
   { k: "update", label: "Update card", pop: true },
   { k: "helper", label: "Restart helper alert", pop: true },
@@ -124,15 +124,15 @@ export interface IslandState {
   fsMove: boolean;
   /** Which side the tick circle sits on in every island state (IslandPrefs.tickSide). */
   tickSide: TickSide;
-  /** The chime of the island's big moments (database loaded, updated, What's new) is on (IslandPrefs.sounds, PS 1.60). */
+  /** The chime of the island's big moments (database loaded, updated, What's new) is on (IslandPrefs.sounds, Master 1.60). */
   sounds: boolean;
-  /** PS 1.74: the closed island shows only the task (TASK_ONLY_FEATURE); false: the full closed island as before. */
+  /** Master 1.74: the closed island shows only the task (TASK_ONLY_FEATURE); false: the full closed island as before. */
   taskOnly: boolean;
   /** The colours and shape of each look, worked out here (readable text guaranteed) and only painted natively.
    *  Both go every time: a Mac without a notch shows "around the notch" as the pill. */
   pill: Omit<PillTones, "backs">;
   notch: Omit<NotchTones, "backs">;
-  /** PS 1.87 (core/lookfx.ts): the effect inside the island's shape (none unless picked) and the lightning colour.
+  /** Master 1.87 (core/lookfx.ts): the effect inside the island's shape (none unless picked) and the lightning colour.
    *  ps-mac Island.swift draws it and pauses it while hidden, in Low Power Mode and with Reduce motion. */
   fx: { kind: FxKind; bolt: string };
 }
@@ -200,16 +200,16 @@ export interface IslandInput {
   todos: Doc<Todo>[];
   settings: Partial<Settings>;
   today: string;          // YYYY-MM-DD, for which repeating tasks are due
-  land?: string;          // Clients (PS 1.73): the person's day by their day end (core/clientwork.ts landDayAt), so the next up task is one that landed
+  land?: string;          // Clients (Master 1.73): the person's day by their day end (core/clientwork.ts landDayAt), so the next up task is one that landed
   mail: number;
   leads: number;
   event: IslandEvent | null;
   now?: number;
-  /** PS 1.74: feature(TASK_ONLY_FEATURE), from src/island.ts. Left out: on. */
+  /** Master 1.74: feature(TASK_ONLY_FEATURE), from src/island.ts. Left out: on. */
   taskOnly?: boolean;
 }
 
-/** The pill the Mac draws. PS 1.72 (Jan, 21 Nov 2026: the island stayed black after he picked white, and its colour could
+/** The pill the Mac draws. Master 1.72 (Jan, 21 Nov 2026: the island stayed black after he picked white, and its colour could
  *  not be changed): with Around the notch chosen, the Mac still draws the pill wherever it cannot go round a notch (a
  *  screen with none, the island moved off the top centre with its grab line, ps-mac Island.swift `pill`), and it painted
  *  that pill in the Pill look's colours, so a Background or Accent picked for Around the notch never showed. Now that pill
@@ -225,7 +225,7 @@ export function pillShown(prefs: Pick<IslandPrefs, "mode" | "pill" | "notch">): 
 export function islandState(inp: IslandInput): IslandState {
   const prefs = islandPrefs(inp.settings.island);
   const priv = !!inp.settings.privateMode;
-  // PS 1.87: the text colour picked for the island (core/lookfx.ts) goes into both looks' words.
+  // Master 1.87: the text colour picked for the island (core/lookfx.ts) goes into both looks' words.
   const fx = lookFx(inp.settings.lookFx).island;
   const pt = pillTones(pillShown(prefs)), ntn = notchTones(prefs.notch);
   const { backs: _b, ...pill } = textTones(pt, fx.text, pt.bg);
@@ -235,9 +235,9 @@ export function islandState(inp: IslandInput): IslandState {
   if (prefs.mode === "off") return none;
   const byId = new Map(inp.todos.map((d) => [d.id, d]));
   const ids = inp.settings.workingIds ?? (inp.settings.workingOn ? [inp.settings.workingOn] : []);
-  // PS 1.75: a task scheduled for a later day (or a client task before its do date) is never the island's task (core/scheduled.ts).
+  // Master 1.75: a task scheduled for a later day (or a client task before its do date) is never the island's task (core/scheduled.ts).
   // Off: as in 1.74 (the working task shows whatever it is).
-  // PS 1.90: a task Send to marked for a later day waits here with the switch off too (core/scheduled.ts mayWait).
+  // Master 1.90: a task Send to marked for a later day waits here with the switch off too (core/scheduled.ts mayWait).
   const on = scheduledOn();
   const wait = (t: Todo) => !!inp.land && mayWait(t, on) && waitsToLand(t, inp.land);
   const working = ids.map((id) => byId.get(id)).filter((d): d is Doc<Todo> => !!d && open(d.data) && !wait(d.data));

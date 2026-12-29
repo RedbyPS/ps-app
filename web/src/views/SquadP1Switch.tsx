@@ -1,4 +1,4 @@
-// The "Show the squad's Priority 1 tasks" switch (PS 1.63), in Squad settings, What you share. Its own file so Squad settings and the
+// The "Show the squad's Priority 1 tasks" switch (Master 1.63), in Squad settings, What you share. Its own file so Squad settings and the
 // panel (views/SquadP1Panel.tsx, which opens the G Squad window) do not import each other.
 import { feature } from "../core/features";
 import { P1_FEATURE } from "../core/squadp1";

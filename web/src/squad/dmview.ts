@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65): what the Tab list is told about conversations and members (plain, no keys), the ops it may ask
+// G Squad v3 (Master 1.65): what the Tab list is told about conversations and members (plain, no keys), the ops it may ask
 // for, and the rules that build the list. The shape is the contract with the look (briefs: gsquad-v3-contract).
 import { cleanTitle, cleanAvatar, isUuid } from "../core/squaddm.ts";
 

@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65): direct messages, group chats and profile pictures. Keys and sealing only, no screen and no hub
+// G Squad v3 (Master 1.65): direct messages, group chats and profile pictures. Keys and sealing only, no screen and no hub
 // calls here, so the tests, the engine and the hub check run this very code.
 //
 // Direct message (DM): the key of a DM is made on the two members' own devices from their box keys (P-256 ECDH, then

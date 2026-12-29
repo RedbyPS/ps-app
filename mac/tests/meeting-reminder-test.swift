@@ -34,7 +34,7 @@ private enum Test {
     check(plan.idleMinutes == 10 && plan.idleLeadMinutes == 10, "default idle and lead times")
     check(Rules.idleEligible(event, plan: plan, now: due, idleSeconds: 600), "ten minutes idle at the ten-minute boundary")
     check(!Rules.idleEligible(event, plan: plan, now: due - 1, idleSeconds: 601), "too early")
-    // PS 1.90: the alarm starts once the idle threshold is reached anywhere up to the heads-up moment (was: only if idle at due).
+    // Master 1.90: the alarm starts once the idle threshold is reached anywhere up to the heads-up moment (was: only if idle at due).
     check(Rules.idleEligible(event, plan: plan, now: due + 30_000, idleSeconds: 609), "idle threshold reached after due rings (1.90)")
     check(!Rules.idleEligible(event, plan: plan, now: due + 30_000, idleSeconds: 599), "under the threshold after due does not ring")
     check(Rules.idleEligible(event, plan: plan, now: due + 30_000, idleSeconds: 630), "a brief late plan can recover qualifying idle time")
@@ -68,7 +68,7 @@ private enum Test {
     check(MeetingReminderPlan.parse(message.merging(["version": 2]) { _, new in new }, now: due) == nil, "reject unknown plan version")
   }
 
-  /// PS 1.90 C (Jan's missed alarm): a per second walk through the controller's order with the pure rules: drop dismissed
+  /// Master 1.90 C (Jan's missed alarm): a per second walk through the controller's order with the pure rules: drop dismissed
   /// occurrences, start the idle alarm for the first eligible occurrence not yet handled, then the heads-up for an active Mac.
   /// `inputs`: the moments someone touched the Mac. Returns what happened, in order: ("ring" | "headsUp", id, ms before start).
   static func walk(_ plan: MeetingReminderPlan, inputs: [Double], from: Double, to: Double, dismissed: Set<MeetingReminderEvent.Key> = [],
@@ -207,7 +207,7 @@ private enum Test {
     check(Rules.inactiveText(10) == "Your Mac has been inactive for 10 minutes.", "inactive line")
   }
 
-  /// PS 1.90 Builder B: a phone Dismiss (GrapheneOS linked alarm or two minute heads-up, iPhone or browser card) arrives
+  /// Master 1.90 Builder B: a phone Dismiss (GrapheneOS linked alarm or two minute heads-up, iPhone or browser card) arrives
   /// through the page as `meetingReminderDismiss`, parsed from the page's JSON text like main.swift does.
   static func phoneDismissals() {
     typealias Rules = MeetingReminderRules

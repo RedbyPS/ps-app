@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/mc-scene.test.ts
-// Minecraft mode scene (src/views/minecraft): when it may move and make noise (hidden pause, mute memory, PS Do Not
+// Minecraft mode scene (src/views/minecraft): when it may move and make noise (hidden pause, mute memory, Master Do Not
 // Disturb, live meetings, reduced motion), the crew's behaviour (a different run in and different beats every open,
 // arguments now and then, rare surprises, the last opens remembered), the own background overlay that keeps text at 4.5:1 on real pixels, the theme's text contrast, and that everything
 // is bundled (fonts with licences, no network, no WebGL, no dashes).
@@ -47,7 +47,7 @@ ok("mute: muted means no audio but the crew keeps working", () => {
 });
 
 // ---------- Do Not Disturb and meetings ----------
-ok("DND: PS Do Not Disturb on silences the scene, animation goes on", () => {
+ok("DND: Master Do Not Disturb on silences the scene, animation goes on", () => {
   const now = Date.parse("2026-11-04T10:00:00Z");
   const d = dndApply(undefined, { op: "on" }, now);
   assert.equal(dndActive(d, now), true);
@@ -407,7 +407,7 @@ ok("theme: buttons press in (they move down and the bevel flips)", () => {
   const b = blockOf(".mcm-theme .mcm-btn:active");
   assert.match(b, /translateY\(var\(--b\)\)/); assert.match(b, /var\(--mcm-btn-lo\)/);
 });
-ok("theme: every class is mcm-* or mcs-* so nothing leaks into the rest of PS", () => {
+ok("theme: every class is mcm-* or mcs-* so nothing leaks into the rest of Master", () => {
   const sel = css.replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((r) => r.split("{")[0]).join(" ");
   for (const m of sel.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)) assert.ok(/^(mcm|mcs)-/.test(m[1]) || ["is-on", "is-pressed"].includes(m[1]), m[1]);
 });

@@ -90,7 +90,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 }
 .tm-list > .tm-row.p1 .tm-prio { background: var(--k-acc, #EC4E86); color: var(--k-on-acc, #FFFFFF); border-color: var(--k-acc, #EC4E86); box-shadow: 0 0 16px color-mix(in srgb, var(--k-acc, #EC4E86) 60%, transparent); }
 .tm-row.working .tm-prio { background: var(--k-surface, #17121A); color: var(--k-fg, #FFFFFF); border-color: var(--k-surface, #17121A); box-shadow: none; }
-/* PS 1.77: the client tag, just left of the P badge (views/ClientTag.tsx): quiet, in the client's tab colour, cut short. */
+/* Master 1.77: the client tag, just left of the P badge (views/ClientTag.tsx): quiet, in the client's tab colour, cut short. */
 .tm-ctag {
   flex: 0 1 auto; min-width: 0; max-width: min(15ch, 24%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: calc(calc(13px * var(--z)) * var(--k-fs, 1)); font-weight: 750; letter-spacing: .01em; line-height: 1.3;
@@ -161,7 +161,7 @@ html.gos .tm-meet-copy { width: 44px; min-height: 44px; }
    glass bar and the top right buttons, which on a smaller screen can sit where the pop-up opens. */
 .tm-overlay:not(.tm-docked) .tm-side:has(.tm-tl.open, .tm-clocks) { z-index: 6; }
 /* Screen fit (V1.40): the side columns are 300 px wide as always, and narrow (down to 240 px) only when the
-   page is narrower than about 1430 px, so the list in the middle keeps its room. PS zooms the whole page
+   page is narrower than about 1430 px, so the list in the middle keeps its room. Master zooms the whole page
    on a small screen first (core/screenfit.ts); this is what is left. */
 .tm-overlay:not(.tm-docked) { --tm-colw: clamp(240px, 21vw, 300px); }
 .tm-left { left: 24px; width: max(min(290px, var(--tm-colw, 300px)), calc(var(--tm-colw, 300px) * var(--ck, 1))); }
@@ -183,7 +183,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-left { justify-content: flex-end;
 html:not(.gos) .tm-overlay:not(.tm-docked) .tm-left .tm-ckdock { margin-bottom: auto; }
 html:not(.gos) .tm-overlay:not(.tm-docked) .tm-left > .nu-tlrow { margin-top: 0; }
 /* The buttons row (V1.49.1, the developer): every button keeps its whole pill, its word inside it, and what does not fit the
-   column goes onto a second line at the bottom left. Since V1.47 the row (mail, X, PS app, Fitness, Soundboard) is
+   column goes onto a second line at the bottom left. Since V1.47 the row (mail, X, Master app, Fitness, Soundboard) is
    wider than the column; the old "nothing shrinks" rule (.tm-xrow > *, fitness.css) misses a button in its Edit
    mode slot, so the last one, Soundboard, was squeezed to a 26 px circle with its word spilling out to the right. */
 html:not(.gos) .tm-overlay:not(.tm-docked) .tm-left > .tm-xrow { flex-wrap: wrap; justify-content: flex-start; row-gap: calc(8px * var(--k-dn, 1)); max-width: 100%; }
@@ -194,10 +194,10 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 .tm-scroll { padding-left: calc(max(min(290px, var(--tm-colw, 300px)), var(--tm-colw, 300px) * var(--ck, 1)) + 36px); padding-right: calc(var(--tm-colw, 300px) + 36px); }
 @media (max-width: 760px) { .tm-side { display: none; } .tm-scroll { padding-left: 0; padding-right: 0; } }
 
-/* top right: task size, clear clipboard (and PS's Tab and Lock) */
+/* top right: task size, clear clipboard (and Master's Tab and Lock) */
 /* z-index 5: over the glass bar (4), so a pop-up from these buttons (End your day, screen time...) is never under it. */
 .tm-tr { position: absolute; top: calc(20px + var(--safe-top, 0px)); right: 24px; z-index: 5; display: flex; align-items: center; gap: 8px; /* k-keep: the row under the bar (.tm-tr2) uses the same gap */ justify-content: flex-end; }
-/* PS 1.83 (Jan: "I can't see anything that is in the hamburger menu because of the client emails"). A side column
+/* Master 1.83 (Jan: "I can't see anything that is in the hamburger menu because of the client emails"). A side column
    comes up to z-index 5 when it holds a panel moved in Edit mode, 6 while its Timelines or time zones are open and 7
    while a panel is dragged (editmode.css, above). The right column comes after this row in the page, so at the same
    5 it was drawn over the open menu, and the Client emails card sat on top of its rows. While the menu or any pop-up
@@ -349,7 +349,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 .tm-add .tm-pop { right: 0; }
 .tm-pop-sel { font: inherit; font-size: calc(13px * var(--k-fs, 1)); font-weight: 650; color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--k-base, #000000) 30%, transparent); border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(20% * var(--k-ia, 1))), transparent); border-radius: calc(10px * var(--k-rd, 1)); padding: calc(7px * var(--k-dn, 1)) calc(10px * var(--k-dn, 1)); color-scheme: dark; }
 .tm-pop-sel:focus { outline: none; border-color: var(--k-acc, #EC4E86); }
-/* microphone picker (PS) */
+/* microphone picker (Master) */
 .tm-mics { display: grid; gap: calc(5px * var(--k-dn, 1)); }
 .tm-mics button {
   display: flex; align-items: center; gap: calc(10px * var(--k-dn, 1)); text-align: left; font: inherit; font-size: calc(13px * var(--k-fs, 1)); font-weight: 650; color: var(--k-fg, #FFFFFF);
@@ -526,7 +526,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 @keyframes tm-crackle { from { background-position: 150% 0; } to { background-position: -100% 0; } }
 .tm-endday { width: 300px; display: grid; gap: calc(10px * var(--k-dn, 1)); }
 .tm-endday-h { font-size: calc(15px * var(--k-fs, 1)); font-weight: 800; color: var(--k-fg, #FFFFFF); line-height: 1.3; }
-/* PS 1.80 End day (views/TaskMap.tsx EndDayHost): a soft dawn rises up the list as the every day tasks land back, and a card
+/* Master 1.80 End day (views/TaskMap.tsx EndDayHost): a soft dawn rises up the list as the every day tasks land back, and a card
    when the day did not end. Transforms and opacity only, nothing around it moves. Reduced motion: no dawn. */
 .tm-eod-dawn { position: fixed; inset: 0; pointer-events: none; z-index: 40; opacity: 0;
   background: linear-gradient(to top, rgba(255,170,90,.26) 0%, rgba(255,214,140,.14) 32%, rgba(255,240,210,0) 62%);
@@ -536,13 +536,25 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
   padding: 14px 16px; border-radius: 16px; background: rgba(28,18,22,.94); border: 1px solid rgba(255,120,120,.35);
   color: #fff; box-shadow: 0 18px 48px rgba(0,0,0,.45); transform: translateX(-50%); animation: tm-eod-fail .32s cubic-bezier(.22,1,.36,1); }
 .tm-eod-fail b { font-size: 14px; line-height: 1.35; font-weight: 700; }
+/* Master: the day close from the press to the result (views/EndDayFlow.tsx). While it saves: a small ring and "Ending your day…". */
+.tm-eod-fail.wait { width: auto; padding: 11px 18px 11px 14px; border-radius: 999px; border-color: rgba(255,255,255,.14); }
+.eod-box { display: grid; gap: calc(10px * var(--k-dn, 1)); }
+.eod-ending { display: inline-flex; align-items: center; gap: 10px; font-size: calc(14.5px * var(--k-fs, 1)); font-weight: 750; line-height: 1.3; }
+.eod-ring { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; opacity: .85; animation: eod-ring .8s linear infinite; }
+@keyframes eod-ring { to { transform: rotate(360deg); } }
+/* The question from a right click on the countdown (the menu's own look, daycount.css) or, asked by the Mac's island, in the middle. */
+.tm-eod-ask { position: fixed; z-index: 2147483000; box-sizing: border-box; width: min(324px, calc(100vw - 16px)); padding: 15px 16px; border-radius: 16px; color: #FFFFFF;
+  background: color-mix(in srgb, #1C1820 96%, transparent); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 18px 50px -12px rgba(0,0,0,.7), 0 0 0 .5px rgba(0,0,0,.4);
+  transform-origin: 0 0; animation: tm-eod-ask .16s cubic-bezier(.2,.9,.3,1) both; }
+.tm-eod-ask.mid { left: 50%; top: 24vh; margin-left: max(-162px, calc(8px - 50vw)); transform-origin: 50% 0; }
+@keyframes tm-eod-ask { from { opacity: 0; transform: scale(.94) translateY(-4px); } to { opacity: 1; transform: none; } }
 .tm-snowstorm { position: fixed; z-index: 62; bottom: 86px; left: 50%; transform: translateX(-50%); width: min(340px, calc(100vw - 32px));
   display: grid; gap: 12px; padding: 16px; border: 1px solid rgba(170,216,255,.4); border-radius: 18px;
   color: #f2f8ff; background: #162537; box-shadow: 0 18px 48px rgba(0,0,0,.45);
   animation: tm-eod-fail .32s cubic-bezier(.22,1,.36,1); }
 .tm-snowstorm b { font-size: 15px; line-height: 1.35; }
 @keyframes tm-eod-fail { from { opacity: 0; transform: translate(-50%, 12px) scale(.98); } to { opacity: 1; transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .tm-eod-dawn { display: none; } .tm-eod-fail, .tm-snowstorm { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tm-eod-dawn { display: none; } .tm-eod-fail, .tm-snowstorm, .tm-eod-ask, .eod-ring { animation: none; } }
 .tm-notify-row { justify-content: flex-start; }
 .tm-hist-btn { position: relative; }
 .tm-hist-n { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 calc(4px * var(--k-dn, 1)); border-radius: 999px; display: grid; place-items: center; background: var(--k-acc, #EC4E86); color: var(--k-on-acc, #FFFFFF); font-size: calc(10.5px * var(--k-fs, 1)); font-weight: 850; }
@@ -766,7 +778,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
   .tm-glass-wrap .tm-keep.isl-hide { scale: none; }
 }
 /* Hover mode: everything nearly invisible; the part under the mouse ([data-hm], set by the page from
-   the mouse moves PS passes on) fades in. PS sets [data-mouse-out] while the pointer is over the app behind. */
+   the mouse moves Master passes on) fades in. Master sets [data-mouse-out] while the pointer is over the app behind. */
 .tm-hovermode .tm-side > *, .tm-hovermode .tm-tr, .tm-hovermode .tm-head, .tm-hovermode .tm-sec, .tm-hovermode .tm-empty {
   opacity: .05; transition: opacity .28s ease;
 }
@@ -789,10 +801,10 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 .tm-clear .tm-row:not(.working) { background: color-mix(in srgb, var(--k-surface, #1C1219) 96%, transparent); border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(16% * var(--k-ia, 1))), transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-base, #000000) 35%, transparent); }
 .tm-clear .tm-row.done:not(.working) { background: color-mix(in srgb, var(--k-surface, #181015) 96%, transparent); }
 /* Clear background: a ticked row stays solid (its words are dimmed instead of the whole card), and
-   PS's own Tab and Lock buttons get a backing too, so nothing on the list turns see-through. */
+   Master's own Tab and Lock buttons get a backing too, so nothing on the list turns see-through. */
 .tm-clear .tm-row.done { opacity: 1; }
 .tm-clear .tm-row.done > *:not(.tm-tick) { opacity: .5; }
-.tm-clear .ps-ovl-btn { background: color-mix(in srgb, var(--k-surface, #160E13) 95%, transparent); border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(22% * var(--k-ia, 1))), transparent); }
+.tm-clear .master-ovl-btn { background: color-mix(in srgb, var(--k-surface, #160E13) 95%, transparent); border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(22% * var(--k-ia, 1))), transparent); }
 .tm-clear .tm-head { background: color-mix(in srgb, var(--k-surface, #160E13) 95%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(10% * var(--k-ia, 1))), transparent); }
 .tm-clear .tm-title { text-shadow: none; }
 .tm-clear .tm-sec-h { background: color-mix(in srgb, var(--k-surface, #160E13) 95%, transparent); }
@@ -842,7 +854,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 .tm-mail-done { border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(24% * var(--k-ia, 1))), transparent); background: transparent; color: var(--k-fg, #FFFFFF); border-radius: calc(99px * var(--k-rd, 1)); padding: calc(4px * var(--k-dn, 1)) calc(13px * var(--k-dn, 1));
   font: inherit; font-size: calc(12px * var(--k-fs, 1)); font-weight: 700; cursor: pointer; transition: background .2s ease, border-color .2s ease, transform .2s cubic-bezier(.22,1,.36,1); }
 .tm-mail-done:hover { background: color-mix(in srgb, var(--k-acc, #EC4E86) 24%, transparent); border-color: var(--k-acc, #EC4E86); transform: translateY(-1px); }
-/* Reply (PS on the Mac, core/overlaymail.ts): the first and brightest button; Open then looks like Done. */
+/* Reply (Master on the Mac, core/overlaymail.ts): the first and brightest button; Open then looks like Done. */
 .tm-mail-a .tm-mail-reply { border: 0; cursor: pointer; font-family: inherit; background: var(--k-acc, #EC4E86); color: var(--k-on-acc, #FFFFFF); }
 .tm-mail-a .tm-mail-reply:hover { filter: brightness(1.08); }
 .tm-mail-a .tm-mail-copy { border: 0; cursor: pointer; font-family: inherit; background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; }
@@ -872,7 +884,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center / contain no-repeat; }
 .tm-mail-undo { border: 1px solid var(--k-acc, #EC4E86); background: transparent; color: var(--k-fg, #FFFFFF); border-radius: calc(99px * var(--k-rd, 1)); padding: 2px 12px; font: inherit; font-weight: 750; cursor: pointer; }
 .tm-mail-undo:hover { background: color-mix(in srgb, var(--k-acc, #EC4E86) 24%, transparent); }
-/* PS 1.61: the email the island's envelope or reply arrow opened: lit up, its whole opening shown. */
+/* Master 1.61: the email the island's envelope or reply arrow opened: lit up, its whole opening shown. */
 .tm-mail li.focus { background: color-mix(in srgb, var(--k-acc, #EC4E86) 14%, transparent); border-radius: 10px; border-top-color: transparent;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--k-acc, #EC4E86) 45%, transparent); animation: tm-mail-focus .6s cubic-bezier(.22,1,.36,1) both; }
 .tm-mail li.focus .tm-mail-p { -webkit-line-clamp: unset; display: block; }
@@ -1051,7 +1063,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 @media (prefers-reduced-motion: reduce) { .tm-add-win, .tm-add-dim, .tm-add-done, .tm-add-adv { animation: none; } }
 
 /* ---------- Priority 1 looks: only the outline area ever moves (18 Oct 2026) ----------
-   The developer saw the rest of the list shimmer "like TV static" with some looks. Measured in PS: Tunnel
+   The developer saw the rest of the list shimmer "like TV static" with some looks. Measured in Master: Tunnel
    vision, Hypno spiral and Glitch changed pixels OUTSIDE the outline (their moving layers showed
    through the see-through rows and panels, or nudged past the outline). Now:
    - the outline is its own composited layer, and everything that moves sits inside its bounds;
@@ -1105,13 +1117,13 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 .tm-look-l { min-width: 76px; }
 /* Glisten sweeps come in bursts from P1Frame (no endless CSS loop on the real outline). */
 .tm-p1-frame.p1d-red-glisten:not(.mini) .p1-ring b, .tm-p1-frame.p1d-white-glisten:not(.mini) .p1-ring b { animation: none; }
-/* Hidden list (PS keeps its window alive): every animation stops. */
+/* Hidden list (Master keeps its window alive): every animation stops. */
 .tm-overlay.tm-paused, .tm-overlay.tm-paused * { animation-play-state: paused !important; }
 /* A background is moving or flashing: every backing is fully solid, so not one pixel of a row,
-   panel or label changes while it plays (measured per background in PS's self test). */
+   panel or label changes while it plays (measured per background in Master's self test). */
 .tm-calm .tm-clocks, .tm-calm .tm-ckpill, .tm-calm .tm-cmp, .tm-calm .tm-tl-pill, .tm-calm .tm-tl-panel,
 .tm-calm .tm-meet, .tm-calm .tm-mn, .tm-calm .tm-editor, .tm-calm .tm-pill-btn,
-.tm-calm .tm-undo, .tm-calm .tm-pop, .tm-calm .tm-empty, .tm-calm .ps-ovl-btn, .tm-calm .tm-head, .tm-calm .tm-sec-h { background: var(--k-surface, #160E13); }
+.tm-calm .tm-undo, .tm-calm .tm-pop, .tm-calm .tm-empty, .tm-calm .master-ovl-btn, .tm-calm .tm-head, .tm-calm .tm-sec-h { background: var(--k-surface, #160E13); }
 .tm-calm .tm-ckdock.open .tm-ckpill, .tm-calm .tm-tl.open .tm-tl-pill, .tm-calm .tm-pill-btn.on { background: var(--k-acc-bg, #46182E); }
 .tm-calm .tm-aware { background: var(--k-bad-bg, #300A0E); }
 .tm-calm .tm-row:not(.working) { background: var(--k-surface, #1C1219); }
@@ -1201,7 +1213,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 .tm-mask:active { transform: scale(.92); }
 .tm-mask.on { color: var(--k-fg, #FFFFFF); background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(16% * var(--k-ia, 1))), transparent); border-color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(85% * var(--k-ia, 1))), transparent);
   box-shadow: 0 0 14px color-mix(in srgb, var(--k-glow, #FFFFFF) 40%, transparent); }
-/* PS 1.68 (Jan, 18 Nov 2026: "two buttons on one button"): one ring only. The glow sits on the mask itself, not on a second ring
+/* Master 1.68 (Jan, 18 Nov 2026: "two buttons on one button"): one ring only. The glow sits on the mask itself, not on a second ring
    around the button (the 1px outer ring and the drop shadow on the whole button drew a circle around the circle). */
 .tm-mask.on svg { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--k-glow, #FFFFFF) 70%, transparent)); }
 .tm-meet-none { margin: 8px 0 2px; font-size: calc(13px * var(--k-fs, 1)); font-weight: 600; color: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(45% * var(--k-ia, 1))), transparent); }
@@ -1259,7 +1271,7 @@ html:not(.gos) .tm-overlay:not(.tm-docked) .tm-xrow > *, html:not(.gos) .tm-over
 
 /* Meetings panel, delete and refresh (the developer, 2 Nov 2026). The X shows on a hovered meeting (always, faintly, on the
    phone); a removed meeting slides out and an Undo bar waits a few seconds. Refresh spins while the calendar is read. Only
-   transform and opacity animate. PS 1.68 (Jan, 18 Nov 2026: "two buttons on one button"): the island switch left this panel in
+   transform and opacity animate. Master 1.68 (Jan, 18 Nov 2026: "two buttons on one button"): the island switch left this panel in
    1.58, so refresh sits right next to the mask, and the calendar gear (views/calpick.css) gets its own place between them
    instead of being drawn over refresh. */
 .tm-cal-ref { position: absolute; top: 9px; right: 90px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
@@ -1542,7 +1554,7 @@ html.gos .tm-done-row { -webkit-touch-callout: none; -webkit-user-select: none; 
 .tm-ed .tp-wrap > .tm-ed-title { width: 100%; }
 .tm-ed-seg button:not(.on):hover { background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(14% * var(--k-ia, 1))), transparent); }
 
-/* PS 1.73 (the developer, 21 Nov 2026): the Priority 2, 3... group boxes (TaskMap.tsx LvFrame, LvHead). Plain by default: a quiet
+/* Master 1.73 (the developer, 21 Nov 2026): the Priority 2, 3... group boxes (TaskMap.tsx LvFrame, LvHead). Plain by default: a quiet
    frame, no glow, nothing moves. A level can take any Priority 1 outline and its own colour (core/prio.ts lvLook). */
 .tm-lv-h { list-style: none; display: flex; align-items: center; gap: calc(10px * var(--k-dn, 1)); margin-top: 8px; min-height: 20px; padding: 0 calc(4px * var(--k-dn, 1)); }
 .tm-lv-h > .tm-lv-t { margin: 0; }
@@ -1552,7 +1564,7 @@ html.gos .tm-done-row { -webkit-touch-callout: none; -webkit-user-select: none; 
 .tm-lv-frame.lv-plain { border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(16% * var(--k-ia, 1))), transparent); background: color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(3% * var(--k-ia, 1))), transparent); }
 .tm-lv-frame.lv-plain.lvc { border-color: color-mix(in srgb, var(--lvc) 75%, transparent); background: color-mix(in srgb, var(--lvc) 7%, transparent); }
 .tm-lv-frame.drop-lv { box-shadow: 0 0 0 2px var(--k-acc-t, #FF6FA5), inset 0 0 22px color-mix(in srgb, var(--k-acc, #FF508C) 22%, transparent); }
-/* PS 1.77: a task dragged ON a lone numbered task (the middle of its row) lights it up, as a box does: let go and they share its level. */
+/* Master 1.77: a task dragged ON a lone numbered task (the middle of its row) lights it up, as a box does: let go and they share its level. */
 .tm-list[data-sec="prio"] > .tm-row[data-drop-on] { box-shadow: 0 0 0 2px var(--k-acc-t, #FF6FA5), 0 0 24px 6px color-mix(in srgb, var(--k-acc, #FF508C) 45%, transparent), inset 0 0 22px color-mix(in srgb, var(--k-acc, #FF508C) 22%, transparent) !important; }   /* over the phone layouts' own row shadow */
 .tm-lv-frame.lvc.tm-p1-frame:is(.p1d-red, .p1d-purple, .p1d-gold):not(.drop-lv) { border-color: var(--p1acc); box-shadow: 0 0 18px rgba(var(--p1glow), .55), inset 0 0 14px rgba(var(--p1glow), .2); }
 .tm-lv-frame.lvc.tm-p1-frame:is(.p1d-crown, .p1d-radar, .p1d-spotlight, .p1d-converge, .p1d-tunnel, .p1d-hypno):not(.drop-lv) { border-color: var(--p1acc); box-shadow: 0 0 22px rgba(var(--p1glow), .5); }
@@ -1583,7 +1595,7 @@ html.gos .tm-done-row { -webkit-touch-callout: none; -webkit-user-select: none; 
 .lv-levels { width: 100%; grid-column: 1 / -1; margin: 0 0 6px; }
 .tm-p1-frame.mini.lv-plain-mini { border: 1px solid color-mix(in srgb, var(--k-fg, #FFFFFF) min(100%, calc(22% * var(--k-ia, 1))), transparent); }
 
-/* ---------- PS 1.75: Scheduled, the closed row at the very bottom (views/Scheduled.tsx) ---------- */
+/* ---------- Master 1.75: Scheduled, the closed row at the very bottom (views/Scheduled.tsx) ---------- */
 .tm-sched { display: grid; gap: calc(8px * var(--k-dn, 1)); margin-top: calc(4px * var(--k-dn, 1)); }
 .tm-sched-bar { justify-self: start; display: inline-flex; align-items: center; gap: calc(7px * var(--k-dn, 1)); cursor: pointer; font: inherit;
   font-size: calc(13px * var(--k-fs, 1)); font-weight: 650; padding: calc(6px * var(--k-dn, 1)) calc(12px * var(--k-dn, 1)); border-radius: 999px;

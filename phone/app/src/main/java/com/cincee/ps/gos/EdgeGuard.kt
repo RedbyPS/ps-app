@@ -1,10 +1,10 @@
 package com.cincee.ps.gos
 
 /**
- * PS 1.73 swipe leak (the developer, 21 Nov 2026: "I had the same problem on the GOS app as well when swiping left and right"). A sideways
- * swipe that starts near a side edge is Android's Back gesture, so swiping between PS's own pages there closed a layer or sent PS
+ * Master 1.73 swipe leak (the developer, 21 Nov 2026: "I had the same problem on the GOS app as well when swiping left and right"). A sideways
+ * swipe that starts near a side edge is Android's Back gesture, so swiping between Master's own pages there closed a layer or sent Master
  * to the background. The page (web src/gos/edgeguard.ts, rule in src/core/edgeguard.ts) says where its swipeable pages
- * are while nothing is open over them; this works out the two strips Android is asked to leave to PS
+ * are while nothing is open over them; this works out the two strips Android is asked to leave to Master
  * (View.setSystemGestureExclusionRects, MainActivity.setEdgeGuard).
  *
  * Pure, unit tested (EdgeGuardTest). Rules:

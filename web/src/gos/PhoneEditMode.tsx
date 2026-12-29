@@ -1,4 +1,4 @@
-// The phone's own Edit mode (V1.56), on PS GOS and the iPhone web app. The developer, 13 Nov 2026: "currently when you click the
+// The phone's own Edit mode (V1.56), on Master GOS and the iPhone web app. The developer, 13 Nov 2026: "currently when you click the
 // edit panel, you can move stuff around the screen, you can remove stuff, add new stuff in, I want the exact same thing
 // on the mobile version as well. So you can basically customize your own mobile app."
 //
@@ -56,7 +56,7 @@ const TM_SOUND_DEFAULT = 40;   // views/TaskMap.tsx (the list's default sound vo
 
 // ---------- the mount (gos/GosLayer.tsx): how Edit mode opens ----------
 // Edit mode survives the phone's home going away for a moment (the app switched away and back: GosLayer draws nothing
-// while PS is out of sight): it opens again on the page it was on. Only Done (or back) really closes it.
+// while Master is out of sight): it opens again on the page it was on. Only Done (or back) really closes it.
 let stillOpen = false;
 let lastPage: string | null = null;
 export function PhoneEditMount({ kind, red }: { kind: PhoneKind; red: boolean }) {
@@ -111,12 +111,12 @@ function useScreen() {
   useEffect(() => { const f = () => setV({ w: window.innerWidth, h: window.innerHeight }); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   return v;
 }
-/** The phone's own top and bottom insets in px (the shell's on PS GOS, the safe area on an iPhone). */
+/** The phone's own top and bottom insets in px (the shell's on Master GOS, the safe area on an iPhone). */
 function useInsets() {
   const [ins, setIns] = useState({ top: 0, bottom: 0 });
   useLayoutEffect(() => {
     const p = document.createElement("div");
-    p.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding-top:var(--gos-inset-top, env(safe-area-inset-top, 0px));padding-bottom:var(--gos-bottom, env(safe-area-inset-bottom, 0px))";
+    p.style.cssText = "position:fixed;visibility:hidden;pointer-events:none;padding-top:var(--sat, var(--gos-inset-top, env(safe-area-inset-top, 0px)));padding-bottom:var(--gos-bottom, env(safe-area-inset-bottom, 0px))";
     document.body.appendChild(p);
     const cs = getComputedStyle(p);
     setIns({ top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 });

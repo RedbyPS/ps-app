@@ -1,5 +1,5 @@
-// Travel mode (PS 1.80 "Altitude", the developer 1 Dec 2026; rules in core/travel.ts, the Mac side in ps-mac Travel.swift,
-// TravelCore.swift and TravelScene.swift). What this file draws, PS on a Mac only:
+// Travel mode (Master 1.80 "Altitude", the developer 1 Dec 2026; rules in core/travel.ts, the Mac side in ps-mac Travel.swift,
+// TravelCore.swift and TravelScene.swift). What this file draws, Master on a Mac only:
 // - TravelButton: black, a white plane and "Travel mode", the plane also large and faint behind it. A click turns Travel
 //   mode on (the Mac plays the plane and island scenes and their sounds) or, while on, off (the Mac asks for the
 //   password or Touch ID first). Right click: a small menu, Settings and Remove.
@@ -9,7 +9,7 @@
 // - The settings (Settings, Travel mode; views/SettingsGroups.tsx): status, the restart time, the radios, Show the button.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { PS, psPost } from "../ps";
+import { MASTER_MAC, masterPost } from "../master";
 import { useVault } from "../ui/kit";
 import { sfxAudio } from "../ui/sfx";
 import { tabLayoutDoc } from "../core/select";
@@ -33,14 +33,14 @@ if (typeof window !== "undefined") {
 }
 let asked = false;
 function useTravel(): TravelState {
-  useEffect(() => { if (PS && !asked) { asked = true; psPost({ type: "travel:get" }); } }, []);
+  useEffect(() => { if (MASTER_MAC && !asked) { asked = true; masterPost({ type: "travel:get" }); } }, []);
   return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state);
 }
 const clearNote = () => { if (state.note) { state = { ...state, note: null }; emit(); } };
 /** One of Travel mode's sounds, played by the Mac at the Tab list's volume (silent at 0, and in Do Not Disturb there). */
 export function travelSfx(name: TravelSound) {
   const v = sfxAudio().v;
-  if (PS && v > 0) psPost({ type: "travel:sfx", name, vol: v });
+  if (MASTER_MAC && v > 0) masterPost({ type: "travel:sfx", name, vol: v });
 }
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const now = () => new Date().toISOString();
@@ -68,13 +68,13 @@ export function TravelButton({ docked, layout }: { docked?: boolean; layout: Tab
     wasOn.current = t.on;
   }, [t.on]);
   useEffect(() => { if (!anim) return; const id = window.setTimeout(() => setAnim(""), reduced() ? 50 : 900); return () => window.clearTimeout(id); }, [anim]);
-  if (!PS || docked || travelPlace(layout) === "card") return null;
+  if (!MASTER_MAC || docked || travelPlace(layout) === "card") return null;
   const click = () => {
     clearNote();
-    if (t.on) { travelSfx("travel-tick"); psPost({ type: "travel:off", vol: sfxAudio().v }); return; }
+    if (t.on) { travelSfx("travel-tick"); masterPost({ type: "travel:off", vol: sfxAudio().v }); return; }
     travelSfx("travel-press");
     setAnim("launch");
-    psPost({ type: "travel:on", vol: sfxAudio().v });
+    masterPost({ type: "travel:on", vol: sfxAudio().v });
   };
   return (
     <div className="tv-dock">
@@ -131,7 +131,7 @@ function HelperLine() {
   );
 }
 
-// ---------- the right click menu (the same look as PS's other small menus) ----------
+// ---------- the right click menu (the same look as Master's other small menus) ----------
 function TravelMenu({ at, onClose, onRemove }: { at: { x: number; y: number }; onClose: () => void; onRemove: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -173,7 +173,7 @@ function TravelMenu({ at, onClose, onRemove }: { at: { x: number; y: number }; o
 export function TravelFirstLook({ layout, ready }: { layout: TabLayout; ready: boolean }) {
   const done = useRef(false);
   useEffect(() => {
-    if (!PS || !ready || done.current) return;
+    if (!MASTER_MAC || !ready || done.current) return;
     done.current = true;
     const next = firstLook(layout, now());
     if (next) changeLayoutNow(next);
@@ -191,7 +191,7 @@ export function TravelCard({ layout, ready, shown, page, onDrag }: {
   const [leaving, setLeaving] = useState(false);
   const active = useRef<Drag | null>(null);
   const card = useRef<HTMLDivElement>(null);
-  const due = PS && ready && cardDue(layout) && !editing;
+  const due = MASTER_MAC && ready && cardDue(layout) && !editing;
   const visible = due && shown;
   useEffect(() => { if (visible && !reduced()) travelSfx("travel-tick"); }, [visible]);
   useEffect(() => {
@@ -270,8 +270,8 @@ const radioWords = (r: string) => (r === "on" ? WORDS.radioOn : r === "off" ? WO
 export function TravelStatusSetting() {
   const t = useTravel();
   useEffect(() => {   // the radios, read again while this is open
-    if (!PS) return;
-    const id = window.setInterval(() => psPost({ type: "travel:get" }), 5000);
+    if (!MASTER_MAC) return;
+    const id = window.setInterval(() => masterPost({ type: "travel:get" }), 5000);
     return () => window.clearInterval(id);
   }, []);
   return (
@@ -281,8 +281,8 @@ export function TravelStatusSetting() {
         <span>{t.on && t.since ? WORDS.statusOn(clock(t.since)) : WORDS.statusOff}</span>
         <button type="button" className="gs-open" onClick={() => {
           clearNote();
-          if (t.on) { travelSfx("travel-tick"); psPost({ type: "travel:off", vol: sfxAudio().v }); }
-          else { travelSfx("travel-press"); psPost({ type: "travel:on", vol: sfxAudio().v }); }
+          if (t.on) { travelSfx("travel-tick"); masterPost({ type: "travel:off", vol: sfxAudio().v }); }
+          else { travelSfx("travel-press"); masterPost({ type: "travel:on", vol: sfxAudio().v }); }
         }}>{t.on ? WORDS.turnOff : WORDS.turnOn}</button>
       </div>
       {t.on && <p className="tv-line">{WORDS.restartLine(t.minutes)}</p>}
@@ -291,7 +291,7 @@ export function TravelStatusSetting() {
           <span>{k === "wifi" ? WORDS.wifi : WORDS.bluetooth}</span>
           <span className="tv-radio-v">{radioWords(t.radios[k])}</span>
           {t.on && t.radios[k] === "off" && (
-            <button type="button" className="gs-open" onClick={() => { travelSfx("travel-tick"); psPost({ type: "travel:radio", which: k }); }}>{WORDS.backOn}</button>
+            <button type="button" className="gs-open" onClick={() => { travelSfx("travel-tick"); masterPost({ type: "travel:radio", which: k }); }}>{WORDS.backOn}</button>
           )}
         </div>
       ))}
@@ -308,7 +308,7 @@ export function TravelTimerSetting() {
     <div className="tv-set-block">
       <div className="tm-ed-seg" role="radiogroup" aria-label="Restart after">
         {MINUTE_CHOICES.map((m) => (
-          <Choice key={m} selected={t.minutes === m} onPick={() => { travelSfx("travel-tick"); psPost({ type: "travel:prefs", minutes: m }); }}>{minutesLabel(m)}</Choice>
+          <Choice key={m} selected={t.minutes === m} onPick={() => { travelSfx("travel-tick"); masterPost({ type: "travel:prefs", minutes: m }); }}>{minutesLabel(m)}</Choice>
         ))}
       </div>
       {t.on && MINUTE_CHOICES.some((m) => longerNeedsAuth(t.on, t.minutes, m)) && <p className="tv-line">{WORDS.authNote}</p>}
@@ -324,7 +324,7 @@ export function TravelRadiosSetting() {
       <div className="tm-ed-seg" role="radiogroup" aria-label="Switch off Bluetooth">
         {[true, false].map((bluetooth) => <Choice key={String(bluetooth)} selected={t.bluetooth === bluetooth} onPick={() => {
           if (t.bluetooth === bluetooth) return;
-          travelSfx("travel-tick"); psPost({ type: "travel:prefs", bluetooth });
+          travelSfx("travel-tick"); masterPost({ type: "travel:prefs", bluetooth });
         }}>{bluetooth ? "Switch off" : "Keep on"}</Choice>)}
       </div>
       <p className="tv-line">{WORDS.hotspot}</p>

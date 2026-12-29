@@ -80,7 +80,7 @@ ok("the bundled notes are checked again: no notes, a long dash or HTML means no 
   assert.equal(W.cleanWhatsNew({ ...NOTES, version: "" }), null);
   assert.equal(W.cleanWhatsNew(null), null);
   assert.equal(W.cleanWhatsNew({ ...NOTES, notes: Array.from({ length: 12 }, (_, i) => `Point ${i}.`) })!.notes.length, W.MAX_POINTS);
-  assert.equal(W.MAX_POINTS, 9, "PS 1.88: all nine approved lines show");
+  assert.equal(W.MAX_POINTS, 9, "Master 1.88: all nine approved lines show");
   assert.equal(W.whatsNewTitle(NOTES), "What's new in V1.36 · Example");
   assert.equal(W.whatsNewTitle({ version: "1.36", keyword: "" }), "What's new in V1.36");
 });
@@ -95,7 +95,7 @@ ok("a long approved line is trimmed for display and leaves the other notes intac
 });
 
 // ---------- the notes gate (scripts/ps-public.mjs), on a throwaway copy ----------
-const dir = mkdtempSync(join(tmpdir(), "ps-whatsnew-test-"));
+const dir = mkdtempSync(join(tmpdir(), "master-whatsnew-test-"));
 try {
   mkdirSync(join(dir, "scripts"));
   copyFileSync(new URL("../scripts/ps-public.mjs", import.meta.url), join(dir, "scripts/ps-public.mjs"));
@@ -168,20 +168,21 @@ try {
 ok("every build bundles the notes through the gate and fails closed", () => {
   const v = read("vite.config.ts");
   assert.match(v, /"scripts\/ps-public\.mjs", "whatsnew"/);
-  assert.match(v, /__PS_WHATSNEW__: JSON\.stringify\(psWhatsNew\(\)\)/);
+  assert.match(v, /__MASTER_WHATSNEW__: JSON\.stringify\(psWhatsNew\(\)\)/);
   assert.match(v, /catch \{ return \{ version: "", keyword: "", notes: \[\]/);
 });
 
-ok("the panel shows only in PS's Tab list window and on the website, and waits for the list on the Mac", () => {
-  assert.match(read("src/views/PsApp.tsx"), /<WhatsNewHost \/>/);
+ok("the panel shows only in Master's Tab list window and on the website, and waits for the list on the Mac", () => {
+  assert.match(read("src/views/MasterApp.tsx"), /<WhatsNewHost \/>/);
   assert.match(read("src/App.tsx"), /WEBSITE_WN && <WhatsNewHost \/>/);
   const v = read("src/views/WhatsNew.tsx");
-  assert.match(v, /const open = want && listShown && front( && !tour)?( && !face)?;/);   // the welcome tour goes first (views/Welcome.tsx)
+  assert.match(v, /const free = want && listShown && front && !tour && !face;/);   // the welcome tour goes first (views/Welcome.tsx)
+  assert.match(v, /const open = free && \(!waits \|\| quiet\);/);   // 1.94: on a phone and the website it also waits for a quiet moment (core/nameturn.ts)
   assert.match(v, /useOverlayShown\(\)/);
 });
 
 ok("the synced record is accepted from the Tab list window", () => {
-  assert.match(read("src/ps.ts"), /cleanSeen\(p\.whatsNewSeen\)/);
+  assert.match(read("src/master.ts"), /cleanSeen\(p\.whatsNewSeen\)/);
 });
 
 ok("no long dashes in the panel's words, code or styles", () => {
@@ -190,7 +191,7 @@ ok("no long dashes in the panel's words, code or styles", () => {
   }
 });
 
-// ---------- PS 1.87: a version with no notes of its own shows nothing after an update ----------
+// ---------- Master 1.87: a version with no notes of its own shows nothing after an update ----------
 ok("1.85 to 1.87 with no 1.87 notes records the version and shows no skipped 1.86 notes", () => {
   // A device that handled 1.85 updates to 1.87, which ships without notes: nothing to show, even though 1.86 had some.
   assert.deepEqual(W.whatsNewPlan({ version: "1.87", hasNotes: false, localSeen: "1.85", syncedSeen: "1.85", accountOlder: true, deviceRan: true }), { step: "record", since: null, back: 0 });
@@ -211,9 +212,9 @@ ok("the panel and the update card ask whether the running version has notes of i
   assert.ok(!/function planNow\(hasNotes = true\)/.test(src));
 });
 
-// ---------- PS 1.87: an update lists only 1.87 and newer (never the 1.85 or 1.86 feature previews) ----------
+// ---------- Master 1.87: an update lists only 1.87 and newer (never the 1.85 or 1.86 feature previews) ----------
 ok("ps-version.json listFrom keeps older versions out of every history", () => {
-  const dir = mkdtempSync(join(tmpdir(), "ps-listfrom-"));
+  const dir = mkdtempSync(join(tmpdir(), "master-listfrom-"));
   try {
     mkdirSync(join(dir, "scripts"));
     copyFileSync(new URL("../scripts/ps-public.mjs", import.meta.url), join(dir, "scripts", "ps-public.mjs"));

@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types tests/middleclick.test.ts
-// PS 1.90 (the developer, 14 Dec 2026): Force Touch middle click runs inside PS under PS's own Accessibility permission. What
-// PS Settings shows for psSettings.middleClick (src/core/middleclick.ts, src/views/MiddleClickSettings.tsx), for each
+// Master 1.90 (the developer, 14 Dec 2026): Force Touch middle click runs inside Master under Master's own Accessibility permission. What
+// Master Settings shows for psSettings.middleClick (src/core/middleclick.ts, src/views/MiddleClickSettings.tsx), for each
 // pairing: a new web on a new native (the in process card), a new web on an older helper based native (the helper card
 // as before), and an older web (6925365c) on a new native (its card hidden, so it never shows the old helper words).
 import assert from "node:assert/strict";
@@ -77,14 +77,14 @@ ok("new web, older helper native: the helper card as before", () => {
   }
   assert.deepEqual(Object.fromEntries(Object.entries(MC_LEGACY_PILL).map(([k, [p]]) => [k, p])),
     { off: "Off", starting: "Starting", needsAccess: "Needs permission", standalone: "PSMiddleClicker app in use", on: "On" }, "6925365c's pills");
-  assert.equal(legacy({ present: false })?.kind, "hidden", "a helper based PS without the helper: no card, as before");
+  assert.equal(legacy({ present: false })?.kind, "hidden", "a helper based Master without the helper: no card, as before");
   const ap = legacy({ approval: true });
   assert.ok(ap?.kind === "legacy" && ap.approval);
   const odd = legacy({ status: "needsPermission" });   // a new status from an old native cannot happen; it reads as Off
   assert.ok(odd?.kind === "legacy" && odd.pill === "Off");
 });
 
-ok("no state: hidden once PS's settings are in (the website, the phone, an older PS), waiting before", () => {
+ok("no state: hidden once Master's settings are in (the website, the phone, an older Master), waiting before", () => {
   assert.deepEqual(middleClickView(undefined, true), { kind: "hidden" });
   assert.equal(middleClickView(undefined, false), null);
   assert.deepEqual(middleClickView({ engine: "somethingElse", on: true, status: "on" }), { kind: "hidden" }, "an engine this web does not know: no stale words");
@@ -104,11 +104,11 @@ ok("older web (6925365c) on a new native: its card hides itself", () => {
 
 // The component's words (Rule Zero: the exact words are in the web builder report for the developer).
 const cut = (from: string, to: string) => { const a = SRC.indexOf(from), b = SRC.indexOf(to, a + 1); assert.ok(a >= 0 && b > a, `${from}..${to}`); return SRC.slice(a, b); };
-const inproc = cut("function InProcessAbout", "// A helper based PS");
-const legacyPart = SRC.slice(SRC.indexOf("// A helper based PS"));
+const inproc = cut("function InProcessAbout", "// A helper based Master");
+const legacyPart = SRC.slice(SRC.indexOf("// A helper based Master"));
 
-ok("the in process card: PS's own permission, the existing shortcut, no helper", () => {
-  assert.ok(inproc.includes('psPost({ type: "tab:permission" })'), "the existing PS permission shortcut");
+ok("the in process card: Master's own permission, the existing shortcut, no helper", () => {
+  assert.ok(inproc.includes('masterPost({ type: "tab:permission" })'), "the existing Master permission shortcut");
   assert.ok(!inproc.includes('op: "accessibility"'), "never the helper's permission request");
   assert.ok(!/PS Middle Click|Login Items|helper,|its own small helper/.test(inproc.replace(/An older middle click helper from \{ps\} is still running/, "")), "no helper described for the in process engine");
   assert.ok(/own entry, not a separate one for middle click/.test(inproc));
@@ -117,8 +117,8 @@ ok("the in process card: PS's own permission, the existing shortcut, no helper",
   assert.ok(/second, deeper click/.test(inproc) && /regular browser windows/.test(inproc));
 });
 
-ok("the helper card keeps its helper words and request, only for a helper based PS", () => {
-  assert.ok(legacyPart.includes('psPost({ type: "middleClick", op: "accessibility" })'));
+ok("the helper card keeps its helper words and request, only for a helper based Master", () => {
+  assert.ok(legacyPart.includes('masterPost({ type: "middleClick", op: "accessibility" })'));
   assert.ok(legacyPart.includes("<b>PS Middle Click</b>"));
   assert.ok(!legacyPart.includes('"tab:permission"'));
 });

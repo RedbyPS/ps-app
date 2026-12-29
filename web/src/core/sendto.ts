@@ -1,4 +1,4 @@
-// PS 1.90 Send to (the developer, 15 Dec 2026): right click a task, "Send to tomorrow" takes it out of today's list at once and brings it back
+// Master 1.90 Send to (the developer, 15 Dec 2026): right click a task, "Send to tomorrow" takes it out of today's list at once and brings it back
 // tomorrow; the arrow (or a right click on that line) shows the next seven days, each with its weekday and date, the seventh being
 // one week. Pure: no DOM, no clock, no vault, so tests/sendto.test.ts checks every rule. The menu is views/TaskMenu.tsx.
 //

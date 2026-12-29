@@ -7,17 +7,17 @@ import type { ReactionPill } from "./chatreact.ts";
 import { cleanConvs, cleanDmOp, cleanMembers, SQUAD_CONV, type ConvView, type DmOp, type MemberView } from "./dmview.ts";
 export type { ConvView, MemberView } from "./dmview.ts";
 
-/** PS 1.64: the quote above a reply. name: who wrote the original ("You" for yours); s: its first line (the original's
+/** Master 1.64: the quote above a reply. name: who wrote the original ("You" for yours); s: its first line (the original's
  *  words as they are now when it is loaded, else the line the reply carried); gone: deleted or not on the hub for you. */
 export interface QuoteView { id: string; name: string; from: string; s: string; gone: boolean }
 export interface ChatLine { id: string; from: string; name: string; mine: boolean; t: string; a?: ChatAbout; q?: QuoteView; at: string; edited: boolean; left: boolean; sending?: boolean; failed?: boolean; r?: ReactionPill[] }
-/** PS 1.64: where a "go to the original" ended (n counts up so the screen acts once per ask). */
+/** Master 1.64: where a "go to the original" ended (n counts up so the screen acts once per ask). */
 export interface ChatJump { id: string; ok: boolean; n: number }
 export interface ChatVoteView {
   id: string; joiner: string; name: string; stage: "ask" | "again" | null; mine: boolean | null; n: number; k: number;
   title: string; sub: string; body: string;
 }
-/** The GIF picker (PS 1.63): on = the hub has the GIF function and a key (null = not asked yet, so the button stays hidden). */
+/** The GIF picker (Master 1.63): on = the hub has the GIF function and a key (null = not asked yet, so the button stays hidden). */
 export interface GifView { on: boolean | null; q: string; items: GifItem[]; next: number | null; busy: boolean; failed: boolean }
 export const EMPTY_GIF: GifView = { on: null, q: "", items: [], next: null, busy: false, failed: false };
 export interface ChatView {
@@ -33,15 +33,15 @@ export interface ChatView {
   notify: boolean;                // the feature gsquad-notify is on in this build (core/squadnotify.ts)
   notifyOn: boolean;              // Squad settings, Notifications, Message notifications (missing = on)
   noteSound: boolean;             // the sound with that card (missing = on)
-  islandOk: boolean;              // PS 1.63: this is the Mac and gsquad-island-reply is on in this build (the switch below shows only then)
+  islandOk: boolean;              // Master 1.63: this is the Mac and gsquad-island-reply is on in this build (the switch below shows only then)
   noteIsland: boolean;            // Squad settings, Notifications, "Show messages on the island" (missing = on)
   sending: number;                // messages on their way
   error: string | null;
   loaded: boolean;
   gif: GifView;
-  jump?: ChatJump | null;         // PS 1.64: the answer to the last "seek" (a reply's quote was clicked)
-  seeking?: boolean;              // PS 1.64: older history is loading to find a reply's original
-  // PS 1.65 (G Squad v3): conversations. "squad" is the main chat and is always in the list; DMs and groups only when the hub answers.
+  jump?: ChatJump | null;         // Master 1.64: the answer to the last "seek" (a reply's quote was clicked)
+  seeking?: boolean;              // Master 1.64: older history is loading to find a reply's original
+  // Master 1.65 (G Squad v3): conversations. "squad" is the main chat and is always in the list; DMs and groups only when the hub answers.
   convs?: ConvView[];             // newest last message first
   activeConv?: string;            // the conversation `lines` belong to ("squad" until another is opened)
   members?: MemberView[];         // everyone in the squad, with their picture when they have one (only while open)
@@ -53,10 +53,10 @@ export type ChatOp =
   | { op: "open"; on: boolean } | { op: "send"; text: string; a?: ChatAbout; q?: ChatReply } | { op: "edit"; id: string; text: string } | { op: "del"; id: string }
   | { op: "vote"; id: string; yes: boolean } | { op: "older" } | { op: "sound"; on: boolean } | { op: "retry" }
   | { op: "notify"; on: boolean } | { op: "noteSound"; on: boolean } | { op: "noteIsland"; on: boolean }
-  | { op: "react"; to: string; e: string }                    // PS 1.63: an emoji on a message (again = take it back)
+  | { op: "react"; to: string; e: string }                    // Master 1.63: an emoji on a message (again = take it back)
   | { op: "gifs"; q: string; more?: boolean } | { op: "gifclear" }   // the GIF picker's search, and closing it
   | { op: "seek"; id: string }
-  | DmOp;                                                      // PS 1.65: DMs, groups, pictures (squad/dmview.ts)                                // PS 1.64: find a reply's original (loads older history if needed)
+  | DmOp;                                                      // Master 1.65: DMs, groups, pictures (squad/dmview.ts)                                // Master 1.64: find a reply's original (loads older history if needed)
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v.toLowerCase() : null);

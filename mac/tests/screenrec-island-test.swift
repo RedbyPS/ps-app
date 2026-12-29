@@ -355,7 +355,7 @@ do {
 do {
   let (r, b) = rig()
   _ = r.ctl.start(meeting: "Call with Sam"); r.ctl.stop()
-  ok("Stop: the island says Saved with the file name and Play in PS or Show in Finder",
+  ok("Stop: the island says Saved with the file name and Play in Master or Show in Finder",
      b.cards.last?.0.title == "Saved" && b.cards.last?.0.sub?.hasSuffix(".mov") == true && b.cards.last?.0.actions.map { $0.id } == ["play", "show"])
   ok("Saved chimes", b.cards.last?.1 == "island-done")
   ok("Saved does not stay forever", b.cards.last?.0.sticky == false)

@@ -1,6 +1,6 @@
 // Mini tasks under a task (the developer, 24 Oct 2026: a task "Follow-ups" with an expand button that shows
-// all its mini tasks). Used by the Tab list rows (PS and the To-do page) and the Today page. A click on the chevron opens or closes the list under the task; which tasks are
-// open is saved in settings (tmSubOpen) so PS and the website match.
+// all its mini tasks). Used by the Tab list rows (Master and the To-do page) and the Today page. A click on the chevron opens or closes the list under the task; which tasks are
+// open is saved in settings (tmSubOpen) so Master and the website match.
 // Inside: a tick per mini task, double click edits, Backspace deletes the selected (or hovered)
 // one when not typing, with Undo (Cmd+Z), drag to reorder, and an "Add mini task" box where
 // Enter adds one and stays ready for the next. Every change shows straight away and is saved as a
@@ -44,7 +44,7 @@ export function miniList(d: Doc<Todo>): Subtask[] {
   return d.data.subtasks || [];
 }
 
-/** One change: shown at once, then saved (PS: through its main window, as an op on the newest copy). */
+/** One change: shown at once, then saved (Master: through its main window, as an op on the newest copy). */
 export function miniAct(d: Doc<Todo>, op: SubOp): Promise<unknown> {
   const next = miniShow(d, op);
   const saved = Promise.resolve(taskMapActions.sub(d.id, op, next));
@@ -68,7 +68,7 @@ export function miniAdd(d: Doc<Todo>, title: string): Promise<unknown> {
   return handDraft({ k: "sub", task: d.id, id, title });
 }
 
-/** Is this task's list open, and the click that opens or closes it (saved for PS and the website). */
+/** Is this task's list open, and the click that opens or closes it (saved for Master and the website). */
 export function useMiniOpen(d: Doc<Todo>, saved: string[] | undefined) {
   useMiniStore();
   const l = openLocal.get(d.id);
@@ -93,7 +93,7 @@ type Pick = { d: Doc<Todo>; s: Subtask; index: number; undo: UndoFn };
 const keys: { sel: Pick | null; hover: Pick | null; users: number } = { sel: null, hover: null, users: 0 };
 const GOS = import.meta.env.MODE === "gos";
 const miniEl = (ref: string) => document.querySelector(`[data-mini="${CSS.escape(ref)}"]`);
-/** PS 1.74: the Menu key or Shift+F10 on a focused or clicked mini task opens ITS menu (core/minimenu.ts), never its
+/** Master 1.74: the Menu key or Shift+F10 on a focused or clicked mini task opens ITS menu (core/minimenu.ts), never its
  *  task's. This listener sits on the window in the capture phase, so the task row's own Menu key never sees the key. */
 function onMenuKey(e: KeyboardEvent) {
   if (!isMenuKey(e) || dimxIsOpen()) return;
@@ -117,7 +117,7 @@ function onKey(e: KeyboardEvent) {
   const a = document.activeElement as HTMLElement | null;
   if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
   if (dimxIsOpen()) return;
-  if (document.querySelector(".tm-ctx")) return;   // a right click menu is open: its own Backspace decides (PS 1.73)
+  if (document.querySelector(".tm-ctx")) return;   // a right click menu is open: its own Backspace decides (Master 1.73)
   const p = keys.sel ?? keys.hover;
   if (!p || !document.querySelector(`[data-mini="${p.d.id}/${p.s.id}"]`)) return;
   e.preventDefault(); e.stopPropagation();
@@ -151,7 +151,7 @@ function removeMini({ d, s, undo }: Pick) {
   undo(`mini-rm:${d.id}/${s.id}`, item.title, () => miniAct(fresh(d), { op: "restore", item, index }));
 }
 
-// ---------- a mini task's own right click menu (PS 1.73, views/TaskMenu.tsx MiniMenu) ----------
+// ---------- a mini task's own right click menu (Master 1.73, views/TaskMenu.tsx MiniMenu) ----------
 // The developer, 21 Nov 2026: "when you have a mini task under a task and you delete the mini task, I don't want you to delete the
 // whole task. I want you to delete just the mini task." A right click on a mini task used to open its TASK's menu (the
 // mini task sits inside the task's row), so Delete there took the whole task. Now it opens the mini task's own menu.
@@ -207,10 +207,10 @@ export function MiniList({ d, open, onUndo }: { d: Doc<Todo>; open: boolean; onU
   const byId = new Map(list.map((s) => [s.id, s]));
   return (
     <Collapse open={open} lazy className="mt-panel">
-      {/* PS 1.73: a right click anywhere in the mini list never opens the task's menu (its Delete takes the whole task). */}
+      {/* Master 1.73: a right click anywhere in the mini list never opens the task's menu (its Delete takes the whole task). */}
       <div className="mt-box" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
         onContextMenu={(e) => { e.stopPropagation(); if (!(e.target as Element).closest("input, textarea")) e.preventDefault(); }}
-        // PS 1.74: the Menu key or Shift+F10 anywhere else in the mini list (its Add box) never opens the task's menu either.
+        // Master 1.74: the Menu key or Shift+F10 anywhere else in the mini list (its Add box) never opens the task's menu either.
         onKeyDown={(e) => { if (isMenuKey(e)) e.stopPropagation(); }}>
         {order.length > 0 && (
           <ul className="mt-list">
@@ -252,7 +252,7 @@ function MiniItem({ d, s, index, drag, undo }: { d: Doc<Todo>; s: Subtask; index
       onPointerDown={(e) => { if (!edit) drag.onPointerDown(e); }}
       onClick={() => { keys.sel = { d, s, index, undo }; emit(); }}
       onMouseEnter={() => { keys.hover = { d, s, index, undo }; }} onMouseLeave={() => { if (keys.hover?.s.id === s.id) keys.hover = null; }}
-      // PS 1.73: its own menu, never its task's (whose Delete took the whole task).
+      // Master 1.73: its own menu, never its task's (whose Delete took the whole task).
       onContextMenu={(e) => { if (edit) e.stopPropagation(); else openMiniMenu(e, d.id, s.id); }}>
       <button type="button" className="mt-tick no-drag" onClick={(e) => { e.stopPropagation(); tick(); }} aria-pressed={s.done}
         aria-label={`${s.done ? "Untick" : "Tick off"}: ${s.title}`} title={claude ? `Claude did this: ${s.claudeNote || "done"}. Click to confirm` : undefined}>
@@ -266,9 +266,9 @@ function MiniItem({ d, s, index, drag, undo }: { d: Doc<Todo>; s: Subtask; index
         <span className="mt-t" onDoubleClick={() => setEdit(true)} title="Double click to edit">{s.title}</span>
       )}
       {claude && <span className="mt-claude">Claude</span>}
-      {/* PS 1.68: each mini task of a repeating task has its own streak (core/subtasks.ts), a tiny flame from 2 in a row. */}
+      {/* Master 1.68: each mini task of a repeating task has its own streak (core/subtasks.ts), a tiny flame from 2 in a row. */}
       {d.data.type === "daily" && !edit && <StreakBadge n={s.streak} className="mt-streak" rule={d.data.repeat} best={s.bestStreak} mini />}
-      {/* PS 1.74: a bin on a mini task being renamed (every device) and on a tapped one on the phone, which has no right
+      {/* Master 1.74: a bin on a mini task being renamed (every device) and on a tapped one on the phone, which has no right
           click. It removes only this mini task; Undo (Cmd+Z, or the Undo note) puts it back in its place. It keeps the
           name box focused while pressed, so the half typed name is never saved first. */}
       {miniBinShown({ editing: edit, phone: GOS, picked: sel }) && (
@@ -291,7 +291,7 @@ function MiniAdd({ d, open }: { d: Doc<Todo>; open: boolean }) {
     if (open && focusNext === d.id) { focusNext = null; if (!(d.data.subtasks || []).length) setOn(true); }
     if (!open) setOn(false);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  // PS 1.74 (core/savenow.ts): a mini task typed but not yet added with Enter is added when PS updates, reloads or quits.
+  // Master 1.74 (core/savenow.ts): a mini task typed but not yet added with Enter is added when Master updates, reloads or quits.
   const latest = useRef({ d, v, on });
   latest.current = { d, v, on };
   // Web review closeout: the typed text is handed to core/savenow.ts holdDraft, which keeps it until its own save is

@@ -1,4 +1,4 @@
-// Screen recorder, the island side (PS 1.60, pull request 12b). Pure values and small state machines, Foundation only: no windows,
+// Screen recorder, the island side (Master 1.60, pull request 12b). Pure values and small state machines, Foundation only: no windows,
 // no sounds, no clock of its own, no capture. tests/screenrec-island-test.sh checks every rule with fake clocks, fake samplers and
 // a fake capture. ScreenRecIsland.swift is the thin part that reads real macOS and draws.
 //
@@ -16,7 +16,7 @@ import Foundation
 
 // ---------- what a meeting is, and what is never looked at ----------
 enum SRMeetingApps {
-  /// Apps PS never reads anything about, in any build (rule 7): not their names, titles, windows or audio. Checked FIRST, on the
+  /// Apps Master never reads anything about, in any build (rule 7): not their names, titles, windows or audio. Checked FIRST, on the
   /// owning app's name or bundle id only, before anything else is asked of the window.
   static func isBlocked(owner: String, bundle: String? = nil) -> Bool {
     let o = owner.lowercased(), b = (bundle ?? "").lowercased()
@@ -145,21 +145,21 @@ enum SRWords {
   static let yes = "Yes", no = "No"
   static let perfTitle = "Resources are high. Stop screen recording?"
   static let perfYes = "Yes, stop recording", perfNo = "No, keep recording"
-  static let perfBody = "Your Mac is struggling. Vogel already made the recording a little lighter."
+  static let perfBody = "Your Mac is struggling. Master already made the recording a little lighter."
   static let savedTitle = "Saved"
   static let uploadedTitle = "Uploaded"      // 12c
   static let uploadedLine = "The copy is in the cloud and checked."
-  static let showInFinder = "Show in Finder", playInPS = "Play"
+  static let showInFinder = "Show in Finder", playInMaster = "Play"
   static let diskTitle = "Recording stopped and saved"
-  static let diskWhy = "The disk was nearly full, so Vogel stopped and saved the recording before it ran out."
+  static let diskWhy = "The disk was nearly full, so Master stopped and saved the recording before it ran out."
   static let stoppedTitle = "Recording stopped. What was recorded is kept."
   static let failTitle = "Recording did not start"
   static let pause = "Pause", resume = "Resume", stop = "Stop and save"
   static let recording = "Recording", paused = "Paused"
   static let countIn = "Recording starts in"
   /// Added to a recording's details when the performance watch made it lighter.
-  static func lowered(_ what: String) -> String { "Vogel lowered the \(what) because the Mac was struggling." }
-  static let all: [String] = [askTitle, yes, no, perfTitle, perfYes, perfNo, perfBody, savedTitle, showInFinder, playInPS, diskTitle, diskWhy, stoppedTitle, failTitle, uploadedTitle, uploadedLine,
+  static func lowered(_ what: String) -> String { "Master lowered the \(what) because the Mac was struggling." }
+  static let all: [String] = [askTitle, yes, no, perfTitle, perfYes, perfNo, perfBody, savedTitle, showInFinder, playInMaster, diskTitle, diskWhy, stoppedTitle, failTitle, uploadedTitle, uploadedLine,
                               pause, resume, stop, recording, paused, countIn]
 }
 
@@ -175,9 +175,9 @@ enum SRCards {
     case .perfAsk:
       return SRCard(id: perfId, title: SRWords.perfTitle, sub: nil, body: SRWords.perfBody, actions: [("stop", SRWords.perfYes), ("keep", SRWords.perfNo)])
     case .saved(let f):
-      return SRCard(id: savedId, title: SRWords.savedTitle, sub: f, body: nil, actions: [("play", SRWords.playInPS), ("show", SRWords.showInFinder)], sticky: false)
+      return SRCard(id: savedId, title: SRWords.savedTitle, sub: f, body: nil, actions: [("play", SRWords.playInMaster), ("show", SRWords.showInFinder)], sticky: false)
     case .uploaded(let f):
-      return SRCard(id: uploadedId, title: SRWords.uploadedTitle, sub: f, body: SRWords.uploadedLine, actions: [("play", SRWords.playInPS)], sticky: false)
+      return SRCard(id: uploadedId, title: SRWords.uploadedTitle, sub: f, body: SRWords.uploadedLine, actions: [("play", SRWords.playInMaster)], sticky: false)
     case .diskStop(let why):
       return SRCard(id: diskId, title: SRWords.diskTitle, sub: why, body: nil, actions: [("ok", "OK")])
     case .stopped(let why):
@@ -559,7 +559,7 @@ final class SRIslandBrain {
   private var prev: SRRunState = .off
   private var wasPrivate = false
   private(set) var meetingName: String?
-  /// PS 1.90: every moment, before private mode holds it (the orb draws nothing in private mode itself). Nothing is shown from here.
+  /// Master 1.90: every moment, before private mode holds it (the orb draws nothing in private mode itself). Nothing is shown from here.
   var onMoment: (SRMoment) -> Void = { _ in }
   var diskBytesPerHour: () -> Int64 = { 0 }
   var screenH: () -> Int = { 1080 }
@@ -581,19 +581,19 @@ final class SRIslandBrain {
       if why == .gone { flow.answered(a.key, yes: false) } else { flow.forget(a.key) }   // closed by the person = No; never shown or taken down = ask again later
     case SRCards.perfId:
       if why == .gone { watch.answered(stop: false) } else { watch.retractAsk() }
-    default: onCardClosed(id, why)   // PS 1.90: the meeting end check's card (ScreenRecEndCheck.swift)
+    default: onCardClosed(id, why)   // Master 1.90: the meeting end check's card (ScreenRecEndCheck.swift)
     }
   }
   /// Esc, the x or a timeout closed a card of ours (Toast, IslandQueue.escape).
   func cardGone(_ id: String) { router.gone(id) }
-  /// PS 1.90: any other card of ours left the island without a button, or never made it (the meeting end check listens).
+  /// Master 1.90: any other card of ours left the island without a button, or never made it (the meeting end check listens).
   var onCardClosed: (String, SRCardRouter.Why) -> Void = { _, _ in }
 
   private var settings: SRSettings { controller.settings }
   private var busy: Bool { switch controller.snapshot.state { case .starting, .recording, .paused, .stopping: return true; default: return false } }
 
   private func show(_ m: SRMoment, sound: String?) {
-    onMoment(m)   // PS 1.90: the recording orb notes how a take ended (saved, did not start, stopped) for its short sign
+    onMoment(m)   // Master 1.90: the recording orb notes how a take ended (saved, did not start, stopped) for its short sign
     guard let go = hold.offer(m, privateOn: privateOn(), now: now()) else { return }
     router.submit(SRCards.card(go), sound: SRPrivacy.chime(sound ?? "", privateOn: privateOn(), soundsOn: settings.sounds, dndMutes: dndMutesSounds()))
   }
@@ -626,7 +626,7 @@ final class SRIslandBrain {
         return .reshow
       case "yes":
         openAsk = nil; askChoiceForStart = ask.choice; countPending = true; pendingOrigin = .ask; onCountChanged()
-        pendingMeetingKey = ask.key   // PS 1.90: the meeting end check (a "cal:" key links the take to its calendar meeting)
+        pendingMeetingKey = ask.key   // Master 1.90: the meeting end check (a "cal:" key links the take to its calendar meeting)
         let n = SRCountIn.seconds(privateOn: privateOn(), reduceMotion: reduceMotion())
         return .countIn(n)
       default:   // No (or the x, or Esc): hidden for this meeting
@@ -652,19 +652,19 @@ final class SRIslandBrain {
     let choice = askChoiceForStart; askChoiceForStart = nil
     let r = controller.start(meeting: meetingName, tweak: { s in choice.map { $0.apply(to: s) } ?? s })
     if r == nil { take = (pendingOrigin ?? .page, controller.snapshot.fileName) }
-    takeKey = r == nil ? pendingMeetingKey.map { (controller.snapshot.fileName, $0) } : nil; pendingMeetingKey = nil   // PS 1.90: the end check
+    takeKey = r == nil ? pendingMeetingKey.map { (controller.snapshot.fileName, $0) } : nil; pendingMeetingKey = nil   // Master 1.90: the end check
     pendingOrigin = nil
     onCountChanged()   // after the start: the meeting buttons never come back between the count in and the recording
     if let w = r?.words { show(.startFailed(why: w), sound: "warn") }
     return r
   }
 
-  // ----- PS 1.90: Record Audio and Record Video beside Join (ScreenRecMeeting.swift, ScreenRecMeetingCore.swift) -----
+  // ----- Master 1.90: Record Audio and Record Video beside Join (ScreenRecMeeting.swift, ScreenRecMeetingCore.swift) -----
   /// A count in began or ended (the meeting buttons hide or come back at once). Set by ScreenRecMeeting.swift.
   var onCountChanged: () -> Void = {}
   private var pendingOrigin: SRStartOrigin?
   private var take: (origin: SRStartOrigin, file: String?)?
-  /// PS 1.90: the calendar meeting a take began from, as its key: "<id>|<start ms>" (meeting buttons) or "cal:..." (the record
+  /// Master 1.90: the calendar meeting a take began from, as its key: "<id>|<start ms>" (meeting buttons) or "cal:..." (the record
   /// question). Nil for every other start. Read only, for the meeting end check (ScreenRecEndCheckCore.swift SROccurrence).
   private var pendingMeetingKey: String?
   private var takeKey: (file: String?, key: String)?
@@ -692,7 +692,7 @@ final class SRIslandBrain {
       if router.isOpen(SRCards.askId) { router.retract(SRCards.askId); router.answered(SRCards.askId) }
     }
     meetingName = name; askChoiceForStart = choice; pendingOrigin = .meetingCard; countPending = true
-    pendingMeetingKey = key   // PS 1.90: the meeting end check ("<id>|<start ms>")
+    pendingMeetingKey = key   // Master 1.90: the meeting end check ("<id>|<start ms>")
     onCountChanged()
     return .countIn(SRCountIn.seconds(privateOn: privateOn(), reduceMotion: reduceMotion()))
   }
@@ -730,9 +730,9 @@ final class SRIslandBrain {
   }
   /// 12c: the upload is checked. Private mode holds the card like the others (no sign, no sound) and it comes out when private mode goes off.
   func uploaded(fileName: String) { guard controller.gateOpen else { return }; show(.uploaded(fileName: fileName), sound: "saved") }
-  /// The old controls card: Pause or Resume, Stop, Switch mic (PS 1.90: Option click on the orb, or its VoiceOver action More controls).
+  /// The old controls card: Pause or Resume, Stop, Switch mic (Master 1.90: Option click on the orb, or its VoiceOver action More controls).
   func openControls() { if controller.snapshot.isRecording { show(.controls(paused: controller.snapshot.state == .paused), sound: nil) } }
-  /// PS 1.90: the recorder panel opened from the orb: the old controls card steps aside (one control surface at a time).
+  /// Master 1.90: the recorder panel opened from the orb: the old controls card steps aside (one control surface at a time).
   func dropControls() { guard router.isOpen(SRCards.menuId) else { return }; router.retract(SRCards.menuId); router.answered(SRCards.menuId) }
   var controlsOpen: Bool { router.isOpen(SRCards.menuId) }
 
@@ -764,7 +764,7 @@ final class SRIslandBrain {
   }
 }
 
-// ---------- PS 1.90: the meeting buttons (ScreenRecMeetingCore.swift has the rest) ----------
+// ---------- Master 1.90: the meeting buttons (ScreenRecMeetingCore.swift has the rest) ----------
 /// The record question's key for a calendar meeting is "cal:" + the event id + its start as the calendar wrote it (web
 /// core/screenrecmeet.ts liveMeeting). The island's meeting has the same event id and the same start in milliseconds. The key a
 /// button passes on is "<id>|<start ms>"; it is the same meeting when the question's key is that id followed by that start.

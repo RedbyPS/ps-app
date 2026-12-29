@@ -1,7 +1,7 @@
-// Low power mode (PS 1.65, feature "low-power"): one switch puts every background feed to sleep and keeps only the
+// Low power mode (Master 1.65, feature "low-power"): one switch puts every background feed to sleep and keeps only the
 // to-do list going (ticking, adding, editing, the Tab list, the Dynamic Island and vault sync, change only and slower).
 // The owner's ask, 17 Nov 2026: "One switch that puts everything in the background to sleep and keeps only the to-do list
-// going, so PS uses almost no battery, CPU or network." Later the same day: the island stays fully active, and the on/off
+// going, so Master uses almost no battery, CPU or network." Later the same day: the island stays fully active, and the on/off
 // button is a Slot in the Tab list's top right, next to Network.
 //
 // ============================== THE API (for every feed, including features still being built) ==============================
@@ -99,7 +99,6 @@ export const FEEDS: LpFeed[] = [
   { id: "mixer", name: "Volume mixer", group: "system", only: "mac" },
   { id: "activity", name: "Activity monitor", group: "system", only: "mac", later: true },
   { id: "screentime", name: "Screen time", group: "system", only: "mac" },
-  { id: "assistant", name: "Settings assistant", group: "system", later: true },
   { id: "receipts", name: "Purchases sync", group: "system", later: true },
   { id: "history", name: "History snapshots", group: "system" },
   { id: "fitness", name: "Fitness sync", group: "system" },
@@ -128,7 +127,7 @@ export function decide(p: LpPrefs, os: { mac: boolean; phone: boolean }, feature
 /** Is this feed asleep in this state? Alarms keep going while their switch is on. Unknown feeds sleep. */
 export function feedAsleep(on: boolean, prefs: LpPrefs, feed: LpFeed | undefined): boolean {
   if (!on) return false;
-  // PS 1.65 (the developer): screen time keeps counting in Low power mode. It stays on the Mac and uses no network.
+  // Master 1.65 (the developer): screen time keeps counting in Low power mode. It stays on the Mac and uses no network.
   if (feed?.id === "screentime") return false;
   if (feed?.group === "alarms") return !prefs.alarms;
   return true;

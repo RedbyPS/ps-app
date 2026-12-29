@@ -1,10 +1,10 @@
-// PS Fitness "Set up your training" (V1.47, the developer: "When you open the Fitness app there should be an onboarding process
+// Master Fitness "Set up your training" (V1.47, the developer: "When you open the Fitness app there should be an onboarding process
 // where you can set up your training very easily, and if you're working on it, it should get saved so you can finish
 // it later and don't have to start over every time. Very simple and flexible.")
 //
 // The pure half (tested in tests/fitness-setup.test.ts): the steps and their order, the draft that is saved after
 // every answer (in the synced Fitness settings, mirrored on the device), which copy to resume, when setup opens by
-// itself, and the rules that turn the answers into a suggested program from PS's own exercise library. Setup.tsx is
+// itself, and the rules that turn the answers into a suggested program from Master's own exercise library. Setup.tsx is
 // the screen; it never decides anything this file does not.
 import { REST_COMPOUND, REST_ISOLATION, restLong, restShort, uidF, type FitDay, type FitPlanEx, type FitPrefs, type FitProgram, type FitTarget } from "../core/fitness.ts";
 import { getExercise, LIBRARY } from "./library.ts";

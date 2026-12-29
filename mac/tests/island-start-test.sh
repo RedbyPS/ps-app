@@ -1,8 +1,8 @@
 #!/bin/bash
-# Unit tests for where the Cake boot animation and the Hatch update scene build the island at a start (PS 1.74,
+# Unit tests for where the Cake boot animation and the Hatch update scene build the island at a start (Master 1.74,
 # Sources/IslandStartCore.swift): every spot (home, top left, top right, the four corners, the edges, the bottom), a
 # second screen, the remembered rest and the side the pieces come in from. Pure values only: no window opens, no sound
-# plays, PS is never started.
+# plays, Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

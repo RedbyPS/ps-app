@@ -1,4 +1,4 @@
-// Unit and loopback tests for the Second Computer remote screen engine (PS 1.69): Sources/RemoteScreenCore.swift,
+// Unit and loopback tests for the Second Computer remote screen engine (Master 1.69): Sources/RemoteScreenCore.swift,
 // RemoteScreenCodec.swift, RemoteScreenNet.swift, RemoteScreenPipe.swift.
 // No screen is captured, no input is posted, no window opens, nothing is played. Pictures are made up in memory; the network
 // is 127.0.0.1 only (the listener is held to the loopback interface and nothing is advertised). Identities are FICTIONAL,
@@ -12,14 +12,14 @@ import Metal
 import Network
 import QuartzCore
 
-func psLog(_ s: String) {}
+func masterLog(_ s: String) {}
 setvbuf(stdout, nil, _IONBF, 0)
 var fails = 0
 func check(_ name: String, _ ok: Bool) { print("\(name)=\(ok ? "ok" : "FAIL")"); if !ok { fails += 1 } }
 func refused<T>(_ r: Result<T, SecondRefusal>) -> String? { if case .failure(let w) = r { return w.why }; return nil }
 
 let fm = FileManager.default
-let root = NSTemporaryDirectory() + "ps-screen-test-\(getpid())"
+let root = NSTemporaryDirectory() + "master-screen-test-\(getpid())"
 try? fm.removeItem(atPath: root)
 try! fm.createDirectory(atPath: root, withIntermediateDirectories: true)
 defer { try? fm.removeItem(atPath: root) }

@@ -15,16 +15,16 @@ let signal = SecureHolder(pid: 702, bundleId: "org.whispersystems.signal-desktop
 let safari = SecureHolder(pid: 800, bundleId: "com.apple.Safari", name: "Safari")
 
 // Names
-check("lock-screen", SecureInputCore.label(lock, me: me, appName: "PS") == "the lock screen")
-check("lock-screen-by-process-name", SecureInputCore.label(lockNoId, me: me, appName: "PS") == "the lock screen")
-check("app-by-name", SecureInputCore.label(claude, me: me, appName: "PS") == "Claude")
-check("1password-never-named", SecureInputCore.label(onePw, me: me, appName: "PS") == "a password app")
-check("1password-helper-never-named", SecureInputCore.label(onePwHelper, me: me, appName: "PS") == "a password app")
-check("signal-never-named", SecureInputCore.label(signal, me: me, appName: "PS") == "a password app")
-check("ps-itself", SecureInputCore.label(SecureHolder(pid: me, bundleId: "com.cincee.ps", name: "PS"), me: me, appName: "PS") == "PS")
-check("unknown", SecureInputCore.label(nil, me: me, appName: "PS") == "another app")
-check("blank-name", SecureInputCore.label(SecureHolder(pid: 9, bundleId: nil, name: "  "), me: me, appName: "PS") == "another app")
-check("long-name-cut", SecureInputCore.label(SecureHolder(pid: 9, bundleId: nil, name: String(repeating: "a", count: 90)), me: me, appName: "PS").count == 40)
+check("lock-screen", SecureInputCore.label(lock, me: me, appName: "Master") == "the lock screen")
+check("lock-screen-by-process-name", SecureInputCore.label(lockNoId, me: me, appName: "Master") == "the lock screen")
+check("app-by-name", SecureInputCore.label(claude, me: me, appName: "Master") == "Claude")
+check("1password-never-named", SecureInputCore.label(onePw, me: me, appName: "Master") == "a password app")
+check("1password-helper-never-named", SecureInputCore.label(onePwHelper, me: me, appName: "Master") == "a password app")
+check("signal-never-named", SecureInputCore.label(signal, me: me, appName: "Master") == "a password app")
+check("master-itself", SecureInputCore.label(SecureHolder(pid: me, bundleId: "com.cincee.ps", name: "Master"), me: me, appName: "Master") == "Master")
+check("unknown", SecureInputCore.label(nil, me: me, appName: "Master") == "another app")
+check("blank-name", SecureInputCore.label(SecureHolder(pid: 9, bundleId: nil, name: "  "), me: me, appName: "Master") == "another app")
+check("long-name-cut", SecureInputCore.label(SecureHolder(pid: 9, bundleId: nil, name: String(repeating: "a", count: 90)), me: me, appName: "Master").count == 40)
 
 // When it is stuck
 check("off-never", !SecureInputCore.stuck(on: false, holders: [lock], frontPid: nil).stuck)
@@ -46,12 +46,12 @@ check("break-clears", !d.step(stuck: false, now: t0 + 7, after: 6))
 check("starts-over", !d.step(stuck: true, now: t0 + 8, after: 6) && d.step(stuck: true, now: t0 + 14, after: 6))
 
 // Words: plain, the fix, no dashes, no protected names
-let words = ["the lock screen", "a password app", "another app", "Claude"].map { SecureInputCore.notice(label: $0, appName: "PS") }
+let words = ["the lock screen", "a password app", "another app", "Claude"].map { SecureInputCore.notice(label: $0, appName: "Master") }
 check("fix-in-every-one", words.allSatisfy { $0.contains("Control Command Q") && $0.contains("typing your password") })
 check("names-the-app", words[3].contains("Quit Claude"))
 check("no-dashes", words.allSatisfy { !$0.contains("\u{2014}") && !$0.contains("\u{2013}") && !$0.contains(" - ") })
 check("no-protected-names", words.allSatisfy { !$0.lowercased().contains("1password") && !$0.lowercased().contains("signal") })
-check("log-line", SecureInputCore.logOn("the lock screen") == "PS tab: macOS Secure Input is on, held by the lock screen")
+check("log-line", SecureInputCore.logOn("the lock screen") == "Master tab: macOS Secure Input is on, held by the lock screen")
 print(words.joined(separator: "\n"))
 print(fails == 0 ? "SECURE INPUT: 0 FAIL" : "SECURE INPUT: \(fails) FAIL")
 exit(fails == 0 ? 0 : 1)

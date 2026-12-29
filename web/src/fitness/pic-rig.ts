@@ -1,4 +1,4 @@
-// PS Fitness exercise pictures (V1.40, the developer: "a little diagram of what the machine looks like ... and maybe a
+// Master Fitness exercise pictures (V1.40, the developer: "a little diagram of what the machine looks like ... and maybe a
 // little animation of a little figure man doing the workout"). ONE shared stick figure rig: a pose is a few
 // angles, or a hand or foot target the arm or leg reaches with simple two bone IK, so every exercise is two
 // small poses plus its equipment. Pure maths, no DOM, so it is unit tested and the picture costs a few bytes.

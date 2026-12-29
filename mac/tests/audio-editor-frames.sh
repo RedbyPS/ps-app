@@ -1,6 +1,6 @@
 #!/bin/bash
-# Frame proofs for the PS 1.90 audio editor (tests/audio-editor-frames.swift), drawn OFFSCREEN only: an NSHostingView that is never put
-# in a window, its picture taken with cacheDisplay. No window, no screen, no sound, PS never started. A short synthetic take is written
+# Frame proofs for the Master 1.90 audio editor (tests/audio-editor-frames.swift), drawn OFFSCREEN only: an NSHostingView that is never put
+# in a window, its picture taken with cacheDisplay. No window, no screen, no sound, Master never started. A short synthetic take is written
 # to a temporary folder for its waveform and removed after. Usage: bash tests/audio-editor-frames.sh <out folder>
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

@@ -1,7 +1,7 @@
-// The pure part of PS's audio queue (AudioQueue.swift, after PS 1.71). No Core Audio, no clock, no queues: values in,
+// The pure part of Master's audio queue (AudioQueue.swift, after Master 1.71). No Core Audio, no clock, no queues: values in,
 // decisions out, so tests/audio-queue-test.sh checks it on its own.
 //
-// Why (the developer, 21 Nov 2026, 08:38 Dubai): PS froze for 236 s and had to be force quit. macOS's audio daemons were
+// Why (the developer, 21 Nov 2026, 08:38 Dubai): Master froze for 236 s and had to be force quit. macOS's audio daemons were
 // crashing every 30 s, and a microphone listener on the MAIN queue asked Core Audio for the default input
 // (Mic.stateJSON). Core Audio waited for the audio server, and the main thread waited with it, forever.
 // Now every Core Audio read and change runs on one serial audio queue. The page and the UI get the last known state at
@@ -11,7 +11,7 @@ import Foundation
 /// One microphone the Mac can see (Core Audio's UID and name).
 struct MicDevice: Equatable { let uid: String; let name: String }
 
-/// What PS last read about the microphones: every input, the Mac's default input, and whether an app uses it (a call).
+/// What Master last read about the microphones: every input, the Mac's default input, and whether an app uses it (a call).
 struct MicSnapshot: Equatable {
   var devices: [MicDevice] = []
   var current = ""            // the default input's UID, "" when none or not known
@@ -19,7 +19,7 @@ struct MicSnapshot: Equatable {
 }
 
 enum MicCore {
-  /// {"type":"mic","current":"<uid>","devices":[{"uid":..,"name":..}]}, the same as before PS 1.71's fix.
+  /// {"type":"mic","current":"<uid>","devices":[{"uid":..,"name":..}]}, the same as before Master 1.71's fix.
   /// `current` is "" unless the default input is one of the listed microphones.
   static func json(_ s: MicSnapshot) -> String {
     let cur = s.devices.contains { $0.uid == s.current } ? s.current : ""
@@ -37,7 +37,7 @@ enum MicCore {
 /// answering (logged once, then at most once every `quietLog` seconds), and the first job that finishes after that says
 /// it answered again. A job asked for while one of its kind runs waits behind it, which is the retry.
 struct AudioGate {
-  var limit: Double = 2                     // seconds before PS stops waiting for news and uses the last known state
+  var limit: Double = 2                     // seconds before Master stops waiting for news and uses the last known state
   var quietLog: Double = 300                // at most one "did not answer" line this often
   private(set) var waiting: Set<String> = []
   private(set) var running: (key: String, since: Double, id: Int)?
@@ -69,7 +69,7 @@ struct AudioGate {
     lastSlowLog = now
     let more = quietSpells > 0 ? " (\(quietSpells) more times since the last line)" : ""
     quietSpells = 0
-    return "PS audio: the audio server did not answer in \(Self.secs(limit)) (\(r.key)), PS uses the last known state and asks again when it answers" + more
+    return "Master audio: the audio server did not answer in \(Self.secs(limit)) (\(r.key)), Master uses the last known state and asks again when it answers" + more
   }
   /// The job finished. A line for ps.log when the server had been marked as not answering, or nil.
   mutating func finish(_ id: Int, now: Double) -> String? {
@@ -78,7 +78,7 @@ struct AudioGate {
     guard stuck else { return nil }
     stuck = false
     if quietSpells > 0 { return nil }          // a spell that was not logged is not logged as over either
-    return "PS audio: the audio server answered again after \(Self.secs(now - stuckSince))"
+    return "Master audio: the audio server answered again after \(Self.secs(now - stuckSince))"
   }
   static func secs(_ s: Double) -> String { s < 10 ? String(format: "%.1f s", s) : "\(Int(s.rounded())) s" }
 }

@@ -1,8 +1,8 @@
-// The day countdown (PS 1.70, the developer 19 Nov 2026: "a countdown under the headline to the end of my day"). Pure rules only: no React,
+// The day countdown (Master 1.70, the developer 19 Nov 2026: "a countdown under the headline to the end of my day"). Pure rules only: no React,
 // no DOM, no clock of its own, so tests/daycount.test.ts checks every one.
 //
 // What it is:
-//  - A countdown in the Tab list between the headline and the list's name, to the end of the day. Default: on, and (PS 1.72, Jan
+//  - A countdown in the Tab list between the headline and the list's name, to the end of the day. Default: on, and (Master 1.72, Jan
 //    via the developer 21 Nov 2026: "I think it should probably be setting both") the day ends at your reset time, Settings "Reset
 //    automatically at" (settings.autoResetAt, core/resetday.ts), in the reset's own zone (Your time zone), so one time sets both.
 //    Anyone who picked their own day end before 1.72 keeps it ("Every day at" or "A time for each day", 12:00 by default there),
@@ -10,7 +10,7 @@
 //    The 1.70 zone rule stays for those: the developer's account Asia/Dubai, everyone else the device's own (cdZone). All of it is in
 //    Settings, Countdown text (settings.countdown, synced like other settings, change only).
 //  - At zero it asks "End day now?" with Yes and "Give me 15 more mins". With Reset automatically on (1.72): a day end at the reset
-//    itself never asks (the Reset ends the day), and a zero nobody answered lets go at the next automatic Reset (see cdNow). PS 1.80 (the developer, 1 Dec
+//    itself never asks (the Reset ends the day), and a zero nobody answered lets go at the next automatic Reset (see cdNow). Master 1.80 (the developer, 1 Dec
 //    2026): Yes ends the day for real, the same day close as the sunset button (src/endday.ts): every day tasks come back unticked. 15 more mins (and Esc) snoozes it and asks again. The answer is saved in the
 //    vault (settings.cdAns), so an answer on one device clears the card on the others (like the gym reminder).
 //  - Island reminders: every 3 hours by default, "You have 4h 12m left" with one button, Acknowledged (also in cdAns).
@@ -39,7 +39,7 @@ export type CdWeight = 400 | 500 | 600 | 700 | 800;
 
 export interface CdPrefs {
   on: boolean;
-  /** "reset" (PS 1.72, the default): your reset time, Settings "Reset automatically at". "daily": the same time every day.
+  /** "reset" (Master 1.72, the default): your reset time, Settings "Reset automatically at". "daily": the same time every day.
    *  "week": a time for each day, Monday first ("" = that day has no end). */
   mode: CdMode;
   at: string;
@@ -252,7 +252,7 @@ export interface CdNow {
 const OFF: CdNow = { target: null, asking: false, endKey: null, snoozed: false };
 
 /** Where the countdown is now. `since`: when this device first ran it (ms); an end before that never asks (an update never fires an
- *  old one at once). `firstReset` (PS 1.72, only while Reset automatically is on): the first automatic Reset at or after a moment.
+ *  old one at once). `firstReset` (Master 1.72, only while Reset automatically is on): the first automatic Reset at or after a moment.
  *  The automatic Reset ends the day, so a day end right at it never asks "End day now?" and never sits at 0:00, and a zero nobody
  *  answered lets go at the next Reset (Jan, 21 Nov 2026: 0:00 sat under his headline from noon). */
 export function cdNow(p: CdPrefs, ans: CdAns, tz: string, now: number, since: number, firstReset?: ((t: number) => number | null) | null): CdNow {
@@ -270,13 +270,13 @@ export function cdNow(p: CdPrefs, ans: CdAns, tz: string, now: number, since: nu
       return { target: b, asking: true, endKey: key, snoozed: false };
     }
   }
-  // PS 1.80: a day ended early (End day before its zero, core/endday.ts) counts down to the end after it.
+  // Master 1.80: a day ended early (End day before its zero, core/endday.ts) counts down to the end after it.
   const n = nextEnd(p, tz, endedEarly(ans, now) ?? now);
   return n === null ? OFF : { target: n, asking: false, endKey: null, snoozed: false };
 }
-/** PS 1.80: the longest a day can be ended ahead of its zero and still move the day on (one day and a half). */
+/** Master 1.80: the longest a day can be ended ahead of its zero and still move the day on (one day and a half). */
 export const EARLY_MAX_MS = 36 * H;
-/** PS 1.80 (the developer, 1 Dec 2026: "When I click the end my day button, I expect it to literally go to the next day"): the end of
+/** Master 1.80 (the developer, 1 Dec 2026: "When I click the end my day button, I expect it to literally go to the next day"): the end of
  *  day (ms) that End day answered Yes to before it came, while it is still ahead; else null. From that moment on the person's
  *  day is the next one: the countdown runs to the end after it and the list shows the next day's tasks (src/clients/clientsday.ts). */
 export function endedEarly(ans: CdAns, now: number): number | null {
@@ -284,15 +284,15 @@ export function endedEarly(ans: CdAns, now: number): number | null {
   const e = Date.parse(ans.end);
   return Number.isFinite(e) && e > now && e - now <= EARLY_MAX_MS ? e : null;
 }
-/** PS 1.80: the end of day an End day answers. The one being asked about or snoozed, else the next one ahead (End day before
+/** Master 1.80: the end of day an End day answers. The one being asked about or snoozed, else the next one ahead (End day before
  *  zero ends the day early). Null when the countdown has no end. */
 export function endKeyFor(st: CdNow): string | null {
   if (st.endKey) return st.endKey;
   return st.target !== null ? iso(st.target) : null;
 }
-/** PS 1.80: has this end of day had its Yes already? The same occurrence answered twice ends the day once. */
+/** Master 1.80: has this end of day had its Yes already? The same occurrence answered twice ends the day once. */
 export const answeredYes = (ans: CdAns, key: string) => ans.yes === true && ans.end === new Date(Date.parse(key)).toISOString();
-/** The answer to save for Yes or for "15 more mins" (Esc too). Keeps the reminder field. PS 1.91: `mins`, the snooze length the
+/** The answer to save for Yes or for "15 more mins" (Esc too). Keeps the reminder field. Master 1.91: `mins`, the snooze length the
  *  Mac's card picked (snoozeMinsOk; anything else is the 15 it always was). */
 export function answer(ans: CdAns, endKey: string, act: "yes" | "snooze", now: number, mins: number = SNOOZE_PICK.start): CdAns {
   const out: CdAns = { end: endKey };
@@ -302,7 +302,7 @@ export function answer(ans: CdAns, endKey: string, act: "yes" | "snooze", now: n
   return out;
 }
 
-// ---------- PS 1.91: how long the Mac's "Give me 15 more mins" snoozes (the developer, 17 Dec 2026) ----------
+// ---------- Master 1.91: how long the Mac's "Give me 15 more mins" snoozes (the developer, 17 Dec 2026) ----------
 // On the Mac's End day card the wheel or two fingers on the trackpad change the snooze length in 5 minute steps from 15
 // (ps-mac DayCountdownCore.swift DaySnoozeCore); a click sends it back as "snooze|<end of day>|<minutes>|<card>". The card
 // says the range it may pick from (`pick`) and its own id (`sid`): the page session (one unlock of one owner, the bedtime
@@ -414,9 +414,12 @@ export const WORDS = {
   remind: (ms: number) => `You have ${leftWords(ms)} left`,
   ack: "Acknowledged",
   settings: "Settings",
+  /** Master: the right click menu's way to end the day (the developer, 23 Dec 2026: "click to end my day early"). At zero it is no longer early. */
+  endEarly: "End my day early",
+  endNow: "End my day",
   missed: "Missed",
-  tip: (hm: string) => `Time left until your day ends at ${hm}. Right click for Settings.`,
-  /** Settings, Countdown text, Day ends (PS 1.72): the choice that follows the reset time, with that time. */
+  tip: (hm: string) => `Time left until your day ends at ${hm}. Right click to end your day or open Settings.`,
+  /** Settings, Countdown text, Day ends (Master 1.72): the choice that follows the reset time, with that time. */
   sameAsReset: (hm: string) => `Same as reset time (${hm})`,
 };
 /** How alive the numbers are near zero: 0 calm, 1 a soft glow (an hour out), 2 warmer (15 minutes), 3 a small rumble (3 minutes). */
@@ -432,14 +435,14 @@ export function livelyStage(leftMs: number, asking: boolean): 0 | 1 | 2 | 3 {
 /** A Priority 1 task's own clock: the moment its 24 hours run out (ms), or null when it has none (not P1, done, daily, or no start
  *  yet: the clock starts while Priority 1 is shared with the squad, core/squadp1.ts). At 24 hours nothing changes on the task:
  *  the row says Missed, as the squad panel does, and the day log counts it once (core/taskhist.ts), exactly as before. */
-/** PS 1.83 (core/repeatp1.ts): with `tz` (the Tab list's zone), a repeating Priority 1 task's 24 hours run from 00:00 on its day. */
+/** Master 1.83 (core/repeatp1.ts): with `tz` (the Tab list's zone), a repeating Priority 1 task's 24 hours run from 00:00 on its day. */
 export function p1Deadline(t: { p1?: boolean; p1At?: string | null; p1Since?: string | null; done?: boolean; type?: string; repeat?: Repeat | null; due?: string | null; clientId?: string | null }, now: number, tz?: string): number | null {
   if (t.p1 === true && !t.done && t.type === "daily" && tz) {
     const s = repeatP1Start(t as Parameters<typeof repeatP1Start>[0], tz, now);
     return s === null ? null : s + P1_WINDOW_MS;
   }
   if (t.p1 !== true || t.done || t.type === "daily") return null;
-  // PS 1.73: the squad's clock first, else your own (Todo.p1Since, core/duealerts.ts), so a P1 that is not shared has its timer
+  // Master 1.73: the squad's clock first, else your own (Todo.p1Since, core/duealerts.ts), so a P1 that is not shared has its timer
   // too, and it is the same 24 hours the Priority 1 alarm rings for.
   const s = cleanStart(t.p1At, now) ?? cleanStart(t.p1Since, now);
   return s ? Date.parse(s) + P1_WINDOW_MS : null;

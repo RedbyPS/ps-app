@@ -1,4 +1,4 @@
-// The PS appearance engine (core/looks.ts): every built in look, with every accent preset, every density and text
+// The Master appearance engine (core/looks.ts): every built in look, with every accent preset, every density and text
 // size, passes WCAG AA (4.5:1 body text, 3:1 large text and lines); a custom accent is made readable automatically;
 // the settings are cleaned; the CSS names no colour of its own outside a token fallback.
 import assert from "node:assert/strict";
@@ -87,7 +87,7 @@ ok("settings: the V1.30 Light and Notebook choices carry over, unknown values ar
 });
 
 // ---------- the CSS: no colour outside a token ----------
-ok("every PS stylesheet takes its colours, sizes and fonts from the look tokens (the codemod finds nothing left)", () => {
+ok("every Master stylesheet takes its colours, sizes and fonts from the look tokens (the codemod finds nothing left)", () => {
   const r = spawnSync(process.execPath, ["scripts/looks-codemod.mjs", "--check"], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });

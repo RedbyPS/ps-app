@@ -1,4 +1,4 @@
-/* "How your data stays private" (views/PrivacyNote.tsx): on PS's Sign in window (pssignin.css colours) and the
+/* "How your data stays private" (views/PrivacyNote.tsx): on Master's Sign in window (mastersignin.css colours) and the
    website's lock card. Only opacity and transform animate. */
 .pvn { display: grid; gap: calc(8px * var(--k-dn, 1)); text-align: left; }
 .pvn-head { all: unset; box-sizing: border-box; cursor: pointer; justify-self: center; display: inline-flex; align-items: center; gap: calc(7px * var(--k-dn, 1)); padding: calc(6px * var(--k-dn, 1)) calc(12px * var(--k-dn, 1)); border-radius: calc(99px * var(--k-rd, 1));

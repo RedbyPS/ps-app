@@ -1,5 +1,5 @@
-// PS Fitness: the vault side. Programs ("fprog"), workouts ("fwork") and the Fitness settings ("fit") are
-// owner private records, encrypted like everything else in PS (zero knowledge: the server sees ciphertext).
+// Master Fitness: the vault side. Programs ("fprog"), workouts ("fwork") and the Fitness settings ("fit") are
+// owner private records, encrypted like everything else in Master (zero knowledge: the server sees ciphertext).
 // put() writes to this device first (its outbox), so the gym with no signal loses nothing; the vault sends
 // the changes once there is signal, and the mergers below join two devices' copies (core/fitness.ts).
 import { feature } from "../core/features";
@@ -54,7 +54,7 @@ function view(s: Snapshot): FitView {
   const next = program ? nextDay(program, workouts, prefs.lock) : null;
   return { ready: s.status === "unlocked", prefs, prefsId: prefsDocs[0]?.id ?? null, programs, program, workouts, open, next };
 }
-// PS 1.80 (speed): the view is worked out once per vault snapshot, not on every call. fitnessNow() is asked from many places
+// Master 1.80 (speed): the view is worked out once per vault snapshot, not on every call. fitnessNow() is asked from many places
 // (the Gym, Scan, sleep, Do Not Disturb, the squad) and each call went through every record, normalised every workout
 // and sorted them again. A snapshot is never changed in place, so the same one gives the same view; after 30 s it is
 // worked out again anyway, as "the workout in progress" depends on the clock.
@@ -78,7 +78,7 @@ export const fitnessNow = () => viewOf(vaultStore.get());
 // ---------- writes, one at a time (put encrypts before the new copy lands in memory) ----------
 // Each one is saved on this device first (put: the vault's encrypted outbox, kept in IndexedDB), and only then is a
 // debounced push to the vault booked (sync.ts fitPush, V1.29: in the vault within a few seconds, retried when offline).
-// PS 1.88 Gate 2 round 3 (Astra 2): each queued write belongs to the unlock it was made in. The session is read when the
+// Master 1.88 Gate 2 round 3 (Astra 2): each queued write belongs to the unlock it was made in. The session is read when the
 // write joins the lane and again when its turn comes; if the vault locked, opened again or opened for another owner in
 // between, the write is dropped (a line in the log, nothing on screen). sleepmode/lullaby.ts gives the session (fitness/
 // lane.ts; the Tab list: the main page's session in its mirror; elsewhere the page's own owner session) as it loads.
@@ -96,7 +96,7 @@ function queue<T>(f: () => Promise<T>, sid: string | null = laneSid()): Promise<
 }
 const nowIso = () => new Date().toISOString();
 
-/** `current` (PS 1.88 Gate 2 round 3, Astra 2): work that started in one unlock (a sleep ending after a wait) saves only
+/** `current` (Master 1.88 Gate 2 round 3, Astra 2): work that started in one unlock (a sleep ending after a wait) saves only
  *  while that unlock is still open; checked when the queued write runs and again by put itself. */
 export function savePrefs(change: Partial<FitPrefs> | ((current: FitPrefs) => Partial<FitPrefs> | null), expectedAccount?: string, current?: () => boolean, sid?: string) {
   return queue(async () => {

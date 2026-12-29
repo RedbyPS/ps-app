@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.88 Lullaby on the Mac island: the pure rules of the Sleep chooser and the "You slept for X" card (LullIsland.swift
+// Master 1.88 Lullaby on the Mac island: the pure rules of the Sleep chooser and the "You slept for X" card (LullIsland.swift
 // draws them). No window, no clock of its own, no sound played: tests/lull-island-test.sh runs every rule here.
 //
 // The page builds the card (web src/core/lullaby.ts) and sends {type:"lull:open", card}. Everything the card draws
@@ -157,7 +157,7 @@ enum LullIslandCore {
       "meetAsk": "Okay to miss it?", "meetYes": "Yes, silence it", "meetNo": "No", "meetMoved": "Wake at {time} instead",
       "meetSoon": "{title} is too soon to wake for", "aiTitle": "Is AI working in the background?", "aiYes": "Yes", "aiNo": "No",
       "aiLine": "Yes keeps your Mac awake if the charger goes.", "helperTitle": "Your restart timer cannot be moved",
-      "helperLine": "The Vogel helper is not working, so your Mac may restart while you sleep.", "helperSetup": "Set up",
+      "helperLine": "The Master helper is not working, so your Mac may restart while you sleep.", "helperSetup": "Set up",
       "helperAnyway": "Sleep anyway", "hours": "{n} h", "mins": "{n} min",
     ]
   }

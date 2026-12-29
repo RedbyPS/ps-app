@@ -1,8 +1,8 @@
-// Settings, Second Computer (PS 1.65): the feature's own On/Off switch, shown to every owner in PS on a Mac (public build
+// Settings, Second Computer (Master 1.65): the feature's own On/Off switch, shown to every owner in Master on a Mac (public build
 // too: every public feature has a visible switch). Off until switched on (it pairs two Macs); on for the developer as
 // before (core/secondswitch.ts). Saved with the other settings in the vault (squadFeatures), so it follows the person to
 // every device; src/featuresync.ts hands the answer to the Mac, which starts or stops its half (ps-mac Second.setOn), and
-// ps.ts starts or stops the page's half. While it is on, the old settings panel follows (views/Second.tsx SecondSettings).
+// master.ts starts or stops the page's half. While it is on, the old settings panel follows (views/Second.tsx SecondSettings).
 // It sits inside Settings, so Esc closes it with Settings (views/SettingsScreen.tsx).
 import { useSyncExternalStore } from "react";
 import { useVault } from "../ui/kit";
@@ -15,7 +15,7 @@ import { Choice, taskMapActions } from "./TaskMap";
 import { SecondSettings } from "./Second";
 import { SCREEN_FEATURE, SCREEN_HOLDS, SCREEN_PICTURES, SCREEN_WORDS, screenPrefsMsg, screenSwitch, type ScreenHold } from "../core/screenswitch";
 import { screenStore } from "../second/screen";
-import { psPost } from "../ps";
+import { masterPost } from "../master";
 import { accountOf } from "../featuresync";
 // Its look is From the squad's rows (fromthesquad.css, loaded with Settings through views/FromTheSquad.tsx). Not imported here:
 // this module is a placeholder in the public core, and a style it imported would count as cut there.
@@ -51,7 +51,7 @@ export function SecondSwitch() {
   );
 }
 
-// Settings, Second Computer, Remote screen (PS 1.69): its own switch and its two settings, right under Second Computer's switch
+// Settings, Second Computer, Remote screen (Master 1.69): its own switch and its two settings, right under Second Computer's switch
 // and only while Second Computer is on (it uses the pairing). Visible in every build (a public feature has a visible switch).
 // The Mac starts or stops its half from the switch (src/featuresync.ts, ps-mac RemoteScreen.allowed) and takes Picture and
 // Delay numbers from src/screenprefs.ts.
@@ -121,7 +121,7 @@ function ScreenRows() {
               <b>{SCREEN_WORDS.automatic}</b>
               <span>{SCREEN_WORDS.automaticLine}</span>
             </div>
-            {screen.on && <button type="button" className="tm-ed-seg" onClick={() => psPost({ type: "screen:connect" })}>{SCREEN_WORDS.test}</button>}
+            {screen.on && <button type="button" className="tm-ed-seg" onClick={() => masterPost({ type: "screen:connect" })}>{SCREEN_WORDS.test}</button>}
           </li>
         )}
       </ul>

@@ -1,4 +1,4 @@
-// The island's email counts (PS 1.61). The developer: a "1" on the island "opens nothing useful" (it opened Gmail, and it showed with
+// The island's email counts (Master 1.61). The developer: a "1" on the island "opens nothing useful" (it opened Gmail, and it showed with
 // no email panel to go to). Now:
 //  - the counts only show while the Tab list's email panel is allowed: Client emails switched on (core/mailswitch.ts) and
 //    the panel not taken off the Tab list in Edit mode. Otherwise the island gets 0 and shows no envelope or arrow;
@@ -46,7 +46,7 @@ export function mailPanelId(l: TabLayout | null | undefined): string | null {
   return (l.extra ?? []).find((id) => kindOf(id) === "mail") ?? null;
 }
 
-/** PS 1.68 (Jan, 18 Nov 2026: the island said 20 emails "but I have no clue what these 20 emails are"): the envelope counts the
+/** Master 1.68 (Jan, 18 Nov 2026: the island said 20 emails "but I have no clue what these 20 emails are"): the envelope counts the
  *  client emails the email panel lists, the ones not dealt with yet from a client still on the list (core/select.ts openReplies
  *  uses this same test). It used to count the pop-up cards not dismissed yet, which also held emails already answered or marked
  *  Done and stopped at 20, so the number matched nothing on screen. */

@@ -1,5 +1,5 @@
 // Offline test for Sources/TelegramBotCore.swift (Add Telegram Bot, V1.47): the key check, the method allowlist, the
-// request PS builds and the answer the page gets. A MADE UP key only; nothing here touches the network or the Keychain.
+// request Master builds and the answer the page gets. A MADE UP key only; nothing here touches the network or the Keychain.
 //   bash tests/tgbot-test.sh
 import Foundation
 

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/assistlink.test.ts
-// Connect Claude or Codex from the Tab list (PS 1.87, core/assistlink.ts): the task's words, the one message Connect sends
+// Connect Claude or Codex from the Tab list (Master 1.87, core/assistlink.ts): the task's words, the one message Connect sends
 // (never a key), the list's way out, and where the task is shown. Fictional values only.
 import { readFileSync } from "node:fs";
 import { LEAVE_MS, LEAVE_SOFT_MS, LINK_WORDS, leaveClass, leaveMs, linkMessage } from "../src/core/assistlink.ts";
@@ -14,7 +14,7 @@ ok("the three buttons keep their 1.86 words", LINK_WORDS.connect === "Connect" &
 ok("no em or en dashes", Object.values(LINK_WORDS).every((w) => !/[\u2013\u2014]/.test(w)));
 
 // ---- the message: never a key
-const L = (o: Omit<Parameters<typeof linkMessage>[0], "on">) => linkMessage({ ...o, on: true })!;
+const L = linkMessage;
 const m = L({ vol: 0.4, away: true });
 ok("Connect from the list: away, volume, nothing else", JSON.stringify(m) === JSON.stringify({ type: "assist:link", on: true, vol: 0.4, away: true }));
 ok("a Link button in Settings: the provider, no away", JSON.stringify(L({ pick: "chatgpt", vol: 1 })) === JSON.stringify({ type: "assist:link", on: true, vol: 1, pick: "chatgpt" }));
@@ -23,14 +23,9 @@ ok("the volume is kept between 0 and 1", L({ vol: 7 }).vol === 1 && L({ vol: -2 
 ok("reduce motion is passed on only when on", L({ vol: 0, reduce: true }).reduce === true && !("reduce" in L({ vol: 0, reduce: false })));
 ok("the message has only known fields", [L({ pick: "claude", vol: 0.5, away: true, reduce: true })].every((x) => Object.keys(x).every((k) => ["type", "on", "vol", "pick", "away", "reduce"].includes(k))));
 ok("no key can ride along, whatever is passed", !JSON.stringify(L({ pick: KEY, vol: 0.5, away: true, ...({ key: KEY, secret: KEY } as object) })).includes("FICTIONAL"));
-// PS 1.88 (review finding 7): the assistant's Off switch governs every way in
-ok("assistant Off: no link message at all, from the list or Settings", linkMessage({ pick: "claude", vol: 1, on: false }) === null && linkMessage({ vol: 1, away: true, on: false }) === null);
 {
-  const assist = readFileSync(new URL("../src/assist.ts", import.meta.url), "utf8");
   const set = readFileSync(new URL("../src/views/AssistSettings.tsx", import.meta.url), "utf8");
-  ok("the page asks the switch for every link and sends nothing when Off", /linkMessage\(\{[^}]*on: assistOn\(\) \}\);\s*if \(m\) psPost\(m\);/.test(assist));
-  ok("Settings' Link at the Island is off while the assistant is Off; removing a key is not", /className="as-go" disabled=\{!on\} onClick=\{\(\) => \{ if \(!on\) return;/.test(set) && /onClick=\{\(\) => removeKey\(pick\)\}/.test(set));
-  ok("switching Off puts a Connect card still up back into the island", /if \(!on\) closeLink\(\);/.test(set) && /psPost\(LINK_CLOSE\)/.test(assist));
+  ok("Settings can link and remove a key", /linkProvider\(pick\)/.test(set) && /onClick=\{\(\) => removeKey\(pick\)\}/.test(set));
 }
 
 // ---- the way out
@@ -49,8 +44,8 @@ ok("Reduce Motion: the lift is off", /prefers-reduced-motion: reduce\)\s*\{\s*ht
 const settings = readFileSync(new URL("../src/views/AssistSettings.tsx", import.meta.url), "utf8");
 const taskMap = readFileSync(new URL("../src/views/TaskMap.tsx", import.meta.url), "utf8");
 const assist = readFileSync(new URL("../src/assist.ts", import.meta.url), "utf8");
-ok("the task is mounted only in the Mac build", /\{PS && <Suspense fallback=\{null\}><AssistLinkOffer /.test(taskMap));
-ok("the offer still honours Low Power, the assistant switch and Tips", settings.includes("active && !power.on && assistOn() && tipsOn(prefs.tipsShow)"));
+ok("the task is mounted only in the Mac build", /\{MASTER_MAC && <Suspense fallback=\{null\}><AssistLinkOffer /.test(taskMap));
+ok("the offer still honours Low Power, an old Off choice and Tips", settings.includes("active && !power.on && offerAllowed(prefs.assistant) && tipsOn(prefs.tipsShow)"));
 ok("Connect sends away, Ask me later and No thanks keep their decisions", settings.includes("linkProvider(undefined, true)") && settings.includes("decideProviderOffer(true)") && settings.includes("decideProviderOffer(false)"));
 ok("no key box in the offer", !/type="password"|assist:key/.test(settings));
 ok("the old key message is still gone from the bridge", !assist.includes("assist:key:set") && !assist.includes("\"assist:provider\""));

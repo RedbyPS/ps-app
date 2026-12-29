@@ -30,7 +30,7 @@ import org.json.JSONObject
  * A ticked set starts a rest: a live countdown on the lock screen (the system chronometer, so nothing
  * ticks while the phone sleeps), +15 s and Skip on the notification, and at zero a strong buzz (even in
  * silent mode) plus a short chime (never in silent or vibrate mode or Android Do Not Disturb).
- * The exact alarm ends the rest on time through Doze; the foreground service keeps PS (and the open
+ * The exact alarm ends the rest on time through Doze; the foreground service keeps Master (and the open
  * workout page) alive while resting and shows the countdown. All state is wall clock times (RestClock.kt).
  */
 object Fitness {
@@ -174,7 +174,7 @@ object Fitness {
             setTextViewText(R.id.rest_line, r.doneLine())
         }
         return Notification.Builder(c, REST)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#EC4E86"))
             .setContentTitle("Rest").setContentText(r.doneLine())
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomContentView(views(R.layout.notif_rest_small))
@@ -195,7 +195,7 @@ object Fitness {
     private fun overNotice(c: Context, r: Rest) {
         if (!canNotify(c)) return
         val n = Notification.Builder(c, OVER)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#EC4E86"))
             .setContentTitle("Rest over: next set").setContentText(r.nextLine())
             .setShowWhen(true).setWhen(r.overAt)
             .setCategory(Notification.CATEGORY_REMINDER)
@@ -208,13 +208,13 @@ object Fitness {
         nm(c).notify(OVER_ID, n)
     }
 
-    /** Android 16 bundles every loose PS notification (client emails, calls, chats) into one "PS" stack, and
+    /** Android 16 bundles every loose Master notification (client emails, calls, chats) into one "Master" stack, and
      *  a bundled countdown shows as one plain line on the lock screen. A real group (a summary plus this one
      *  child) is left alone, and with a single child the system shows the child itself, big clock and all. */
     internal fun groupOf(c: Context, channel: String, group: String, id: Int) {
         if (!canNotify(c)) return
         nm(c).notify(id, Notification.Builder(c, channel)
-            .setSmallIcon(R.drawable.ic_stat_ps).setColor(Color.parseColor("#EC4E86"))
+            .setSmallIcon(R.drawable.ic_stat_master).setColor(Color.parseColor("#EC4E86"))
             .setGroup(group).setGroupSummary(true).setOnlyAlertOnce(true)
             .setOngoing(channel == REST).setAutoCancel(channel == OVER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -224,7 +224,7 @@ object Fitness {
     internal fun restGroup(c: Context) = groupOf(c, REST, "fitness-rest", REST_SUM)
 
     /** The countdown on screen: the foreground service while resting; a plain notification if the
-     *  system refuses the service (it should not: PS is on screen when a set is ticked). */
+     *  system refuses the service (it should not: Master is on screen when a set is ticked). */
     private fun show(c: Context) {
         val r = current(c) ?: return
         restGroup(c)
@@ -243,7 +243,7 @@ object Fitness {
     internal fun serviceNotice(c: Context): Notification? = current(c)?.takeIf { !it.over }?.let { restNotice(c, it) }
     internal const val SERVICE_ID = REST_ID
 
-    /** Keep the screen on while a workout is open (MainActivity applies it while PS is in front). */
+    /** Keep the screen on while a workout is open (MainActivity applies it while Master is in front). */
     object Awake {
         const val MAX_MS = 3 * 3_600_000L
         var on = false; private set
@@ -297,7 +297,7 @@ object Fitness {
     }
 }
 
-/** Keeps PS (and the open workout page) alive while resting and shows the countdown. Ends with the rest. */
+/** Keeps Master (and the open workout page) alive while resting and shows the countdown. Ends with the rest. */
 class RestService : Service() {
     companion object {
         @Volatile var running = false; private set
@@ -315,7 +315,7 @@ class RestService : Service() {
         startForeground(Fitness.SERVICE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         running = true; self = this
         Fitness.current(this)?.let { watch(it.endsAt) }
-        return START_NOT_STICKY   // the alarm, not a restart, ends a rest if PS is killed
+        return START_NOT_STICKY   // the alarm, not a restart, ends a rest if Master is killed
     }
     private fun watch(at: Long) {
         h.removeCallbacks(check)

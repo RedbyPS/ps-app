@@ -1,27 +1,27 @@
-// Auto approve, PS's side. The rules, the hook script and the file work are in AutoApproveCore.swift; this runs them:
+// Auto approve, Master's side. The rules, the hook script and the file work are in AutoApproveCore.swift; this runs them:
 // - Settings, Sentry mode, Auto approve (web views/AutoApprove.tsx): three switches kept on this Mac (UserDefaults), shown
 //   in psSettings.autoApprove; a click comes in as {type:"autoApprove:set", key: "ai"|"sleep"|"always", on, quiet?}. The log
-//   clears with {type:"autoApprove:clearLog"}. PS 1.65 (feature "auto-approve-defaults"): "In AI mode" and "In Sleep mode" are
+//   clears with {type:"autoApprove:clearLog"}. Master 1.65 (feature "auto-approve-defaults"): "In AI mode" and "In Sleep mode" are
 //   on until the person chooses, "Always" is off; but only once the 1.65 notice was shown on this Mac ({type:
 //   "autoApprove:noticed"}), until then an unset switch is off. A saved On or Off is never changed by a default.
 // - Every second (main thread) it looks at what the Mac is doing: AI mode is Sentry mode engaged (Sentry.shared),
 //   Sleep mode is the sleep screen up for a real Sleep mode (not an alarm alone). When Auto approve turns on or off it says so in the log
 //   file and moves the lease; while it is on the lease is moved on every 30 seconds.
-// - Route 1, the hook: PS's line sits in Claude Code's (and Codex's) settings from launch while a switch is SAVED On; a switch
+// - Route 1, the hook: Master's line sits in Claude Code's (and Codex's) settings from launch while a switch is SAVED On; a switch
 //   that is only on by its default puts the line in when Auto approve turns on and takes it out when it turns off
-//   (ApproveCore.hookWanted). Only PS's own entry changes, every other byte of the file stays (JSONEdit). The script it
-//   runs leaves a small drop per approval in ~/Library/PS/auto-approve/inbox; PS turns each into a log line (the
+//   (ApproveCore.hookWanted). Only Master's own entry changes, every other byte of the file stays (JSONEdit). The script it
+//   runs leaves a small drop per approval in ~/Library/PS/auto-approve/inbox; Master turns each into a log line (the
 //   command shortened, secrets out, the folder's name only) and deletes it.
 // - Route 2, keys, for prompts the hook cannot reach. Every 2.5 seconds while on:
 //   * Terminal and iTerm2: their text through AppleScript (every window and tab, on any desktop, minimised too).
 //     Needs the Mac's Automation permission for that app, asked when a switch is turned on in Settings, never during a
 //     mode and never from the notice or a synced answer (quiet).
 //   * Warp, VS Code, Cursor: their Accessibility text, on the current desktop only. Usually none for a terminal
-//     drawn on the GPU (Warp, VS Code's terminal): then PS sees no prompt and does nothing. It never guesses.
+//     drawn on the GPU (Warp, VS Code's terminal): then Master sees no prompt and does nothing. It never guesses.
 //   A window counts only when ApproveCore.classify says it is a yes or no permission prompt with Yes chosen, the same
-//   prompt is still there on the next look, and it is not one PS already pressed (at most 3 tries, 8 s apart).
+//   prompt is still there on the next look, and it is not one Master already pressed (at most 3 tries, 8 s apart).
 //   Pressing: iTerm2 gets Return written straight into that session (no window moves, works under Sentry and Sleep
-//   mode's cover). Every other app needs its window in front: PS only does that with "Always" on, the Mac unlocked,
+//   mode's cover). Every other app needs its window in front: Master only does that with "Always" on, the Mac unlocked,
 //   no Sentry or Sleep screen up, 1Password or Signal not in front, and nobody typing or moving the mouse for 3
 //   seconds; it brings that exact window forward, checks it is in front, presses Return, and puts the app you were
 //   in back in front. Otherwise the log says it is waiting.
@@ -40,12 +40,12 @@ final class AutoApprove {
   private var test = false
   private let paths = ApprovePaths(home: FileManager.default.homeDirectoryForCurrentUser)
   private var installer: ApproveInstaller { ApproveInstaller(p: paths) }
-  private let q = DispatchQueue(label: "PS auto approve", qos: .utility)
+  private let q = DispatchQueue(label: "Master auto approve", qos: .utility)
 
   // Main thread.
   private var sw = ApproveCore.Switches()
   private var why: String?
-  /// PS's line is in the tools' settings (or on its way in), as far as the main thread asked.
+  /// Master's line is in the tools' settings (or on its way in), as far as the main thread asked.
   private var hookIn = false
   private var watchingFeatures = false
   private var tick: Timer?
@@ -65,12 +65,12 @@ final class AutoApprove {
   private var told: Set<String> = []
 
   static let keyAi = "autoApprove.ai", keySleep = "autoApprove.sleep", keyAlways = "autoApprove.always", keyLog = "autoApprove.log"
-  /// PS 1.65: the notice about the defaults was shown on this Mac (the defaults act as off until then).
+  /// Master 1.65: the notice about the defaults was shown on this Mac (the defaults act as off until then).
   static let keyNoticed = "autoApprove.noticeSeen"
   static let logMax = 60
   static let scanEvery: TimeInterval = 2.5
 
-  /// The apps the key route looks at (bundle id, name, how PS reads it).
+  /// The apps the key route looks at (bundle id, name, how Master reads it).
   enum Reader { case terminal, iterm, ax }
   static let apps: [(id: String, name: String, how: Reader)] = [
     ("com.apple.Terminal", "Terminal", .terminal),
@@ -88,7 +88,7 @@ final class AutoApprove {
     return ApproveCore.Saved(ai: g(Self.keyAi), sleep: g(Self.keySleep), always: g(Self.keyAlways))
   }
 
-  /// PS 1.65: the defaults count with the feature on and the notice shown on this Mac.
+  /// Master 1.65: the defaults count with the feature on and the notice shown on this Mac.
   private var defaultsLive: Bool { ApproveCore.defaultsLive(feature: Features.on("auto-approve-defaults"), noticeSeen: UserDefaults.standard.bool(forKey: Self.keyNoticed)) }
   private func resolveNow() { sw = ApproveCore.resolve(saved(), defaults: defaultsLive) }
 
@@ -98,7 +98,7 @@ final class AutoApprove {
     test = testDir != nil
     guard !test else { return }
     let d = UserDefaults.standard
-    // PS 1.65: a switch the person never chose takes its default (AI mode and Sleep mode on, Always off); a saved one stands.
+    // Master 1.65: a switch the person never chose takes its default (AI mode and Sleep mode on, Always off); a saved one stands.
     resolveNow()
     log = (d.array(forKey: Self.keyLog) as? [[String: Any]]) ?? []
     // At launch only a SAVED On puts the line in; a default never writes another tool's settings before a mode starts.
@@ -118,9 +118,9 @@ final class AutoApprove {
     tick?.tolerance = 0.2
   }
 
-  /// PS is quitting: no lease left behind (the script says nothing without one). PS 1.65: a line that is in only because a mode
-  /// ran with a default switch comes out now too (a few small file reads and writes, once, at quit), so nothing of PS's stays in
-  /// another tool's settings while PS is closed. A saved On keeps its line, as before.
+  /// Master is quitting: no lease left behind (the script says nothing without one). Master 1.65: a line that is in only because a mode
+  /// ran with a default switch comes out now too (a few small file reads and writes, once, at quit), so nothing of Master's stays in
+  /// another tool's settings while Master is closed. A saved On keeps its line, as before.
   func stop() {
     guard !test else { return }
     installer.setLease(false)
@@ -148,7 +148,7 @@ final class AutoApprove {
     if (msg["type"] as? String) == "autoApprove:noticed" {
       guard !UserDefaults.standard.bool(forKey: Self.keyNoticed) else { return }
       UserDefaults.standard.set(true, forKey: Self.keyNoticed)
-      psLog("PS auto approve: the 1.65 notice was shown, the defaults count from now")
+      masterLog("Master auto approve: the 1.65 notice was shown, the defaults count from now")
       recheck()
       return
     }
@@ -166,14 +166,14 @@ final class AutoApprove {
     case "always": sw.always = on; UserDefaults.standard.set(on, forKey: Self.keyAlways)
     default: return
     }
-    psLog("PS auto approve: \(key) switched \(on ? "on" : "off")\(quiet ? " (quietly)" : "")")
+    masterLog("Master auto approve: \(key) switched \(on ? "on" : "off")\(quiet ? " (quietly)" : "")")
     resolveNow()
     let want = hookWanted()
     let waiting = ApproveCore.armed(sw)
     hookIn = want
     q.async { [self] in
       applyHook(want, waiting: waiting)   // an On click writes the line again (its rows say how it went)
-      // A click in Settings: the person is at the Mac, the one moment macOS may ask to let PS read Terminal and iTerm2.
+      // A click in Settings: the person is at the Mac, the one moment macOS may ask to let Master read Terminal and iTerm2.
       // Never from the notice or a synced answer (quiet): those must not pop up a system prompt.
       refreshKeysLine(ask: on && !quiet)
       DispatchQueue.main.async { [weak self] in self?.tickMain(); self?.onChange?() }
@@ -188,7 +188,7 @@ final class AutoApprove {
     resolveNow()
     tickMain()
     syncHook()
-    if sw != before { psLog("PS auto approve: switches now ai \(sw.ai), sleep \(sw.sleep), always \(sw.always)") }
+    if sw != before { masterLog("Master auto approve: switches now ai \(sw.ai), sleep \(sw.sleep), always \(sw.always)") }
     onChange?()
   }
   private func hookWanted() -> Bool { ApproveCore.hookWanted(saved(), active: ApproveCore.why(sw, modes()) != nil) }
@@ -209,24 +209,24 @@ final class AutoApprove {
     if on {
       let r = i.install()
       lines["claude"] = Self.line(r.claude, name: "Claude Code", on: "On. Claude Code's permission prompts are answered Yes while Auto approve is on. Questions wait for you.")
-      lines["codex"] = Self.line(r.codex, name: "Codex", on: "On. Codex runs Vogel's hook once you type /hooks in Codex and trust it.")
-      psLog("PS auto approve: hook line in (claude \(r.claude == .done ? "done" : "not"), codex \(r.codex == .done ? "done" : "not"))")
+      lines["codex"] = Self.line(r.codex, name: "Codex", on: "On. Codex runs Master's hook once you type /hooks in Codex and trust it.")
+      masterLog("Master auto approve: hook line in (claude \(r.claude == .done ? "done" : "not"), codex \(r.codex == .done ? "done" : "not"))")
     } else {
       let notes = i.uninstall()
       lines["claude"] = notes.first(where: { $0.contains(".claude") }) ?? (waiting ? Self.waitLine : "Off.")
       lines["codex"] = notes.first(where: { $0.contains(".codex") }) ?? (waiting ? Self.waitLine : "Off.")
-      psLog("PS auto approve: hook line out\(notes.isEmpty ? "" : " (with a note)")")
+      masterLog("Master auto approve: hook line out\(notes.isEmpty ? "" : " (with a note)")")
     }
     mu.lock(); hookLines = lines; mu.unlock()
     DispatchQueue.main.async { [weak self] in self?.onChange?() }
   }
-  /// PS 1.65: a switch on by its default, no mode running: nothing is written yet.
-  static let waitLine = "Vogel adds its line when Auto approve turns on and takes it out after."
+  /// Master 1.65: a switch on by its default, no mode running: nothing is written yet.
+  static let waitLine = "Master adds its line when Auto approve turns on and takes it out after."
   private static func line(_ o: ApproveInstaller.Outcome, name: String, on: String) -> String {
     switch o { case .done: return on; case .missing: return "\(name) is not on this Mac."; case .refused(let why): return why }
   }
 
-  /// q: the line about the key route: can PS read Terminal and iTerm2, and press keys at all.
+  /// q: the line about the key route: can Master read Terminal and iTerm2, and press keys at all.
   private func refreshKeysLine(ask: Bool) {
     var blocked: [String] = []
     for app in Self.apps where app.how != .ax {
@@ -235,9 +235,9 @@ final class AutoApprove {
       if st != noErr && st != OSStatus(procNotFound) { blocked.append(app.name) }
     }
     let line: String
-    if !AXIsProcessTrusted() { line = "For prompts the hook cannot answer, Vogel needs Accessibility in System Settings, Privacy and Security." }
-    else if !blocked.isEmpty { line = "To answer prompts in \(blocked.joined(separator: " and ")), allow Vogel under System Settings, Privacy and Security, Automation." }
-    else { line = "Other prompts: Vogel reads Terminal and iTerm2 windows, and Warp, VS Code and Cursor where they show their text, and presses Return only on a clear yes or no permission prompt." }
+    if !AXIsProcessTrusted() { line = "For prompts the hook cannot answer, Master needs Accessibility in System Settings, Privacy and Security." }
+    else if !blocked.isEmpty { line = "To answer prompts in \(blocked.joined(separator: " and ")), allow Master under System Settings, Privacy and Security, Automation." }
+    else { line = "Other prompts: Master reads Terminal and iTerm2 windows, and Warp, VS Code and Cursor where they show their text, and presses Return only on a clear yes or no permission prompt." }
     mu.lock(); keysLine = line; mu.unlock()
   }
 
@@ -253,7 +253,7 @@ final class AutoApprove {
     if w != why {
       why = w
       lastLease = now
-      psLog("PS auto approve: \(w.map { "on (\($0))" } ?? "off")")
+      masterLog("Master auto approve: \(w.map { "on (\($0))" } ?? "off")")
       q.async { [self] in installer.setLease(w != nil); firstSeen = [:]; tries = [:]; told = [] }
       syncHook()   // a default only switch: the line goes in as the mode starts and out as it ends
       onChange?()
@@ -280,7 +280,7 @@ final class AutoApprove {
     var locked: Bool
     var idle: TimeInterval
     var running: [(app: (id: String, name: String, how: Reader), pid: pid_t)]
-    /// PS may bring a window forward: only with Always on and the Mac in use by nobody right now.
+    /// Master may bring a window forward: only with Always on and the Mac in use by nobody right now.
     var mayFocus: Bool { why == "Always" && !covered && !protectedFront && !locked && idle >= 3 }
   }
 
@@ -296,7 +296,7 @@ final class AutoApprove {
       if let text = try? String(contentsOf: url, encoding: .utf8), let d = ApproveCore.parseDrop(text) { lines.append(ApproveCore.logLine(d)) }
       try? fm.removeItem(at: url)
     }
-    psLog("PS auto approve: \(lines.count) approved by the hook")
+    masterLog("Master auto approve: \(lines.count) approved by the hook")
     add(lines.sorted { (($0["at"] as? Double) ?? 0) < (($1["at"] as? Double) ?? 0) })
   }
 
@@ -317,7 +317,7 @@ final class AutoApprove {
 
   // MARK: route 2, keys
 
-  /// One window or session PS can read, and what is on it.
+  /// One window or session Master can read, and what is on it.
   struct Seen { var app: (id: String, name: String, how: Reader); var pid: pid_t; var target: String; var text: String; var window: AXUIElement? }
 
   private func scan(_ ctx: Ctx) {
@@ -347,7 +347,7 @@ final class AutoApprove {
           tries[fp] = (t.n + 1, now)
           if pressFocused(s, key: key) { logKey(app.name, what, how: "key") }
         } else if told.insert(fp).inserted {
-          logKey(app.name, "Waiting: \(what). PS presses keys in \(app.name) only with Always on, while the Mac is unlocked and idle.", how: "waiting")
+          logKey(app.name, "Waiting: \(what). Master presses keys in \(app.name) only with Always on, while the Mac is unlocked and idle.", how: "waiting")
         }
       }
     }
@@ -355,7 +355,7 @@ final class AutoApprove {
     tries = tries.filter { still.contains($0.key) }
   }
 
-  /// Every window or session of an app, with its text. Empty when PS may not or cannot read it.
+  /// Every window or session of an app, with its text. Empty when Master may not or cannot read it.
   private func read(_ app: (id: String, name: String, how: Reader), _ pid: pid_t) -> [Seen] {
     guard !Protected.matches(app.id) else { return [] }
     switch app.how {
@@ -398,7 +398,7 @@ final class AutoApprove {
     return "gone"
     """
     let ok = Self.osascript(script)?.trimmingCharacters(in: .whitespacesAndNewlines) == "ok"
-    psLog("PS auto approve: iTerm2 \(ok ? "pressed Return" : "session gone")")
+    masterLog("Master auto approve: iTerm2 \(ok ? "pressed Return" : "session gone")")
     return ok
   }
 
@@ -451,7 +451,7 @@ final class AutoApprove {
       let el = AXUIElementCreateApplication(b.processIdentifier)
       AXUIElementSetAttributeValue(el, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
     }
-    psLog("PS auto approve: \(s.app.name) \(right ? "pressed Return" : "window not in front, nothing pressed")")
+    masterLog("Master auto approve: \(s.app.name) \(right ? "pressed Return" : "window not in front, nothing pressed")")
     return right
   }
 
@@ -467,7 +467,7 @@ final class AutoApprove {
           set n to 0
           repeat with t in tabs of w
             set n to n + 1
-            set out to out & "<<PS-\(nonce) " & wid & " " & n & ">>" & linefeed & (contents of t) & linefeed
+            set out to out & "<<Master-\(nonce) " & wid & " " & n & ">>" & linefeed & (contents of t) & linefeed
           end repeat
         end try
       end repeat
@@ -483,7 +483,7 @@ final class AutoApprove {
         repeat with t in tabs of w
           repeat with s in sessions of t
             try
-              set out to out & "<<PS-\(nonce) " & (id of s as text) & ">>" & linefeed & (contents of s) & linefeed
+              set out to out & "<<Master-\(nonce) " & (id of s as text) & ">>" & linefeed & (contents of s) & linefeed
             end try
           end repeat
         end repeat
@@ -508,7 +508,7 @@ final class AutoApprove {
     return String(decoding: data, as: UTF8.self)
   }
 
-  /// May PS send Apple events to this app? `ask` shows macOS's question (only when the person just clicked).
+  /// May Master send Apple events to this app? `ask` shows macOS's question (only when the person just clicked).
   static func automation(_ bundleId: String, ask: Bool) -> OSStatus {
     var addr = AEAddressDesc()
     let bytes = Array(bundleId.utf8)

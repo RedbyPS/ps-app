@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/timesave-r3.test.ts
-// PS 1.91 Gate 2 round 3 (review items 1 to 5), through the production wiring: the REAL core/actions.ts tick and untick
+// Master 1.91 Gate 2 round 3 (review items 1 to 5), through the production wiring: the REAL core/actions.ts tick and untick
 // (toggleTodo, tickTodoNow: the todo queue), the REAL core/timesave.ts timing lane and recovery (recoverTime, run on every vault
 // change), the REAL "ttime" merger the app registers (mergeLive and the month merge) for every copy that reaches this device, the
 // REAL recorder (core/intelsave.ts) and reader (core/intelflow.ts histOf). Only the vault's storage is the in memory stand in

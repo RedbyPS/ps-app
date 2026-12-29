@@ -1,5 +1,5 @@
-// Switches for this phone only (PS 1.66): the island drawn inside PS and the round Add task button. On by default.
-// (PS 1.67 to 1.71 had a third, the wheel menu; it went in 1.72 with the wheel, and the menu is always top left now.)
+// Switches for this phone only (Master 1.66): the island drawn inside Master and the round Add task button. On by default.
+// (Master 1.67 to 1.71 had a third, the wheel menu; it went in 1.72 with the wheel, and the menu is always top left now.)
 // Kept on this device (each phone and each iPhone web app chooses for itself), so no shell change and nothing synced.
 import { useSyncExternalStore } from "react";
 import { phoneIslandOnce } from "../core/islandon";
@@ -13,7 +13,7 @@ const cache: Partial<Record<PhonePrefKey, boolean>> = {};
 export function phonePref(k: PhonePrefKey): boolean {
   if (k in cache) return cache[k]!;
   let on = true;
-  // PS 1.67, once per phone: an Island inside PS switched off here goes back on (core/islandon.ts); a later Off stays off.
+  // Master 1.67, once per phone: an Island inside Master switched off here goes back on (core/islandon.ts); a later Off stays off.
   if (k === "island") { try { phoneIslandOnce(localStorage); } catch { /* storage off: nothing to turn back on */ } }
   try { on = localStorage.getItem(KEY[k]) !== "off"; } catch { /* storage off: the default */ }
   cache[k] = on;

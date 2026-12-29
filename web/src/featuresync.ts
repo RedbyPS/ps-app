@@ -10,6 +10,7 @@ import { cleanSwitches, featureAnswers, registry, setFeatureContext, whoFor, typ
 import { profile } from "./core/profile";
 import { SECOND_FEATURE, secondSwitch } from "./core/secondswitch";
 import { SCREEN_FEATURE, screenSwitch } from "./core/screenswitch";
+import { MONEY_FEATURE, moneySwitch } from "./core/moneyswitch";
 
 // The person's own switches live with the other settings in the vault (saved per account, so they follow the person).
 declare module "./core/model" {
@@ -25,7 +26,7 @@ export function accountOf(s: Pick<Snapshot, "status" | "role" | "red">): Account
   return k === null ? null : k === "red" ? "red" : "other";
 }
 
-// V1.61: every page starts it (App.tsx for the website, the Mac and the phone; the Mac's ps.ts and the phone's
+// V1.61: every page starts it (App.tsx for the website, the Mac and the phone; the Mac's master.ts and the phone's
 // gos/main.tsx also hand over their shell's post), so feature() knows who is signed in everywhere. Before 1.61 only the
 // Mac started it, so on the website and the phone feature() never knew the account and every friend's feature was off.
 // The phone gets the same {type: "features"} message (ps-gos Features.kt receive), which keeps it for Remind.kt.
@@ -44,11 +45,13 @@ export function startFeatureSync(shellPost?: (m: object) => void): void {
     setFeatureContext(account, mine);
     if (!post || account === null) return;
     const on = featureAnswers(registry(), whoFor(profile(), account), mine);
-    // PS 1.65: Second Computer is a core feature with its own switch (Settings, Second Computer), so the person's answer
+    // Master 1.65: Second Computer is a core feature with its own switch (Settings, Second Computer), so the person's answer
     // wins for it like on the page (core/secondswitch.ts), also on the developer's account. The Mac starts or stops it.
     if (SECOND_FEATURE in on) on[SECOND_FEATURE] = secondSwitch(mine, account);
-    // PS 1.69: the remote screen has its own switch inside Second Computer, and needs Second Computer on (core/screenswitch.ts).
+    // Master 1.69: the remote screen has its own switch inside Second Computer, and needs Second Computer on (core/screenswitch.ts).
     if (SCREEN_FEATURE in on) on[SCREEN_FEATURE] = screenSwitch(mine, account) && on[SECOND_FEATURE] === true;
+    // The converter at the search bar: its own switch in Settings, off until switched on (core/moneyswitch.ts).
+    if (MONEY_FEATURE in on) on[MONEY_FEATURE] = moneySwitch(mine, account);
     const key = JSON.stringify(on);
     if (key === last) return;
     last = key;

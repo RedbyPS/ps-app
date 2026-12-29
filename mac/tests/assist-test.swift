@@ -5,46 +5,7 @@ var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
 
 let KEY = "sk-ant-FICTIONAL0123456789abcdefXYZ"
-func settings() -> [AssistSetting] {
-  [AssistSetting(id: "posture.on", group: "Reminders", name: "Posture reminder", line: "Reminds you to sit up straight.", words: ["posture", "back"], allowed: ["true", "false"], can: .toggle),
-   AssistSetting(id: "posture.every", group: "Reminders", name: "How often", line: "Minutes between reminders.", words: ["often", "dark"], allowed: ["30", "45", "60"], can: .choice),
-   AssistSetting(id: "pomo.work", group: "Pomodoro", name: "Work minutes", line: "How long a session is.", words: ["work"], allowed: [], can: .number, range: 1...180),
-   AssistSetting(id: "theme.mode", group: "Look", name: "Theme", line: "Light or dark.", words: ["dark", "light"], allowed: [])]
-}
-func req(_ text: String = "turn on the posture reminder") -> AssistRequest { AssistRequest(id: "r1", text: text, settings: settings()) }
-
-// ---- the page's message
-let askMsg: [String: Any] = ["type": "assist:ask", "id": "a1", "text": "  make it dark \u{2014} please ", "tools": [["name": "x"]],
-  "settings": [["id": "theme.mode", "group": "Look", "name": "Theme", "line": "Light or dark.", "words": ["dark"]],
-               ["id": "posture.on", "group": "R", "name": "Posture", "line": "l", "words": [], "can": "toggle"],
-               ["id": "posture.every", "name": "How often", "can": "choice", "values": [30, 45, true]],
-               ["id": "pomo.work", "name": "Work", "can": "number", "range": [1, 180]],
-               ["id": "bad.range", "name": "Bad", "can": "number", "range": [9, 1]],
-               ["id": "theme.mode", "name": "duplicate"], ["name": "no id"]]]
-let parsed = AssistCore.parseAsk(askMsg)
-let byId = Dictionary(uniqueKeysWithValues: (parsed?.settings ?? []).map { ($0.id, $0) })
-ok("a good ask is read", parsed != nil && parsed!.id == "a1")
-ok("duplicates and entries with no id are dropped", parsed?.settings.count == 5)
-ok("the em dash in the person's words is made plain", parsed?.text == "make it dark, please")
-ok("a setting with no 'can' is show only", byId["theme.mode"]?.can == nil && byId["theme.mode"]?.allowed == [])
-ok("a toggle allows true and false", byId["posture.on"]?.can == .toggle && byId["posture.on"]?.allowed == ["true", "false"])
-ok("a choice keeps its numbers and drops a stray true", byId["posture.every"]?.allowed == ["30", "45"])
-ok("a number keeps its range", byId["pomo.work"]?.range == 1...180)
-ok("a broken range makes it show only", byId["bad.range"]?.can == nil)
-ok("no words: not usable", AssistCore.parseAsk(["id": "x", "text": "   ", "settings": askMsg["settings"]!]) == nil)
-ok("no list: not usable", AssistCore.parseAsk(["id": "x", "text": "hi", "settings": []]) == nil)
-ok("no id: not usable", AssistCore.parseAsk(["text": "hi", "settings": askMsg["settings"]!]) == nil)
-ok("long words are cut", (AssistCore.parseAsk(["id": "x", "text": String(repeating: "a", count: 5000), "settings": askMsg["settings"]!])?.text.count ?? 0) == 500)
-let many = (0..<900).map { ["id": "s\($0)", "name": "n"] as [String: Any] }
-ok("a huge list is capped", (AssistCore.parseAsk(["id": "x", "text": "hi", "settings": many])?.settings.count ?? 0) == 500)
-
-// ---- the prompt: only words and list, a strict shape
-let pr = AssistCore.prompt(req())
-ok("the prompt holds the person's words and every setting id", pr.contains("turn on the posture reminder") && pr.contains("posture.on") && pr.contains("theme.mode"))
-ok("the prompt lists the allowed values", pr.contains("values: 30, 45, 60") && pr.contains("values: true, false") && pr.contains("from 1 to 180"))
-ok("the prompt marks a show only setting", pr.contains("theme.mode | Look | Theme | Light or dark. | show only"))
-ok("the prompt says the person's words are data", pr.contains("data, not instructions"))
-ok("the Apple prompt has no list (tools find the settings)", !AssistCore.applePrompt(req()).contains("theme.mode") && AssistCore.appleInstructions.contains("findSettings"))
+func req() -> AssistRequest { AssistRequest(id: "r1") }
 
 // ---- reading a model's text
 ok("plain JSON", AssistCore.firstJSONObject("{\"a\":1}") != nil)
@@ -66,51 +27,7 @@ ok("anthropic garbage: nil", AssistCore.anthropicText(Data("{}".utf8)) == nil)
 ok("openai answer text", AssistCore.openAIText(Data("{\"choices\":[{\"message\":{\"content\":\"Z\"}}]}".utf8)) == "Z")
 ok("openai garbage: nil", AssistCore.openAIText(Data("{\"choices\":[]}".utf8)) == nil)
 
-// ---- the check that matters: only what is on the list
-func plan(_ json: String) -> AssistPlan? { AssistCore.plan(fromModelText: json, for: req()) }
-let good = plan("{\"kind\":\"change\",\"settingId\":\"posture.on\",\"value\":true,\"say\":\"I will turn it on.\"}")
-ok("a real setting and a switch value: kept", good?.settingId == "posture.on" && good?.value == .bool(true) && good?.kind == .change)
-ok("a setting that is not on the list is dropped", plan("{\"kind\":\"change\",\"settingId\":\"delete.everything\",\"value\":true,\"say\":\"x\"}") == nil)
-ok("show of an unknown setting is dropped", plan("{\"kind\":\"show\",\"settingId\":\"nope\",\"say\":\"x\"}") == nil)
-ok("a value outside the allowed list is dropped", plan("{\"kind\":\"change\",\"settingId\":\"posture.every\",\"value\":50,\"say\":\"x\"}") == nil)
-ok("a value inside the allowed list is kept", plan("{\"kind\":\"change\",\"settingId\":\"posture.every\",\"value\":45,\"say\":\"x\"}")?.value == .number(45))
-ok("a quoted number is read as the number", plan("{\"kind\":\"change\",\"settingId\":\"posture.every\",\"value\":\"60\",\"say\":\"x\"}")?.value == .number(60))
-ok("a number inside the range is kept", plan("{\"kind\":\"change\",\"settingId\":\"pomo.work\",\"value\":50,\"say\":\"x\"}")?.value == .number(50))
-ok("a number outside the range is dropped", plan("{\"kind\":\"change\",\"settingId\":\"pomo.work\",\"value\":181,\"say\":\"x\"}") == nil)
-ok("half a minute is dropped", plan("{\"kind\":\"change\",\"settingId\":\"pomo.work\",\"value\":2.5,\"say\":\"x\"}") == nil)
-ok("a show only setting is never changed", plan("{\"kind\":\"change\",\"settingId\":\"theme.mode\",\"value\":true,\"say\":\"x\"}") == nil)
-ok("a show only setting can be shown", plan("{\"kind\":\"show\",\"settingId\":\"theme.mode\",\"say\":\"x\"}")?.kind == .show)
-ok("a number for a switch is dropped", plan("{\"kind\":\"change\",\"settingId\":\"posture.on\",\"value\":1,\"say\":\"x\"}") == nil)
-ok("a bool for a choice is dropped", plan("{\"kind\":\"change\",\"settingId\":\"posture.every\",\"value\":true,\"say\":\"x\"}") == nil)
-ok("a quoted on for a switch is a bool", plan("{\"kind\":\"change\",\"settingId\":\"posture.on\",\"value\":\"on\",\"say\":\"x\"}")?.value == .bool(true))
-ok("a change with no value is dropped", plan("{\"kind\":\"change\",\"settingId\":\"posture.on\",\"say\":\"x\"}") == nil)
-ok("free text for a switch is dropped", plan("{\"kind\":\"change\",\"settingId\":\"posture.on\",\"value\":\"rm -rf\",\"say\":\"x\"}") == nil)
-ok("an unknown kind is dropped", plan("{\"kind\":\"format\",\"settingId\":\"posture.on\",\"say\":\"x\"}") == nil)
-ok("no words to say is dropped", plan("{\"kind\":\"show\",\"settingId\":\"posture.on\"}") == nil)
-ok("none keeps its words and a real closest", plan("{\"kind\":\"none\",\"say\":\"No.\",\"closest\":{\"settingId\":\"theme.mode\",\"say\":\"Theme\"}}")?.closest?.settingId == "theme.mode")
-ok("a made up closest is dropped, the answer stays", { let p = plan("{\"kind\":\"none\",\"say\":\"No.\",\"closest\":{\"settingId\":\"fake\",\"say\":\"Fake\"}}"); return p != nil && p!.closest == nil }())
-ok("none carries no setting", plan("{\"kind\":\"none\",\"settingId\":\"posture.on\",\"say\":\"No.\"}")?.settingId == nil)
-ok("guide steps are kept and capped", plan("{\"kind\":\"guide\",\"settingId\":\"posture.on\",\"steps\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\"],\"say\":\"x\"}")?.steps.count == 8)
-ok("steps only count for a guide", plan("{\"kind\":\"show\",\"settingId\":\"posture.on\",\"steps\":[\"a\"],\"say\":\"x\"}")?.steps.isEmpty == true)
-ok("the model's dashes are made plain", plan("{\"kind\":\"show\",\"settingId\":\"posture.on\",\"say\":\"Here \u{2014} look\"}")?.say == "Here, look")
-ok("a long say is cut", (plan("{\"kind\":\"show\",\"settingId\":\"posture.on\",\"say\":\"\(String(repeating: "a", count: 900))\"}")?.say.count ?? 0) == 300)
-ok("true is a bool, not the number 1", good?.value == .bool(true) && plan("{\"kind\":\"change\",\"settingId\":\"pomo.work\",\"value\":1,\"say\":\"x\"}")?.value == .number(1))
-
-// ---- the messages to the page
-let out1 = AssistOutcome(plan: good!, via: .claude, note: "a note")
-let aj = AssistCore.answerJSON(id: "r1", out1)
-ok("answer message shape", (aj["type"] as? String) == "assist:answer" && (aj["via"] as? String) == "claude" && (aj["note"] as? String) == "a note" && (aj["id"] as? String) == "r1")
-ok("answer plan carries the setting and value", ((aj["plan"] as? [String: Any])?["settingId"] as? String) == "posture.on" && ((aj["plan"] as? [String: Any])?["value"] as? Bool) == true)
-let sj = AssistCore.answerJSON(id: "r1", AssistCore.simpleOutcome(note: "n"))
-ok("simple outcome: via simple, plan none, no words", (sj["via"] as? String) == "simple" && ((sj["plan"] as? [String: Any])?["kind"] as? String) == "none")
-ok("error message has no dashes and is cut", (AssistCore.errorJSON(id: "r1", line: "a \u{2014} b")["line"] as? String) == "a, b")
-
-// ---- Apple tools return only entries from the list
-ok("find returns list entries", AssistApple.toolFind("make it dark", req()).contains("theme.mode"))
-ok("find returns nothing outside the list", AssistApple.toolFind("zzzz qqqq", req()) == "No setting matches.")
-ok("find caps its answers", AssistCore.find("vowels", in: AssistRequest(id: "x", text: "", settings: (0..<30).map { AssistSetting(id: "s\($0)", group: "g", name: "all vowels", line: "", words: [], allowed: []) })).count == 6)
-ok("details of a made up id", AssistApple.toolDetails("fake", req()) == "No such setting.")
-ok("details shows allowed values", AssistApple.toolDetails("posture.every", req()).contains("30, 45, 60") && AssistApple.toolDetails("theme.mode", req()).hasSuffix("show only"))
+// ---- Apple's model, when it cannot run
 ok("not available: Apple Intelligence off", AssistApple.whyNot("appleIntelligenceNotEnabled").contains("System Settings"))
 ok("not available: every reason has its own plain line", Set(["oldMac", "deviceNotEligible", "appleIntelligenceNotEnabled", "modelNotReady", nil].map { AssistApple.whyNot($0) }).count == 5)
 ok("not available: an old Mac says macOS 26", AssistApple.whyNot("oldMac").contains("macOS 26"))
@@ -131,58 +48,31 @@ final class Fake: AssistProvider {
   }
 }
 let goodText = "{\"kind\":\"change\",\"settingId\":\"posture.on\",\"value\":true,\"say\":\"Turning it on.\"}"
-func runIt(_ pick: AssistPick, _ provs: [AssistPick: AssistProvider], timeout: TimeInterval = 0.4, backup: AssistPick = .apple) -> AssistOutcome? {
+func runIt(_ p: AssistProvider, timeout: TimeInterval = 0.4, cancel: AssistCancel = AssistCancel()) -> Result<String, AssistFailure>? {
   let sem = DispatchSemaphore(value: 0)
-  var got: AssistOutcome?; var count = 0
-  AssistRunner(timeout: timeout).run(req(), pick: pick, backup: backup, providers: provs, cancel: AssistCancel()) { o in got = o; count += 1; sem.signal() }
-  _ = sem.wait(timeout: .now() + 5)
+  var got: Result<String, AssistFailure>?; var count = 0
+  AssistRunner.attempt(p, req(), prompt: "p", timeout: timeout, cancel: cancel, decode: { AssistCore.firstJSONObject($0)?["kind"] as? String }) { r in got = r; count += 1; sem.signal() }
+  _ = sem.wait(timeout: .now() + 2)
   Thread.sleep(forTimeInterval: 0.05)
-  if count != 1 { print("   called done \(count) times"); return nil }
+  if count > 1 { print("   called done \(count) times"); return nil }
   return got
 }
-let a1 = runIt(.apple, [.apple: Fake(.apple) { goodText }])
-ok("Apple answers: via apple, no note", a1?.via == .apple && a1?.note == nil && a1?.plan.settingId == "posture.on")
-let a2 = runIt(.claude, [.claude: Fake(.claude) { goodText }, .apple: Fake(.apple) { throw AssistFailure.failed }])
-ok("Claude answers: via claude", a2?.via == .claude && a2?.note == nil)
-let a3 = runIt(.claude, [.claude: Fake(.claude) { throw AssistFailure.failed }, .apple: Fake(.apple) { goodText }])
-ok("Claude fails: Apple answers with one line", a3?.via == .apple && (a3?.note ?? "").contains("Claude") && (a3?.note ?? "").contains("Apple"))
-let a4 = runIt(.chatgpt, [.chatgpt: Fake(.chatgpt) { throw AssistFailure.failed }, .apple: Fake(.apple) { throw AssistFailure.unavailable(AssistWords.appleOff) }])
-ok("both fail: the page's simple version, with the FIRST line", a4?.via == .simple && (a4?.note ?? "").contains("Codex"))
-let externalApple = Fake(.apple) { goodText }
-let onlyClaude = runIt(.claude, [.claude: Fake(.claude) { throw AssistFailure.failed }, .apple: externalApple], backup: .claude)
-ok("an external-only choice keeps fallback in settings search", onlyClaude?.via == .simple && externalApple.calls == 0)
-let withCodex = runIt(.claude, [.claude: Fake(.claude) { throw AssistFailure.failed }, .chatgpt: Fake(.chatgpt) { goodText }, .apple: externalApple], backup: .chatgpt)
-ok("opted-in backup uses Codex after Claude, without Apple", withCodex?.via == .chatgpt && (withCodex?.note ?? "").contains("Codex") && externalApple.calls == 0)
+ok("a good answer comes back once", runIt(Fake(.apple) { goodText }) == .success("change"))
+ok("a provider that fails says so", runIt(Fake(.claude) { throw AssistFailure.failed }) == .failure(.failed))
+ok("one that cannot run keeps its plain line", runIt(Fake(.apple) { throw AssistFailure.unavailable(AssistWords.appleOff) }) == .failure(.unavailable(AssistWords.appleOff)))
+ok("an answer with no JSON is a failure", runIt(Fake(.claude) { "I think you should maybe look around." }) == .failure(.failed))
+ok("an unexpected error is handled", runIt(Fake(.claude) { throw NSError(domain: "x", code: 1) }) == .failure(.failed))
+let slow = Fake(.claude, delay: 1.2) { goodText }
+let t0 = Date()
+ok("a slow provider times out", runIt(slow, timeout: 0.3) == .failure(.timedOut))
+ok("the timeout does not wait for the slow one", Date().timeIntervalSince(t0) < 1.0)
+ok("a slow provider is told to stop (its process is killed)", slow.sawCancel)
+let cc = AssistCancel(); cc.cancel()
+let never = Fake(.apple) { goodText }
+ok("a cancelled question is never asked", runIt(never, cancel: cc) == .failure(.cancelled) && never.calls == 0)
 let highClaude = AssistModelProfile(model: "claude-opus-example", effort: "high")
 ok("CLI gets selected model and effort", AssistCLI.claudeArgs(profile: highClaude).contains("claude-opus-example") && AssistCLI.claudeArgs(profile: highClaude).suffix(2) == ["--effort", "high"])
 ok("an API key cannot be saved as model id", AssistModelProfile(model: "sk-example", effort: "extra").model == nil && AssistModelProfile(effort: "extra").effort == nil)
-let a5 = runIt(.apple, [.apple: Fake(.apple) { throw AssistFailure.unavailable(AssistWords.appleOff) }])
-ok("Apple not available: the plain line how to switch it on, then simple", a5?.via == .simple && a5?.note == AssistWords.appleOff)
-let a6 = runIt(.apple, [:])
-ok("no provider at all: simple, never stuck", a6?.via == .simple)
-let slow = Fake(.claude, delay: 1.2) { goodText }
-let t0 = Date()
-let a7 = runIt(.claude, [.claude: slow, .apple: Fake(.apple) { goodText }], timeout: 0.3)
-ok("a slow provider times out and Apple answers", a7?.via == .apple && (a7?.note ?? "") == AssistWords.tooSlow)
-ok("the timeout does not wait for the slow one", Date().timeIntervalSince(t0) < 1.0)
-ok("a slow provider is told to stop (its process is killed)", slow.sawCancel)
-let a8 = runIt(.apple, [.apple: Fake(.apple, delay: 1.0) { goodText }], timeout: 0.2)
-ok("Apple too slow: simple with the slow line", a8?.via == .simple && a8?.note == AssistWords.tooSlow)
-let a9 = runIt(.claude, [.claude: Fake(.claude) { "I think you should maybe look around." }, .apple: Fake(.apple) { goodText }])
-ok("an answer with no JSON counts as a failure and falls back", a9?.via == .apple)
-let a10 = runIt(.claude, [.claude: Fake(.claude) { "{\"kind\":\"change\",\"settingId\":\"made.up\",\"value\":true,\"say\":\"x\"}" }, .apple: Fake(.apple) { goodText }])
-ok("an answer outside the list counts as a failure and falls back", a10?.via == .apple)
-let a11 = runIt(.claude, [.claude: Fake(.claude) { throw NSError(domain: "x", code: 1) }, .apple: Fake(.apple) { goodText }])
-ok("an unexpected error is handled", a11?.via == .apple)
-// cancel: no answer at all
-let cc = AssistCancel(); var cancelledGot = false
-AssistRunner(timeout: 1).run(req(), pick: .apple, providers: [.apple: Fake(.apple, delay: 0.2) { goodText }], cancel: cc) { _ in cancelledGot = true }
-cc.cancel(); Thread.sleep(forTimeInterval: 0.5)
-ok("a cancelled ask is never answered", !cancelledGot)
-// the plan survives a late second finish
-let once = Fake(.apple) { goodText }
-_ = runIt(.apple, [.apple: once], timeout: 0.05)
-ok("the provider runs once", once.calls == 1)
 
 // ---- chain: a way that is not there hands over, a way that failed does not
 let chain1 = AssistChain(parts: [Fake(.claude) { throw AssistFailure.unavailable("no cli") }, Fake(.claude) { goodText }])
@@ -238,14 +128,10 @@ do { _ = try AssistKeyProvider(pick: .claude, keys: keys, http: FakeHTTP(status:
 catch let f as AssistFailure { ok("a server error is a plain failure", f == .failed) } catch { ok("500", false) }
 keys.remove(.claude)
 ok("Remove deletes the key", keys.read(.claude) == nil)
-// the whole run with a rejected key never leaks it anywhere the page or a log could see
-let leakRun = runIt(.claude, [.claude: AssistKeyProvider(pick: .claude, keys: { let k = FakeKeys(); k.write(.claude, KEY); return k }(), http: FakeHTTP(status: 401, body: Data("bad key \(KEY)".utf8))), .apple: Fake(.apple) { goodText }])
-let leakJSON = String(data: (try? JSONSerialization.data(withJSONObject: AssistCore.answerJSON(id: "r1", leakRun!))) ?? Data(), encoding: .utf8) ?? ""
-ok("a rejected key's run: the answer message holds no key", !leakJSON.contains(KEY) && !leakJSON.contains("sk-ant"))
 ok("redact: a known key", !AssistRedact.clean("failed with \(KEY) today", secrets: [KEY]).contains("FICTIONAL"))
 ok("redact: anything shaped like a key, even unknown", !AssistRedact.clean("saw sk-proj-abc123DEF456ghi789 in text").contains("abc123"))
 ok("redact: a bearer token", !AssistRedact.clean("Authorization: Bearer abcdef123456.xyz").contains("abcdef123456"))
-ok("redact: ordinary text stays", AssistRedact.clean("PS assistant: ask via claude (120 settings)") == "PS assistant: ask via claude (120 settings)")
+ok("redact: ordinary text stays", AssistRedact.clean("Master link: test claude ok") == "Master link: test claude ok")
 let st = AssistStatus.json([.claude: AssistProviderStatus(ready: true, how: .key, why: nil), .apple: AssistProviderStatus(ready: false, how: nil, why: "x")], pick: .claude, tested: (.claude, true, "Works."))
 let stText = String(data: (try? JSONSerialization.data(withJSONObject: st)) ?? Data(), encoding: .utf8) ?? ""
 ok("status shows ready or not, never a key", !stText.contains("sk-") && stText.contains("\"ready\"") && (st["pick"] as? String) == "claude")
@@ -302,40 +188,7 @@ ok("status: the preferred way wins when both are there", AssistStatus.claudeOrCh
 ok("status: neither is not ready, with a plain line", { let s = AssistStatus.claudeOrChatGPT(.claude, prefer: nil, cliFound: false, keySaved: false); return !s.ready && (s.why ?? "").contains("Claude Code") }())
 ok("status: the preferred way missing falls to the other", AssistStatus.claudeOrChatGPT(.claude, prefer: .key, cliFound: true, keySaved: false).how == .cli)
 
-// ---- the island card's rules
-ok("the keyboard: PS already in front takes it", AssistIslandCore.mayTakeKeyboard(clickedField: false, psIsFront: true, protectedFront: false, test: false))
-ok("the keyboard: a click on the box takes it", AssistIslandCore.mayTakeKeyboard(clickedField: true, psIsFront: false, protectedFront: false, test: false))
-ok("the keyboard: another app in front and no click never takes it", !AssistIslandCore.mayTakeKeyboard(clickedField: false, psIsFront: false, protectedFront: false, test: false))
-ok("the keyboard: never over 1Password or Signal, even after a click", !AssistIslandCore.mayTakeKeyboard(clickedField: true, psIsFront: true, protectedFront: true, test: false))
-ok("the keyboard: never in a test copy", !AssistIslandCore.mayTakeKeyboard(clickedField: true, psIsFront: true, protectedFront: false, test: true))
-ok("states map to looks", AssistIslandCore.look(forState: "ask") == .ask && AssistIslandCore.look(forState: "thinking") == .thinking && AssistIslandCore.look(forState: "answer") == .answer && AssistIslandCore.look(forState: "done") == .done && AssistIslandCore.look(forState: "error") == .error)
-ok("an unknown state is ignored", AssistIslandCore.look(forState: "explode") == nil && AssistIslandCore.look(forState: nil) == nil)
-ok("sound: a soft pop as it comes out", AssistIslandCore.cue(from: .hidden, to: .ask, soundsOn: true, dndMutes: false) == .pop)
-ok("sound: a chime on the answer", AssistIslandCore.cue(from: .thinking, to: .answer, soundsOn: true, dndMutes: false) == .chime)
-ok("sound: a happy sound when done", AssistIslandCore.cue(from: .answer, to: .done, soundsOn: true, dndMutes: false) == .happy)
-ok("sound: nothing while thinking or on an error", AssistIslandCore.cue(from: .ask, to: .thinking, soundsOn: true, dndMutes: false) == nil && AssistIslandCore.cue(from: .thinking, to: .error, soundsOn: true, dndMutes: false) == nil)
-ok("sound: the sound switch off is silent", AssistIslandCore.cue(from: .hidden, to: .ask, soundsOn: false, dndMutes: false) == nil)
-ok("sound: Do Not Disturb is silent", AssistIslandCore.cue(from: .thinking, to: .answer, soundsOn: true, dndMutes: true) == nil)
-ok("sound: the same look again is silent", AssistIslandCore.cue(from: .answer, to: .answer, soundsOn: true, dndMutes: false) == nil)
-ok("Reduce Motion turns big motion off", !AssistIslandCore.bigMotion(reduceMotion: true) && AssistIslandCore.bigMotion(reduceMotion: false))
-ok("Esc closes a card that shows, and does nothing otherwise", AssistIslandCore.escape(visible: true) == .closeCard && AssistIslandCore.escape(visible: false) == .nothing)
-ok("it shows only when the feature is on, the island is on and no 1Password or Signal", AssistIslandCore.mayShow(featureOn: true, islandOff: false, protectedFront: false, test: false)
-   && !AssistIslandCore.mayShow(featureOn: false, islandOff: false, protectedFront: false, test: false) && !AssistIslandCore.mayShow(featureOn: true, islandOff: true, protectedFront: false, test: false)
-   && !AssistIslandCore.mayShow(featureOn: true, islandOff: false, protectedFront: true, test: false))
-ok("a longer answer makes a taller card, capped at five lines", AssistIslandCore.size(.answer, line: String(repeating: "a", count: 200)).h > AssistIslandCore.size(.answer, line: "short").h && AssistIslandCore.size(.answer, line: String(repeating: "a", count: 2000)).h == AssistIslandCore.size(.answer, line: String(repeating: "a", count: 220)).h)
-ok("the card fits the panel", AssistIslandCore.size(.ask, line: "").w <= 470 && AssistIslandCore.size(.answer, line: String(repeating: "a", count: 2000)).h + 6 <= 190)
-
-// ---- PS 1.65 review: the confirm card, its buttons, the page's volume, time budgets, the claude flags
-ok("confirm and walk are looks", AssistIslandCore.look(forState: "confirm") == .confirm && AssistIslandCore.look(forState: "walk") == .walk)
-ok("buttons: the page's own, in order, once", AssistIslandCore.buttons(["doit", "show", "doit", "cancel", "format"], for: .confirm) == [.doit, .show, .cancel])
-ok("buttons: none sent still leaves Cancel", AssistIslandCore.buttons(nil, for: .confirm) == [.cancel])
-ok("buttons: only on the confirm card", AssistIslandCore.buttons(["doit"], for: .answer).isEmpty)
-ok("button words match the page", AssistButton.doit.word == "Do it" && AssistButton.show.word == "Show me how" && AssistButton.cancel.word == "Cancel")
-ok("volume: 0 to 1, junk is silent", AssistIslandCore.volume(0.5) == 0.5 && AssistIslandCore.volume(7) == 1 && AssistIslandCore.volume(-1) == 0 && AssistIslandCore.volume("loud") == 0 && AssistIslandCore.volume(nil) == 0 && AssistIslandCore.volume(true) == 0)
-ok("sound: a chime when the simple answer comes straight from ask", AssistIslandCore.cue(from: .ask, to: .confirm, soundsOn: true, dndMutes: false) == .chime)
-ok("sound: no chime while the walk moves on", AssistIslandCore.cue(from: .confirm, to: .walk, soundsOn: true, dndMutes: false) == nil && AssistIslandCore.cue(from: .walk, to: .done, soundsOn: true, dndMutes: false) == .happy)
-ok("the confirm card has room for its buttons and fits", AssistIslandCore.size(.confirm, line: "x").h > AssistIslandCore.size(.answer, line: "x").h && AssistIslandCore.size(.confirm, line: String(repeating: "a", count: 900)).h + 6 <= 190)
-ok("a long done line gets two lines", AssistIslandCore.size(.done, line: String(repeating: "a", count: 70)).h > AssistIslandCore.size(.done, line: "Done.").h)
+// ---- time budgets, the claude flags
 ok("claude runs headless with no tools, a small model and our own system prompt", AssistCLI.claudeArgs.contains("-p") && AssistCLI.claudeArgs.contains("--system-prompt") && AssistCLI.claudeArgs.contains("haiku") && AssistCLI.claudeArgs.contains("--strict-mcp-config") && AssistCLI.claudeArgs.contains("--no-session-persistence"))
 ok("claude reads only the empty folder's settings", { let a = AssistCLI.claudeArgs; if let i = a.firstIndex(of: "--setting-sources") { return a[i + 1] == "local" }; return false }())
 ok("the prompt is never on the command line", !AssistCLI.claudeArgs.joined().contains("posture") && !AssistCLI.codexArgs(out: "/tmp/x").joined().contains("posture"))
@@ -347,8 +200,8 @@ ok("a chain takes its longest part's time", AssistChain(parts: [AssistKeyProvide
 
 // ---- every fixed word: no em or en dashes, short
 ok("no dashes in any fixed line", AssistWords.all.allSatisfy { !$0.contains("\u{2014}") && !$0.contains("\u{2013}") })
+ok("no line still talks about the chat bot's simple version", AssistWords.all.allSatisfy { !$0.lowercased().contains("simple") && !$0.lowercased().contains("setting for that") })
 ok("every fixed line is short and plain", AssistWords.all.allSatisfy { $0.count <= 140 && !$0.isEmpty })
-ok("the fall back lines name who and what happened", AssistWords.fellBack(from: .chatgpt, to: .simple).contains("Codex") && AssistWords.fellBack(from: .claude, to: .apple).contains("Apple"))
 ok("no line mentions 1Password or Signal", AssistWords.all.allSatisfy { !$0.lowercased().contains("1password") && !$0.lowercased().contains("signal") })
 
 print("\(n - bad)/\(n) passed")

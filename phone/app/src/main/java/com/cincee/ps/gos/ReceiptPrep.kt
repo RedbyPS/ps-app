@@ -11,7 +11,7 @@ import kotlin.math.tan
 
 /*
  * Receipt scan picture work (receipt accuracy fix, after 1.66): what the photo goes through before Tesseract reads it. Pure (no
- * Android classes), so it is tested on the JVM (ReceiptPrepTest). All of it runs on the ps-receipt thread, never the main one.
+ * Android classes), so it is tested on the JVM (ReceiptPrepTest). All of it runs on the master-receipt thread, never the main one.
  *
  * 1. Grey from the brightest colour channel: black print stays black, while a red or blue pen mark across the paper (the developer's test
  *    receipt had a red stripe through the card slip) turns as light as the paper and stops breaking the letters under it.

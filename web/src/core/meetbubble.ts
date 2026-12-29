@@ -7,7 +7,7 @@
 import type { CalEvent } from "./model";
 import { visibleEvents, type MeetHide } from "./meethide.ts";
 
-/** style: "blob" is the small stacked blob on the end of the island (PS 1.60), "pill" the older long pill. */
+/** style: "blob" is the small stacked blob on the end of the island (Master 1.60), "pill" the older long pill. */
 export type MeetStyle = "blob" | "pill";
 export interface MeetBubblePrefs { on: boolean; lead: number; style: MeetStyle }
 export const MEET_BUBBLE_DEFAULT: MeetBubblePrefs = { on: true, lead: 15, style: "blob" };

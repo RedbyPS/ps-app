@@ -1,7 +1,7 @@
-// G Squad message cards on the website (PS 1.60, PR 10, core/squadnotify.ts has the rules): a message from someone in the
+// G Squad message cards on the website (Master 1.60, PR 10, core/squadnotify.ts has the rules): a message from someone in the
 // squad pops up in the bottom right corner with Open, Reply and Dismiss, like the client email cards (views/MailCards.tsx).
 // Reply opens a box on the card. Send starts a short Undo; when it runs out the reply goes through the G Squad composer's
-// send (views/GSquadComposer.tsx sendChat). Esc and Back close the box, then the card. Not shown inside PS (the Mac's own
+// send (views/GSquadComposer.tsx sendChat). Esc and Back close the box, then the card. Not shown inside Master (the Mac's own
 // card stack has the same card, ps-mac SquadMessageCard.swift) or on the phone app (a notification).
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { noteAction, noteStore } from "../squad/chatengine";
@@ -9,7 +9,7 @@ import { sendChat } from "./GSquadComposer";
 import { useBack } from "../squad/back";
 import { REPLY_IDLE, replyStep, withHeld, type NoteCard, type ReplyEvent, type ReplyState } from "../core/squadnotify";
 import { MAX_TEXT } from "../core/squadchat";
-import { PS } from "../ps";
+import { MASTER_MAC } from "../master";
 import "./mailcards.css";
 import "./squadnote.css";
 
@@ -30,7 +30,7 @@ export function SquadNoteCards() {
   const live = useSyncExternalStore(noteStore.subscribe, noteStore.get);
   const keep = useSyncExternalStore(heldStore.subscribe, heldStore.get);
   const list = withHeld(live, keep);
-  if (PS || !list.length) return null;
+  if (MASTER_MAC || !list.length) return null;
   return (
     <aside className="mc mc-sq" aria-label="New G Squad messages">
       {list.slice(-3).map((c) => <Note key={c.id} c={c} />)}

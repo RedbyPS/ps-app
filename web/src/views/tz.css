@@ -220,7 +220,7 @@
   .tm-left .tm-ck-n { font-size: calc(calc(13px * var(--ck)) * var(--k-fs, 1)); }
   .tm-left .tm-ck-g { font-size: calc(calc(12px * var(--ck)) * var(--k-fs, 1)); }
 }
-/* V1.47: a small page (a website window, or a Mac screen under 1024 x 640 points even after PS's zoom): the card
+/* V1.47: a small page (a website window, or a Mac screen under 1024 x 640 points even after Master's zoom): the card
    keeps its two clocks, the gap and the converter side by side but smaller, before TimeZones.tsx has to scale the
    whole card down. Its clients card hangs under it as always, so the two never meet. */
 @media (max-width: 1240px), (max-height: 760px) {

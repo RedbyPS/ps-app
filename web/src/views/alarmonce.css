@@ -1,4 +1,4 @@
-/* Just tomorrow (PS 1.65, views/AlarmOnce.tsx): one thin line, two quiet pills, a Later row that springs open. */
+/* Just tomorrow (Master 1.65, views/AlarmOnce.tsx): one thin line, two quiet pills, a Later row that springs open. */
 .aon { --aon-fg: var(--k-fg, #FFFFFF); --aon-line: color-mix(in srgb, var(--aon-fg) 14%, transparent); display: grid; gap: 6px; margin-top: 2px; }
 .aon:not(.aon-screen) { border-top: 1px solid color-mix(in srgb, var(--aon-fg) 9%, transparent); padding-top: 10px; margin-top: 10px; }
 .aon-screen { --aon-fg: var(--slp-a82, #E7A35E); justify-items: center; margin-top: 10px; }

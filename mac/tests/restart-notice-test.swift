@@ -1,7 +1,7 @@
-// Unit tests for the PS 1.89 restart notice (Sources/RestartNoticeCore.swift). The helper's side is not made up by hand: the
+// Unit tests for the Master 1.89 restart notice (Sources/RestartNoticeCore.swift). The helper's side is not made up by hand: the
 // restart helper's own engine (Helper/RebootCore.swift, compiled as shipped) is driven through each story on a fictional
-// clock, what it writes is kept the way rebootd keeps it, and the status PS would get is what the rules are asked about.
-// Nothing real is touched: no helper is asked, nothing restarts, no window opens, no sound plays, and PS's own note of what
+// clock, what it writes is kept the way rebootd keeps it, and the status Master would get is what the rules are asked about.
+// Nothing real is touched: no helper is asked, nothing restarts, no window opens, no sound plays, and Master's own note of what
 // it showed goes to a throwaway defaults suite, never to com.cincee.ps. Run: bash tests/restart-notice-test.sh
 import Foundation
 
@@ -25,7 +25,7 @@ final class FakeHelper {
   var clockShift = 0.0               // the clock was moved by this much since boot
   var restarted: String?             // the engine asked for a restart (why)
   var wall: Double { bootWall + now + clockShift }
-  /// kern.boottime as PS reads it now (macOS moves it with the clock).
+  /// kern.boottime as Master reads it now (macOS moves it with the clock).
   var bootedAt: Double { bootWall + clockShift }
   init(boot: String, at: Double, config: RebootConfig) { self.boot = boot; bootWall = at; self.config = config }
 
@@ -51,7 +51,7 @@ final class FakeHelper {
   }
   func step(_ ev: RebootEvent, _ session: ConsoleSession) { run(engine.step(ev, session: session, now: now, wall: wall)) }
   func at(_ t: Double, _ session: ConsoleSession, _ ev: RebootEvent = .tick) { now = t; step(ev, session) }
-  /// A Restart or Shut down asked through PS (rebootd's asked()).
+  /// A Restart or Shut down asked through Master (rebootd's asked()).
   func asked(restart: Bool) {
     run(engine.explicitPower(restart: restart, now: now, wall: wall))
     history.append(HistoryEntry(at: wall, kind: restart ? "remote" : "shutdown", text: "\(restart ? "Restarted" : "Shut down"): asked"))
@@ -71,7 +71,7 @@ final class FakeHelper {
   func goDown(after: Double, as next: String) {
     bootWall = wall + after; clockShift = 0; now = 0; boot = next; engine = nil; restarted = nil
   }
-  /// What PS gets from status() (rebootd's statusData), through JSON as over XPC.
+  /// What Master gets from status() (rebootd's statusData), through JSON as over XPC.
   func status() -> [String: Any] {
     let d: [String: Any] = [
       "mode": engine.config.mode.rawValue, "minutes": engine.config.minutes, "bootedAt": bootedAt,
@@ -99,7 +99,7 @@ func lockedMac(_ config: RebootConfig = active18, boot: String = "A") -> FakeHel
   return h
 }
 /// The timer's own restart: it stays locked for the whole countdown, the helper restarts it, the person signs in 5 hours later.
-func psRestart(_ config: RebootConfig = active18, lateBy: Double = 4, downFor: Double = 35) -> (h: FakeHelper, at: Double) {
+func masterRestart(_ config: RebootConfig = active18, lateBy: Double = 4, downFor: Double = 35) -> (h: FakeHelper, at: Double) {
   let h = lockedMac(config)
   h.at(3600 + Double(config.effectiveMinutes) * 60 + lateBy, .locked)
   let at = h.wall
@@ -114,21 +114,21 @@ do {
   let h0 = lockedMac()
   h0.at(3600 + 18 * 3600 + 4, .locked)
   check("the shipped engine restarts a Mac that stayed locked for the set time", h0.restarted?.hasPrefix("auto reboot") == true)
-  let (h, at) = psRestart()
+  let (h, at) = masterRestart()
   let st = h.status()
   let kinds = C.entries(st["history"]).map { $0.kind }
   check("the helper's next start in another boot writes one history line of kind restart, dated when the restart began",
         kinds.filter { $0 == "restart" }.count == 1 && C.entries(st["history"]).first { $0.kind == "restart" }?.at == at, "\(kinds)")
   check("and its lock period ended as timer at that same moment", C.periods(st["periods"]).contains { $0.end == "timer" && $0.endedAt == at })
   let o = C.decide(facts(h))
-  check("PS auto reboot: the card shows", o.why == .show && o.show?.at == at && o.consume == nil && !o.seed, "\(o)")
+  check("Master auto reboot: the card shows", o.why == .show && o.show?.at == at && o.consume == nil && !o.seed, "\(o)")
   check("it had been locked for 18 hours and a few seconds", o.show?.locked.map { abs($0 - (18 * 3600 + 4)) < 1 } == true, "\(String(describing: o.show?.locked))")
-  check("the headline, word for word", C.line(app: "PS", locked: o.show?.locked) == "PS restarted your Mac after 18 hours of it being locked")
+  check("the headline, word for word", C.line(app: "Master", locked: o.show?.locked) == "Master restarted your Mac after 18 hours of it being locked")
   // written down once it is on screen: never again, for this restart or in this boot
   let seen = C.seenShown(o.show!, seen: C.Seen(seeded: true), boot: h.boot)
-  check("once shown, PS has written down this restart and this boot", seen == C.Seen(seeded: true, id: o.show!.id, boot: "B"))
+  check("once shown, Master has written down this restart and this boot", seen == C.Seen(seeded: true, id: o.show!.id, boot: "B"))
   check("record already shown: no second card", C.decide(facts(h, seen: seen)).why == .shown)
-  check("the same restart is not shown again after PS is opened again (only the restart is remembered)", C.decide(facts(h, seen: C.Seen(seeded: true, id: seen.id, boot: nil))).why == .shown)
+  check("the same restart is not shown again after Master is opened again (only the restart is remembered)", C.decide(facts(h, seen: C.Seen(seeded: true, id: seen.id, boot: nil))).why == .shown)
   check("never two cards in one boot (only the boot is remembered)", C.decide(facts(h, seen: C.Seen(seeded: true, id: "1.000", boot: "B"))).why == .shown)
   check("an unreadable boot id never matches by itself", { var f = facts(h, seen: C.Seen(seeded: true, id: nil, boot: "")); f.boot = ""; return C.decide(f).why == .show }())
   check("the helper not answering yet: nothing is decided and nothing is written down",
@@ -136,7 +136,7 @@ do {
 }
 
 // ---------- 2. every other way a Mac restarts ----------
-do {   // by hand, unlocked (Apple menu), no PS restart ever before
+do {   // by hand, unlocked (Apple menu), no Master restart ever before
   let h = lockedMac()
   h.at(7200, .unlocked)
   h.goDown(after: 40, as: "B"); h.now = 120; h.start(.unlocked)
@@ -184,7 +184,7 @@ do {   // Watch only never restarts
   h.goDown(after: 3600, as: "B"); h.now = 200; h.start(.unlocked)
   check("Watch only, then a restart by hand: no card", C.decide(facts(h)).why == .noRecord)
 }
-do {   // the timer's restart is still under way: PS is asked in the SAME boot (it never is in practice: the Mac is locked)
+do {   // the timer's restart is still under way: Master is asked in the SAME boot (it never is in practice: the Mac is locked)
   let h = lockedMac()
   h.at(3600 + 18 * 3600 + 4, .locked)
   check("a restart only just started in this boot is never announced (kind attempt, not restart)", C.decide(facts(h)).why == .noRecord)
@@ -218,12 +218,12 @@ do {   // the second try takes: it is the one written down, with the three minut
   h.goDown(after: 30, as: "B"); h.now = 300; h.start(.unlocked)
   let o = C.decide(facts(h))
   check("the second try took: the card shows for that moment", o.why == .show && o.show?.at == at, "\(o)")
-  check("and says the three minutes more", C.line(app: "PS", locked: o.show?.locked) == "PS restarted your Mac after 18 hours 3 minutes of it being locked", C.line(app: "PS", locked: o.show?.locked))
+  check("and says the three minutes more", C.line(app: "Master", locked: o.show?.locked) == "Master restarted your Mac after 18 hours 3 minutes of it being locked", C.line(app: "Master", locked: o.show?.locked))
 }
 
 // ---------- 4. an older boot, and a boot nobody signed in to ----------
 do {
-  let (h, _) = psRestart()
+  let (h, _) = masterRestart()
   h.at(6 * 3600, .unlocked)
   h.goDown(after: 45, as: "C"); h.now = 100; h.start(.unlocked)    // a restart by hand the next morning, card never seen
   let o = C.decide(facts(h))
@@ -237,19 +237,19 @@ do {
   h.bootWall = h.wall + 9 * 3600; h.now = 0; h.boot = "C"   // switched on again nine hours later
   h.now = 90; h.start(.unlocked)
   let o = C.decide(facts(h))
-  check("PS restarted it, then it went down again before anyone signed in: this start is not PS's, no card", o.why == .olderBoot, "\(o)")
+  check("Master restarted it, then it went down again before anyone signed in: this start is not Master's, no card", o.why == .olderBoot, "\(o)")
 }
 do {
-  // psRestart lets the helper live 2 s after the restart began, then the Mac is down for `downFor`
-  let (h, at) = psRestart(downFor: C.window - 3)
+  // masterRestart lets the helper live 2 s after the restart began, then the Mac is down for `downFor`
+  let (h, at) = masterRestart(downFor: C.window - 3)
   check("this start 599 s after the restart began (just inside the window): shows", h.bootedAt - at == C.window - 1 && C.decide(facts(h)).why == .show)
-  let (h2, at2) = psRestart(downFor: C.window - 1)
+  let (h2, at2) = masterRestart(downFor: C.window - 1)
   check("601 s after (just outside the window): no card", h2.bootedAt - at2 == C.window + 1 && C.decide(facts(h2)).why == .olderBoot)
 }
 
 // ---------- 5. Travel mode ----------
 do {
-  let (h, at) = psRestart(RebootConfig(mode: .active, minutes: 120))
+  let (h, at) = masterRestart(RebootConfig(mode: .active, minutes: 120))
   let o = C.decide(facts(h, travelOn: true, travelSince: at - 5 * 3600))
   check("Travel mode was on at the restart: no card, and the restart is written down as dealt with", o.why == .travel && o.show == nil && o.consume?.at == at, "\(o)")
   let seen = C.seenAfter(o, seen: C.Seen(seeded: true))
@@ -262,18 +262,18 @@ do {
 
 // ---------- 6. the first run of this code on a Mac (an update from 1.88, a fresh install) ----------
 do {
-  let (h, at) = psRestart()
+  let (h, at) = masterRestart()
   let o = C.decide(facts(h, seen: C.Seen()))
-  check("first run with a PS restart already in this boot: only noted, no card", o.why == .firstRun && o.show == nil && o.consume?.at == at && o.seed, "\(o)")
+  check("first run with a Master restart already in this boot: only noted, no card", o.why == .firstRun && o.show == nil && o.consume?.at == at && o.seed, "\(o)")
   let seen = C.seenAfter(o, seen: C.Seen())!
   check("noted: seeded, and that restart is dealt with", seen.seeded && seen.id == o.consume?.id && seen.boot == nil)
   check("and it stays quiet afterwards", C.decide(facts(h, seen: seen)).why == .shown)
-  // the next PS restart after the update is announced
+  // the next Master restart after the update is announced
   h.at(6 * 3600, .unlocked); h.at(6 * 3600 + 2, .locked)
   h.at(6 * 3600 + 18 * 3600 + 3, .locked)
   check("the engine restarts again in the next boot", h.restarted != nil)
   h.goDown(after: 30, as: "C"); h.now = 4000; h.start(.unlocked)
-  check("the next PS restart after the update shows", C.decide(facts(h, seen: seen)).why == .show)
+  check("the next Master restart after the update shows", C.decide(facts(h, seen: seen)).why == .show)
   let clean = lockedMac(); clean.at(7200, .unlocked)
   let first = C.decide(facts(clean, seen: C.Seen()))
   check("first run with nothing to note: just seeded", first.why == .noRecord && first.seed && C.seenAfter(first, seen: C.Seen()) == C.Seen(seeded: true))
@@ -281,7 +281,7 @@ do {
 
 // ---------- 7. clock changes ----------
 do {
-  let (h, _) = psRestart()
+  let (h, _) = masterRestart()
   h.clockShift = -3600
   check("the clock was moved back an hour after the restart: the line looks newer than this start, no card", C.decide(facts(h)).why == .clock)
   h.clockShift = 7200
@@ -308,13 +308,13 @@ do {   // the clock moves an hour on WHILE the Mac is locked (the countdown is c
 
 // ---------- 8. how long it was locked ----------
 do {
-  let (h, _) = psRestart(RebootConfig(mode: .active, minutes: 18 * 60, testOnce: true))
+  let (h, _) = masterRestart(RebootConfig(mode: .active, minutes: 18 * 60, testOnce: true))
   let o = C.decide(facts(h))
   check("the 5 minute test is the timer's own restart too: shows, 5 minutes", o.why == .show && o.show?.locked.map { C.lockedText($0) } == "5 minutes", "\(o)")
 }
 do {
-  let (h, _) = psRestart(RebootConfig(mode: .active, minutes: 750))
-  check("a timer of 12 hours 30 minutes reads that way", C.line(app: "PS", locked: C.decide(facts(h)).show?.locked) == "PS restarted your Mac after 12 hours 30 minutes of it being locked")
+  let (h, _) = masterRestart(RebootConfig(mode: .active, minutes: 750))
+  check("a timer of 12 hours 30 minutes reads that way", C.line(app: "Master", locked: C.decide(facts(h)).show?.locked) == "Master restarted your Mac after 12 hours 30 minutes of it being locked")
 }
 do {   // Postpone from the phone: an hour more
   let h = lockedMac()
@@ -329,11 +329,11 @@ do {   // Postpone from the phone: an hour more
   check("after a Postpone it says how long it really was locked", C.decide(facts(h)).show?.locked.map { C.lockedText($0) } == "19 hours")
 }
 do {   // the lock period is no longer among the three the helper lists
-  let (h, at) = psRestart()
+  let (h, at) = masterRestart()
   var f = facts(h); f.periods = [C.Period(endedAt: at + 9000, ran: 50, end: "unlock"), C.Period(endedAt: at + 8000, ran: 40, end: "unlock"), C.Period(endedAt: at + 7000, ran: 30, end: "unlock")]
   let o = C.decide(f)
   check("the lock period no longer listed: the card still shows, without a length", o.why == .show && o.show?.locked == nil)
-  check("and the headline says so plainly", C.line(app: "PS", locked: nil) == "PS restarted your Mac after it stayed locked")
+  check("and the headline says so plainly", C.line(app: "Master", locked: nil) == "Master restarted your Mac after it stayed locked")
   check("a timer period from another restart is never borrowed", C.locked(for: at, in: [C.Period(endedAt: at - 5000, ran: 64_800, end: "timer")]) == nil
         && C.locked(for: at, in: [C.Period(endedAt: at + 60, ran: 64_800, end: "timer")]) == nil)
   check("a length that makes no sense is dropped", C.locked(for: at, in: [C.Period(endedAt: at, ran: 5, end: "timer")]) == nil
@@ -404,16 +404,16 @@ do {   // walking up from 18 hours reaches 72 hours in four presses and stops
 do {
   let h = lockedMac(); h.at(7200, .unlocked)
   check("the helper holds 18 hours", h.status()["minutes"] as? Int == 1080)
-  // Security's path: PS sends {mode, minutes, testOnce} with setConfig, the helper answers its status
+  // Security's path: Master sends {mode, minutes, testOnce} with setConfig, the helper answers its status
   check("the helper takes 24 hours", h.setConfig(["mode": "active", "minutes": 1440, "testOnce": false], .unlocked))
   let st = h.status()
   check("read back from the helper's status: it took", C.readBack(asked: 1440, effectiveMode: "active", effectiveMinutes: 1440, helperMode: st["mode"] as? String, helperMinutes: st["minutes"] as? Int) == .took)
   check("a status that still says the old length is not a yes", C.readBack(asked: 2160, effectiveMode: "active", effectiveMinutes: 2160, helperMode: st["mode"] as? String, helperMinutes: st["minutes"] as? Int) == nil)
   check("no answer is not a yes", C.readBack(asked: 1440, effectiveMode: "active", effectiveMinutes: 1440, helperMode: nil, helperMinutes: nil) == nil)
-  check("another mode than PS sent is not a yes", C.readBack(asked: 1440, effectiveMode: "active", effectiveMinutes: 1440, helperMode: "watch", helperMinutes: 1440) == nil)
+  check("another mode than Master sent is not a yes", C.readBack(asked: 1440, effectiveMode: "active", effectiveMinutes: 1440, helperMode: "watch", helperMinutes: 1440) == nil)
   // Travel mode lays its own shorter timer over the person's (TravelCore.effective): the helper gets 2 hours
   let eff = TravelCore.effective(mode: "active", minutes: 1440, travel: TravelState(on: true, since: 1, prefs: TravelPrefs(minutes: 120)))
-  check("with Travel mode on PS sends the helper Travel mode's 2 hours", eff.mode == "active" && eff.minutes == 120 && h.setConfig(["mode": eff.mode, "minutes": eff.minutes, "testOnce": false], .unlocked))
+  check("with Travel mode on Master sends the helper Travel mode's 2 hours", eff.mode == "active" && eff.minutes == 120 && h.setConfig(["mode": eff.mode, "minutes": eff.minutes, "testOnce": false], .unlocked))
   let st2 = h.status()
   check("read back then: saved, and held at 2 hours for now", C.readBack(asked: 1440, effectiveMode: eff.mode, effectiveMinutes: eff.minutes, helperMode: st2["mode"] as? String, helperMinutes: st2["minutes"] as? Int) == .held(120))
   check("an unlocked Mac is never restarted by a change of the timer", h.restarted == nil)
@@ -438,28 +438,28 @@ check("what the line under the timer says", C.Status.hint.text == "Too soon? Mak
       && C.Status.held(1440, 2160, .sleep).text == "Saved as 24 hours. Your sleep keeps it at 36 hours for now"
       && C.Status.unconfirmed(1440).text == "The restart helper has not confirmed 24 hours yet"
       && C.Status.helperOff.text == "The restart helper is not running, so this cannot be changed here"
-      && C.Status.locked("PS").text == "Unlock PS to change this here")
+      && C.Status.locked("Master").text == "Unlock Master to change this here")
 check("the line after a save", C.status(after: .took, asked: 1440, hold: .travel) == .saved(1440) && C.status(after: .held(120), asked: 1440, hold: .travel) == .held(1440, 120, .travel)
       && C.status(after: .unconfirmed(1080), asked: 1440, hold: .sleep) == .unconfirmed(1440))
-check("the line at rest", C.resting(minutes: 1080, helperOn: true, unlocked: true, app: "PS") == .hint && C.resting(minutes: 4320, helperOn: true, unlocked: true, app: "PS") == .top
-      && C.resting(minutes: 1080, helperOn: false, unlocked: true, app: "PS") == .helperOff)
-check("with PS itself locked the timer cannot be changed from the card (Security's own control is out of reach then too), and the card says so",
-      C.resting(minutes: 1080, helperOn: true, unlocked: false, app: "PS") == .locked("PS") && !C.canChange(helperOn: true, unlocked: false)
-      && !C.canChange(helperOn: false, unlocked: true) && C.canChange(helperOn: true, unlocked: true) && C.Status.locked("PS").lock && !C.Status.locked("PS").warn && !C.Status.locked("PS").good
-      && C.resting(minutes: 1080, helperOn: false, unlocked: false, app: "PS") == .helperOff)
+check("the line at rest", C.resting(minutes: 1080, helperOn: true, unlocked: true, app: "Master") == .hint && C.resting(minutes: 4320, helperOn: true, unlocked: true, app: "Master") == .top
+      && C.resting(minutes: 1080, helperOn: false, unlocked: true, app: "Master") == .helperOff)
+check("with Master itself locked the timer cannot be changed from the card (Security's own control is out of reach then too), and the card says so",
+      C.resting(minutes: 1080, helperOn: true, unlocked: false, app: "Master") == .locked("Master") && !C.canChange(helperOn: true, unlocked: false)
+      && !C.canChange(helperOn: false, unlocked: true) && C.canChange(helperOn: true, unlocked: true) && C.Status.locked("Master").lock && !C.Status.locked("Master").warn && !C.Status.locked("Master").good
+      && C.resting(minutes: 1080, helperOn: false, unlocked: false, app: "Master") == .helperOff)
 check("only a confirmed save gets the tick", C.Status.saved(1440).good && C.Status.held(1440, 120, .travel).good && !C.Status.saving(1440).good && !C.Status.unconfirmed(1440).good
       && C.Status.unconfirmed(1440).warn && C.Status.helperOff.warn && !C.Status.hint.warn && !C.Status.saved(1440).warn)
 check("the other words", C.closeTitle == "Close" && C.timerLabel == "Restart after" && C.shorterHelp == "Shorter" && C.longerHelp == "Longer")
 do {
-  let all: [String] = [C.Status.hint, .top, .saving(1440), .saved(1440), .held(1440, 120, .travel), .held(1440, 120, .sleep), .unconfirmed(1440), .helperOff, .locked("PS")].map { $0.text }
-    + [C.line(app: "PS", locked: 64_800), C.line(app: "PS", locked: nil), C.closeTitle, C.timerLabel, C.shorterHelp, C.longerHelp,
+  let all: [String] = [C.Status.hint, .top, .saving(1440), .saved(1440), .held(1440, 120, .travel), .held(1440, 120, .sleep), .unconfirmed(1440), .helperOff, .locked("Master")].map { $0.text }
+    + [C.line(app: "Master", locked: 64_800), C.line(app: "Master", locked: nil), C.closeTitle, C.timerLabel, C.shorterHelp, C.longerHelp,
        C.whenText(at: T0, now: T0 + 86_400 * 9, calendar: cal("Asia/Dubai"), locale: Locale(identifier: "en_GB"))]
   check("no em or en dash and no Terminal in anything shown", all.allSatisfy { !$0.contains("\u{2014}") && !$0.contains("\u{2013}") && !$0.contains("Terminal") })
 }
 
-// ---------- 12. PS's own note of what it showed: a throwaway defaults suite, never com.cincee.ps ----------
+// ---------- 12. Master's own note of what it showed: a throwaway defaults suite, never com.cincee.ps ----------
 do {
-  let name = "ps-restartnote-test-\(UUID().uuidString)"
+  let name = "master-restartnote-test-\(UUID().uuidString)"
   let d = UserDefaults(suiteName: name)!
   check("nothing written down yet: not seeded, nothing shown", C.readSeen(d) == C.Seen())
   let s = C.Seen(seeded: true, id: "1797068404.000", boot: "B")
@@ -469,13 +469,13 @@ do {
   check("cleared values read as none", C.readSeen(d) == C.Seen(seeded: true))
   d.removePersistentDomain(forName: name)
   check("the throwaway suite is gone again", UserDefaults(suiteName: name)!.object(forKey: C.seededKey) == nil)
-  check("the real PS settings were never opened by this test", UserDefaults.standard.object(forKey: C.idKey) == nil && Bundle.main.bundleIdentifier != "com.cincee.ps")
-  check("the keys are PS's own, under one name", [C.seededKey, C.idKey, C.bootKey].allSatisfy { $0.hasPrefix("restartNote.") })
+  check("the real Master settings were never opened by this test", UserDefaults.standard.object(forKey: C.idKey) == nil && Bundle.main.bundleIdentifier != "com.cincee.ps")
+  check("the keys are Master's own, under one name", [C.seededKey, C.idKey, C.bootKey].allSatisfy { $0.hasPrefix("restartNote.") })
   check("the id is the restart's moment to the millisecond", C.Record(at: 1_797_068_404.0004, locked: nil).id == "1797068404.000")
 }
 
 // ---------- 13. the sound, and the small moves inside the card ----------
-check("a sound only with PS's island sounds on, Do Not Disturb not muting sounds, and private mode off",
+check("a sound only with Master's island sounds on, Do Not Disturb not muting sounds, and private mode off",
       C.sounds(islandSounds: true, dndMutes: false, privateOn: false) && !C.sounds(islandSounds: false, dndMutes: false, privateOn: false)
       && !C.sounds(islandSounds: true, dndMutes: true, privateOn: false) && !C.sounds(islandSounds: true, dndMutes: false, privateOn: true))
 do {
@@ -529,7 +529,7 @@ do {
   // ---------- Gate 2 round 2, finding 6: no log line when 1Password or Signal comes to the front (BuildRules.swift) ----------
   // The source without comments (above), so a comment can never pass or fail a check.
   let lines = rn.split(separator: "\n").map(String.init)
-  let logs = lines.filter { $0.contains("psLog(") }
+  let logs = lines.filter { $0.contains("masterLog(") }
   check("F6: no log line in the restart notice names 1Password, Signal or a protected app",
         !logs.isEmpty && !logs.contains { $0.contains("1Password") || $0.contains("Signal") || $0.lowercased().contains("protected") })
   var inPC = false, pcBody: [String] = []
@@ -539,7 +539,7 @@ do {
   }
   let pc = pcBody.joined(separator: "\n")
   check("F6: protectedChanged writes nothing, and still hides the card, frees the queue and brings it back after",
-        !pc.isEmpty && !pc.contains("psLog(") && pc.contains("ci.hideNow()") && pc.contains("finishQueue()") && pc.contains("later(0.6)"))
+        !pc.isEmpty && !pc.contains("masterLog(") && pc.contains("ci.hideNow()") && pc.contains("finishQueue()") && pc.contains("later(0.6)"))
   check("F6: the other lines are kept (opened, no card, shown, closed, the timer's two)", logs.count == 6)
 }
 

@@ -207,7 +207,7 @@ ok("V1.44 own sound: a picked wav is read, trimmed, brought to the level and kep
   // A quiet 2 second tone with a second of silence before it, written as a wav file here.
   let rate = 8000.0
   let x = [Float](repeating: 0, count: 8000) + sine(300, 0.05, 2, rate: rate)
-  let src = FileManager.default.temporaryDirectory.appendingPathComponent("ps-test-YOU_ARE_BROKE.wav")
+  let src = FileManager.default.temporaryDirectory.appendingPathComponent("master-test-YOU_ARE_BROKE.wav")
   try? AlarmMath.wav(x, rate: 8000).write(to: src)
   var why: String?? = .none
   snd.importFile(src) { why = .some($0) }
@@ -221,12 +221,12 @@ ok("V1.44 own sound: a picked wav is read, trimmed, brought to the level and kep
   let ringsIt = snd.ringData("soft") == kept
   try? FileManager.default.removeItem(at: src)
   _ = snd.handle("sleep:sound:remove", [:])
-  return why == .some(nil) && own?.name == "ps-test-YOU ARE BROKE" && abs((own?.secs ?? 0) - 2) < 0.05 && abs(level + 12) < 0.3 && ringsIt
+  return why == .some(nil) && own?.name == "master-test-YOU ARE BROKE" && abs((own?.secs ?? 0) - 2) < 0.05 && abs(level + 12) < 0.3 && ringsIt
     && snd.own() == nil && snd.ringData("soft").count == 44 + Int(2.6 * 44100) * 2
 }
 ok("V1.44 own sound: a file that is not sound is refused with a plain sentence, nothing kept") {
   let snd = SleepSound.shared
-  let src = FileManager.default.temporaryDirectory.appendingPathComponent("ps-test-notes.mp3")
+  let src = FileManager.default.temporaryDirectory.appendingPathComponent("master-test-notes.mp3")
   try? Data("%PDF-1.7 not a sound file at all".utf8).write(to: src)
   var why: String?? = .none
   snd.importFile(src) { why = .some($0) }
@@ -265,7 +265,7 @@ ok("Sleep quiet shares mixer taps, follows output, and keeps the person's mixer 
   let regular = MixApp(pid: 10, bundle: "test.regular", name: "Regular", regular: true)
   let other = MixApp(pid: 20, bundle: "test.other", name: "Other", regular: true)
   let protected = MixApp(pid: 30, bundle: "test.protected", name: "Protected fixture", regular: true)
-  let alarm = MixApp(pid: 40, bundle: "com.cincee.ps", name: "PS", regular: true)
+  let alarm = MixApp(pid: 40, bundle: "com.cincee.ps", name: "Master", regular: true)
   fake.apps = [10: regular, 20: other, 30: protected, 40: alarm]
   fake.procs = [regular, other, protected, alarm].map { MixProc(object: UInt32($0.pid), pid: $0.pid, bundle: $0.bundle, playing: true) }
   fake.devices = ["speakers", "headphones"].enumerated().map { MixDevice(id: UInt32($0.offset + 100), uid: $0.element, name: $0.element, transport: 0, subUIDs: []) }
@@ -322,7 +322,7 @@ ok("V1.47 adding files (a test copy folder): copied as they are, id from the SHA
   var lines: [String] = []
   SleepSound.shared.deliver = { lines.append($0) }
   let tmp = FileManager.default.temporaryDirectory
-  let wav = tmp.appendingPathComponent("ps-test-Les_Brown.wav"), pdf = tmp.appendingPathComponent("ps-test-notes.mp3")
+  let wav = tmp.appendingPathComponent("master-test-Les_Brown.wav"), pdf = tmp.appendingPathComponent("master-test-notes.mp3")
   let x = (0..<8000).map { Float(0.3 * sin(2 * Double.pi * 440 * Double($0) / 8000)) }
   try? AlarmMath.wav(x, rate: 8000).write(to: wav)
   try? Data("%PDF-1.7 not a sound file at all".utf8).write(to: pdf)
@@ -340,7 +340,7 @@ ok("V1.47 adding files (a test copy folder): copied as they are, id from the SHA
   let until2 = Date().addingTimeInterval(5)
   while st.listFile(want) != nil && Date() < until2 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
   try? FileManager.default.removeItem(at: wav); try? FileManager.default.removeItem(at: pdf)
-  return shaOk && t?["id"] as? String == want && t?["name"] as? String == "ps-test-Les Brown" && (t?["secs"] as? Double ?? 0) >= 1
+  return shaOk && t?["id"] as? String == want && t?["name"] as? String == "master-test-Les Brown" && (t?["secs"] as? Double ?? 0) >= 1
     && kept?.lastPathComponent == "\(want).wav" && same && refused && st.listFile(want) == nil && st.have().isEmpty
     && lines.contains { $0.contains("__psAlarmList") && $0.contains("\"added\"") }
 }
@@ -410,7 +410,7 @@ ok("V1.52 the plan's sentry part is kept for the button, never on an alarm with 
     && SleepPlanN.parse(["since": 1000] as [String: Any])?.sentry == nil
 }
 
-// ---------- PS 1.65: the clock is centred on every screen and never touches the AI Sentry mode button ----------
+// ---------- Master 1.65: the clock is centred on every screen and never touches the AI Sentry mode button ----------
 _ = NSApplication.shared
 /// The clock drawn the way the screen draws it (a centred label, the clock's own attributed string), and where its ink lies.
 func clockInk(width W: Double, size: Double, sides: Double, time: String = "19:05", ampm: String? = nil, font: NSFont? = nil) -> (min: Double, max: Double, points: Double) {
@@ -464,7 +464,7 @@ ok("the analogue face keeps the room too") {
   return SleepRules.dialPoints(width: W, height: H, size: 300, sides: SleepRules.sentrySide) <= W - 2 * SleepRules.sentrySide
     && SleepRules.dialPoints(width: W, height: H, size: 100) == SleepRules.dialPoints(width: W, height: H, size: 100, sides: SleepRules.sentrySide)
 }
-// PS 1.88 Gate 2 round 2 finding 7: an unattended Night light screen gives the Mac's sound back at the Lullaby wake time.
+// Master 1.88 Gate 2 round 2 finding 7: an unattended Night light screen gives the Mac's sound back at the Lullaby wake time.
 ok("Sleep quiet: a Lullaby wake time passing gives the sound back for the rest of that screen, an ordinary screen keeps it") {
   var g = SleepRules.QuietGate()
   let open = g.quiet(wanted: true, generation: 1, lullSoundBack: false)          // the Night light screen opens

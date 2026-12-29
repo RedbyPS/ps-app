@@ -1,4 +1,4 @@
-// G Squad GIF search (PS 1.63), the rules of the hub function `gif`, with no Deno or npm import so the same code runs on
+// G Squad GIF search (Master 1.63), the rules of the hub function `gif`, with no Deno or npm import so the same code runs on
 // the hub (index.ts) and in the unit tests (with a fake fetch, never GIPHY). The function proxies GIPHY's search so the
 // key (the hub secret GIPHY_API_KEY, set by the owner, never in code) never reaches a device, and so a device never
 // has to ask GIPHY directly. It hands back only what the picker needs: an id, a small GIF address, a still picture

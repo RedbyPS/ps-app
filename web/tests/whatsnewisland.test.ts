@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/whatsnewisland.test.ts
-// What's new from the island (core/whatsnew.ts, PS 1.60): the Mac's answer and where the panel hangs.
+// What's new from the island (core/whatsnew.ts, Master 1.60): the Mac's answer and where the panel hangs.
 import { attachedLayout, cleanAnchor, islandReply, ISLAND_ASK_MS, ISLAND_QUEUED_MS, PANEL_W } from "../src/core/whatsnew.ts";
 
 let fails = 0, n = 0;

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/reset-auto-after-hand.test.ts
-// PS 1.74 check: the automatic Reset is let in by maybeAutoReset (core/actions.ts) when it is due, then waits in the
+// Master 1.74 check: the automatic Reset is let in by maybeAutoReset (core/actions.ts) when it is due, then waits in the
 // Reset lane (core/resetsave.ts resetLane) behind a Reset pressed by hand that was already running. It then ran anyway, on the
 // list the hand Reset had just unticked: it closes yesterday and writes every daily task as missed yesterday (the hand Reset
 // filed their ticks under today). Once the hand Reset has run, the automatic one is no longer due, so it must check again when

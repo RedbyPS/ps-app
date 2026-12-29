@@ -7,7 +7,7 @@ var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
 let T0 = Date(timeIntervalSince1970: 1_763_024_400)
 func data(_ len: Int) -> Data { Data((0..<len).map { UInt8(($0 * 31 + 7) % 256) }) }
-let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("psrec-cloud-\(UUID().uuidString)")
+let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("masterrec-cloud-\(UUID().uuidString)")
 try! FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
 func file(_ name: String, _ d: Data) -> URL { let u = tmp.appendingPathComponent(name); try! d.write(to: u); return u }
 func exists(_ p: String) -> Bool { FileManager.default.fileExists(atPath: p) }
@@ -611,7 +611,7 @@ do {
   b.emit = { cards.append(($0, $1)) }; b.privateOn = { priv }; b.now = { clock }
   b.uploaded(fileName: "Call.mov")
   ok("island: Uploaded card with a chime", cards.count == 1 && cards[0].0.id == "sr:uploaded" && cards[0].0.title == "Uploaded" && cards[0].1 == "island-done")
-  ok("island: the Uploaded card plays the recording in PS", b.answer(cardId: "sr:uploaded", action: "play") == .play)
+  ok("island: the Uploaded card plays the recording in Master", b.answer(cardId: "sr:uploaded", action: "play") == .play)
   b.router.answered("sr:uploaded")
   cards = []; priv = true; b.privateChanged(); b.uploaded(fileName: "Call.mov")
   ok("private mode: no card and no sound while it is on", cards.isEmpty)
@@ -913,7 +913,7 @@ do { // L12: delete asks first, enforced on the Mac
   b.ask("r3", now: T0)
   ok("L12: a yes for another recording does not count", !b.accept("r4", now: T0.addingTimeInterval(1)))
 }
-ok("new words have no dashes", [SRWaitReason.checkingNetwork.words, SRKeep.keyNotSafe.words, "Waiting for the key for sealed recordings. Unlock your PS vault."].allSatisfy { !$0.contains("-") && !$0.contains("\u{2014}") && !$0.contains("\u{2013}") })
+ok("new words have no dashes", [SRWaitReason.checkingNetwork.words, SRKeep.keyNotSafe.words, "Waiting for the key for sealed recordings. Unlock your Master vault."].allSatisfy { !$0.contains("-") && !$0.contains("\u{2014}") && !$0.contains("\u{2013}") })
 
 try? FileManager.default.removeItem(at: tmp)
 print("\(n - bad) of \(n) pass")

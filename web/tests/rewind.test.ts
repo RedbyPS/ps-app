@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/rewind.test.ts
-// Rewind (PS 1.64, core/rewind.ts): the rollup maths, the merge of two devices' days, the backfill from what PS already
+// Rewind (Master 1.64, core/rewind.ts): the rollup maths, the merge of two devices' days, the backfill from what Master already
 // holds, the year boundary in the person's own zone, the 1 January lock, and the privacy guards around it (never in a
 // backup, never mirrored, never on the hub, no screen reads it, the switch is public on every device).
 import assert from "node:assert/strict";
@@ -85,7 +85,7 @@ await ok("Fitness: sessions, sets, volume, personal bests and minutes", () => {
   assert.deepEqual(days.get("2026-11-12")!.pb, { "Bench press": [65, 6] });
 });
 
-await ok("screen time, AFK, meetings and the gym reminder from what PS holds (never 1Password or Signal)", () => {
+await ok("screen time, AFK, meetings and the gym reminder from what Master holds (never 1Password or Signal)", () => {
   const src = empty();
   src.screentime = [
     doc("s1", "screentime", { day: "2026-11-15", device: "mac", updatedAt: "x", apps: [{ id: "com.figma", name: "Figma", secs: 3600 }, { id: "com.1password.1password", name: "1Password", secs: 999 }, { id: "x", name: "Tiny", secs: 20 }] }),
@@ -180,13 +180,13 @@ await ok("what to write: new days, nothing when unchanged, two copies of a day f
   assert.deepEqual(p.removes, ["k"], "a day from before Delete my Rewind data that a device still had goes again");
 });
 
-await ok("money: what the person typed in PS, the board's place, write only from the person's own op", () => {
+await ok("money: what the person typed in Master, the board's place, write only from the person's own op", () => {
   const recs = R.moneyRecs([{ month: "2026-02", usd: 2316, rank: 1, of: 10 }, { month: "2026-05", usd: 225, rank: 8, of: 8, low: true }, { month: "2026-13", usd: 1 }, { month: "2026-03", usd: -5 }, { month: "2026-04", usd: "1800" }]);
   assert.equal(recs.length, 1);
   assert.deepEqual(recs[0].mo, { "2026-02": { usd: 2316, src: "board", rank: 1, of: 10 }, "2026-05": { usd: 225, src: "board", rank: 8, of: 8, low: 1 } });
   const ps = { t: "year", v: 1, y: 2026, mo: { "2026-02": { usd: 2300, src: "ps" } } } as import("../src/core/rewind.ts").RwYear;
   const m = R.mergeYear(ps, recs[0]);
-  assert.deepEqual(m.mo!["2026-02"], { usd: 2300, src: "ps", rank: 1, of: 10 }, "the amount typed in PS wins, the place comes from the board");
+  assert.deepEqual(m.mo!["2026-02"], { usd: 2300, src: "ps", rank: 1, of: 10 }, "the amount typed in Master wins, the place comes from the board");
   assert.equal(R.canon(R.mergeYear(recs[0], ps)), R.canon(m));
   const src = empty(); src.money = { "2026-10": 3100.5, "2024-01": 9 };
   assert.deepEqual(R.derive(src, { tz: TBS, now: NOW, since: 0 }).years.get(2026)!.mo, { "2026-10": { usd: 3100.5, src: "ps" } });
@@ -216,10 +216,10 @@ await ok("no screen reads Rewind back, and nothing sends it anywhere", () => {
     assert.doesNotMatch(t, /openYear/, `${rel} must not read Rewind before the recap exists`);
     if (/^squad\//.test(rel) || /squad|hub|gsquad/i.test(rel)) assert.doesNotMatch(t, /docs[^\n]*"rwd"|RW_KIND/, `${rel}: Rewind never goes to the G Squad hub`);
   }
-  const ps = read("../src/ps.ts");
-  assert.doesNotMatch(ps, /"rwd"/, "the Tab list window never gets a mirror of Rewind (ps.ts sends a fixed list of kinds)");
+  const ps = read("../src/master.ts");
+  assert.doesNotMatch(ps, /"rwd"/, "the Tab list window never gets a mirror of Rewind (master.ts sends a fixed list of kinds)");
   const runner = read("../src/rewind.ts");
-  assert.doesNotMatch(runner, /fetch\(|sb\.from|psPost|post\(/, "the runner only writes to the person's own vault");
+  assert.doesNotMatch(runner, /fetch\(|sb\.from|masterPost|post\(/, "the runner only writes to the person's own vault");
   for (const s of ["../scripts/agent.ts", "../scripts/drop.ts", "../scripts/seal-ops.ts"]) {   // not all of them ship in the public core
     if (existsSync(new URL(s, import.meta.url))) assert.doesNotMatch(read(s), /rwd|rewind/i, `${s} has nothing to do with Rewind`);
   }

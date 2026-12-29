@@ -1,4 +1,4 @@
-// Client email cards in PS (main window only, where the vault is open). Replaces the old 14 second
+// Client email cards in Master (main window only, where the vault is open). Replaces the old 14 second
 // pop-ups: every client email the developer has not dismissed stays as a card in the top right stack until he
 // clicks its Dismiss button (or Clear all). The list lives in the vault (core/mailcards.ts), so the
 // cards come back after a restart, a rebuild, sleep or a lock, and a Dismiss on the website clears
@@ -9,7 +9,7 @@
 // it back on time, and the phone shell is told when, so it can wake this page even in the background.
 // Claude Code chats that just finished ride along as tone "done" cards (core/chatdone.ts): id "c:...",
 // the chat's name only, gone on Dismiss (both devices) or by themselves after a few hours. They have
-// Remind me in 2 mins too (core/chatdone.ts), and PS chimes when one finishes or comes back.
+// Remind me in 2 mins too (core/chatdone.ts), and Master chimes when one finishes or comes back.
 // V1.58: messages AIs sent through the Task API (core/aimessage.ts) ride along as tone "ai" cards: id "c:msg-...", who it
 // is from, the message and its detail, kept like a chat card (Remind me in, Dismiss on every device, the chats' sound and
 // time on screen). A chat that sent one gets no plain card as well; Settings can show plain cards only, or neither.
@@ -64,10 +64,10 @@ export function irepFeed(s: Snapshot): { replies?: IRep[]; sent?: IRep[] } | nul
 type Post = (m: object) => void;
 /** The phone shows these as notifications; its "Phone notifications" toggle mutes them all. */
 const DEVICE = import.meta.env.MODE === "gos" ? "phone" : "mac";
-/** Reply from PS (src/replyengine.ts, V1.44): the Mac's cards get a Reply button. The phone and the website have none. */
+/** Reply from Master (src/replyengine.ts, V1.44): the Mac's cards get a Reply button. The phone and the website have none. */
 const REPLY = import.meta.env.MODE === "ps" ? { reply: true } : {};
 let post: Post = () => {};
-/** PS 1.74 Mark done on an AI message's card (core/aimessage.ts markDoneOk): the Mac's AI task API switches now (ps.ts passes
+/** Master 1.74 Mark done on an AI message's card (core/aimessage.ts markDoneOk): the Mac's AI task API switches now (master.ts passes
  *  them), or null on the phone, which has none (the Task API's check when the message came stands). */
 let doneScopes: () => MarkDoneScopes | null = () => null;
 const todoIn = (s: Snapshot, id: string | undefined): Todo | null => { const d = id ? s.docs.get(id) : undefined; return d && d.kind === "todo" ? d.data as Todo : null; };
@@ -82,7 +82,7 @@ const reapplied = new Map<string, number>();
 /** The time each card on the stack carries (card id -> its "at"), for dismissedHere. */
 const cardAt = new Map<string, string>();
 /** Answers that came while the vault was still locked (a phone notification tapped while the page slept). */
-/** PS 1.89 taps189: a tap the phone's shell keeps on its disk (src/phonetaps.ts): its account, when it was tapped, the saves
+/** Master 1.89 taps189: a tap the phone's shell keeps on its disk (src/phonetaps.ts): its account, when it was tapped, the saves
  *  it made, and its answer ("saved" once every save it made is saved; "retry" when it could not be done now). */
 type Kept = { account: string; at: number; done: (r: TapResult) => void; writes?: Promise<unknown>[]; retry?: boolean;
   /** fix2 (Astra M5): the email or message the notification showed (the first part of its card's rev). */
@@ -90,7 +90,7 @@ type Kept = { account: string; at: number; done: (r: TapResult) => void; writes?
 let waiting: { id: string; action: string; tap?: TapWait; kept?: Kept }[] = [];
 let onNext: (at: number) => void = () => {};
 let nextTimer = 0, lastNext = -1;
-/** PS 1.89 review L7: when the phone's wait for the Mac's answer ends (0: none). The shell wakes this page then. */
+/** Master 1.89 review L7: when the phone's wait for the Mac's answer ends (0: none). The shell wakes this page then. */
 let holdTill = 0;
 /** A full look has run since the cards last left the screen: only then does a client email new on the stack chime
  *  (after a sign in or with pop-ups switched back on, every card is "new" here, and none of them is news). */
@@ -109,7 +109,7 @@ function announce(key: string): boolean {
 
 function sync(force = false) {
   const s = vaultStore.get();
-  // Signed out (PS Lock): the cards leave the screen; they come back on the next sign in.
+  // Signed out (Master Lock): the cards leave the screen; they come back on the next sign in.
   if (s.status !== "unlocked" || s.role !== "owner") { hideAll(); dropKept(); return; }
   const st = settingsData(s);
   // Client emails and lead replies only with the Client emails switch on (core/mailswitch.ts, fails closed). The finished chat
@@ -128,14 +128,14 @@ function sync(force = false) {
   clearTimeout(nextTimer);
   if (next) nextTimer = window.setTimeout(() => sync(), Math.min(Math.max(next - Date.now() + 300, 300), 2 ** 31 - 1));
   if (next !== lastNext) { lastNext = next; onNext(next); }
-  // PS 1.89 review Astra M10: every new email is checked (core/mailkindscan.ts), whatever the pop ups, Do Not Disturb or the
+  // Master 1.89 review Astra M10: every new email is checked (core/mailkindscan.ts), whatever the pop ups, Do Not Disturb or the
   // card stack's size: the quieter list and the follow up radar read the answers too. Review H6: each check carries every
   // identity of its email and the client list's state, and anything that is or may be a client's stays on the Mac.
   const kindTest: ClientTest = { match: buildMatcher([...s.docs.values()].filter((d): d is Doc<ClientRec> => d.kind === "client")), ready: !!s.lastSync || !!s.local };
   if (CHECKS && mailOn && st.mailKindOff !== true) kindScan(post, kindChecks(s.docs.values(), irepFeed(s), st.leadCards, kindTest, now, localKind), st.mailKindCloud !== false, now);
   if (st.tmNotify === false) { hideAll(); return; }                                                    // pop-ups switched off in the gear
   const muted = (k: DndKind) => dndMutes(st.dnd, k, now, DEVICE);
-  // PS 1.89 human or automated (core/mailkind.ts, src/mailkind.ts): only an email a person wrote raises a card. The Mac's own
+  // Master 1.89 human or automated (core/mailkind.ts, src/mailkind.ts): only an email a person wrote raises a card. The Mac's own
   // answers count before their save lands. A card already on the stack stays until dismissed: nothing is ever taken back.
   saveKinds();
   const mailAll = mailOn ? mailCards(s.docs.values(), st.mailCardsSince, 20, now, { local: localKind }) : [];
@@ -159,7 +159,7 @@ function sync(force = false) {
     for (const c of [...mailAll, ...mailQuiet]) if (kindHold(post, replyCheckable(c, kindTest), cloud, now)) waits.add(c.id);
     for (const c of [...leadsAll, ...leadsQuiet]) if (kindHold(post, leadCheckable(c, kindTest), cloud, now)) waits.add(c.id);
   } else if (mailOn && st.mailKindOff !== true) {
-    // PS 1.89 review L7: the phone asks nothing. While the link says a Mac is online now, a new email a person may have
+    // Master 1.89 review L7: the phone asks nothing. While the link says a Mac is online now, a new email a person may have
     // written by the rules waits a few seconds for the Mac's saved answer (src/mailkind.ts peerHold), so a machine's email
     // never notifies here first and moves after. The shell wakes this page when the wait ends, even in the background.
     const peer = { macHere: macHereNow(linkStore.get().view.other), on: true };
@@ -196,7 +196,7 @@ function sync(force = false) {
   for (const c of [...want].reverse()) {
     if (held(c.id)) continue;
     if ((justDismissed.get(c.id) || 0) > Date.now() - 15_000) continue;
-    if (!shown.has(c.id) && waits.has(c.id)) continue;   // PS 1.89: its check is still running (src/mailkind.ts)
+    if (!shown.has(c.id) && waits.has(c.id)) continue;   // Master 1.89: its check is still running (src/mailkind.ts)
     // rev: the phone shows each revision of a card once, across restarts (ps-gos NoteLedger.kt).
     const card = { id: c.id, rev: c.rev, tone: "mail", icon: "mail", title: c.title, sub: c.sub, body: c.body, url: c.url, at: c.at, discreetText: c.client ? "New client email" : "New email", ...REPLY,
       ...(letThrough.has(c.id) && muted("mail") ? { dndPass: true } : {}) };   // the Mac's own stack lets it through too (Toast.swift)
@@ -234,7 +234,7 @@ function sync(force = false) {
     if (held(c.id)) continue;
     if ((justDismissed.get(c.id) || 0) > Date.now() - 15_000) continue;
     // The phone shows title and sub (ps-gos Notifier.kt chat()); the Mac's card also folds the detail (AiMessageCard.swift).
-    // PS 1.74: Mark done, only while it may tick the task (an open task, the switch on); the card goes back to plain otherwise.
+    // Master 1.74: Mark done, only while it may tick the task (an open task, the switch on); the card goes back to plain otherwise.
     const markDone = !!c.task && markDoneOk(todoIn(s, c.task), doneScopes());
     const card = { id: c.id, rev: c.rev, tone: "ai", icon: "ai", title: c.from, sub: c.text, ...(c.detail ? { body: c.detail } : {}), at: c.at,
       discreetText: AI_MSG_PRIVATE, remind: CHAT_REMIND, ...chatLife(st.chatFade), ...(markDone ? { markDone: true } : {}) };
@@ -247,7 +247,7 @@ function sync(force = false) {
   for (const c of [...leads].reverse()) {
     if (held(c.id)) continue;
     if ((justDismissed.get(c.id) || 0) > Date.now() - 15_000) continue;
-    if (!shown.has(c.id) && waits.has(c.id)) continue;   // PS 1.89: its check is still running (src/mailkind.ts)
+    if (!shown.has(c.id) && waits.has(c.id)) continue;   // Master 1.89: its check is still running (src/mailkind.ts)
     const card = { id: c.id, rev: c.rev, tone: "lead", icon: "reply", title: c.title, sub: c.sub, body: c.body, url: c.url, at: c.at, discreetText: "New lead reply", remind: LEAD_REMIND, ...REPLY };
     const json = JSON.stringify(card);
     if (!force && shown.get(c.id) === json) continue;
@@ -256,13 +256,13 @@ function sync(force = false) {
     post({ type: "meetCard", card });
   }
   const chime = pickChime(chimes);
-  // card: a card's own sound, which PS on the Mac skips while private mode is on (V1.57, ps-mac PrivateCore.swift).
+  // card: a card's own sound, which Master on the Mac skips while private mode is on (V1.57, ps-mac PrivateCore.swift).
   if (chime && !muted("sounds")) post({ type: "sfx", name: chime, vol: 0.55, card: true });
   primed = true;
 }
 function hideAll() { for (const id of shown.keys()) post({ type: "cardHide", id }); shown = new Map(); primed = false; }
 
-/** PS 1.89 taps189: kept taps waiting here when the vault closes: not now (the shell keeps them and offers them again). */
+/** Master 1.89 taps189: kept taps waiting here when the vault closes: not now (the shell keeps them and offers them again). */
 function dropKept() {
   if (!waiting.some((a) => a.kept)) return;
   const kept = waiting.filter((a) => a.kept);
@@ -283,7 +283,7 @@ function applyWaiting(a: { id: string; action: string; tap?: TapWait; kept?: Kep
   return r;
 }
 
-/** Dismiss, or Remind me in N mins, on one card: saved on its reply record, so every device follows. `k` (PS 1.89 taps189):
+/** Dismiss, or Remind me in N mins, on one card: saved on its reply record, so every device follows. `k` (Master 1.89 taps189):
  *  a phone tap kept on its shell's disk: every save is bound to its account and collected, and what is already saved (a
  *  replay) is made sure of instead of written again. */
 function apply(id: string, action: string, tap?: TapWait, k?: Kept): boolean {
@@ -325,11 +325,11 @@ function apply(id: string, action: string, tap?: TapWait, k?: Kept): boolean {
       })());
       return true;
     }
-    if (action === AI_MSG_DONE.action) {   // PS 1.74: Mark done ticks its task (checked again now), then the message is dismissed
+    if (action === AI_MSG_DONE.action) {   // Master 1.74: Mark done ticks its task (checked again now), then the message is dismissed
       const m = aiMsgOfCard(settingsData(s).aiMsgs, id);
       if (!m?.task || !markDoneFor(m, todoIn(s, m.task), doneScopes())) { shown.delete(id); justDismissed.delete(id); window.setTimeout(() => sync(true), 0); return true; }   // not allowed now: back as a plain card
       const task = m.task;
-      if (!todoIn(s, task)?.done) playTaskTick(task, { remote: !tickLive(tap?.at, Date.now()) });   // PS 1.87: a press just now, not a late one
+      if (!todoIn(s, task)?.done) playTaskTick(task, { remote: !tickLive(tap?.at, Date.now()) });   // Master 1.87: a press just now, not a late one
       void setTodoDone(task, true).then(() => { const list = aiMsgAnswer(settingsData(vaultStore.get()).aiMsgs, id, "dismiss"); if (list) void saveSettings({ aiMsgs: list }); });
       return true;
     }
@@ -366,10 +366,10 @@ function apply(id: string, action: string, tap?: TapWait, k?: Kept): boolean {
     if (!st.leadCards?.since) return true;
     // Every reply, not only the 20 newest: with more than 20 since leadCards.since, a Dismiss on an older card
     // found nothing to save and the card came back a minute later (3 Nov 2026).
-    // PS 1.89: both lists (a card that went quiet after it was shown is answered under its own email only, core/leadcards.ts).
+    // Master 1.89: both lists (a card that went quiet after it was shown is answered under its own email only, core/leadcards.ts).
     const every = { ...st.leadCards, seen: {}, remind: {} };
     const cards = [...leadCards(irepFeed(s), every, Date.now(), Infinity, kindOpts(st, { local: localKind })), ...leadCards(irepFeed(s), every, Date.now(), Infinity, kindOpts(st, { want: "auto", local: localKind }))];
-    // PS 1.90: worked out on the settings as they are when the save runs, not as they were at the click, so two Dismisses
+    // Master 1.90: worked out on the settings as they are when the save runs, not as they were at the click, so two Dismisses
     // close together (Clear all, a second click while the first save is on its way) both stay (the second used to write over
     // the first, and that card came back). keepFrom: Dismiss marks the feed still needs are never dropped (core/leadcards.ts).
     const floor = feedFloor(irepFeed(s)), at = Date.now();
@@ -395,7 +395,7 @@ function apply(id: string, action: string, tap?: TapWait, k?: Kept): boolean {
   return true;
 }
 
-/** PS 1.89 taps189: a phone tap kept on its shell's disk (src/phonetaps.ts): answered like mailCardMessage, but only in
+/** Master 1.89 taps189: a phone tap kept on its shell's disk (src/phonetaps.ts): answered like mailCardMessage, but only in
  *  `account`'s vault, and "saved" only once every save it made is saved. Mark done keeps its wait for a copy fetched after
  *  the tap (started when the page gets it); a wait that runs out is "retry", never a success with nothing written. Not one
  *  of these cards: undefined. */
@@ -420,10 +420,10 @@ export function mailCardTap(m: Record<string, unknown>, account: string, tapAt: 
 
 /** The card's Dismiss or Remind button (or Clear all) in the pop-up stack, or the phone's notification. */
 export function mailCardMessage(m: { type?: string; id?: string; action?: string }) {
-  if (kindMessage(m)) return true;   // PS 1.89: the Mac's answer to a human or automated check (src/mailkind.ts)
+  if (kindMessage(m)) return true;   // Master 1.89: the Mac's answer to a human or automated check (src/mailkind.ts)
   if (m.type === "cardAction" && typeof m.id === "string" && (m.id.startsWith("m:") || m.id.startsWith("c:") || m.id.startsWith("n:") || m.id.startsWith("w:"))) {
     const action = String(m.action || "");
-    if (action === AI_MSG_DONE.action && isAiMsgCard(m.id)) {   // PS 1.74 Mark done: the card goes for now, the tick dismisses it for good
+    if (action === AI_MSG_DONE.action && isAiMsgCard(m.id)) {   // Master 1.74 Mark done: the card goes for now, the tick dismisses it for good
       shown.delete(m.id);
       justDismissed.set(m.id, Date.now());
       const tap = tapWait(Date.now(), vaultStore.get().lastSync);
@@ -447,15 +447,15 @@ export function mailCardMessage(m: { type?: string; id?: string; action?: string
 /** A background check on the phone: look again now (a remind may be due without anything changing). */
 export function refreshMailCards() { sync(true); }
 
-/** PS main window only. */
+/** Master main window only. */
 export function startMailCards(p: Post, next?: (at: number) => void, scopes?: () => MarkDoneScopes | null) {
   post = p;
   if (next) onNext = next;
   if (scopes) doneScopes = scopes;
-  onKindChange(() => sync());   // PS 1.89: a check was answered, or a card's wait for it ran out
+  onKindChange(() => sync());   // Master 1.89: a check was answered, or a card's wait for it ran out
   let t = 0;
   vaultStore.subscribe(() => { clearTimeout(t); t = window.setTimeout(sync, 400); });
-  lpInterval("mail-cards", () => sync(true), 60_000);   // PS 1.65: asleep in Low power mode. Self healing: whatever happened to the stack, it matches the vault within a minute
+  lpInterval("mail-cards", () => sync(true), 60_000);   // Master 1.65: asleep in Low power mode. Self healing: whatever happened to the stack, it matches the vault within a minute
   sync();
 }
 
@@ -464,7 +464,7 @@ export function startMailCards(p: Post, next?: (at: number) => void, scopes?: ()
 export async function dismissEmailPanel(at: number) {
   const snap = vaultStore.get();
   if (snap.status !== "unlocked" || !mailOnSnap(snap)) return;
-  // PS 1.89: the emails people wrote (the quieter list has its own Clear, clearQuietMail below).
+  // Master 1.89: the emails people wrote (the quieter list has its own Clear, clearQuietMail below).
   const kinds = settingsData(snap);
   const ids = splitReplies(openReplies(snap), kinds.mailKind, kinds.mailKindOff !== true, at).people.filter((row) => Date.parse(row.data.date) <= at).map((row) => row.id);
   const feed = irepFeed(snap);
@@ -478,7 +478,7 @@ export async function dismissEmailPanel(at: number) {
   for (const id of ids) await setReplyHandled(id, true);
 }
 
-/** PS 1.89 (core/mailkind.ts): Clear on the quieter list. Every automated email in it is done with: a Gmail one is marked
+/** Master 1.89 (core/mailkind.ts): Clear on the quieter list. Every automated email in it is done with: a Gmail one is marked
  *  handled, an Instantly one dismissed like its Done. Nothing changes in Gmail or Instantly. */
 export async function clearQuietMail(at: number) {
   const snap = vaultStore.get();

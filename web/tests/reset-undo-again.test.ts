@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/reset-undo-again.test.ts
-// PS 1.74 check: End day, Cmd+Z, End day again (the second End day is what the person wants in the end).
+// Master 1.74 check: End day, Cmd+Z, End day again (the second End day is what the person wants in the end).
 // resetUndoSlot.undo waits for its Reset, but resetLane hands a Reset asked for while one of the same kind runs that SAME run.
 // So the second End day joins Reset 1, then the waiting Undo takes Reset 1 back: the list ends NOT reset, the second End day
 // silently did nothing (and its own Undo entry runs Undo 1 again). When Reset 1 already ended, the second End day runs at the

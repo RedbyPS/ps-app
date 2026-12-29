@@ -1,4 +1,4 @@
-// PS Fitness personal bests (V1.43): every exercise you have done with its heaviest set, and the strongest set by
+// Master Fitness personal bests (V1.43): every exercise you have done with its heaviest set, and the strongest set by
 // estimated max under it. A tap opens that exercise's progress line in History; Back returns here. Read only.
 import { useMemo } from "react";
 import { fmtKg } from "../core/fitness";

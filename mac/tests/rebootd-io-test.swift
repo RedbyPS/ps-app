@@ -46,7 +46,7 @@ import Foundation
     writeChecked(pf, try! enc.encode(pl))
     check(readChecked(pf).flatMap { try? JSONDecoder().decode([LockPeriod].self, from: $0) } == pl, "lock periods round trip")
 
-    // V1.28: the helper notices PS was updated (its own file replaced) and restarts only when it is safe.
+    // V1.28: the helper notices Master was updated (its own file replaced) and restarts only when it is safe.
     let me = ownPath()
     check(me != nil && FileManager.default.fileExists(atPath: me!), "own path is this running file")
     let ex = dir + "/rebootd"
@@ -63,10 +63,10 @@ import Foundation
     check(ownFileStep(started: a, current: b, seen: (b, 100), now: 120, busy: false, signed: { true }) == .wait, "20 s: waits")
     check(ownFileStep(started: a, current: [9], seen: (b, 100), now: 140, busy: false, signed: { true }) == .seen, "still changing: the clock starts again")
     check(ownFileStep(started: a, current: b, seen: (b, 100), now: 131, busy: true, signed: { true }) == .wait, "a restart under way: waits")
-    check(ownFileStep(started: a, current: b, seen: (b, 100), now: 131, busy: false, signed: { false }) == .refused, "not signed by PS: keeps running")
+    check(ownFileStep(started: a, current: b, seen: (b, 100), now: 131, busy: false, signed: { false }) == .refused, "not signed by Master: keeps running")
     check(ownFileStep(started: a, current: b, seen: (b, 100), now: 131, busy: false, signed: { true }) == .restart, "30 s unchanged and signed: restart")
-    check(!signedByPS(ex), "a file that is not a signed helper never counts as PS's")
-    if let me { check(!signedByPS(me), "this test binary (not signed with PS's key) never counts as PS's") }
+    check(!signedByPS(ex), "a file that is not a signed helper never counts as Master's")
+    if let me { check(!signedByPS(me), "this test binary (not signed with Master's key) never counts as Master's") }
 
     // The "tried in this boot" marker, written exactly as run(.markTried) writes it and read as start() reads it.
     let marker = dir + "/tried"

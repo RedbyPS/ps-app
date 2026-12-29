@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-glossary.test.ts
-// PS Fitness glossary (src/fitness/glossary.ts, V1.47): every Fitness setting has a plain explanation, every (i) in the
+// Master Fitness glossary (src/fitness/glossary.ts, V1.47): every Fitness setting has a plain explanation, every (i) in the
 // Fitness screens points at a real entry, and every entry has what, an example and why, with no em or en dashes.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the Hatch scene's rules (Sources/HatchCore.swift, PS 1.67). Pure values only: no window opens, no sound plays.
+# Unit tests for the Hatch scene's rules (Sources/HatchCore.swift, Master 1.67). Pure values only: no window opens, no sound plays.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

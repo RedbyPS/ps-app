@@ -1,4 +1,4 @@
-// G Squad v3 (PS 1.65): the G Squad window is a window you can resize, and it remembers its size on this device only.
+// G Squad v3 (Master 1.65): the G Squad window is a window you can resize, and it remembers its size on this device only.
 export interface WinSize { w: number; h: number }
 export const MIN_WIN: WinSize = { w: 640, h: 480 };
 export const DEFAULT_WIN: WinSize = { w: 1040, h: 700 };

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/lullaby.test.ts
-// PS 1.88 Lullaby (src/core/lullaby.ts): the numbers every device copies, the synced shapes (OpenSleep.lull and
+// Master 1.88 Lullaby (src/core/lullaby.ts): the numbers every device copies, the synced shapes (OpenSleep.lull and
 // SleepModePrefs.last) and that a 1.87 save keeps them, the meeting window and the adjusted wake time (D1, D2), the
 // silenced meetings in the reminder plan (D3), the restart extension (D9), the Mac's answers, the cards and the words.
 // FICTIONAL data only.
@@ -311,19 +311,19 @@ await ok("Sleep and Wake up: SleepRow, the Mac top menu, the phone and iOS hambu
   assert.match(src("src/gos/GosLayer.tsx"), /sleepPressed\(from\)/);
   assert.match(src("src/island.ts"), /m\.action === "lull"\) \{ lullIslandAction\(m\.id\)/);
   assert.match(src("src/island.ts"), /m\.action === "lullWoke"\) \{ lullWokeAction\(m\.id\)/);
-  assert.match(src("src/ps.ts"), /startLullaby\(psPost\)/);
+  assert.match(src("src/master.ts"), /startLullaby\(masterPost\)/);
 });
 await ok("the bridge: lull:open on a Mac, lull:close when a sleep starts, lull:woke for the island card", () => {
   const flow = src("src/sleepmode/lullaby.ts");
-  assert.match(flow, /psPost\(lullOpenMsg\(card, sid\)\)/);   // Gate 2 round 2 (Astra 5): with the unlock its contents came from
+  assert.match(flow, /masterPost\(lullOpenMsg\(card, sid\)\)/);   // Gate 2 round 2 (Astra 5): with the unlock its contents came from
   assert.match(flow, /\{ type: "lull:close", sid: ses\.sid \}/, "lull:close names the session (Gate 2, tests/lullaby-gate2.test.ts)");
-  assert.match(flow, /psPost\(lullWokeMsg\(card, sid\)\)/);
+  assert.match(flow, /masterPost\(lullWokeMsg\(card, sid\)\)/);
   assert.match(flow, /type: "sleep:start", plan: currentPlan/);
 });
 
-await ok("sleepmode/lullaby.ts reads no imported binding while it loads (ps.ts, island.ts and engine.ts import each other)", () => {
+await ok("sleepmode/lullaby.ts reads no imported binding while it loads (master.ts, island.ts and engine.ts import each other)", () => {
   const flow = src("src/sleepmode/lullaby.ts");
-  for (const line of flow.split("\n")) if (/^(const|let|export const)\b/.test(line)) assert.doesNotMatch(line, /=\s*(WHERE|psPost|openSleep\(\)|fitnessNow\(\))\s*;/, line);
+  for (const line of flow.split("\n")) if (/^(const|let|export const)\b/.test(line)) assert.doesNotMatch(line, /=\s*(WHERE|masterPost|openSleep\(\)|fitnessNow\(\))\s*;/, line);
 });
 
 // ---------- words ----------

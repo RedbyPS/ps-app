@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unit tests for the island's every desktop watchdog (Sources/IslandRejoinCore.swift, after PS 1.71): when the island's
+# Unit tests for the island's every desktop watchdog (Sources/IslandRejoinCore.swift, after Master 1.71): when the island's
 # window is missing from the desktop in front it is put back once, then made a new window, never in a loop, with a
 # few lines in ps.log at most. Pure values only, no window opens, no sound plays. Safe while someone uses the Mac.
 set -euo pipefail

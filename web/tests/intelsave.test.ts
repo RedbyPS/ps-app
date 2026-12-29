@@ -1,4 +1,4 @@
-// Vogel Intelligence, the recorder's writes (core/intelsave.ts, PS 1.91; the manager's pre-merge review of 02de0b0b): bound to one
+// Master Intelligence, the recorder's writes (core/intelsave.ts, Master 1.91; the manager's pre-merge review of 02de0b0b): bound to one
 // vault session, re-checked after every wait (an account switch, a lock, a relock or the setting turned off at EACH wait writes
 // nothing more, for a finish, an untick, a break and pruning), every put and remove carries expectedAccount and the current check,
 // each month folded from one snapshot and put with no wait in between, Time Spent never blocked or lost by a recorder failure, and

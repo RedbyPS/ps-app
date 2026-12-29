@@ -2,10 +2,10 @@
 // One click pairing, end to end through the real page code (src/second/store.ts, view.ts, views/SecondWindow.tsx).
 // 1 Nov 2026, the developer: "I just click pair, it scans to see if my M1 is online and connects for me."
 // Two Macs in one process, each its own copy of the page code, one shared made up vault, and a stand-in for each
-// Mac's PS that answers the bridge the way ps-mac Second.swift does (seek, autotrust, autopair; any question it
+// Mac's Master that answers the bridge the way ps-mac Second.swift does (seek, autotrust, autopair; any question it
 // would ask is recorded, and there must be none). FICTIONAL names and keys. No network.
 // Cases: the other Mac on a stale saved main Mac role pairs by itself after one click; the other Mac starting
-// AFTER the click; Looking for your other Mac, then the exact reason (nobody said hello, an older PS, Second
+// AFTER the click; Looking for your other Mac, then the exact reason (nobody said hello, an older Master, Second
 // Computer off there); the second Mac waiting; no code and no Trust step anywhere; a day old request ignored.
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -74,7 +74,7 @@ await build({
 type Store = typeof import("../src/second/store.ts");
 type Mac = { name: string; store: Store; render: (t?: string) => string; native: Native };
 
-/** A stand-in for one Mac's PS: what Second.swift answers on the bridge (V1.26). */
+/** A stand-in for one Mac's Master: what Second.swift answers on the bridge (V1.26). */
 class Native {
   role: string; chosen: boolean; trusted: { device: string; name: string; pub: string; role: string; at: number }[] = [];
   questions: string[] = []; notices: string[] = []; dropped: string[] = []; seeks = new Map<string, number>(); app: string;
@@ -141,7 +141,7 @@ let fresh = 0;
 async function mac(n: Native): Promise<Mac> {
   const mod = await import(pathToFileURL(out).href + "?mac=" + (++fresh)) as { store: Store; render: (t?: string) => string };
   n.page = (m) => { mod.store.secondMessage(m as { type?: string }); };
-  // The real bridge: psPost sends JSON text and PS parses it (main.swift userContentController).
+  // The real bridge: masterPost sends JSON text and Master parses it (main.swift userContentController).
   mod.store.startSecond((m) => n.handle(JSON.parse(JSON.stringify(m)) as Record<string, unknown>));
   return { name: n.name, store: mod.store, render: mod.render, native: n };
 }
@@ -173,7 +173,7 @@ try {
     assert.equal((h.match(/class="sw-primary"/g) ?? []).length, 1, "one big button");
     assert.ok(button(h, "Pair with my other Mac"));
     assert.ok(noStepper(h), "a stepper or a code is still there");
-    assert.ok(t.includes("PS app V1.26") && t.includes("M1"), "the other Mac's chip and PS version");
+    assert.ok(t.includes("Master app V1.26") && t.includes("M1"), "the other Mac's chip and Master version");
   });
   m4.store.runSecondOp({ op: "pair" });
   await until("paired on both", () => step(m4) === "paired" && step(m1) === "paired");
@@ -210,7 +210,7 @@ try {
     const early = at(29_000, () => a4.render());
     assert.ok(early.includes("sw-seek") && text(early).includes("Looking for your other Mac..."));
     const h = at(31_000, () => a4.render()), t = text(h);
-    assert.ok(t.includes("Your other Mac has not answered") && t.includes("Is PS app V1.26 or newer open and signed in on it? It pairs by itself once it is."), t);
+    assert.ok(t.includes("Your other Mac has not answered") && t.includes("Is Master app V1.26 or newer open and signed in on it? It pairs by itself once it is."), t);
     assert.ok(t.includes("keeps looking in the background"));
     assert.ok(!h.includes("sw-seek"), "still spinning after 30 s");
     assert.ok(button(h, "Try again"));
@@ -222,21 +222,21 @@ try {
     assert.deepEqual(a1.native.questions, []);
     assert.deepEqual(a1.native.notices, ["Paired with Office M4"]);
   });
-  await ok("hello: everything the page asks PS to sign goes as PS reads it (1 Nov 2026: every hello was dropped)", () => {
+  await ok("hello: everything the page asks Master to sign goes as Master reads it (1 Nov 2026: every hello was dropped)", () => {
     assert.deepEqual([...a4.native.dropped, ...a1.native.dropped], []);
     const hellos = V.docs.filter((d) => d.kind === "sdev").map((d) => JSON.parse((d.data as { env: { body: string } }).env.body).from).sort();
     assert.deepEqual(hellos, ["dev-a1", "dev-a4"]);
   });
 
-  // ---------- the M4 on 1 Nov: PS paired, but no hello from the other Mac has arrived ----------
+  // ---------- the M4 on 1 Nov: Master paired, but no hello from the other Mac has arrived ----------
   reset();
   const n4 = new Native("dev-c4", "second-mac", "Apple M4", "primary", true);
   n4.trusted.push({ device: "dev-c1", name: "The developer's M1", pub: "PUB-dev-c1", role: "secondary", at: Date.now() - 30_000 });
   V.docs.push({ id: "ok-c", ws: null, kind: "spair", author: "t", updatedAt: "", data: { env: { sig: "t", by: "dev-c1", body: JSON.stringify({ v: 1, t: "pairok", id: "ok-c", from: "dev-c1", to: "dev-c4", at: Date.now() - 30_000,
     primary: "dev-c4", primaryPub: "PUB-dev-c4", secondary: "dev-c1", secondaryPub: "PUB-dev-c1", names: { p: "second-mac", s: "The developer's M1" }, seek: "seek-c", auto: true }) } } });
   const c4 = await mac(n4);
-  await until("PS answered the page", () => c4.store.secondLocal().native && V.docs.some((d) => d.kind === "sdev"));
-  await ok("paired before any hello: the Mac PS trusts shows as paired, not Nothing yet", () => {
+  await until("Master answered the page", () => c4.store.secondLocal().native && V.docs.some((d) => d.kind === "sdev"));
+  await ok("paired before any hello: the Mac Master trusts shows as paired, not Nothing yet", () => {
     V.docs = V.docs.filter((d) => !(d.kind === "sdev" && JSON.parse((d.data as { env: { body: string } }).env.body).from === "dev-c1"));
     const h = c4.render(), t = text(h);
     assert.equal(step(c4), "paired");
@@ -271,7 +271,7 @@ try {
     });
   } finally { Date.now = realNow; (globalThis as { setTimeout: unknown }).setTimeout = realTimeout; }
 
-  // ---------- an older PS, and Second Computer off, on the other Mac ----------
+  // ---------- an older Master, and Second Computer off, on the other Mac ----------
   reset();
   const b4 = await mac(new Native("dev-b4", "Solo M4", "Apple M4", "primary", false));
   // The M1 on V1.24 said hello once (no app in V1.24's hello; its heartbeat says V1.24) and never answers a seek.
@@ -279,22 +279,22 @@ try {
   V.docs.push({ id: "old-st", ws: null, kind: "sstat", author: "t", updatedAt: "", data: { device: "dev-old", env: { sig: "t", by: "dev-old", body: JSON.stringify({ v: 1, t: "stat", id: "s-old", from: "dev-old", to: "all", at: Date.now() - 2 * 3_600_000, app: "1.24", cpu: 1, busy: null, queue: 0, have: {} }) } } });
   V.subs.forEach((l) => l());
   await settle();
-  await ok("older PS: before the click it already says the M1 is on V1.24 and to update it", () => {
+  await ok("older Master: before the click it already says the M1 is on V1.24 and to update it", () => {
     const t = text(b4.render());
-    assert.ok(t.includes("Home M1 is on V1.24. Update PS app there first: it pairs by itself after."), t);
-    assert.ok(t.includes("PS app V1.24"));
+    assert.ok(t.includes("Home M1 is on V1.24. Update Master app there first: it pairs by itself after."), t);
+    assert.ok(t.includes("Master app V1.24"));
   });
   b4.store.runSecondOp({ op: "pair" });
   await until("looking", () => step(b4) === "looking");
-  await ok("older PS: after 30 s of looking, the same reason", () => {
-    assert.ok(text(at(50_000, () => b4.render())).includes("Home M1 is on V1.24. Update PS app there first"));
+  await ok("older Master: after 30 s of looking, the same reason", () => {
+    assert.ok(text(at(50_000, () => b4.render())).includes("Home M1 is on V1.24. Update Master app there first"));
   });
   V.docs = V.docs.filter((d) => !d.id.startsWith("old-"));
   V.docs.push({ id: "off-m1", ws: null, kind: "sdev", author: "t", updatedAt: "", data: { off: true, why: "its Second Computer key could not be saved in the Keychain", name: "Home M1", chip: "Apple M1", app: "1.26", at: Date.now() - 60_000 } });
   V.subs.forEach((l) => l());
   await settle();
-  await ok("off there: the M1 runs PS but its Second Computer could not start, said in so many words", () => {
-    assert.ok(text(at(50_000, () => b4.render())).includes("Home M1 runs PS, but Second Computer is off there: its Second Computer key could not be saved in the Keychain."));
+  await ok("off there: the M1 runs Master but its Second Computer could not start, said in so many words", () => {
+    assert.ok(text(at(50_000, () => b4.render())).includes("Home M1 runs Master, but Second Computer is off there: its Second Computer key could not be saved in the Keychain."));
   });
   await ok("off here: a Mac whose Second Computer could not start says so for the other Mac (unsigned, display only)", async () => {
     reset();

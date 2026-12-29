@@ -1,12 +1,12 @@
 import Foundation
 
-// PS 1.91 the island stage's own watch (the developer, 17 Dec 2026: "Sometimes Sleep does not appear after an explicit Sleep click", the
+// Master 1.91 the island stage's own watch (the developer, 17 Dec 2026: "Sometimes Sleep does not appear after an explicit Sleep click", the
 // island then invisible except its grey grab line, and only a restart cleared it). Pure values only, no window:
 // tests/island-stage-watch-test.sh checks it on any Mac.
 //
 // What happened: the Sleep chooser opened on the check-in stage (IslandCheckIn.swift: "island check-in lull card out" and
 // "lullaby chooser out" both logged), and the real island faded out under it (IslandModel.buzzOut), but the stage itself never
-// reached the desktop in front. The stage is ONE window made once and used for every card for as long as PS runs, with the same
+// reached the desktop in front. The stage is ONE window made once and used for every card for as long as Master runs, with the same
 // every desktop behaviour as the island's own window. The island's window and the Dynamic Orb's panel already have a watchdog
 // for exactly this (IslandRejoinCore.swift: macOS can stop counting a window as being on every desktop after a wake, an unlock
 // or a screen lock, and only a new window mends it, which is why only a relaunch helped). The stage had none, so the chooser
@@ -81,7 +81,7 @@ struct StageWatchCore: Equatable {
       guard let since = missingSince else { return Decision(action: .none, recheckIn: nil) }
       let secs = Int((i.now - since).rounded())
       let made = rebuilds == 0 ? "" : ", on a new window"
-      return Decision(action: .none, logs: ["PS island check-in: stage back on this desktop after \(checks) checks in \(secs) s\(made)"], recheckIn: nil)
+      return Decision(action: .none, logs: ["Master island check-in: stage back on this desktop after \(checks) checks in \(secs) s\(made)"], recheckIn: nil)
     }
     // Missing. Just ordered in, put back or replaced: macOS has not had its moment yet.
     if i.now - lastFix < StageWatchCore.settle {
@@ -92,7 +92,7 @@ struct StageWatchCore: Equatable {
     var lines: [String] = []
     if missingSince == nil {
       missingSince = i.now
-      lines.append("PS island check-in: stage not on screen (\(why)\(i.onScreen ? "" : ", its screen is gone"))")
+      lines.append("Master island check-in: stage not on screen (\(why)\(i.onScreen ? "" : ", its screen is gone"))")
     }
     // Its screen is gone: neither putting it back nor a new window can bring it to a screen that is not there.
     let mend = i.onScreen && !i.noShow
@@ -104,11 +104,11 @@ struct StageWatchCore: Equatable {
     if mend && rebuilds < StageWatchCore.maxRebuilds {
       rebuilds += 1
       lastFix = i.now
-      lines.append("PS island check-in: stage still not on screen after putting it back, making it a new window")
+      lines.append("Master island check-in: stage still not on screen after putting it back, making it a new window")
       return Decision(action: .rebuild, logs: lines, recheckIn: StageWatchCore.settle + 0.05)
     }
     gaveUp = true
-    lines.append("PS island check-in: stage given up after \(checks) checks, the island is back")
+    lines.append("Master island check-in: stage given up after \(checks) checks, the island is back")
     return Decision(action: .giveUp, logs: lines, recheckIn: nil)
   }
 }

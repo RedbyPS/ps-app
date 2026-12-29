@@ -97,7 +97,7 @@ export function agoText(iso: string, now: number): string {
   return d === 1 ? "1 day ago" : `${d} days ago`;
 }
 
-/** The small line under the Meetings heading. `copyAt` is when the calendar copy PS holds was made (the snapshot's
+/** The small line under the Meetings heading. `copyAt` is when the calendar copy Master holds was made (the snapshot's
  *  own time), which is all there is while Google is not linked. */
 export function calLine(st: CalStatus, copyAt: string | null, now: number): { text: string; tone: "ok" | "warn" | "bad" } {
   if (st.busy) return { text: "Updating...", tone: "ok" };
@@ -105,6 +105,6 @@ export function calLine(st: CalStatus, copyAt: string | null, now: number): { te
   const at = [st.checkedAt, copyAt].filter((x): x is string => !!x).sort((a, b) => Date.parse(a) - Date.parse(b)).pop() ?? null;
   if (st.error) return { text: `${st.error}${at ? ` · updated ${agoText(at, now)}` : ""}`, tone: "warn" };
   if (!at) return { text: "Not updated yet", tone: "warn" };
-  // Google is read every minute: anything over 10 minutes old means PS has not heard from it.
+  // Google is read every minute: anything over 10 minutes old means Master has not heard from it.
   return { text: `Updated ${agoText(at, now)}`, tone: now - Date.parse(at) > 10 * 60_000 ? "warn" : "ok" };
 }

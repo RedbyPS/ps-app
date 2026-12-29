@@ -1,7 +1,7 @@
 // Re-layout of the floating Tab list (V1.44 #9). The developer: "this thing still keeps breaking sometimes, i go away from this view
 // with tab, go back and that fixes it every time".
 //
-// Why it broke: while the list is hidden PS shrinks its window to one pixel (ps-mac main.swift tuck()), so the page lays
+// Why it broke: while the list is hidden Master shrinks its window to one pixel (ps-mac main.swift tuck()), so the page lays
 // itself out 1 x 1 wide. The parts of the list that measure themselves (the Keep overlay and Hover mode bar, pop-ups)
 // measured at that size: the bar decided there was no room and went to the far left, over the clock. When the list
 // came back they only measured again on a later animation frame, and a window that was hidden can hold those back, so
@@ -12,12 +12,12 @@
 //  - nothing is measured in the tucked window (tucked(): under 200 x 200, the same line ScreenFit.swift uses); what
 //    was placed last stays as it was;
 //  - whatever measures listens to onRelayout and measures at once, in the event, never waiting for a frame: on every
-//    size change, a new screen or scaling (ps-screen), fonts that arrive late, the page coming back, and each time the
-//    list is shown (relayoutNow, from ps.ts);
+//    size change, a new screen or scaling (master-screen), fonts that arrive late, the page coming back, and each time the
+//    list is shown (relayoutNow, from master.ts);
 //  - the list box never scrolls sideways (taskmap.css .tm-scroll, TaskMap.tsx), and list content fades out under the
 //    top bar instead of showing under Keep overlay and the top right buttons (topBand).
 
-/** PS's hidden list window is one pixel; no real screen is under 200 points either way (ScreenFit.swift zoom). */
+/** Master's hidden list window is one pixel; no real screen is under 200 points either way (ScreenFit.swift zoom). */
 export const TUCKED = 200;
 export function tucked(w: number = typeof window === "undefined" ? 0 : window.innerWidth, h: number = typeof window === "undefined" ? 0 : window.innerHeight): boolean {
   return !(w >= TUCKED && h >= TUCKED);
@@ -31,7 +31,7 @@ export function relayoutNow() {
 /** Calls `fn` straight away on every event that can change the list's layout. Returns the unsubscribe. */
 export function onRelayout(fn: () => void): () => void {
   if (typeof window === "undefined") return () => {};
-  const wins = ["resize", "ps-screen", "tm-relayout", "pageshow"] as const;
+  const wins = ["resize", "master-screen", "tm-relayout", "pageshow"] as const;
   const vis = () => { if (document.visibilityState === "visible") fn(); };
   for (const e of wins) window.addEventListener(e, fn);
   document.addEventListener("visibilitychange", vis);

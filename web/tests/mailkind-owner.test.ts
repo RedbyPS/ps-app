@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/mailkind-owner.test.ts
-// PS 1.89 review Astra M9: a mail verdict belongs to the owner whose page asked for it. The real src/mailkind.ts is bundled
+// Master 1.89 review Astra M9: a mail verdict belongs to the owner whose page asked for it. The real src/mailkind.ts is bundled
 // with a stand in vault (two owners on one Mac, A and B) and driven through the reviewer's scenarios: an Instantly verdict
 // waiting in its 1.5 s batch while A locks and B opens, and a late answer from the Mac arriving after the switch. Nothing of
 // A's may be written into B's vault or read from B's page; A's result is kept for A and saved when A opens again.

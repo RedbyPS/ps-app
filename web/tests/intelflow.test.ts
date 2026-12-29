@@ -1,4 +1,4 @@
-// Vogel Intelligence, from the vault to a card and back (core/intelflow.ts and the page glue src/intel.ts, PS 1.91): the tasks it may
+// Master Intelligence, from the vault to a card and back (core/intelflow.ts and the page glue src/intel.ts, Master 1.91): the tasks it may
 // name, the page gates (locked, off, Time spent off, private, Do Not Disturb), a stale Yes refused (another prompt, the task done or
 // moved, another account, a lock, the setting off, new history), Yes through Working on and the exact Pomodoro break, gym never
 // inferred, and the triggers: only clicks here, never a sync, the Task API, a routine, an undo or a Yes. Synthetic data only.
@@ -140,7 +140,7 @@ ok("triggers: only a click here; never a sync, the Task API, a widget, a routine
   assert.match(actions, /if \(p\.done && o\?\.tap\) humanTick\(id\);/);
   assert.match(actions, /if \(by === "t" && !quiet\) humanWork\(id\);/);
   // A tap is set only by the click paths.
-  const tapped = ["ps.ts", "island.ts", "views/Todo.tsx", "views/Today.tsx", "views/TaskMap.tsx"];
+  const tapped = ["master.ts", "island.ts", "views/Todo.tsx", "views/Today.tsx", "views/TaskMap.tsx"];
   for (const f of tapped) assert.match(src(f), /toggleTodo\([^)]*, true\)|tap: true/, f);
   for (const f of ["taskapi.ts", "core/widgetenv.ts", "remwatch.ts", "mailcards.ts", "core/crmstore.ts", "core/clientsact.ts", "core/importer.ts", "core/vault.ts"]) {
     assert.doesNotMatch(src(f), /tap: true|toggleTodo\([^)]*, true\)|humanTick|humanWork/, f);

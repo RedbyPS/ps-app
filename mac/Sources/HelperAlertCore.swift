@@ -1,7 +1,7 @@
 // The restart helper pop up (V1.49, the developer 12 Nov 2026: "if for whatever reason the BFU timer/restart helper is NOT
 // active, display it with a pop up immediately, the user HAS to be aware and reenable it, since it's been turned off
 // multiple times without me even knowing."). The rules only, with no macOS calls, so tests/helper-alert-test.swift
-// runs them offline. HelperAlert.swift reads AutoReboot, draws PS's own panel and takes Esc.
+// runs them offline. HelperAlert.swift reads AutoReboot, draws Master's own panel and takes Esc.
 //
 //  - Not active means: never set up, switched off under Allow in the Background, switched off by macOS after an
 //    update, or switched on but not answering (several asks in a row; a helper that fails its own signature check
@@ -11,7 +11,7 @@
 //  - Never over 1Password or Signal (it waits until neither is in front), never over Sleep mode, Sentry mode or the
 //    lock screen. Esc or its x closes it until the next check; Remind me in 1 hour, for an hour.
 //  - When the helper is back it closes itself with a short "Restart helper is on".
-//  - V1.51: a helper macOS lists as on that does not answer is first repaired by PS itself (HelperRepairCore.swift:
+//  - V1.51: a helper macOS lists as on that does not answer is first repaired by Master itself (HelperRepairCore.swift:
 //    off and on, the way the developer fixed it by hand). The pop up waits for that and only asks when it did not help: then
 //    it offers Try again, or says plainly when macOS wants the owner's OK again.
 import Foundation
@@ -23,20 +23,20 @@ enum HelperProblem: String, Equatable, CaseIterable {
   case offByUpdate    // it ran in an older build: macOS switched it off after the update
   case notAnswering   // macOS lists it as on, but it did not answer several times in a row
   case wrongPin       // not answering, and the helper inside this app fails its own signature check
-  case approveAgain   // V1.51: PS repaired it (off and on), and macOS now wants the owner's OK again
+  case approveAgain   // V1.51: Master repaired it (off and on), and macOS now wants the owner's OK again
 }
 
-/// What PS knows about the helper right now (AutoReboot).
+/// What Master knows about the helper right now (AutoReboot).
 struct HelperFacts: Equatable {
   var state: String            // AutoReboot.helperState: on, approve, off, missing, test
   var offBy: HelperOffBy? = nil
   var failures = 0             // asks in a row with no answer while macOS says on
   var safeMode = false         // the helper answered from Safe Mode (it does nothing there, on purpose)
   var pinOK: Bool? = nil       // the helper inside this app passes its signature check (nil: not checked)
-  var repair: HelperRepairResult? = nil   // V1.51: what PS's own repair came to in this run
+  var repair: HelperRepairResult? = nil   // V1.51: what Master's own repair came to in this run
 }
 
-/// What the pop up remembers. `snoozeUntil` is saved (Remind me in 1 hour survives a PS restart).
+/// What the pop up remembers. `snoozeUntil` is saved (Remind me in 1 hour survives a Master restart).
 struct HelperAlertMemo: Equatable {
   var snoozeUntil: Double = 0   // seconds since 1970
   var quietUntil: Double = 0    // Esc or its x: closed until the next check
@@ -56,17 +56,17 @@ struct HelperAlertText: Equatable {
   var button: String
   var steps: [String]
   var later: String
-  var retry = false   // V1.51: the Try again button (PS repairs it again)
+  var retry = false   // V1.51: the Try again button (Master repairs it again)
 }
 
 enum HelperAlertCore {
-  /// Asks in a row with no answer before "not answering" (PS asks again 15 s after a miss, so about 30 s).
+  /// Asks in a row with no answer before "not answering" (Master asks again 15 s after a miss, so about 30 s).
   static let failLimit = 3
-  /// How soon PS asks again after a miss while macOS says on.
+  /// How soon Master asks again after a miss while macOS says on.
   static let retryAfter: TimeInterval = 15
   /// Remind me in 1 hour.
   static let snooze: TimeInterval = 3600
-  /// "The next check" after Esc or the x (PS reads macOS every minute, every 3 s while it waits for approval).
+  /// "The next check" after Esc or the x (Master reads macOS every minute, every 3 s while it waits for approval).
   static let checkEvery: TimeInterval = 60
   /// The "Restart helper is on" confirmation stays this long, then fades out by itself (a click or Esc closes it sooner).
   static let backOnFor: TimeInterval = 3
@@ -106,8 +106,8 @@ enum HelperAlertCore {
     if !remind { return .hide("Remind me to set up the restart helper is off") }
     if now < memo.snoozeUntil { return .hide("Remind me in 1 hour") }
     if now < memo.quietUntil { return .hide("closed, back on the next check") }
-    // V1.51: PS first repairs it itself; the owner is asked only when that did not help.
-    if repairing { return .wait("Vogel is repairing the helper") }
+    // V1.51: Master first repairs it itself; the owner is asked only when that did not help.
+    if repairing { return .wait("Master is repairing the helper") }
     if protectedFront { return .wait("1Password or Signal is in front") }
     if let covered { return .wait(covered) }
     return .show(p)
@@ -187,7 +187,7 @@ enum HelperAlertCore {
   }
 
   /// What the main button does: "setup" (register and open Login Items), "settings" (just open it) or "update".
-  /// approveAgain only opens it: PS has just registered it, so registering again would change nothing.
+  /// approveAgain only opens it: Master has just registered it, so registering again would change nothing.
   static func action(_ p: HelperProblem) -> String {
     switch p {
     case .notSetUp, .switchedOff, .offByUpdate: return "setup"
@@ -196,7 +196,7 @@ enum HelperAlertCore {
     }
   }
 
-  /// V1.51: Try again (PS repairs it once more) only for a helper that is listed as on and does not answer.
+  /// V1.51: Try again (Master repairs it once more) only for a helper that is listed as on and does not answer.
   static func retry(_ p: HelperProblem) -> Bool { p == .notAnswering }
 
   static func text(_ p: HelperProblem, app: String, autoReboot: Bool, sentry: Bool, repaired: Bool = false) -> HelperAlertText {
@@ -207,7 +207,7 @@ enum HelperAlertCore {
 
 extension HelperAlertCore {
   /// Every problem's steps (tests).
-  static func allSteps(app: String = "Vogel") -> [[String]] { HelperProblem.allCases.map { steps($0, app: app) } }
+  static func allSteps(app: String = "Master") -> [[String]] { HelperProblem.allCases.map { steps($0, app: app) } }
 }
 
 /// The "Restart helper is on" confirmation's life (fix, the developer 12 Nov 2026: it stayed stuck on screen). It shows at most

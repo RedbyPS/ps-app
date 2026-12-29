@@ -1,10 +1,11 @@
-// PS Fitness: the gym screen (the developer: "track the sets, track what weight I'm doing ... a nice big screen, very
+// Master Fitness: the gym screen (the developer: "track the sets, track what weight I'm doing ... a nice big screen, very
 // readable ... all in like one screen ... a timer between sets ... asked me if it was hard or not").
 // No workout open: a start card with today's day, one giant Start (named after the day), Do a different day and Repeat.
 // A workout open: one exercise at a time, big (swipe or arrows for the others), its sets with big steppers
 // and a big tick. Ticking starts the rest timer and asks "How hard was that?" (RIR) without blocking it.
 // The rules live in core/fitness.ts, the saving in store.ts, the timer in rest.ts; this file only draws.
 // Motion is CSS (transform and opacity only); the swipe writes one CSS variable while the finger moves.
+import { gymPlace, noteGymPlace } from "./gymplace";
 import { useGos } from "../gos/bridge";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { discardWorkout, exAdd, exEnd, exMove, exPatch, exSetCount, exSwap, finishWorkout, continueWorkout, savePlanFrom, savePrefs, setAdd, setExtra, setPatch, setRemove, setsBack, startDay, type FitView } from "./store";
@@ -212,20 +213,21 @@ function Live({ v, onFinished }: { v: FitView; onFinished: (id: string, s: Summa
   const id = doc.id, w = doc.data;
   const list = useMemo(() => liveList(w), [w]);
   const r = useRest();
-  const online = useGos().online;   // PS GOS knows; elsewhere always true
+  const online = useGos().online;   // Master GOS knows; elsewhere always true
   const spot = currentSpot(w);
   const spotId = spot ? w.exercises[spot.exIndex]?.id ?? null : null;
-  const [pinned, setPinned] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(() => gymPlace(id)?.ex ?? null);   // null, but when the Mac's design was just switched (gymplace.ts)
   const curId = pinned && list.some((e) => e.id === pinned) ? pinned : spotId ?? list[list.length - 1]?.id ?? null;
   const idx = Math.max(0, list.findIndex((e) => e.id === curId));
   const cur = list[idx] ?? null;
   const prog = progress(w);
-  const [ask, setAsk] = useState<Ask | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(() => { const a = gymPlace(id)?.ask; return a ? { ...a, fromTick: true } : null; });
   const [focus, setFocus] = useState<Record<string, string>>({});
   const [popped, setPopped] = useState<ReadonlySet<string>>(new Set());
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [panel, setPanel] = useState<Panel>(null);
-  const [undo, setUndo] = useState<{ exId: string; ids: string[]; text: string } | null>(null);
+  const [undo, setUndo] = useState<{ exId: string; ids: string[]; text: string } | null>(() => gymPlace(id)?.undo ?? null);
+  useEffect(() => noteGymPlace({ id, ex: curId, ask: ask && { exId: ask.exId, setId: ask.setId }, undo }), [id, curId, ask, undo]);
 
   // Timers that die with the screen.
   const timers = useRef<number[]>([]);
@@ -537,7 +539,7 @@ function Live({ v, onFinished }: { v: FitView; onFinished: (id: string, s: Summa
 // ---------- the swipe between exercises ----------
 // Every page sits side by side with transform translateX; the one on screen is in the flow (its height is
 // the pager's), the others float. While a finger drags, only a CSS variable changes (no React render).
-function Pager({ idx, ids, onGo, children }: { idx: number; ids: string[]; onGo: (i: number) => void; children: ReactNode[] }) {
+export function Pager({ idx, ids, onGo, children }: { idx: number; ids: string[]; onGo: (i: number) => void; children: ReactNode[] }) {
   const count = ids.length;
   const ref = useRef<HTMLDivElement>(null);
   const muteClick = useRef(0);
@@ -774,7 +776,7 @@ function SetRow({ e, s, j, total, big, current, step, lastText, ctx }: {
   );
 }
 
-function BestBadge({ kind, party }: { kind: BestKind; party: boolean }) {
+export function BestBadge({ kind, party }: { kind: BestKind; party: boolean }) {
   return (
     <span className={cx("fg-best", party && "party")} title={BEST_WORDS[kind]}>
       <StarIcon /> New best<small> · {BEST_WORDS[kind]}</small>
@@ -879,8 +881,8 @@ function HintPill({ text, onApply, onHide }: { text: string; onApply: () => void
 }
 
 // ---------- rest per exercise: "Rest 2:00", tap for Short, Long, -15 / +15 (V1.40: Short and Long) ----------
-function RestChip({ ex, prefs }: { ex: FitLogEx; prefs: FitPrefs }) {
-  const [open, setOpen] = useState(false);
+export function RestChip({ ex, prefs, inline }: { ex: FitLogEx; prefs: FitPrefs; inline?: boolean }) {
+  const [open, setOpen] = useState(!!inline);   // inline: always open (the phone's Options, gos/master/GymLive.tsx)
   const [val, setVal] = useState<number | null>(null);
   const saved = restFor(ex, prefs);
   const secs = val ?? saved;
@@ -909,7 +911,7 @@ function RestChip({ ex, prefs }: { ex: FitLogEx; prefs: FitPrefs }) {
   };
   return (
     <div className={cx("fg-restchip", open && "open")}>
-      <button type="button" className="fg-restchip-b" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button type="button" className="fg-restchip-b" onClick={() => setOpen(inline || !open)} aria-expanded={open}>
         <ClockIcon size={18} /> Rest <b className="f-num">{fmtClock(secs)}</b>
       </button>
       {open && (
@@ -932,8 +934,8 @@ function RestChip({ ex, prefs }: { ex: FitLogEx; prefs: FitPrefs }) {
 }
 
 // ---------- sets per exercise (V1.40, the developer: "2, 3, 5, anything"): "3 sets", tap for -1 / +1 ----------
-function SetsChip({ ex, prefs, wid }: { ex: FitLogEx; prefs: FitPrefs; wid: string }) {
-  const [open, setOpen] = useState(false);
+export function SetsChip({ ex, prefs, wid, inline }: { ex: FitLogEx; prefs: FitPrefs; wid: string; inline?: boolean }) {
+  const [open, setOpen] = useState(!!inline);
   const key = exKey(ex);
   const own = prefs.setsBy?.[key];
   const plain = setsFor(ex, ex.target?.length ?? 0, { ...prefs, setsBy: undefined });
@@ -957,7 +959,7 @@ function SetsChip({ ex, prefs, wid }: { ex: FitLogEx; prefs: FitPrefs; wid: stri
   };
   return (
     <div className={cx("fg-restchip fg-setschip", open && "open")}>
-      <button type="button" className="fg-restchip-b" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button type="button" className="fg-restchip-b" onClick={() => setOpen(inline || !open)} aria-expanded={open}>
         <span className="f-num"><b>{n}</b></span> {n === 1 ? "set" : "sets"}
       </button>
       {open && (
@@ -976,7 +978,7 @@ function SetsChip({ ex, prefs, wid }: { ex: FitLogEx; prefs: FitPrefs; wid: stri
 
 // ---------- the rest timer ----------
 /** The draining bar: one CSS animation over the whole rest (a negative delay starts it part way). */
-function Drain({ r }: { r: RestNow }) {
+export function Drain({ r }: { r: RestNow }) {
   const style = useMemo(() => {
     const total = Math.max(1000, r.total * 1000);
     const left = Math.max(0, r.endsAt - Date.now());
@@ -1014,7 +1016,7 @@ function RestButtons() {
     </div>
   );
 }
-function RestBig({ r, prefs, onClose }: { r: RestNow; prefs: FitPrefs; onClose: () => void }) {
+export function RestBig({ r, prefs, onClose }: { r: RestNow; prefs: FitPrefs; onClose: () => void }) {
   const left = useRestLeft(r);
   // V1.40: this rest only, the other length (the short and long rests are set in Fitness settings).
   const short = restShort(prefs), long = restLong(prefs);
@@ -1073,7 +1075,7 @@ function RirPanel({ ex, set, n, onPick, onClose }: { ex: FitLogEx; set: FitSet; 
 // ---------- add an exercise mid workout ----------
 type NewEx = Parameters<typeof exAdd>[1];
 const LIB_NAMES: ReadonlySet<string> = new Set(LIB.map((x) => x.name.toLowerCase()));
-function AddPanel({ workouts, programs, prefs, swapFor, close, onAdd, onScan }: { workouts: Dated[]; programs: { data: FitProgram }[]; prefs: FitPrefs; swapFor: string | null; close: () => void; onAdd: (ex: NewEx & { sets: FitSet[] }) => void; onScan?: () => void }) {
+export function AddPanel({ workouts, programs, prefs, swapFor, close, onAdd, onScan }: { workouts: Dated[]; programs: { data: FitProgram }[]; prefs: FitPrefs; swapFor: string | null; close: () => void; onAdd: (ex: NewEx & { sets: FitSet[] }) => void; onScan?: () => void }) {
   const [q, setQ] = useState("");
   const res = useMemo(() => searchLib(q, 30), [q]);
   // The developer's own names first (typed in the gym before, or in his plans): one tap brings back last time's weights.
@@ -1134,7 +1136,7 @@ function AddPanel({ workouts, programs, prefs, swapFor, close, onAdd, onScan }: 
 }
 
 // ---------- after Finish ----------
-function SummaryCard({ id, s, label, onClose }: { id: string; s: Summary; label: string; onClose: () => void }) {
+export function SummaryCard({ id, s, label, onClose }: { id: string; s: Summary; label: string; onClose: () => void }) {
   const [out, setOut] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);

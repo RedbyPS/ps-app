@@ -3,8 +3,8 @@
 // and "Keep out of recordings". A master row shows the Mac's own volume. Levels are remembered per
 // app (UserDefaults "mixer.levels") and come back whenever the app plays again.
 //
-// How: an app at 100%, unmuted and not kept out is never touched. Otherwise PS makes a Core Audio
-// process tap of that app's processes (CATapDescription, muted while PS reads it, private), puts it
+// How: an app at 100%, unmuted and not kept out is never touched. Otherwise Master makes a Core Audio
+// process tap of that app's processes (CATapDescription, muted while Master reads it, private), puts it
 // in a private aggregate device with the output device, and plays it back from the real time IO
 // thread with the gain (ramped every buffer, so no clicks; a soft limit above 100%). Nothing is
 // recorded, saved or sent anywhere: the samples go from the tap to the speakers and nowhere else.
@@ -27,7 +27,7 @@
 // permission), is removed within seconds and the app plays untouched again ("can't adjust").
 // macOS asks once for "System Audio Recording", only after the developer's first slider move and a short
 // explanation. GOLDEN RULE: 1Password and Signal are dropped at the first look, never tapped,
-// listed or metered; Signal calls always play untouched. PS itself is never in the list.
+// listed or metered; Signal calls always play untouched. Master itself is never in the list.
 // Everything runs on the mixer's own queue (and the audio thread); a test copy uses a fake backend.
 import AppKit
 import CoreAudio
@@ -127,7 +127,7 @@ final class MixVoice {
 
 final class Mixer {
   static let shared = Mixer()
-  private let q = DispatchQueue(label: "PS mixer", qos: .userInitiated)
+  private let q = DispatchQueue(label: "Master mixer", qos: .userInitiated)
   private var backend: MixBackend!
   private var testDir: String?
   /// The overlay page gets {type:"mixer", ...} while the pop-up is open.
@@ -175,8 +175,8 @@ final class Mixer {
   private func load() {
     let d = UserDefaults.standard
     if testDir == nil, let x = d.data(forKey: "mixer.levels"), let l = try? JSONDecoder().decode([String: Level].self, from: x) { levels = l }
-    // PS 1.65: the mixer has one look. Its old look settings ("mixer.ui": rows, icons, slider, colour, show, sort, meters,
-    // see through) are no longer read; the key stays as it was, so an older PS still finds them.
+    // Master 1.65: the mixer has one look. Its old look settings ("mixer.ui": rows, icons, slider, colour, show, sort, meters,
+    // see through) are no longer read; the key stays as it was, so an older Master still finds them.
     if let x = testFile("mixer.json"), let o = try? JSONDecoder().decode(Saved.self, from: x) { levels = o.levels; asked = o.asked }
     else if testDir == nil { asked = d.bool(forKey: "mixer.asked") }
   }
@@ -207,7 +207,7 @@ final class Mixer {
   }
 
   // ---------- the apps making sound ----------
-  /// GOLDEN RULE: 1Password and Signal never get past here, by the process or by its app. PS itself neither.
+  /// GOLDEN RULE: 1Password and Signal never get past here, by the process or by its app. Master itself neither.
   private func excluded(_ s: String) -> Bool { Protected.matches(s) || s.lowercased().hasPrefix("com.cincee.ps") }
   private func refresh() {
     guard let backend else { return }
@@ -262,9 +262,9 @@ final class Mixer {
       MixRefusal.last = ""
       if let tap = backend.startTap(w.objects, deviceUID: w.device, voice: v) {
         taps[k] = Tapped(tap: tap, voice: v, device: w.device, objects: w.objects, started: Date(), rate: backend.sampleRate(w.device))
-        psLog("PS mixer: adjusting \(groups[k]?.name ?? k)")
+        masterLog("Master mixer: adjusting \(groups[k]?.name ?? k)")
       } else {
-        cant[k] = Date(); psLog("PS mixer: could not adjust \(groups[k]?.name ?? k)\(MixRefusal.last.isEmpty ? "" : ", macOS refused the \(MixRefusal.last)")")
+        cant[k] = Date(); masterLog("Master mixer: could not adjust \(groups[k]?.name ?? k)\(MixRefusal.last.isEmpty ? "" : ", macOS refused the \(MixRefusal.last)")")
       }
     }
     for (k, t) in taps { let l = levels[k] ?? Level(); t.voice.setGain(sleepQuiet || l.muted ? 0 : l.gain) }
@@ -312,7 +312,7 @@ final class Mixer {
   private func fail(_ k: String, _ why: String) {
     taps[k]?.tap.stop(); taps[k] = nil
     cant[k] = Date()
-    psLog("PS mixer: \(groups[k]?.name ?? k) left untouched, \(why)")
+    masterLog("Master mixer: \(groups[k]?.name ?? k) left untouched, \(why)")
     if open { push() }
   }
 
@@ -343,7 +343,7 @@ final class Mixer {
     let run = backend.runningBundles()
     let anyHidden = levels.contains { $0.value.hide }
     if let v = recordingDevice() { h.append("Recording through \(v): apps kept out go straight to your \(backend.outputDevices().first { $0.uid == physicalOutput() }?.name ?? "speakers"), not into it.") }
-    if run.contains("com.obsproject.obs-studio") { h.append("OBS: capture your meeting app only, or exclude Vogel. OBS's own Mac audio capture hears everything Vogel plays.") }
+    if run.contains("com.obsproject.obs-studio") { h.append("OBS: capture your meeting app only, or exclude Master. OBS's own Mac audio capture hears everything Master plays.") }
     let screen = ["com.apple.QuickTimePlayerX": "QuickTime", "com.loom.desktop": "Loom", "pl.maketheweb.cleanshotx": "CleanShot", "com.techsmith.camtasia2023": "Camtasia", "net.telestream.screenflow10": "ScreenFlow"]
     for (b, n) in screen where run.contains(b) { h.append("\(n) records all Mac sound, so it still hears apps kept out.") }
     if anyHidden && h.isEmpty { h.append("Kept out works for recordings made through a loopback device (BlackHole, Loopback). Screen recorders that take all Mac sound still hear it.") }
@@ -374,7 +374,7 @@ final class Mixer {
         if let k = m["key"] as? String { cant[k] = nil; reconcile(); push() }
       case "master":
         backend.setMaster(volume: (m["value"] as? Double).map { Float(max(0, min(1, $0))) }, muted: m["muted"] as? Bool); push()
-      case "prefs": break                                               // PS 1.65: one look, the old look settings are gone
+      case "prefs": break                                               // Master 1.65: one look, the old look settings are gone
       default: break
       }
     }
@@ -508,12 +508,12 @@ final class CoreAudioMix: MixBackend {
     return CoreTap(objects: objects, deviceUID: deviceUID, voice: voice)
   }
   private var listening = false
-  private let listenQ = DispatchQueue(label: "PS mixer listen")
+  private let listenQ = DispatchQueue(label: "Master mixer listen")
   private var change: (() -> Void)?
   private var watchedProcs: [AudioObjectID: AudioObjectPropertyListenerBlock] = [:] // mixer's queue only
   /// The processes of an app with a level set say when they start or stop playing, so its tap starts
-  /// within tens of milliseconds and the mixer hears it go quiet. Only apps PS may adjust are ever
-  /// passed here (1Password, Signal and PS never are). Listening only.
+  /// within tens of milliseconds and the mixer hears it go quiet. Only apps Master may adjust are ever
+  /// passed here (1Password, Signal and Master never are). Listening only.
   func watchPlaying(_ list: [AudioObjectID]) {
     guard change != nil else { return }
     let wanted = Set(list)
@@ -556,11 +556,11 @@ final class CoreTap: MixTap {
   private var proc: AudioDeviceIOProcID?
   init?(objects: [AudioObjectID], deviceUID: String, voice: MixVoice) {
     let d = CATapDescription(stereoMixdownOfProcesses: objects)
-    d.uuid = UUID(); d.muteBehavior = .mutedWhenTapped; d.isPrivate = true; d.name = "PS mixer"
+    d.uuid = UUID(); d.muteBehavior = .mutedWhenTapped; d.isPrivate = true; d.name = "Master mixer"
     let st = AudioHardwareCreateProcessTap(d, &tapID)
     guard st == noErr, tapID != kAudioObjectUnknown else { MixRefusal.last = "tap \(st)"; return nil }
     let desc: [String: Any] = [
-      kAudioAggregateDeviceNameKey: "PS mixer", kAudioAggregateDeviceUIDKey: "ps-mixer-" + UUID().uuidString,
+      kAudioAggregateDeviceNameKey: "Master mixer", kAudioAggregateDeviceUIDKey: "ps-mixer-" + UUID().uuidString,
       kAudioAggregateDeviceMainSubDeviceKey: deviceUID, kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false,
       kAudioAggregateDeviceTapAutoStartKey: true,
       kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: deviceUID]],

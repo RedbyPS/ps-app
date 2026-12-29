@@ -1,7 +1,7 @@
 #!/bin/bash
-# Unit tests for the island's progress check-ins and task timers (PS 1.77, Sources/IslandProgressCore.swift): when it buzzes,
+# Unit tests for the island's progress check-ins and task timers (Master 1.77, Sources/IslandProgressCore.swift): when it buzzes,
 # what keeps it from buzzing, the timer, the words and the motion's numbers. Pure values only: no window opens, no sound plays,
-# PS is never started.
+# Master is never started.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

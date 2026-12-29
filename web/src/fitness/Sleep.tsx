@@ -1,4 +1,4 @@
-// PS Fitness Sleep (V1.40). The developer: "how many hours sleep did you get last night ... so you can see someone slept eight
+// Master Fitness Sleep (V1.40). The developer: "how many hours sleep did you get last night ... so you can see someone slept eight
 // hours a day, five days in a row". Drawn here; the rules are in core/sleep.ts, the saving in sleep-store.ts.
 // - Today screen: once a day, "How did you sleep?" (the 10 second log, with Not today and Stop asking), else one
 //   small row (last sleep and the streak) that opens the Sleep screen.

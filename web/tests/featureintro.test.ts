@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/featureintro.test.ts
-// Feature intros (core/featureintro.ts, PS 1.60): every timing rule. Fake times only, no storage, no network.
+// Feature intros (core/featureintro.ts, Master 1.60): every timing rule. Fake times only, no storage, no network.
 import {
   ACTIVE_NEEDED_MS, GAP_MS, IDLE_MS, INTROS, LATER_AFTER_MS, TICK_CAP_MS, addActive, answer, cleanState, emptyState, introReply, markShown, nextIntro as nextOf, recheckMs, retire,
   type IntroDef, type IntroFacts, type IntroState,
@@ -26,7 +26,7 @@ ok("the list has the WhatsApp intro with its words", WA.id === "whatsapp" && WA.
 ok("ids are unique", new Set(INTROS.map((d) => d.id)).size === INTROS.length);
 ok("no dashes in the words", INTROS.every((d) => !/[–—]/.test(j(d))));
 const NS = INTROS.find((d) => d.id === "notif-stack-165");
-ok("PS 1.65 stacked notifications intro: one Ok button, nothing opens", !!NS && NS.choice === true && NS.show === "Ok" && !NS.later && !NS.guide);
+ok("Master 1.65 stacked notifications intro: one Ok button, nothing opens", !!NS && NS.choice === true && NS.show === "Ok" && !NS.later && !NS.guide);
 
 // ---- 1 minute of ACTIVE use, after an update, idle does not count
 let s = emptyState();

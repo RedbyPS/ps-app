@@ -9,7 +9,7 @@ it with Tesseract on the phone and answers `{type: "gymscan", id, text, conf}` o
 ## Why Tesseract
 
 - Runs fully on the phone, needs no Google Play services (GrapheneOS), no network.
-- Open source (Apache 2.0), so the public PS build stays open.
+- Open source (Apache 2.0), so the public Master build stays open.
 - ML Kit's bundled text model also runs without Play, but it is closed source and sends usage metrics to Google.
 - Android has no text reader of its own. PaddleOCR or RapidOCR (ONNX) read photos better but weigh 15 MB and more.
 

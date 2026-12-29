@@ -12,7 +12,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * PS 1.89 taps189: the kept notification taps on a REAL disk boundary (a file in a temporary folder written by
+ * Master 1.89 taps189: the kept notification taps on a REAL disk boundary (a file in a temporary folder written by
  * FileTapDisk: synced, renamed over, read back), never a string stand in. "Process death" is a new TapBox reading the
  * same folder, which is all a new process has. Fictional accounts only.
  */

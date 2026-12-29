@@ -1,4 +1,4 @@
-// The Clients workspace (PS 1.73, the developer 21 Nov 2026; design: ps-handover-notes/clients-designs.md, the one simple design).
+// The Clients workspace (Master 1.73, the developer 21 Nov 2026; design: ps-handover-notes/clients-designs.md, the one simple design).
 // One screen, read top to bottom, one project at a time: the client tabs, the project (switcher, New project, the ... menu),
 // the stage line, the next call (only when Google Calendar is linked), then Tasks, Checklist and Notes. Full screen; the host
 // (ClientsButton.tsx) opens and closes it. Esc closes whatever is open on top first (bits.tsx cwEscape), then Clients.
@@ -40,11 +40,11 @@ export function ClientsScreen({ onClose, where }: { onClose: () => void; where: 
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 760);
   useEffect(() => { const f = () => setNarrow(window.innerWidth < 760); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   const phone = where === "phone" || narrow;
-  // A short line at the bottom; with `undo` it carries an Undo button and stays a little longer (PS 1.77).
+  // A short line at the bottom; with `undo` it carries an Undo button and stays a little longer (Master 1.77).
   const [msg, setMsg] = useState<{ t: string; n: number; undo?: () => void } | null>(null);
   const say = (t: string, undo?: () => void) => setMsg((m) => ({ t, n: (m?.n ?? 0) + 1, undo }));
   useEffect(() => { if (!msg) return; const h = window.setTimeout(() => setMsg(null), msg.undo ? undoWindow : 4200); return () => window.clearTimeout(h); }, [msg]);
-  // PS 1.77 Delete: the tab goes at once, the delete itself waits out its Undo (core/clienttag.ts undoWindow). Closing Clients
+  // Master 1.77 Delete: the tab goes at once, the delete itself waits out its Undo (core/clienttag.ts undoWindow). Closing Clients
   // before then deletes straight away, as the Undo is gone with the screen.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const waiting = useRef(new Map<string, number>());
@@ -103,7 +103,7 @@ export function ClientsScreen({ onClose, where }: { onClose: () => void; where: 
 }
 
 // ---------- the client tabs ----------
-// PS 1.77 (the developer, 23 Nov 2026): the x on a tab archives it (hides the tab; the client, its projects and tasks stay) with Undo.
+// Master 1.77 (the developer, 23 Nov 2026): the x on a tab archives it (hides the tab; the client, its projects and tasks stay) with Undo.
 // It did nothing before: its question box sat inside the tab strip, which scrolls sideways and so cut off anything below
 // it. Every box of a tab now opens under the strip instead (TabPop). A right click on a tab (a long press on the phone)
 // opens Rename, Delete, Archive, Settings. Archived clients come back from Archived at the end of the strip.
@@ -418,7 +418,7 @@ function Checklist({ id, pv }: { id: string; pv: ProjectView }) {
   const list = pv.priv?.data.checklist ?? [];
   const [text, setText] = useState("");
   const done = list.filter((x) => x.done).length;
-  // PS 1.80: the project steps' row animations and sounds (src/clients/rowfx.ts): in once, tick, fold away.
+  // Master 1.80: the project steps' row animations and sounds (src/clients/rowfx.ts): in once, tick, fold away.
   const rows = useRef<HTMLDivElement>(null);
   useRowEntry(rows, list.map((x) => x.id));
   // Closeout 2: the typed step is a draft held until it is on disk (core/drafts.ts "check"; a retry adds it once).

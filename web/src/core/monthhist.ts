@@ -1,9 +1,9 @@
-// Money and leaderboard history for a future recap (PS 1.65, the developer's friend, 17 Nov 2026: "in the past six months you did X").
+// Money and leaderboard history for a future recap (Master 1.65, the developer's friend, 17 Nov 2026: "in the past six months you did X").
 // One small record per month (kind "mhist"), owner only, sealed with the vault key and synced to the person's own Supabase like the
 // day log. Nothing here is sent to the G Squad or the hub: it only COPIES, on this device, what the person already had.
 //
 //   mine    what you made that month: the amount you typed into the G Squad Leaderboard ("Add what you made in October"),
-//           in the squad's currency. That answer is the only earnings figure PS holds (settings.squadMoney, last 24 months);
+//           in the squad's currency. That answer is the only earnings figure Master holds (settings.squadMoney, last 24 months);
 //           the money Payments of a client project belong to that project and are not read here.
 //   boards  the Leaderboard as you saw it for that month: who was ranked (opaque member id, never a name), their place, and the
 //           values the squad had already shared with you: your own amount, and others' amounts only when the squad rule is
@@ -52,7 +52,7 @@ export function mergeMonth(a: MonthRec, b: MonthRec): MonthRec {
   const boards = older.boards ?? newer.boards; if (boards) out.boards = boards;
   return out;
 }
-/** Every stored copy of every month folded into one each (older PS builds or two devices may have made several). */
+/** Every stored copy of every month folded into one each (older Master builds or two devices may have made several). */
 export function foldMonths(stored: { id: string; data: unknown }[]): Map<string, { rec: MonthRec; ids: string[] }> {
   const out = new Map<string, { rec: MonthRec; ids: string[] }>();
   for (const d of stored) {

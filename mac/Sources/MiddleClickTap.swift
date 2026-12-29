@@ -1,16 +1,16 @@
 import Cocoa
 import Carbon   // IsSecureEventInputEnabled (rarely says yes for other apps on macOS 27, see MiddleClickPauseCalm)
 
-// The Force Touch middle click's mouse taps, inside PS since 1.90 (the developer, 14 Dec 2026: under PS's own Accessibility
+// The Force Touch middle click's mouse taps, inside Master since 1.90 (the developer, 14 Dec 2026: under Master's own Accessibility
 // permission, no separate helper). Vendored from the engine that powered the "PS Middle Click" helper and the
 // standalone PSMiddleClicker (~/Projects/middle-click at 167969a, Sources/Tap.swift); the click rules, browser only
-// holding, drag replay, pressure handling, watchdog and pause rules are the same. What changed for PS:
-// - Never relaunches anything (the helper started a fresh copy of itself; inside PS that would be PS): a tap that
+// holding, drag replay, pressure handling, watchdog and pause rules are the same. What changed for Master:
+// - Never relaunches anything (the helper started a fresh copy of itself; inside Master that would be Master): a tap that
 //   cannot be made, or keeps timing out, is retried with bounded backoff and then stands down
 //   (MiddleClickTapRecovery). MiddleClick.swift decides when the taps may exist at all (switch, permission, conflicts).
-// - Mouse and pressure event types only (MiddleClickCore.clickTypes, pressureTypes), never a keyboard type. PS's
+// - Mouse and pressure event types only (MiddleClickCore.clickTypes, pressureTypes), never a keyboard type. Master's
 //   keyboard tap (TabWatch, main.swift) is a separate tap on its own thread and lock: neither ever waits on the other.
-// - 1Password and Signal (PS's Protected rules, the developer's golden rule): the taps are switched off while one is in front,
+// - 1Password and Signal (Master's Protected rules, the developer's golden rule): the taps are switched off while one is in front,
 //   and every callback reads the gate FIRST and passes the event untouched without looking at it further. Every
 //   held, deferred or synthesized event is checked again at the moment it would go out (MiddleClickPoster): the
 //   front app and the browser window of its press must still hold. If not, nothing goes out, the press is forgotten,
@@ -19,7 +19,7 @@ import Carbon   // IsSecureEventInputEnabled (rarely says yes for other apps on 
 //   held or middle press is abandoned (MiddleClickStepAside), its queued events are cancelled, and a middle down that
 //   went out is let go at the press location, posted to that same verified browser process only.
 // - The callbacks only read event fields, the window cache and one lock that nobody holds across a call into
-//   macOS, and only enqueue log lines (MiddleClickLog). No psLog, no file work, no main thread wait.
+//   macOS, and only enqueue log lines (MiddleClickLog). No masterLog, no file work, no main thread wait.
 // - The taps run on their own threads with their own run loops; AppKit conversion only on the pressure thread.
 //
 // Safety (unchanged from the engine):
@@ -42,8 +42,8 @@ final class MiddleClickTap {
     deliveryGate = MiddleClickGate(state: windows.closedState)
   }
 
-  /// Marks events PS posts for the middle click ("PSMC"), so they pass when they come back. Not the helper's mark,
-  /// so an old helper's or PSMiddleClicker's events are never taken for PS's own.
+  /// Marks events Master posts for the middle click ("PSMC"), so they pass when they come back. Not the helper's mark,
+  /// so an old helper's or PSMiddleClicker's events are never taken for Master's own.
   private let MAGIC: Int64 = 0x5053_4D43
   private let mu = NSLock()
   private var m = MiddleClickMachine()
@@ -83,7 +83,7 @@ final class MiddleClickTap {
   private var calm = MiddleClickPauseCalm()
   private var wanted = false
   private var retryGen = 0
-  /// What PS Settings shows about the tap. onState runs on main when it changes.
+  /// What Master Settings shows about the tap. onState runs on main when it changes.
   private(set) var state: MiddleClickCore.TapState = .none {
     didSet { if state != oldValue { onState?() } }
   }
@@ -143,7 +143,7 @@ final class MiddleClickTap {
     applyEnabled()
   }
 
-  /// MiddleClick.swift: whether the taps may exist (switched on, PS trusted, no conflict, no old helper left).
+  /// MiddleClick.swift: whether the taps may exist (switched on, Master trusted, no conflict, no old helper left).
   func setWanted(_ w: Bool) {
     guard w != wanted else { return }
     wanted = w
@@ -165,7 +165,7 @@ final class MiddleClickTap {
     if wanted && tap == nil { retryGen += 1; install() }
   }
 
-  /// At quit: gives back anything held and waits for it at most 200 ms (quitting PS never hangs here). The tap
+  /// At quit: gives back anything held and waits for it at most 200 ms (quitting Master never hangs here). The tap
   /// threads are only told to stop (CFRunLoopStop), never waited for.
   func shutdown() {
     wanted = false
@@ -293,8 +293,8 @@ final class MiddleClickTap {
       return
     }
     mu.lock(); tap = clicks; pressureTap = pressure; mu.unlock()
-    run(clicks, "PS middle click clicks")
-    run(pressure, "PS middle click pressure")
+    run(clicks, "Master middle click clicks")
+    run(pressure, "Master middle click pressure")
     applyEnabled()
     middleClickLog("taps installed (clicks: active, annotated session level; pressure: listen only, session level)")
     if let secs = recovery.installed(at: ProcessInfo.processInfo.systemUptime) {
@@ -620,7 +620,7 @@ final class MiddleClickTap {
     templates[pressGen] = d
   }
 
-  /// PS 1.90 follow-up (the developer, 16 Dec: firm presses in Firefox and Brave reached stage 2, "middle click sent", no tab
+  /// Master 1.90 follow-up (the developer, 16 Dec: firm presses in Firefox and Brave reached stage 2, "middle click sent", no tab
   /// closed). Since Gate 2 round 4 every event goes straight to the browser's pid (postToPid), so it never passes the
   /// window server's hit test, and nothing fills in which window it is for. A copied real event keeps its window (the
   /// middle up made from the real left up); a made one had none (the middle down, and a synthesized up). A made middle

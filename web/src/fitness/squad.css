@@ -1,4 +1,4 @@
-/* PS Fitness, the G Squad side (V1.40): the Squad screen, compare, challenges, the activity log. Fitness tokens only
+/* Master Fitness, the G Squad side (V1.40): the Squad screen, compare, challenges, the activity log. Fitness tokens only
    (--f-*), so every Fitness look, light and dark, dresses it. Class prefix fq-. Only transform and opacity animate. */
 .fq { --fq-gap: calc(12px * var(--k-dn, 1)); color: var(--f-ink); font-family: var(--f-font); }
 :where(.fq) p, :where(.fq) h2, :where(.fq) h3, :where(.fq) ol, :where(.fq) ul, :where(.fq) dl, :where(.fq) dd { margin: 0; padding: 0; }

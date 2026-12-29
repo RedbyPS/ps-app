@@ -55,7 +55,7 @@ const byOrder = (a: Doc<Todo>, b: Doc<Todo>) => (a.data.order ?? 0) - (b.data.or
 /** Every section's tasks, in order. Repeating tasks show while due (as in Every day). */
 /** With `overdue` (now and the developer's zone), tasks 48 hours past their due are left out: they show on the
  *  Overdue card instead (core/overdue.ts). */
-/** With `land` (PS 1.73, Clients: the person's day by their day end, core/clientwork.ts landDayAt), a one day task waits out
+/** With `land` (Master 1.73, Clients: the person's day by their day end, core/clientwork.ts landDayAt), a one day task waits out
  *  of sight until its do date, and repeating tasks with a rule land on their days at the day end instead of midnight. */
 export function tabLists(every: Doc<Todo>[], groups: TaskGroup[], today: string, overdue?: { now: number; tz: string }, land?: string): TabLists {
   // The AI Inbox's tasks (core/aiinbox.ts) are on no list until they are moved out of it.
@@ -67,7 +67,7 @@ export function tabLists(every: Doc<Todo>[], groups: TaskGroup[], today: string,
   const clientDaily = (t: Todo) => t.type === "daily" && isClientTask(t);
   // Repeating tasks, including Every day, can be Priority 1. Like a repeating client
   // task it leaves the list once ticked (Completed shows it), and it is never kept out on its own calendar date (core/scheduled.ts).
-  // PS 1.92: so does one with a priority number, in Priorities (core/repeatp1.ts isRepeatRanked).
+  // Master 1.92: so does one with a priority number, in Priorities (core/repeatp1.ts isRepeatRanked).
   const rp1 = repeatP1On();
   const p1Rep = (t: Todo) => !clientDaily(t) && isRepeatListed(t, rp1);
   const cut = rp1 ? schedCut(today) : today;
@@ -103,7 +103,7 @@ export function mergeOrder(full: string[], shown: string[]): string[] {
   return out;
 }
 
-/** Groups take any task. Priority 1 and Priorities take one-off tasks, Every day repeating ones. PS 1.83 (core/repeatp1.ts): Priority 1
+/** Groups take any task. Priority 1 and Priorities take one-off tasks, Every day repeating ones. Master 1.83 (core/repeatp1.ts): Priority 1
  *  also takes repeating tasks ("repeat", core/repeatp1.ts moveKind) while that switch is on. */
 export function accepts(key: string, types: MoveKind[]): boolean {
   if (key.startsWith("g:")) return true;
@@ -114,11 +114,11 @@ export function accepts(key: string, types: MoveKind[]): boolean {
 
 /** ids: the tasks moved, top to bottom. index: where they land among the section's rows as shown
  *  (moved rows already in that section count). */
-export type TaskMove = { ids: string[]; to: string; index: number; inbox?: boolean; level?: string | null };   // level (PS 1.73): the Priority 2, 3... box let go over   // inbox (PS 1.68): the tasks come out of the AI Inbox
+export type TaskMove = { ids: string[]; to: string; index: number; inbox?: boolean; level?: string | null };   // level (Master 1.73): the Priority 2, 3... box let go over   // inbox (Master 1.68): the tasks come out of the AI Inbox
 
 /** The saves a move makes: the order of its new section (Priority 1 and Priorities count as one
  *  order, as before), and the moved tasks' group, Priority 1 and "no priority yet" flags. */
-/** inbox (PS 1.68, Dimension X): tasks on no list yet (the AI Inbox, core/aiinbox.ts) that join the section, and leave the inbox in the same write. */
+/** inbox (Master 1.68, Dimension X): tasks on no list yet (the AI Inbox, core/aiinbox.ts) that join the section, and leave the inbox in the same write. */
 export function planMove(lists: TabLists, m: TaskMove, inbox: Doc<Todo>[] = []): { id: string; patch: Partial<Todo> }[] {
   // No Priority 1 group yet: the very top of Priorities starts one (as a drag within it does).
   if (m.to === "prio" && m.index === 0 && !lists.p1.length) m = { ...m, to: "p1" };
@@ -139,7 +139,7 @@ export function planMove(lists: TabLists, m: TaskMove, inbox: Doc<Todo>[] = []):
     : m.to === "prio" ? [...lists.p1.filter((d) => !ids.has(d.id)), ...next] : next;
   // Dropped below a task with no priority yet: it has none either (core/prio.ts).
   const unranked = m.to === "prio" && next.slice(0, at).some((d) => d.data.unranked);
-  // PS 1.73: dropped between two tasks of one priority level, they join that level; anywhere else they are a level of
+  // Master 1.73: dropped between two tasks of one priority level, they join that level; anywhere else they are a level of
   // their own (core/prio.ts levelAfterMove). `m.level` is the box the pointer was let go over, when there is one.
   const level = m.to !== "prio" || unranked ? null
     : levelAfterMove(next.filter((d) => !ids.has(d.id) || d.id === moved[0].id).map((d) => d.id), moved[0].id,
@@ -156,8 +156,8 @@ export function planMove(lists: TabLists, m: TaskMove, inbox: Doc<Todo>[] = []):
         if (!!t.unranked !== unranked) patch.unranked = unranked;
         if ((t.prioGroup ?? null) !== level) patch.prioGroup = level;
       } else {
-        if (moveKind(t) === "repeat" && !!t.p1 !== (m.to === "p1")) patch.p1 = m.to === "p1";   // PS 1.83, core/repeatp1.ts
-        // PS 1.92: a repeating task with a priority number dragged to another section (Priorities takes none) leaves its level.
+        if (moveKind(t) === "repeat" && !!t.p1 !== (m.to === "p1")) patch.p1 = m.to === "p1";   // Master 1.83, core/repeatp1.ts
+        // Master 1.92: a repeating task with a priority number dragged to another section (Priorities takes none) leaves its level.
         if (t.prioGroup) Object.assign(patch, { prioGroup: null, ...(t.dailyRank ? { dailyRank: null } : {}) });
       }
     }

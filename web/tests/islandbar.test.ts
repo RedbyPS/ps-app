@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/islandbar.test.ts
-// PS 1.80 the island's grey bar (core/islandbar.ts): the synced choice, what the page tells the Mac, and the settings patch
+// Master 1.80 the island's grey bar (core/islandbar.ts): the synced choice, what the page tells the Mac, and the settings patch
 // for each answer from the Mac's menus (Turn on, Turn off, Turn off and hide the bar, the choice in Settings). The bar's
 // window, its menu, where it sits and its animation are ps-mac tests/island-ghostbar-test.swift. Fictional settings only.
 import assert from "node:assert/strict";
@@ -111,8 +111,8 @@ ok("the page only tells the Mac about the bar with the vault open, and handles t
 
 ok("Settings: the rows ask the Mac, never save straight from the Tab list", () => {
   const src = readFileSync(new URL("../src/views/IslandBar.tsx", import.meta.url), "utf8");
-  assert.match(src, /psPost\(\{ type: "island:turnOn" \}\)/);
-  assert.match(src, /psPost\(\{ type: "island:bar", show: c \}\)/);
+  assert.match(src, /masterPost\(\{ type: "island:turnOn" \}\)/);
+  assert.match(src, /masterPost\(\{ type: "island:bar", show: c \}\)/);
   assert.ok(!/saveSettings/.test(src));
   assert.ok(!/[\u2013\u2014]/.test(src + readFileSync(new URL("../src/core/islandbar.ts", import.meta.url), "utf8")), "no dashes");
   const settings = readFileSync(new URL("../src/views/IslandSettings.tsx", import.meta.url), "utf8");

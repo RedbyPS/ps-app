@@ -1,6 +1,6 @@
 #!/bin/bash
 # Unit tests for Audio priority (Sources/AudioPriorityCore.swift, AudioPriority.swift) on a FAKE Mac. No real output or
-# microphone is read or changed: Protected, Features and psLog are small stand ins (tests/audiopriority-stubs.swift).
+# microphone is read or changed: Protected, Features and masterLog are small stand ins (tests/audiopriority-stubs.swift).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

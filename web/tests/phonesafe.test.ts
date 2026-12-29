@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/phonesafe.test.ts
-// PS 1.60 phone fixes: full screen panels respect the top safe area, close and minimise are 44 points (core/phonesafe.ts).
+// Master 1.60 phone fixes: full screen panels respect the top safe area, close and minimise are 44 points (core/phonesafe.ts).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { TARGET, barTop, clearOfStatusBar, targetOk, targetSize, topInset } from "../src/core/phonesafe.ts";

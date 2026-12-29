@@ -1,8 +1,8 @@
-// The Annoying 15 min reminders at work (core/remind.ts has the rules). Runs in the page that holds the vault: PS's
+// The Annoying 15 min reminders at work (core/remind.ts has the rules). Runs in the page that holds the vault: Master's
 // main page on a Mac, the page in the phone app.
 //  - Hands the shell the plan (every reminder with its words worked out and its state), only when it changed:
 //    the Mac shows the cards itself (ps-mac Sources/Reminders.swift: only while you are at the Mac, never in a
-//    meeting, under Do Not Disturb or over 1Password and Signal), the phone posts notifications by itself while PS
+//    meeting, under Do Not Disturb or over 1Password and Signal), the phone posts notifications by itself while Master
 //    sleeps (ps-gos Remind.kt).
 //  - Saves each answer from a shell ({type:"remAct"}: confirmed, or Remind me in) in the vault record, so the other
 //    device's card or notification goes too. An answer that comes while the vault is still locked waits here.
@@ -12,7 +12,7 @@
 //  - Alarms (V1.57): the Mac gets them in this plan (their card); the phone does not (it rings them, gymwatch.ts). Their
 //    Acknowledge comes back as an ordinary remAct "done", from either device.
 //  - 1.60: the built in daily reminder ("fu") is gone for everyone: never in the plan, rewritten out of a saved record.
-//  - PS 1.73 (duewatch.ts, core/duealerts.ts): every task due today gets the Annoying reminder from 3 hours before the day ends,
+//  - Master 1.73 (duewatch.ts, core/duealerts.ts): every task due today gets the Annoying reminder from 3 hours before the day ends,
 //    and a Priority 1 task rings an alarm an hour before its 24 hours run out. Both join this plan as ordinary items (the phone
 //    rings the P1 alarms with the gym ring instead, gymwatch.ts; the iPhone web app keeps them as its card and push). Their
 //    answers are saved in the record's `auto`; Done on a nag ticks its task.
@@ -70,10 +70,10 @@ function run() {
   // 1.60: never hand the shells a plan before the saved reminders have loaded: an empty one would cancel every alarm and
   // ring on the phone and make a reminder that was just answered ring again from scratch. They keep the plan they have.
   if (!gymReady({ hasSettings: !!rec, syncing: s.syncing, lastSync: s.lastSync })) return;
-  stampP1Own(s);   // PS 1.73: your own Priority 1 clock, shared with a squad or not
+  stampP1Own(s);   // Master 1.73: your own Priority 1 clock, shared with a squad or not
   const now = Date.now();
   const base = remPlan(rec, !!s.red, { tasks, now, deviceTz: DEVICE_TZ });
-  // PS 1.73: the nags for tasks due today and the Priority 1 alarms, after your own reminders. The phone app rings the P1
+  // Master 1.73: the nags for tasks due today and the Priority 1 alarms, after your own reminders. The phone app rings the P1
   // alarms (gymwatch.ts), so only the Mac and the iPhone web app get them here.
   const due = duePlan(s, now);
   const full = { ...base, items: [...base.items, ...due.nags, ...(PHONE && !MWEB ? [] : due.p1)] };
@@ -81,7 +81,7 @@ function run() {
   // hands them over with the gym plan), so they are left out of the phone's reminder notifications.
   const alarms = new Set((rec?.list ?? []).filter((r) => r.alarm).map((r) => r.id));
   const shown = PHONE && alarms.size ? { ...full, items: full.items.filter((i) => !alarms.has(i.id)) } : full;
-  // PS 1.89 taps189: the phone's plan names the account whose vault made it; an answer on it is kept for that account only (ps-gos Remind.kt).
+  // Master 1.89 taps189: the phone's plan names the account whose vault made it; an answer on it is kept for that account only (ps-gos Remind.kt).
   const plan = PHONE ? { ...shown, account: s.userId } : shown;
   const json = JSON.stringify(plan);
   if (json !== lastPlan) { lastPlan = json; post(PHONE ? { type: "remPlan", plan } : { type: "rem:plan", plan }); }
@@ -102,12 +102,12 @@ export function remAnswer(a: RemAct) {
     if (a.act === "done" && feature("remind-push")) void sb.rpc("push_clear", pushClearArgs(clearRem, a.at || Date.now(), DEVICE_TZ)).then(() => {}, () => {});   // pushes still waiting for it (iPhone) go too, from any device
     if (okTaskId(task)) {
       const d = vaultStore.get().docs.get(task);
-      if (d && !(d.data as { done?: boolean }).done) playTaskTick(task, { remote: !tickLive(a.at, Date.now()) });   // PS 1.87: Done pressed just now ticks with the sound
+      if (d && !(d.data as { done?: boolean }).done) playTaskTick(task, { remote: !tickLive(a.at, Date.now()) });   // Master 1.87: Done pressed just now ticks with the sound
       return setTodoDone(task, true).catch(() => post({ type: "log", text: "reminders: the task could not be ticked yet" }));
     }
   }).catch(() => { waiting.push(a); });
 }
-/** PS 1.89 taps189: a phone's answer, kept on its disk until this says "saved" (src/phonetaps.ts): only in `account`'s
+/** Master 1.89 taps189: a phone's answer, kept on its disk until this says "saved" (src/phonetaps.ts): only in `account`'s
  *  vault. Done is two parts, the answer in the reminders' record AND the task's tick, and "saved" comes only once both are
  *  saved. A replay (the page or the phone died between them) finds the answer already there and does the tick that is
  *  missing; a task ticked, unticked or changed after the tap is left as it is (the newer change wins). */
@@ -134,7 +134,7 @@ export async function remTap(m: Record<string, unknown>, account: string, tapAt:
   try {
     if ((d.data as Todo).done) { await savedCopy(task, account); return "saved"; }
     if (!tapMayTick(d, tapAt, fresh)) return "saved";
-    playTaskTick(task, { remote: !tickLive(m.at as number, Date.now()) });   // PS 1.87: Done pressed just now ticks with the sound (the phone's own clock)
+    playTaskTick(task, { remote: !tickLive(m.at as number, Date.now()) });   // Master 1.87: Done pressed just now ticks with the sound (the phone's own clock)
     await setTodoDone(task, true, { account, at: tapAt });
     return "saved";
   } catch {
@@ -160,7 +160,7 @@ export function startRemWatch(p: Post) {
   vaultStore.subscribe(() => { clearTimeout(timer); timer = window.setTimeout(run, 300); });
   // Once a minute too: a ticked task's "done for now" follows the clock into the next window, and the sweep's wait ends.
   // Only the plan is worked out; it goes to the shell only when it changed.
-  lpInterval("alarms", run, 60_000);   // PS 1.65: rings in Low power mode while Keep reminders ringing is on (core/lowpower.ts)
+  lpInterval("alarms", run, 60_000);   // Master 1.65: rings in Low power mode while Keep reminders ringing is on (core/lowpower.ts)
   run();
 }
 /** Woken (a Mac's wake, the phone's background check, new Mac settings): look now. The plan is resent as it is, so

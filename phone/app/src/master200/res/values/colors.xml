@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.00: the new phone design's floor (web src/gos/master/tokens.css, the k-base colour). Only in a build with masterPhone on. -->
+<resources>
+    <color name="master_bg">#140405</color>
+</resources>

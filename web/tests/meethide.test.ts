@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/meethide.test.ts
-// Hiding a meeting from PS (src/core/meethide.ts): hide, Undo, one occurrence of a repeating event,
+// Hiding a meeting from Master (src/core/meethide.ts): hide, Undo, one occurrence of a repeating event,
 // tidying, and the op that travels from the Tab list. FICTIONAL events only.
 import assert from "node:assert/strict";
 const H = await import("../src/core/meethide.ts");

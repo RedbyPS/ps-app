@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/fitness-scanstate.test.ts
-// PS Fitness, Gym scan states (src/fitness/scan-state.ts, V1.60): scanning, found, not found, added, as plain events the island
+// Master Fitness, Gym scan states (src/fitness/scan-state.ts, V1.60): scanning, found, not found, added, as plain events the island
 // moments hook into. Also checks Scan.tsx says them in the right places. FICTIONAL names.
 import assert from "node:assert/strict";
 import fs from "node:fs";

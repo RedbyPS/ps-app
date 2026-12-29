@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/nldates.test.ts
-// Dates in plain words (core/nldates.ts, PS 1.65): one offline parser for every add box and for voice capture.
+// Dates in plain words (core/nldates.ts, Master 1.65): one offline parser for every add box and for voice capture.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -320,7 +320,7 @@ check("every Friday from next week", { kind: "repeat", due: "2026-11-27", repeat
 check("every month starting Dec 15", { kind: "repeat", due: "2026-12-15", repeat: { unit: "month", from: "2026-12-15" } });
 check("every 2 weeks on Friday", { kind: "repeat", due: "2026-11-20", repeat: { every: 2, unit: "week", from: "2026-11-20" } });
 check("every Friday evening", { kind: "repeat", due: "2026-11-20", time: "18:00", repeat: { every: 1, unit: "week" } });
-check("gym every day starting tomorrow", { title: "gym starting tomorrow", kind: "daily" });  // an Every day task has no start day in PS
+check("gym every day starting tomorrow", { title: "gym starting tomorrow", kind: "daily" });  // an Every day task has no start day in Master
 // ---------- left as text ----------
 check("every first Monday of the month review", null);
 check("every last Friday", null);

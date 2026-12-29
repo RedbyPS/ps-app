@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 import AppKit   // 1.92: NSEvent(cgEvent:) reads an event back as the browser's AppKit would (nothing is posted)
 
-// PS 1.90 Force Touch middle click in process, part 2: everything new around the ported engine. Deterministic and
+// Master 1.90 Force Touch middle click in process, part 2: everything new around the ported engine. Deterministic and
 // offline: no event tap, no permission, no real app is touched. A mock host plays macOS (running apps, quits, the
 // login item, the permission) on a virtual clock; the post queue runs on a private serial queue held still while the
 // context changes; the rest reads the sources.
@@ -19,7 +19,7 @@ private func before(_ s: String, _ a: String, _ b: String) -> Bool {
 }
 
 typealias Core = MiddleClickCore
-let OUR = "/Applications/PS app.app"
+let OUR = "/Applications/Master app.app"
 let HELPER_AT_OURS = OUR + Core.helperTail
 
 // MARK: - Mock host
@@ -68,7 +68,7 @@ final class MockHost: MiddleClickHost {
   func setTap(_ on: Bool) {
     if on && !tapWanted {
       tapStarts += 1
-      // never two middle clicks: no other translator may be running when PS's own tap starts
+      // never two middle clicks: no other translator may be running when Master's own tap starts
       if Core.conflict(apps) != nil { violations.append("tap started while \(Core.conflict(apps)!) runs") }
       if !trustedNow { violations.append("tap started without permission") }
       if !Core.isOn(stored: stored) { violations.append("tap started while switched off") }
@@ -94,20 +94,20 @@ func runLifecycleTests() {
 
   // MARK: Ownership (fails closed)
 
-  test("ownership: only this PS's own embedded helper path, even after an in place replace") {
-    check(Core.owns(helper(1, HELPER_AT_OURS), ourApp: OUR), "the canonical path of the running PS (the folder is gone after the update: still ours)")
+  test("ownership: only this Master's own embedded helper path, even after an in place replace") {
+    check(Core.owns(helper(1, HELPER_AT_OURS), ourApp: OUR), "the canonical path of the running Master (the folder is gone after the update: still ours)")
     check(Core.owns(helper(1, HELPER_AT_OURS + "/"), ourApp: OUR + "/"), "trailing slashes do not matter")
     check(!Core.owns(helper(1, "/Users/x/Old/PS.app" + Core.helperTail), ourApp: OUR), "a missing arbitrary host path: not ours")
-    check(!Core.owns(helper(1, "/Applications/PS copy.app" + Core.helperTail), ourApp: OUR), "a helper inside another (live) PS copy: not ours")
+    check(!Core.owns(helper(1, "/Applications/Master copy.app" + Core.helperTail), ourApp: OUR), "a helper inside another (live) Master copy: not ours")
     check(!Core.owns(helper(1, "/tmp/PS Middle Click.app"), ourApp: OUR), "a suffix only lookalike: not ours")
     check(!Core.owns(helper(1, "/Applications/Evil.app/Contents/MacOS/x"), ourApp: OUR), "the id spoofed elsewhere: not ours")
     check(!Core.owns(helper(1, HELPER_AT_OURS, id: "com.cincee.ps.middleclick.x"), ourApp: OUR), "another id at our path: not ours")
     check(!Core.owns(helper(1, nil), ourApp: OUR) && !Core.owns(helper(1, ""), ourApp: OUR), "no path: not ours")
-    check(!Core.owns(helper(1, NSHomeDirectory() + "/.Trash/PS-20261214-120000.app" + Core.helperTail), ourApp: OUR), "a Trash copy: not ours")
+    check(!Core.owns(helper(1, NSHomeDirectory() + "/.Trash/Master-20261214-120000.app" + Core.helperTail), ourApp: OUR), "a Trash copy: not ours")
   }
 
   test("ownership: the journal bound previous build (Updater.swift swapIn moves the old app aside)") {
-    let prevApp = "/Applications/.ps-update/stage/previous/PS-2612101000"
+    let prevApp = "/Applications/.ps-update/stage/previous/Master-2612101000"
     let prev = Core.previousApp(journalTo: 2612141200, journalPrevious: prevApp, mine: 2612141200)
     check(prev == prevApp, "a journal that installed THIS build names the previous app")
     check(Core.owns(helper(2, prevApp + Core.helperTail), ourApp: OUR, previousApp: prev), "its helper is ours")
@@ -167,7 +167,7 @@ func runLifecycleTests() {
     h.advance(60); c.tick()
     check(h.terminated == [43] && h.forced == [43], "never another try in a loop")
     h.apps = []; c.appsChanged()
-    check(h.tapWanted && h.tapStarts == 1 && c.status == "on" && h.violations.isEmpty, "it quit: PS takes over once")
+    check(h.tapWanted && h.tapStarts == 1 && c.status == "on" && h.violations.isEmpty, "it quit: Master takes over once")
   }
 
   test("retire: the login item cannot be unregistered, logged once, nothing else changes") {
@@ -177,16 +177,16 @@ func runLifecycleTests() {
     check(h.tapWanted && c.status == "on" && h.permissionOpens == 0, "the tap still starts; permissions untouched")
   }
 
-  test("retire: a helper PS does not own is never touched") {
+  test("retire: a helper Master does not own is never touched") {
     let h = MockHost(); h.trustedNow = true
-    let foreign = helper(44, "/Applications/PS copy.app" + Core.helperTail)
+    let foreign = helper(44, "/Applications/Master copy.app" + Core.helperTail)
     h.apps = [foreign]
     let c = controller(h); c.start()
     h.advance(10)
     check(h.terminated.isEmpty && h.forced.isEmpty, "never asked to quit, never forced")
     check(c.status == "conflict" && !h.tapWanted, "conflict, no tap")
     h.apps = []; c.appsChanged()
-    check(h.tapWanted && h.tapStarts == 1, "it quit by itself: PS takes over")
+    check(h.tapWanted && h.tapStarts == 1, "it quit by itself: Master takes over")
   }
 
   test("retire: our old helper starting again later is retired again, bounded") {
@@ -205,7 +205,7 @@ func runLifecycleTests() {
 
   // MARK: Other translators
 
-  test("standalone PSMiddleClicker: PS yields, never quits it, takes over once when it quits") {
+  test("standalone PSMiddleClicker: Master yields, never quits it, takes over once when it quits") {
     let h = MockHost(); h.trustedNow = true; h.apps = [standalone]
     let c = controller(h); c.start()
     check(c.status == "conflict" && c.conflict == .standalone && !h.tapWanted, "conflict standalone: \(c.status)")
@@ -251,7 +251,7 @@ func runLifecycleTests() {
     check(f.status == "on" && fresh.stored == nil, "a Mac that never chose: on, nothing written")
   }
 
-  test("switch off: the old helper is still retired (it would click while PS says off)") {
+  test("switch off: the old helper is still retired (it would click while Master says off)") {
     let h = MockHost(); h.trustedNow = true; h.stored = false
     h.apps = [helper(46, HELPER_AT_OURS)]; h.quitRule[46] = .onTerminate
     controller(h).start()
@@ -272,11 +272,11 @@ func runLifecycleTests() {
     check(!h.tapWanted && c.status == "needsPermission", "taken away: tap removed")
   }
 
-  test("permission button: the legacy op opens PS's own page, and nothing else") {
+  test("permission button: the legacy op opens Master's own page, and nothing else") {
     let h = MockHost(); h.trustedNow = false
     let c = controller(h); c.start()
     c.handle(["op": "accessibility"])
-    check(h.permissionOpens == 1 && !h.tapWanted && h.terminated.isEmpty, "PS's own page, once")
+    check(h.permissionOpens == 1 && !h.tapWanted && h.terminated.isEmpty, "Master's own page, once")
     let mc = src("Sources/MiddleClick.swift")
     check(section(mc, "func openPermission()", "\n").contains("TabWatch.shared.askPermission(force: true)"), "the existing Tab permission shortcut")
     let ask = section(src("Sources/main.swift"), "func askPermission(force: Bool) {", "func start()")
@@ -853,7 +853,7 @@ func runLifecycleTests() {
     letGo.signal()
     check(fronted.wait(timeout: .now() + 3) == .success && readDone.wait(timeout: .now() + 3) == .success, "setFront finished after the read")
     check(tap.gate.state === w.closedState && MiddleClickTap.shared.gate.state === MiddleClickWindows.shared.closedState
-          && MiddleClickWindows.shared.closedState === MiddleClickGate.protected, "one shared closed state in PS")
+          && MiddleClickWindows.shared.closedState === MiddleClickGate.protected, "one shared closed state in Master")
   }
 
   test("gate 2 round 3 finding 6: the launch date is asked only for an app already identified as a browser") {
@@ -1047,7 +1047,7 @@ func runLifecycleTests() {
     check(before(sb, "closure.set(f)", "guard f != front") && before(sb, "closure.set(f)", "onChange?()"), "set(): the closure is published before anything else")
     check(MiddleClickGate.protected === Protected.closure && MiddleClickWindows.shared.closedState === Protected.closure
           && MiddleClickTap.shared.gate.state === Protected.closure && MiddleClickTap.shared.deliveryGate.state === Protected.closure,
-          "PS's tap, its deliveries, its window list and its log share Protected's own closure")
+          "Master's tap, its deliveries, its window list and its log share Protected's own closure")
   }
 
   test("gate 2 round 4 finding 3: a scan paused after its window list while 1Password or Signal comes forward asks no process and publishes nothing") {
@@ -1320,7 +1320,7 @@ func runLifecycleTests() {
           "the cache carries its generation; both reads check it")
   }
 
-  // MARK: Pid delivery carries the window (PS 1.90 follow-up, the developer 16 Dec: Firefox and Brave, stage 2, no tab closed)
+  // MARK: Pid delivery carries the window (Master 1.90 follow-up, the developer 16 Dec: Firefox and Brave, stage 2, no tab closed)
   // Events are built in memory only: none is posted, no tap, no input.
 
   test("pid delivery: a made middle down or up carries the press's window, as a real one would") {
@@ -1579,12 +1579,12 @@ func runLifecycleTests() {
 
   test("tap audit: no synchronous logging or file work on the tap path or under the lock") {
     let tap = src("Sources/MiddleClickTap.swift")
-    for bad in ["psLog(", "FileHandle", ".write(to:", "Data(contentsOf", "contentsOfFile", "NSLog(", "print(", ".sync {", "Thread.sleep", "waitUntilExit"] {
+    for bad in ["masterLog(", "FileHandle", ".write(to:", "Data(contentsOf", "contentsOfFile", "NSLog(", "print(", ".sync {", "Thread.sleep", "waitUntilExit"] {
       check(!tap.contains(bad), "MiddleClickTap.swift has no \(bad)")
     }
     let win = src("Sources/MiddleClickWindows.swift"), mach = src("Sources/MiddleClickMachine.swift"), rec = src("Sources/MiddleClickRecovery.swift")
     for (n, s) in [("windows", win), ("machine", mach), ("recovery", rec)] {
-      check(!s.contains("psLog(") && !s.contains("FileHandle") && !s.contains(".write(to:"), "\(n): no file work")
+      check(!s.contains("masterLog(") && !s.contains("FileHandle") && !s.contains(".write(to:"), "\(n): no file work")
     }
     let log = src("Sources/MiddleClickLog.swift")
     check(section(log, "fileprivate static func write(", "\n}\n").contains("q.async {") && before(log, "q.async {", "FileHandle(forWritingTo"), "the log only enqueues; files are written on its own queue")
@@ -1600,7 +1600,7 @@ func runLifecycleTests() {
     check(!win.contains("kCGWindowName") && !win.contains("kCGWindowOwnerName") && !win.contains("proc_pidpath"), "never a window name, owner name or path")
     check(section(win, "func refresh(minAge: Double = 0) {", "private func load()").contains("if protectedFront || pending"), "no scan while 1Password or Signal is in front")
     check(MiddleClickWindows.appInfo(bundleID: "com.1password.1password").protected && MiddleClickWindows.appInfo(bundleID: "org.whispersystems.signal-desktop").protected,
-          "PS's Protected rules mark them")
+          "Master's Protected rules mark them")
     check(!MiddleClickWindows.appInfo(bundleID: "com.1password.1password").panelService && MiddleClickWindows.appInfo(bundleID: "com.1password.1password").bundleID == nil,
           "nothing else about them is kept")
     check(MiddleClickWindows.appInfo(bundleID: "com.brave.Browser", launched: 5).kind == .browser && MiddleClickWindows.appInfo(bundleID: "com.brave.Browser", launched: 5).launched == 5,
@@ -1608,14 +1608,14 @@ func runLifecycleTests() {
     check(load.contains("MiddleClickPanelHost.hosts(browserWins, panels: panels)") && load.contains("for id in hosts { fresh[CGWindowID(id)] = .other }"), "save box sheets pass straight through")
   }
 
-  test("PS wiring audit: start, quit, settings, bridge, self test copies") {
+  test("Master wiring audit: start, quit, settings, bridge, self test copies") {
     let main = src("Sources/main.swift"), mc = src("Sources/MiddleClick.swift")
     check(main.contains("MiddleClick.shared.start(testDir: ProcessInfo.processInfo.environment[\"PS_SELFTEST\"])"), "started with the self test flag")
     check(section(mc, "func start(testDir: String?) {", "let ourApp").contains("guard !test else { return }"), "a self test copy starts nothing and retires nothing")
     check(section(main, "func applicationWillTerminate(", "\n  }").contains("MiddleClick.shared.stop()"), "quit gives back anything held")
     check(main.contains("d[\"middleClick\"] = MiddleClick.shared.settingsJSON()"), "psSettings.middleClick")
     check(main.contains("case \"middleClick\" where fromMain || fromOverlay:"), "the middleClick message, main or overlay page only")
-    check(mc.contains("Protected.matches(app)") && mc.contains("didActivateApplicationNotification, object: nil, queue: nil"), "the front app reaches the tap at once, by PS's Protected rules")
+    check(mc.contains("Protected.matches(app)") && mc.contains("didActivateApplicationNotification, object: nil, queue: nil"), "the front app reaches the tap at once, by Master's Protected rules")
     check(mc.contains("SMAppService.loginItem(identifier: MiddleClickCore.helperID)") && mc.contains("try s.unregister()"), "only the old login item, unregistered, never registered")
     check(section(mc, "func terminate(_ a:", "func unregisterOldLoginItem").contains("h.bundleIdentifier == MiddleClickCore.helperID"), "quits only ever an old helper, by its handle")
   }
@@ -1647,7 +1647,7 @@ func r4Window(_ num: Int, pid: Int) -> [String: Any] {
 
 // MARK: - 1.92 round 2: the test copy's seams (tests/middleclick-inproc-test.sh puts them into a copy of the tap)
 
-/// Where the test copy of MiddleClickTap sends what PS would post to a pid. Nothing set: dropped (never posted).
+/// Where the test copy of MiddleClickTap sends what Master would post to a pid. Nothing set: dropped (never posted).
 enum MiddleClickTestPost {
   private static let lk = NSLock()
   private static var sink: ((CGEvent, Int32) -> Void)? = nil

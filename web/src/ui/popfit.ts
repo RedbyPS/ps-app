@@ -34,7 +34,7 @@ export function keepPopsOnScreen(root: HTMLElement, sel = ".tm-pop"): () => void
   let raf = 0;
   const run = () => {
     raf = 0;
-    if (tucked()) return;   // PS's hidden one pixel window: never measured there (V1.44 #9, ui/relayout.ts)
+    if (tucked()) return;   // Master's hidden one pixel window: never measured there (V1.44 #9, ui/relayout.ts)
     root.querySelectorAll<HTMLElement>(sel).forEach(fit);
   };
   const queue = () => { if (!raf) raf = requestAnimationFrame(run); };

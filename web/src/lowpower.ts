@@ -1,4 +1,4 @@
-// Low power mode, the app half (PS 1.65, feature "low-power"; the logic and the API for feeds: core/lowpower.ts).
+// Low power mode, the app half (Master 1.65, feature "low-power"; the logic and the API for feeds: core/lowpower.ts).
 // - The person's choice is kept per device (localStorage "ps.lowpower"): a Mac on battery and a phone on the charger
 //   decide for themselves. Nothing about it goes to the server.
 // - On the Mac the main page decides (it holds the keys and runs every feed). It tells the Mac shell
@@ -12,12 +12,12 @@ import { useSyncExternalStore } from "react";
 import { asleepNames, cleanPrefs, lowPower, type LpPrefs, type LpState } from "./core/lowpower.ts";
 import { feature } from "./core/features";
 import { vaultStore } from "./core/vault";
-// No import of ./ps here (it imports this file): ps.ts hands its post over with bindLowPowerShell.
-const PS = import.meta.env.MODE === "ps";
-let psPost: (m: object) => void = () => {};
-let psInOverlay: () => boolean = () => false;
-/** ps.ts, once: how to talk to the Mac shell, and whether this page is the Tab list. */
-export function bindLowPowerShell(post: (m: object) => void, inOverlay: () => boolean) { psPost = post; psInOverlay = inOverlay; }
+// No import of ./master here (it imports this file): master.ts hands its post over with bindLowPowerShell.
+const MASTER_MAC = import.meta.env.MODE === "ps";
+let masterPost: (m: object) => void = () => {};
+let masterInOverlay: () => boolean = () => false;
+/** master.ts, once: how to talk to the Mac shell, and whether this page is the Tab list. */
+export function bindLowPowerShell(post: (m: object) => void, inOverlay: () => boolean) { masterPost = post; masterInOverlay = inOverlay; }
 
 const KEY = "ps.lowpower";
 let started: "main" | "mirror" | null = null;
@@ -48,7 +48,7 @@ function paint() {
 
 /** What the Mac shell and the Tab list get: ids, plain names, why. Small, no keys, nothing private. */
 export function lpForShell(st: LpState = lowPower.state()) {
-  return { on: st.on, why: st.why, asleep: st.asleep, names: asleepNames(st, lowPower.feeds(), PS), alarms: st.prefs.alarms, prefs: st.prefs };
+  return { on: st.on, why: st.why, asleep: st.asleep, names: asleepNames(st, lowPower.feeds(), MASTER_MAC), alarms: st.prefs.alarms, prefs: st.prefs };
 }
 
 /** The main page, the website and the phone: this page decides. */
@@ -64,9 +64,9 @@ export function startLowPower() {
   const tellShell = () => {
     paint();
     keep(lowPower.state().prefs);
-    if (!PS) return;
+    if (!MASTER_MAC) return;
     const json = JSON.stringify(lpForShell());
-    if (json !== last) { last = json; psPost({ type: "lowpower", ...lpForShell() }); }
+    if (json !== last) { last = json; masterPost({ type: "lowpower", ...lpForShell() }); }
   };
   lowPower.subscribe(tellShell);
   tellShell();
@@ -74,7 +74,7 @@ export function startLowPower() {
   const w = window as Window & { __psLowPowerOs?: (on: unknown) => void; __psLowPowerOsNow?: boolean };
   w.__psLowPowerOs = (on) => lowPower.setOs("phone", on === true);
   if (w.__psLowPowerOsNow === true) lowPower.setOs("phone", true);   // it came before this page part started
-  if (PS) psPost({ type: "lowpower:get" });   // macOS Low Power Mode right now
+  if (MASTER_MAC) masterPost({ type: "lowpower:get" });   // macOS Low Power Mode right now
 }
 
 /** The Tab list on the Mac: the main page decides, this page shows its answer. */
@@ -84,7 +84,7 @@ export function startLowPowerMirror() {
   calmMotion();
   lowPower.subscribe(paint);
 }
-/** The main page's answer, from the overlay's state (ps.ts __psOverlay.load). */
+/** The main page's answer, from the overlay's state (master.ts __psOverlay.load). */
 export function setLowPowerMirror(v: unknown) {
   if (started !== "mirror" || !v || typeof v !== "object") return;
   const o = v as { on?: unknown; why?: unknown; prefs?: unknown };
@@ -112,7 +112,7 @@ export function lowPowerPatch(v: unknown) {
 
 /** Settings, the Tab list's button, Wake everything: on the Mac's Tab list it asks the main page. */
 export function setLowPower(p: Partial<LpPrefs> | "wake") {
-  if (PS && psInOverlay()) { psPost({ type: "looks", patch: { lowPower: p === "wake" ? { wake: true } : p } }); }
+  if (MASTER_MAC && masterInOverlay()) { masterPost({ type: "looks", patch: { lowPower: p === "wake" ? { wake: true } : p } }); }
   // The Tab list shows the answer at once; the main page's copy comes back in the next state and agrees.
   if (p === "wake") lowPower.wakeAll(); else lowPower.setPrefs(p);
 }

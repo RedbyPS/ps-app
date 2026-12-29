@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/updatecard.test.ts
-// PS 1.60 phone fixes: the update card's rules (core/updatecard.ts) and its layout (gos/GosUpdate.tsx, gos/gos.css).
+// Master 1.60 phone fixes: the update card's rules (core/updatecard.ts) and its layout (gos/GosUpdate.tsx, gos/gos.css).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cardShape, noteLines, sizeText } from "../src/core/updatecard.ts";

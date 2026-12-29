@@ -1,4 +1,4 @@
-// G Squad direct messages, group chats and pictures hub function (PS 1.65), project zxhvchchfrkfqxuyorqo only. Its own
+// G Squad direct messages, group chats and pictures hub function (Master 1.65), project zxhvchchfrkfqxuyorqo only. Its own
 // function next to `squad` and `chat` (the main squad chat is untouched), so deploying it changes nothing for them.
 // Same door rules as `chat`:
 //
@@ -86,7 +86,7 @@ async function handle(body: Record<string, unknown>) {
   if (Math.random() < 0.01) await db.rpc("dm_tidy");   // gated inside: runs once a day, bounded deletes
 
   switch (act) {
-    // The cheap look (every 2 minutes while PS runs): every conversation with its epoch, newest message time, unread; the pictures' newest change.
+    // The cheap look (every 2 minutes while Master runs): every conversation with its epoch, newest message time, unread; the pictures' newest change.
     case "d_tick":
       return await rpc("dm_status", { p_member: me.id });
 

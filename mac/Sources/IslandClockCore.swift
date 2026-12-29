@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// PS 1.80 island timers (the developer, 1 Dec 2026). The SAME rules as web src/core/islandclock.ts (tests/islandclock.test.ts);
+// Master 1.80 island timers (the developer, 1 Dec 2026). The SAME rules as web src/core/islandclock.ts (tests/islandclock.test.ts);
 // this copy is what the Mac runs. Pure values only: no window, no clock of its own, no sound (tests/island-clock-test.sh).
 // IslandTimerDock.swift draws it.
 //

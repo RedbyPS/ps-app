@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/clients-tab.test.ts
-// PS 1.74: Clients on the Mac's Tab list (core/clientsop.ts, core/clientsact.ts, wired in ps.ts). In 1.73 the Tab list got no
+// Master 1.74: Clients on the Mac's Tab list (core/clientsop.ts, core/clientsact.ts, wired in master.ts). In 1.73 the Tab list got no
 // projects and could not save anything in Clients ("+ New project" did nothing: vault.ts put refused with "Not from the Tab
 // list."). Now the Tab list gets the Clients records and every save goes to the main window as an op, run there on the
 // newest copy. FICTIONAL data only.
@@ -13,7 +13,7 @@ const tests: [string, () => unknown][] = [];
 const ok = (name: string, fn: () => unknown) => tests.push([name, fn]);
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const ID = "0b9f3c1e-1111-4222-8333-944455556666", P = "1c8e2d0f-aaaa-4bbb-8ccc-9dddeeeeffff", WS = "2d7f1e0a-bbbb-4ccc-8ddd-9eeeffff0000";
-/** What psPost does to an op on its way to the main window. */
+/** What masterPost does to an op on its way to the main window. */
 const travel = (o: unknown) => JSON.parse(JSON.stringify(o));
 
 // ---------- every op the Tab list sends arrives as it was sent ----------
@@ -45,7 +45,7 @@ const ops: ClientsOp[] = [
   { op: "saveTemplate", id: P, clientName: "Example Co", taskIds: [ID], today: "2026-11-22" },
   { op: "fromTemplate", id: P, tpl: ID, clientId: ID, today: "2026-11-22" },
   { op: "removeTemplate", id: ID },
-  // PS 1.77: the tab menu
+  // Master 1.77: the tab menu
   { op: "unarchiveClient", id: ID },
   { op: "deleteClient", id: ID },
   { op: "clientSettings", id: ID, patch: { name: "Example Co", colour: "#7FB7F5", contactName: "Jo", email: null } },
@@ -108,14 +108,14 @@ ok("ops run one after another in the order they came (a new client, then its ren
 
 // ---------- wiring ----------
 ok("the Tab list gets the Clients records: projects, their checklist and notes, templates", () => {
-  const p = src("../src/ps.ts");
+  const p = src("../src/master.ts");
   const send = p.slice(p.indexOf("const send = () => {"), p.indexOf("if (cal) docs.push(cal);"));
   for (const k of ["client", "project", "pprivate", "ptpl", "todo"]) assert.match(send, new RegExp(`d\\.kind === "${k}"`), k);
 });
 ok("the Tab list sends Clients saves to the main window, which checks them and runs them", () => {
-  const p = src("../src/ps.ts");
-  const ov = p.slice(p.indexOf("export function startPsOverlay"), p.indexOf("setMirrorWriter((w) =>"));
-  assert.match(ov, /setClientsRelay\(\(op\) => psPost\(\{ type: "looks", patch: \{ clientsOp: op \} \}\)\)/);
+  const p = src("../src/master.ts");
+  const ov = p.slice(p.indexOf("export function startMasterOverlay"), p.indexOf("setMirrorWriter((w) =>"));
+  assert.match(ov, /setClientsRelay\(\(op\) => masterPost\(\{ type: "looks", patch: \{ clientsOp: op \} \}\)\)/);
   assert.match(p, /cleanClientsOp\(patch\.clientsOp\); if \(o\) void runClientsOp\(o\)/);
 });
 ok("every Clients save asks the relay first (nothing in Clients reaches vault.ts put on the Tab list)", () => {
@@ -123,7 +123,7 @@ ok("every Clients save asks the relay first (nothing in Clients reaches vault.ts
   const saves = ["newClient", "renameClient", "orderClients", "removeClient", "newProject", "renameProject", "setProjectStatus", "setNowLine",
     "stageDone", "stageAdd", "stageEdit", "stageMove", "stageRemove", "checkAdd", "checkTick", "checkRemove", "saveNotes", "addClientTodo",
     "editClientTodo", "tickClientTodo", "removeClientTodo", "saveTemplate", "projectFromTemplate", "removeTemplate",
-    "archiveClient", "unarchiveClient", "setClientSettings", "deleteClient", "saveClientActivity", "removeClientActivity"];   // PS 1.77: the tab menu
+    "archiveClient", "unarchiveClient", "setClientSettings", "deleteClient", "saveClientActivity", "removeClientActivity"];   // Master 1.77: the tab menu
   const exported = [...a.matchAll(/^export (?:const|function|async function) (\w+)/gm)].map((m) => m[1]);
   for (const s of saves) {
     assert.ok(exported.includes(s), s);

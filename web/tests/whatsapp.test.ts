@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/whatsapp.test.ts
-// PS 1.60 WhatsApp replies, the app side: phone number cleaning and matching, what each message type shows, dedupe by message id,
+// Master 1.60 WhatsApp replies, the app side: phone number cleaning and matching, what each message type shows, dedupe by message id,
 // the ticks, Dismiss and Remind sync across two devices, cards (once per message, muted and always lists), the 24 hour window,
 // the shared quick replies (no signature), the panel hand over, the switch (fails closed), the guide and its example.
 import assert from "node:assert/strict";
@@ -168,7 +168,7 @@ await ok("24 hour window: text for the last hour, minutes at the end, closed aft
   assert.equal(W.windowOf(null, NOW).open, false);
   assert.equal(W.replyPlan({ wa: "1", lastInAt: iso(60) } as never, NOW), "text");
   assert.equal(W.replyPlan({ wa: "1", lastInAt: iso(60 * 25) } as never, NOW), "template");
-  assert.equal(W.replyPlan({ wa: "", lastInAt: iso(60) } as never, NOW), "none", "only a username: PS cannot answer by number");
+  assert.equal(W.replyPlan({ wa: "", lastInAt: iso(60) } as never, NOW), "none", "only a username: Master cannot answer by number");
   assert.equal(W.windowOf(c(60), NOW).text.includes("hours"), true);
 });
 await ok("send outcomes in plain words", () => {

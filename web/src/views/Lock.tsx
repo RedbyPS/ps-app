@@ -3,19 +3,21 @@ import { lastUsername, ownerRecover, ownerSetup, unlock, unlockPassphraseOnly, B
 import { failedSignIn, signInUsername } from "../core/accountid";
 import { passphraseScore, suggestPassphrase } from "../core/crypto";
 import { Icon, Logo, copyText, useVault } from "../ui/kit";
-import { PsRememberBox } from "./PsRemember";
-import { PS, psPost } from "../ps";
-import { PsSignInRemember, PsSignInShell } from "./PsSignIn";
+import { MasterRememberBox } from "./MasterRemember";
+import { MASTER_MAC, masterPost } from "../master";
+import { MasterSignInRemember, MasterSignInShell } from "./MasterSignIn";
 import { SignInArt } from "./SignInArt";
-import { PsCreateAccount, PsProjectLink, psCanCreate } from "./PsCreate";
+import { MasterCreateAccount, MasterProjectLink, masterCanCreate } from "./MasterCreate";
 import { MOBILE_APP_NAME, appName } from "../core/appname";
 import { MWEB } from "../gos/bridge";
 import { AppMark } from "../mobile/mark";
 import { readAccountName } from "../mobile/link";
 import { LocalLockPanel, SETUP_WORDS, SetupChoice, useCanStart } from "./LocalFirst";
-import { syncWanted, useLocalView } from "../localfirst";
+import { LOCAL_PLATFORM, laterRunning, startLater, syncWanted, useLocalView } from "../localfirst";
+import { LATER_WORDS, showLater } from "../core/laterstart";
+import { CapacityLockNote } from "./Capacity";   // capacity warnings: the block line, no account details
 
-// V1.55: "Scan the code on your Mac" on the phone (the iPhone web app and PS GOS only; loaded only there).
+// V1.55: "Scan the code on your Mac" on the phone (the iPhone web app and Master GOS only; loaded only there).
 const ScanSignInLazy = lazy(() => import("../mobile/ScanSignIn").then((m) => ({ default: m.ScanSignIn })));
 function ScanSignIn(p: { className?: string }) { return <Suspense fallback={null}><ScanSignInLazy {...p} /></Suspense>; }
 
@@ -64,7 +66,7 @@ export function LockScreen() {
   const clientLink = storedClientLink();
   const s = useVault();
   const pending = usePendingRecovery();
-  const [mode, setMode] = useState<Mode>(setupFromLink && !PS ? "setup" : "unlock");
+  const [mode, setMode] = useState<Mode>(setupFromLink && !MASTER_MAC ? "setup" : "unlock");
   const [username, setUsername] = useState(setupFromLink ? "admin" : "");
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
@@ -72,7 +74,7 @@ export function LockScreen() {
   const [rec, setRec] = useState("");
   const [err, setErr] = useState("");
   const [show, setShow] = useState(false);
-  const [create, setCreate] = useState(psCanCreate);   // PS on its own new Supabase project: Create account first
+  const [create, setCreate] = useState(masterCanCreate);   // Master on its own new Supabase project: Create account first
   // V1.49: on a Supabase project of the person's own the passphrase is all sign in needs (core/accountid.ts). A
   // username this device remembers (accounts made with one before V1.49) is used without asking; the field itself
   // only shows behind "Signed up with a username?". The developer's project, the website and the phone app: unchanged.
@@ -87,6 +89,19 @@ export function LockScreen() {
   const localHere = !!lf.head && lf.head.state !== "moved" && !syncWanted(lf.head);   // the data on this device opens without a password
   const startHere = canStart === true && !signIn && !localHere;
   const busy = s.status === "busy";
+  // 22 Dec 2026 (core/laterstart.ts): "Log in and create a password later" on the Mac's Sign in form of a device that
+  // could Start now. While it runs, the form does not sign in (Enter, a pasted passphrase and Unlock all wait).
+  const [later, setLater] = useState(false);
+  const offerLater = showLater({ platform: LOCAL_PLATFORM, canStart, mode, creating: create });
+  async function goLater() {
+    if (busy || later || laterRunning()) return;
+    setErr(""); setLater(true);
+    try {
+      const r = await startLater();
+      if (r === "gone") setErr(LATER_WORDS.gone);
+    } catch (x) { setErr((x as Error).message || "Something went wrong. Try again."); }
+    finally { setLater(false); }
+  }
   const formRef = useRef<HTMLFormElement>(null);
   // Auto login: when a password manager fills the passphrase or it is pasted (many
   // characters arrive at once), submit straight away. Typing by hand still uses Enter,
@@ -94,7 +109,7 @@ export function LockScreen() {
   function onPass(v: string) {
     const jumped = v.length - pass.length >= 6;
     setPass(v);
-    if (mode === "unlock" && jumped && who.trim() && !busy) setTimeout(() => formRef.current?.requestSubmit(), 60);
+    if (mode === "unlock" && jumped && who.trim() && !busy && !later) setTimeout(() => formRef.current?.requestSubmit(), 60);
   }
 
   useEffect(() => {
@@ -114,6 +129,7 @@ export function LockScreen() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (later || laterRunning()) return;   // Start now is running: no sign in on top of it
     setErr("");
     try {
       if (mode === "unlock") {
@@ -144,7 +160,7 @@ export function LockScreen() {
   }
 
   // G Squad, the mobile web app (src/mobile/): its own sign in, the same unlock and recovery key. No setup, no client
-  // links and no demo: a G Squad account is made in PS on the Mac, in the person's own project.
+  // links and no demo: a G Squad account is made in Master on the Mac, in the person's own project.
   if (MWEB && (localHere || startHere)) {
     const toConnect = () => { try { sessionStorage.setItem("psm.connect", "1"); localStorage.removeItem("psm.local"); } catch { /* storage off */ } location.reload(); };
     return (
@@ -165,7 +181,7 @@ export function LockScreen() {
           <SignInArt size={mode === "recover" ? "small" : "full"} />
           <AppMark size={64} />
           <h1>{mode === "recover" ? "Use your recovery key" : `Sign in to ${MOBILE_APP_NAME}`}</h1>
-          <p>{mode === "recover" ? "Choose a new passphrase with the recovery key you saved when you made your account." : `The same ${typed ? "username and passphrase" : "passphrase"} as Vogel on your Mac. Your passphrase never leaves this phone.`}</p>
+          <p>{mode === "recover" ? "Choose a new passphrase with the recovery key you saved when you made your account." : `The same ${typed ? "username and passphrase" : "passphrase"} as Master on your Mac. Your passphrase never leaves this phone.`}</p>
         </header>
         <LocalLockPanel look="mweb" />
         <form className="psm-form psm-in" style={{ ["--d" as string]: "100ms" }} onSubmit={submit} autoComplete="on" ref={formRef}>
@@ -194,6 +210,7 @@ export function LockScreen() {
               </label>
             </>
           )}
+          <CapacityLockNote err={err} />
           {err && <p className="psm-err" role="alert">{err}</p>}
           <button className="psm-btn" disabled={busy} type="submit">
             {busy ? (mode === "unlock" ? "Unlocking..." : "Working on it...") : mode === "unlock" ? "Unlock" : "Recover and unlock"}
@@ -209,38 +226,38 @@ export function LockScreen() {
     );
   }
 
-  // PS on the Mac: its own clean Sign in window (PsSignIn.tsx). Only unlock and the recovery key here.
-  if (PS) {
-    if (localHere) return <PsSignInShell title={appName()} sub="Your list, encrypted on this Mac."><LocalLockPanel look="ps" /></PsSignInShell>;
+  // Master on the Mac: its own clean Sign in window (MasterSignIn.tsx). Only unlock and the recovery key here.
+  if (MASTER_MAC) {
+    if (localHere) return <MasterSignInShell title={appName()} sub="Your list, encrypted on this Mac."><LocalLockPanel look="ps" /></MasterSignInShell>;
     if (startHere) {
-      // Local first (V1.44): the setup choice. Sync opens PS's own Supabase window (this page stays as it is).
+      // Local first (V1.44): the setup choice. Sync opens Master's own Supabase window (this page stays as it is).
       return (
-        <PsSignInShell title={SETUP_WORDS.title} sub={SETUP_WORDS.sub} art="small">
-          <SetupChoice look="ps" onSignIn={() => setSignIn(true)} onSync={() => psPost({ type: "project:setup" })} />
-        </PsSignInShell>
+        <MasterSignInShell title={SETUP_WORDS.title} sub={SETUP_WORDS.sub} art="small">
+          <SetupChoice look="ps" onSignIn={() => setSignIn(true)} onSync={() => masterPost({ type: "project:setup" })} />
+        </MasterSignInShell>
       );
     }
-    if (create) return <PsCreateAccount busy={busy} onSignIn={() => setCreate(false)} />;
+    if (create) return <MasterCreateAccount busy={busy} onSignIn={() => setCreate(false)} />;
     const eye = (
-      <button type="button" className="ps-si-eye" onClick={() => setShow(!show)} aria-label={show ? "Hide passphrase" : "Show passphrase"}><Icon name="eye" size={17} /></button>
+      <button type="button" className="master-si-eye" onClick={() => setShow(!show)} aria-label={show ? "Hide passphrase" : "Show passphrase"}><Icon name="eye" size={17} /></button>
     );
     return (
-      <PsSignInShell title={mode === "recover" ? "Use your recovery key" : `Sign in to ${appName()}`} art={mode === "recover" ? "small" : "full"}
+      <MasterSignInShell title={mode === "recover" ? "Use your recovery key" : `Sign in to ${appName()}`} art={mode === "recover" ? "small" : "full"}
         sub={mode === "recover" ? "Choose a new passphrase with the recovery key you saved at setup." : "Your passphrase never leaves this Mac."}>
-        <form className="ps-si-form" onSubmit={submit} autoComplete="on" ref={formRef}>
+        <form className="master-si-form" onSubmit={submit} autoComplete="on" ref={formRef}>
           <LocalLockPanel look="ps" />
           {typed ? (
-            <label className="ps-si-field"><span>Username</span>
+            <label className="master-si-field"><span>Username</span>
               <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus={!!handle && !username} />
             </label>
           ) : null}
           {mode === "recover" && (
-            <label className="ps-si-field"><span>Recovery key</span>
+            <label className="master-si-field"><span>Recovery key</span>
               <textarea className="mono" value={rec} onChange={(e) => setRec(e.target.value)} autoComplete="off" spellCheck={false} required />
             </label>
           )}
-          <label className="ps-si-field"><span>{mode === "recover" ? "New passphrase" : "Passphrase"}</span>
-            <span className="ps-si-pass">
+          <label className="master-si-field"><span>{mode === "recover" ? "New passphrase" : "Passphrase"}</span>
+            <span className="master-si-pass">
               <input type={show ? "text" : "password"} value={pass} onChange={(e) => onPass(e.target.value)}
                 autoComplete={mode === "recover" ? "new-password" : "current-password"} spellCheck={false} required autoFocus={!typed || !!username} />
               {eye}
@@ -249,30 +266,37 @@ export function LockScreen() {
           {mode === "recover" && (
             <>
               <Strength value={pass} />
-              <label className="ps-si-field"><span>Type it again</span>
+              <label className="master-si-field"><span>Type it again</span>
                 <input type={show ? "text" : "password"} value={pass2} onChange={(e) => setPass2(e.target.value)} autoComplete="new-password" spellCheck={false} required />
               </label>
-              <button type="button" className="ps-si-link start" onClick={() => { const p = suggestPassphrase(); setPass(p); setPass2(p); setShow(true); }}>Suggest a strong passphrase</button>
+              <button type="button" className="master-si-link start" onClick={() => { const p = suggestPassphrase(); setPass(p); setPass2(p); setShow(true); }}>Suggest a strong passphrase</button>
             </>
           )}
-          {mode === "unlock" && <PsSignInRemember />}
+          {mode === "unlock" && <MasterSignInRemember />}
+          <CapacityLockNote err={err} />
           {err && <p className="err" role="alert">{err}</p>}
-          <button className="ps-si-go" disabled={busy} type="submit">
+          <button className="master-si-go" disabled={busy || later} type="submit">
             {busy ? (mode === "unlock" ? "Unlocking..." : "Working on it...") : mode === "unlock" ? "Unlock" : "Recover and unlock"}
           </button>
-          {busy && <p className="ps-si-note">Deriving your key. This takes a moment on purpose.</p>}
-          <button type="button" className="ps-si-link" onClick={() => setMode(mode === "unlock" ? "recover" : "unlock")}>
+          {busy && <p className="master-si-note">Deriving your key. This takes a moment on purpose.</p>}
+          {offerLater && (
+            <div className="master-si-later">
+              <button type="button" className="master-si-alt" disabled={busy || later} onClick={() => void goLater()}>{later ? LATER_WORDS.busy : LATER_WORDS.go}</button>
+              <p className="master-si-note">{SETUP_WORDS.startWhat("Mac")}</p>
+            </div>
+          )}
+          <button type="button" className="master-si-link" onClick={() => setMode(mode === "unlock" ? "recover" : "unlock")}>
             {mode === "unlock" ? "Forgot it? Use your recovery key" : "Back to sign in"}
           </button>
-          {handle && <button type="button" className="ps-si-link" onClick={() => { setErr(""); setTyped(!typed); }}>{typed ? "Sign in with my passphrase only" : "Signed up with a username?"}</button>}
-          {mode === "unlock" && psCanCreate() && <button type="button" className="ps-si-link" onClick={() => setCreate(true)}>Create account</button>}
-          {mode === "unlock" && <PsProjectLink />}
+          {handle && <button type="button" className="master-si-link" onClick={() => { setErr(""); setTyped(!typed); }}>{typed ? "Sign in with my passphrase only" : "Signed up with a username?"}</button>}
+          {mode === "unlock" && masterCanCreate() && <button type="button" className="master-si-link" onClick={() => setCreate(true)}>Create account</button>}
+          {mode === "unlock" && <MasterProjectLink />}
         </form>
-      </PsSignInShell>
+      </MasterSignInShell>
     );
   }
 
-  // PS GOS uses the card below: Start now or the data on this phone first (the website never shows either).
+  // Master GOS uses the card below: Start now or the data on this phone first (the website never shows either).
   if (import.meta.env.MODE === "gos" && (localHere || startHere)) {
     return (
       <div className="lock">
@@ -288,7 +312,7 @@ export function LockScreen() {
   return (
     <div className="lock">
       <form className="lock-card" onSubmit={submit} autoComplete="on" ref={formRef}>
-        {/* PS 1.70: the developer's sign in picture on PS GOS too (never on the website's vault sign in, which clients use). */}
+        {/* Master 1.70: the developer's sign in picture on Master GOS too (never on the website's vault sign in, which clients use). */}
         {import.meta.env.MODE === "gos" && <SignInArt size={mode === "unlock" ? "full" : "small"} />}
         {import.meta.env.MODE === "gos" && <LocalLockPanel look="gos" />}
         {import.meta.env.MODE === "gos" && mode === "unlock" && <div className="stack tight"><ScanSignIn className="btn block" /><span className="hint" style={{ textAlign: "center" }}>Or type your username and password below.</span></div>}
@@ -346,7 +370,8 @@ export function LockScreen() {
           </>
         )}
 
-        {mode === "unlock" && <PsRememberBox />}
+        {mode === "unlock" && <MasterRememberBox />}
+        <CapacityLockNote err={err} />
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn primary block" disabled={busy} type="submit">
           {busy ? "Working on it..." : mode === "unlock" ? "Unlock" : mode === "setup" ? "Create my vault" : "Recover and unlock"}

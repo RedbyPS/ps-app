@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds PSTranslate (tools/translate/PSTranslate.cpp), the offline translator helper, to the path given.
 # The libraries come from build-deps.sh (built once into a cache). The model is NOT part of the app:
-# PS downloads it once into Application Support (Sources/Translate.swift).
+# Master downloads it once into Application Support (Sources/Translate.swift).
 #   bash tools/translate/build-helper.sh <out path>
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"

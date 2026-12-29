@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/posture.test.ts
-// The Posture reminder (src/core/posture.ts, PS 1.65): the settings, the hours (past midnight too), the slots on the clock,
+// The Posture reminder (src/core/posture.ts, Master 1.65): the settings, the hours (past midnight too), the slots on the clock,
 // every reason a slot is skipped or waits (meeting, Sleep mode, away, a long idle, a sleeping Mac), the figure's animation.
 // Times are built from the local clock, so the tests give the same answer in any time zone. FICTIONAL data only.
 import assert from "node:assert/strict";

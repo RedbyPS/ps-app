@@ -1,6 +1,6 @@
 import CoreGraphics
 import Foundation
-// Run: bash tests/island-ghostbar-test.sh. The island's grey bar (Sources/IslandGhostBarCore.swift, PS 1.80).
+// Run: bash tests/island-ghostbar-test.sh. The island's grey bar (Sources/IslandGhostBarCore.swift, Master 1.80).
 var n = 0, bad = 0
 func ok(_ name: String, _ c: Bool) { n += 1; if c { print("ok - \(name)") } else { bad += 1; print("FAIL - \(name)") } }
 typealias C = IslandGhostBarCore
@@ -66,8 +66,8 @@ ok("written down only when it really moved", C.changed(nil, moved) && !C.changed
 ok("odd kept values: home", C.decode(nil) == nil && C.decode([1.0]) == nil && C.decode([0, Double.nan, 0.5]) == nil && C.decode("x") == nil)
 ok("kept values are clamped to the screen", C.decode([0.0, 2.0, -1.0]) == C.Spot(home: false, x: 1, y: 0))
 
-// 6. kept across a restart: written, then read by a fresh reader (a throwaway defaults domain, never PS's own)
-let suite = "ps-test-ghostbar-\(UUID().uuidString)"
+// 6. kept across a restart: written, then read by a fresh reader (a throwaway defaults domain, never Master's own)
+let suite = "master-test-ghostbar-\(UUID().uuidString)"
 if let d = UserDefaults(suiteName: suite) {
   ok("nothing kept yet: home", C.load(from: d) == C.homeSpot)
   C.save(moved, to: d)

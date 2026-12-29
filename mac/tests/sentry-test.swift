@@ -35,7 +35,7 @@ check("engages otherwise", SentryRules.refusal(protectedFront: false, canLock: t
 
 let sentrySrc = (try? String(contentsOfFile: "\(ProcessInfo.processInfo.environment["PS_MAC_DIR"] ?? ".")/Sources/Sentry.swift", encoding: .utf8)) ?? ""
 // Lit and dim
-check("the headline is the fixed literal", SentryRules.title == "Protected by Vogel")
+check("the headline is the fixed literal", SentryRules.title == "Protected by Master")
 check("the Dim Screen words", SentryRules.dimButton == "Dim Screen" && SentryRules.dimLine == "Battery saver, dims screen to save on battery life")
 check("fades are short and smooth", SentryRules.dimFade > 0.2 && SentryRules.dimFade <= 1 && SentryRules.undimFade > 0.1 && SentryRules.undimFade <= SentryRules.dimFade && SentryRules.fadeSteps >= 8)
 check("a fade starts near where it was", abs(SentryRules.fadeStep(from: 0.8, to: 0.03, step: 1, of: 15) - 0.8) < 0.02)
@@ -81,7 +81,7 @@ check("V1.54: a lid stop is told with the end, for the Tab list after the unlock
       && sentrySrc.contains("lidStopCode = code") && !sentrySrc.contains("send(lid: code)"))
 check("V1.54: the page can ask for the lid check before engaging", sentrySrc.contains(#"case "sentry:lidCheck": lidCheck("#) && sentrySrc.contains("SentryLid.shared.probe(done: reply)"))
 
-// PS 1.88 Gate 2 finding 6: a Lullaby sleep's no battery stop ends with the sleep; a Sentry mode the person started keeps its own
+// Master 1.88 Gate 2 finding 6: a Lullaby sleep's no battery stop ends with the sleep; a Sentry mode the person started keeps its own
 var tied = SentryPlanN(lowStop: false, lowPct: SentryRules.lowMin, lid: false, restartH: 72)
 tied.restartSecs = 6 * 3600
 tied.lull = SentryPlanN.LullTie(lowStop: true, lowPct: 15)

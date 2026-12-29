@@ -1,7 +1,7 @@
-// PS Fitness exercise pictures: every library exercise as a start pose, an end pose and its equipment, drawn
+// Master Fitness exercise pictures: every library exercise as a start pose, an end pose and its equipment, drawn
 // by the one rig in pic-rig.ts. About 50 movement patterns cover all 153 exercises; the equipment (barbell,
 // dumbbell, cable, machine, smith...) comes from the library, so "Incline dumbbell press" and "Smith machine
-// incline press" share one pattern. Names PS does not know are matched to a close library exercise, then to a
+// incline press" share one pattern. Names Master does not know are matched to a close library exercise, then to a
 // rough guess by key words ("pull down", "curl"), else a neutral placeholder. Pure: no DOM, unit tested.
 import { getExercise, matchExercise } from "./library.ts";
 import type { Equipment, Exercise, Muscle } from "./types.ts";

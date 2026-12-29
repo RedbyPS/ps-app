@@ -1,5 +1,5 @@
-// PS 1.89 syncmerge (the developer, 11 Dec 2026): the newest edit wins per field, a delete wins only over older edits, and the Mac
-// and the phone never show two different lists. Two (and three) simulated devices: a Mac (the PS build), a phone (the PS
+// Master 1.89 syncmerge (the developer, 11 Dec 2026): the newest edit wins per field, a delete wins only over older edits, and the Mac
+// and the phone never show two different lists. Two (and three) simulated devices: a Mac (the Master build), a phone (the Master
 // GOS build) and, where it says so, a device still on 1.88 (the real 1.88 build from the reference tree), each with its
 // own IndexedDB, network and CLOCK, on one fictional project. Real vault, real actions and REAL supabase-js; only the
 // endpoints are fictional: a small PostgREST and GoTrue (author only, the server's own time on every write, upsert,
@@ -34,9 +34,9 @@ async function bundle(tree: string, mode: "ps" | "gos") {
   ` }, bundle: true, format: "cjs", platform: "browser", write: false, logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: mode, DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: KEY }),
-      __PS_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(tree + (existsSync(tree + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-      __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+      __MASTER_VERSION__: JSON.stringify({ name: "V1.89", build: "fixture" }),
+      __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(tree + (existsSync(tree + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+      __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
   });
   return new vm.Script(outputFiles[0].text, { filename: `syncmerge-${mode}.cjs` });
 }
@@ -504,17 +504,17 @@ await check("a tick made after a delete brings the task back ticked; one made be
   stop();
 });
 
-await check("a delete PS makes by itself always wins, even over a newer edit (as every delete did in 1.88)", async () => {
+await check("a delete Master makes by itself always wins, even over a newer edit (as every delete did in 1.88)", async () => {
   for (const order of ORDERS) {
     const { p, mac, phone, s1, stop } = await pair();
     mac.offline(); phone.offline();
-    await mac.page.deleteTodo(s1, { moved: true }); step(10 * MIN);   // a move to Dimension X: PS's own delete
-    await phone.page.updateTodo(s1, { title: "Fictional edit made after PS's own delete" }); step();
+    await mac.page.deleteTodo(s1, { moved: true }); step(10 * MIN);   // a move to Dimension X: Master's own delete
+    await phone.page.updateTodo(s1, { title: "Fictional edit made after Master's own delete" }); step();
     await back(mac, phone, order);
     for (const d of [mac, phone]) assert.equal(d.has(s1), false, `${d.name}: gone (${order})`);
     same(mac, phone);
     const t = await stored(p, A, s1);
-    assert.deepEqual([t.kind, t.sys, t.at], ["_deleted", true, undefined], "marked as PS's own, with no time");
+    assert.deepEqual([t.kind, t.sys, t.at], ["_deleted", true, undefined], "marked as Master's own, with no time");
     stop();
   }
 });

@@ -1,5 +1,5 @@
 // The screen time timeline across devices (V1.31). Each device draws its own "last hours" line from
-// what it counts itself (PS on the Mac, PS GOS on the phone from GrapheneOS's usage events). To show
+// what it counts itself (Master on the Mac, Master GOS on the phone from GrapheneOS's usage events). To show
 // the OTHER device's line too, each device saves its line in the vault cut into whole hours: one small
 // encrypted record per hour, 24 slots per device (slot = the hour's number mod 24), each slot
 // overwritten a day later. So the vault never holds more than 48 of them, and a save moves only the
@@ -8,7 +8,7 @@
 import type { Doc, ScreenTimeDevice, StLine } from "./model";
 import { isProtectedApp } from "./protected.ts";
 
-/** Which app was in front and when (ms), plus the breaks. The Mac's PS sends this shape (ps-mac
+/** Which app was in front and when (ms), plus the breaks. The Mac's Master sends this shape (ps-mac
  *  ScreenTime.swift timelineJSON), the phone's shell the same (ps-gos Watch.kt ScreenTime). `upTo`:
  *  how far the line was counted, when it came from the other device. */
 export type Timeline = { now: number; from: number; apps: { id: string; name: string }[]; segs: [number, number, number][]; away: [number, number][]; upTo?: number };
@@ -24,7 +24,7 @@ const fits = (device: ScreenTimeDevice, a: { id: string; name: string }) =>
   !isProtectedApp(a.id) && !isProtectedApp(a.name) && isPhoneId(a.id) === (device === "gos");
 
 /**
- * A timeline from PS or the phone's shell, checked (it crossed a bridge): numbers only where numbers
+ * A timeline from Master or the phone's shell, checked (it crossed a bridge): numbers only where numbers
  * belong, sizes capped, 1Password and Signal dropped at the first read. `prefix` is put in front of
  * every app id ("gos:" for the phone, like its day records). Null if it is not a timeline.
  */

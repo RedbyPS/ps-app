@@ -1,6 +1,6 @@
-// node tests/cake-nebula-page-test.mjs [evidence dir]. PS 1.90 Nebula start scene (ui/nebula.html) against a stand in for
+// node tests/cake-nebula-page-test.mjs [evidence dir]. Master 1.90 Nebula start scene (ui/nebula.html) against a stand in for
 // Cake.swift's WK bridge. Only the installed Brave, headless, muted, in a throwaway profile, every host blocked, driven over
-// its debugging port (headless --dump-dom hangs on this Mac). PS is never started; no sound; nothing is sent anywhere.
+// its debugging port (headless --dump-dom hangs on this Mac). Master is never started; no sound; nothing is sent anywhere.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -167,16 +167,16 @@ try {
   log = await scenario({ name: 'no island', initial: null, aim: {}, seconds: 0.85, land: { real: false, signIn: true } });
   ok('no island: never flies to a made up place', near(log.snaps.exit.island.x, W / 2, 1) && near(log.snaps.exit.island.y, H / 2, 1), log.snaps.exit.island);
 
-  // 8. PS still loading: the calm loop holds on the real place until the Mac answers, never ending early.
+  // 8. Master still loading: the calm loop holds on the real place until the Mac answers, never ending early.
   log = await scenario({ name: 'calm hold', target: upperRight, seconds: 0.85, hold: 1500 });
-  ok('hold: no exit until PS is ready', log.at.exit - log.at.built >= 1490, log.at);
+  ok('hold: no exit until Master is ready', log.at.exit - log.at.built >= 1490, log.at);
   ok('hold: the island stays on its place while held', at(log.snaps.held.island, upperRight), log.snaps.held.island);
 
   // 9. Esc or a click early: fades at once, no built, the Mac hands off itself.
   log = await scenario({ name: 'early skip', target: upperRight, seconds: 5.8, update: true, skipAt: 150 });
   ok('early skip: ready, aim, done (nothing else)', JSON.stringify(log.messages) === JSON.stringify(['ready', 'aim', 'done']), log.messages);
   ok('early skip: gone within about 0.3 s', log.at.done < 700, log.at);
-  // 10. Skip while holding for PS.
+  // 10. Skip while holding for Master.
   log = await scenario({ name: 'skip in hold', target: upperRight, seconds: 0.85, hold: 5000, skipAt: 1300 });
   ok('skip in hold: done straight away, no exit from the page', log.messages.at(-1) === 'done' && !log.messages.includes('exit') && log.at.done < 1800, log);
 

@@ -1,7 +1,7 @@
-// PS 1.88 cal401: the developer's Mac said "Could not reach Google Calendar, updated 11 h ago" after the 1.87 update. PS relaunched
+// Master 1.88 cal401: the developer's Mac said "Could not reach Google Calendar, updated 11 h ago" after the 1.87 update. Master relaunched
 // before the network was up, the remembered sign in opened the vault from its saved copy with no Supabase login, and
 // nothing signed in again, so sync stopped and calendar-inbox answered every refresh with 401.
-// Real vault in the PS (Mac) build; IndexedDB, the network and Supabase are fictional. FICTIONAL data only.
+// Real vault in the Master (Mac) build; IndexedDB, the network and Supabase are fictional. FICTIONAL data only.
 // Run: node --experimental-strip-types tests/cal401-resignin.test.ts
 // CAL401_ROOT=<another web tree> runs the same checks on that tree (the 1.87 tree fails them).
 import assert from "node:assert/strict";
@@ -23,9 +23,9 @@ async function bundle() {
   ` }, bundle: true, format: "cjs", platform: "node", write: false, logLevel: "silent", jsx: "automatic",
     loader: { ".css": "empty", ".png": "empty", ".svg": "empty", ".webp": "empty", ".mp3": "empty", ".wav": "empty" },
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ MODE: "ps", DEV: false, BASE_URL: "/client/", VITE_SUPABASE_URL: RED_PROJECT_URL, VITE_SUPABASE_KEY: "sb_publishable_fictional_cal401_fixture" }),
-      __PS_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }),
-      __PS_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
-      __PS_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
+      __MASTER_VERSION__: JSON.stringify({ name: "V1.88", build: "fixture" }),
+      __MASTER_BUILD__: JSON.stringify({ flavour: null, core: null, profile: null, features: JSON.parse(readFileSync(root + (existsSync(root + "core-root/features.json") ? "core-root/features.json" : "../features.json"), "utf8")).features, own: null }),
+      __MASTER_WHATSNEW__: '""', __WEB_SRC__: '""', __WEB_BUILT__: '""' },
     plugins: [{ name: "supabase-fixture", setup(b) {
       b.onResolve({ filter: /^@supabase\/supabase-js$/ }, () => ({ path: "supabase", namespace: "fixture" }));
       b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const createClient = () => globalThis.fixtureServer;" }));

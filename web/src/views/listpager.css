@@ -148,7 +148,7 @@ html.pg-turning::view-transition-new(root) { animation: pg-vt-in .3s cubic-bezie
 .tl-pager.moving .tl-page { will-change: opacity; }
 .tm-overlay[data-pgsw] .tl-strip { will-change: opacity, translate; }
 
-/* PS 1.60 (phone): the iPhone's page dots. One frosted pill (.tl-bed) holds the dots, at least 44 points tall; the two +
+/* Master 1.60 (phone): the iPhone's page dots. One frosted pill (.tl-bed) holds the dots, at least 44 points tall; the two +
    buttons stand outside it with a gap, so a tap on a page never adds one. Tap the left or right half to go back or
    forward, press and slide to scrub (views/ListPager.tsx, core/pagedots.ts). The pill grows a little while held. */
 .tl-dots.tl-phone { gap: 14px; padding: 0; background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; min-height: 44px; touch-action: none; }

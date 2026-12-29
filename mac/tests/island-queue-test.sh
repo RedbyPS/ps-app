@@ -1,6 +1,6 @@
 #!/bin/bash
 # Unit tests for the shared island card queue and the island moment timings (Sources/IslandQueueCore.swift,
-# IslandMotionCore.swift, PS 1.60). Pure values only, no window opens, no sound plays. Safe while someone uses the Mac.
+# IslandMotionCore.swift, Master 1.60). Pure values only, no window opens, no sound plays. Safe while someone uses the Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mktemp -d)"

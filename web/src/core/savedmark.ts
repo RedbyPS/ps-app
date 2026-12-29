@@ -1,4 +1,4 @@
-// PS 1.80 (gos-perf, the developer: the phone app "feels a bit clunky"): every sync check (about every 25 s while PS is open)
+// Master 1.80 (gos-perf, the developer: the phone app "feels a bit clunky"): every sync check (about every 25 s while Master is open)
 // saved the WHOLE local copy of the vault again (every sealed record, several MB) even when nothing had changed. That
 // copy is built and handed to IndexedDB on the page's main thread: 38 ms at 3000 fictional records and 61 ms at 6000
 // in Chromium slowed 6x (tests/savedmark.test.ts notes), a dropped frame or three every 25 s.

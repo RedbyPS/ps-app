@@ -1,22 +1,22 @@
 // The token guide on the person's own screen (V1.49, the developer, 12 Nov 2026). From the "Connect your own Supabase"
-// window (ProjectSetup.swift), PS app opens the exact Supabase page in the default browser and shows, beside the
+// window (ProjectSetup.swift), Master app opens the exact Supabase page in the default browser and shows, beside the
 // browser, a small step card (ui/guide.html) plus one numbered, animated arrow pointing at what to click. On the
-// last step (Copy) PS app watches the clipboard for a Supabase access token; when one is copied it comes to the
+// last step (Copy) Master app watches the clipboard for a Supabase access token; when one is copied it comes to the
 // front by itself with the token already in, and the guide goes away.
 //
-// What PS app may see here (GuideCore has the rules and their tests):
+// What Master app may see here (GuideCore has the rules and their tests):
 //  - the browser window's FRAME only (CGWindowList: process id, layer, bounds; never a title, never the page);
 //  - the clipboard only on the Copy step, never while 1Password or Signal is in front, never a copy made there or
 //    marked concealed or transient, and nothing kept but a match (handed straight to ProjectSetup, never logged).
 // Golden rule: while 1Password or Signal is in front the card and the arrow are hidden and nothing is read; the
-// card never takes focus by itself (a non activating panel), and PS app never comes forward over either app.
+// card never takes focus by itself (a non activating panel), and Master app never comes forward over either app.
 // Mission Control (hard rule 5): the arrow window is a small square around the arrow, the card is the card's size,
 // both ordered out (not just faded) when hidden. Nothing here blocks the main thread: the window list is read on its
 // own queue, the clipboard text too.
 import AppKit
 import WebKit
 
-/// The step card's panel. It can take the keyboard when clicked (so Esc reaches it) without making PS app the
+/// The step card's panel. It can take the keyboard when clicked (so Esc reaches it) without making Master app the
 /// active app, so the browser stays where the person is working.
 final class GuideCardPanel: NSPanel {
   override var canBecomeKey: Bool { true }
@@ -124,7 +124,7 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   /// A token was copied on the Copy step (handed over once, never kept here).
   var onToken: ((String) -> Void)?
-  /// The guide ended without a token. True: the person asked to go back to PS app (Paste it myself, close).
+  /// The guide ended without a token. True: the person asked to go back to Master app (Paste it myself, close).
   var onEnd: ((Bool) -> Void)?
   /// Each step as it shows, for the setup window's own progress.
   var onStep: ((GuideCore.Stage) -> Void)?
@@ -148,8 +148,8 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   private var gen = 0                        // drops answers that arrive after the guide moved on or stopped
   private var frontObs: NSObjectProtocol?
   private var caughtOnce = false
-  private let frameQ = DispatchQueue(label: "PS guide frame", qos: .utility)
-  private let readQ = DispatchQueue(label: "PS guide clipboard", qos: .userInitiated)
+  private let frameQ = DispatchQueue(label: "Master guide frame", qos: .utility)
+  private let readQ = DispatchQueue(label: "Master guide clipboard", qos: .userInitiated)
   private var test: Bool { IS_TEST_COPY || ProjectStore.test }
 
   // MARK: start and stop
@@ -160,7 +160,7 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     gen += 1
     steps = GuideCore.steps(from: stage)
     index = 0
-    psLog("PS guide: started at \(stage.rawValue)")
+    masterLog("Master guide: started at \(stage.rawValue)")
     if card == nil { buildCard() }
     frontObs = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
       self?.frontChanged(n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
@@ -188,7 +188,7 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         c.orderOut(nil)
       })
     }
-    if was && !quiet { psLog("PS guide: stopped") }
+    if was && !quiet { masterLog("Master guide: stopped") }
   }
 
   // MARK: steps
@@ -267,7 +267,7 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
   private func layout() {
     guard running, let card else { return }
-    // Golden rule: nothing of PS app's shows over 1Password or Signal.
+    // Golden rule: nothing of Master app's shows over 1Password or Signal.
     if Protected.front { card.orderOut(nil); hideMarker(); return }
     if IS_TEST_COPY { card.alphaValue = 0; card.setFrameOrigin(NSPoint(x: -20000, y: -20000)); card.orderFrontRegardless(); return }   // parked
     guard let scr = screen(for: browserFrame) else { return }
@@ -323,7 +323,7 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     pasteTimer?.invalidate()
     pasteTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in self?.lookAtClipboard() }
     pasteTimer?.tolerance = 0.05
-    psLog("PS guide: watching the clipboard for a Supabase token (Copy step)")
+    masterLog("Master guide: watching the clipboard for a Supabase token (Copy step)")
   }
 
   private func lookAtClipboard() {
@@ -348,12 +348,12 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     guard !caughtOnce else { return }
     caughtOnce = true
     watch.disarm(); pasteTimer?.invalidate(); pasteTimer = nil
-    psLog("PS guide: a Supabase token was copied, handing it to the setup window")
+    masterLog("Master guide: a Supabase token was copied, handing it to the setup window")
     hideMarker()
     cardCall("caught", ["title": GuideCore.caughtTitle, "text": GuideCore.caughtText])
     let g = gen
     let hand = onToken
-    // The card says "Got your token" for a moment, then PS app comes forward with it already in.
+    // The card says "Got your token" for a moment, then Master app comes forward with it already in.
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
       guard let self, g == self.gen else { return }
       self.stop(quiet: true)
@@ -381,7 +381,7 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     p.becomesKeyOnlyIfNeeded = true
     p.isMovableByWindowBackground = false
     p.appearance = NSAppearance(named: .darkAqua)
-    p.title = "Vogel guide"
+    p.title = "Master guide"
     p.contentView = v
     if IS_TEST_COPY { p.ignoresMouseEvents = true }
     card = p; cardWeb = v; cardReady = false
@@ -410,7 +410,7 @@ final class SetupGuide: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     case "back": if running && !caughtOnce && index > 0 { enter(index - 1) }
     case "reopen":   // "Open the page again": the current step's page, or the tokens page
       if running, let u = URL(string: steps[index].url ?? (steps[index].stage == .account ? GuideCore.signUpURL : GuideCore.tokensURL)) { open(u) }
-    case "close", "paste":   // the close button, Esc, or "Paste it myself": back to PS app's window
+    case "close", "paste":   // the close button, Esc, or "Paste it myself": back to Master app's window
       guard running, !caughtOnce else { return }
       stop()
       onEnd?(true)

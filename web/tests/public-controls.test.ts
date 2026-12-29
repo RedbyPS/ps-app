@@ -5,7 +5,7 @@
 //  1. a control for a feature that runs for everyone sits behind `red &&` / `isRedAccount(...) &&`;
 //  2. anything new is put behind a developer-only gate without being added to RED_GATED below with its reason
 //     (so hiding a control is always a decision, never an accident);
-//  3. a native feature PS starts for everyone (ps-mac main.swift, not inside Owner.whenRed) has its control hidden.
+//  3. a native feature Master starts for everyone (ps-mac main.swift, not inside Owner.whenRed) has its control hidden.
 //     ps-mac is read from PS_MAC_DIR (default ~/Projects/ps/mac); skipped with a note when it is not there.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -22,12 +22,12 @@ let n = 0;
 const ok = async (name: string, fn: () => unknown) => { await fn(); n++; console.log("ok -", name); };
 
 // developer-only on purpose: (b) needs the developer's own accounts, keys or hardware, and the feature itself is off for anyone else;
-// (c) the developer asked for it to stay out of the public PS.
+// (c) the developer asked for it to stay out of the public Master.
 const RED_GATED: Record<string, string> = {
-  Numerology: "c: the developer asked", PsRuleButton: "c: the developer asked (PS rules)", RuleBookHost: "c: the developer asked (website rule book)", DockBtn: "c: phone Rules button",
+  Numerology: "c: the developer asked", MasterRuleButton: "c: the developer asked (Master rules)", RuleBookHost: "c: the developer asked (website rule book)", DockBtn: "c: phone Rules button",
   MorningBrief: "b: Morning brief from the developer's daily report (website Today)", YourNumbers: "c: the developer asked (Numerology on the website Today)",
   CampaignStats: "b: Instantly campaigns", BriefButton: "b: Morning brief from the developer's daily report",
-  // Second Computer left this list in PS 1.65 (the developer, 16 Nov 2026: public, with its own switch, SecondSwitch below).
+  // Second Computer left this list in Master 1.65 (the developer, 16 Nov 2026: public, with its own switch, SecondSwitch below).
   ClientMail: "b: the developer's Gmail",
   ClientReplies: "b: the developer's Gmail", MatchField: "b: the developer's Gmail matching", GmailSettings: "b: the developer's Gmail", MailCardsWeb: "b: the developer's Gmail",
   NewTasks: "b: Telegram AT tasks and Claude suggestions", ClaudeAccess: "b: Claude's agent account", BgProblemCard: "b: the developer's background videos", GosAddVideoTile: "b: the developer's background videos",
@@ -42,12 +42,12 @@ const PUBLIC_CONTROLS: Record<string, string> = {
   NetButton: "the network monitor (NetMonitor.swift)", CalSwitch: "meetings from this Mac's Calendar (LocalCalendar.swift, src/calrefresh.ts; V1.43 its own row in Settings)", RebootCard: "auto reboot (AutoReboot.swift)", SecurityButton: "the Security panel",
   TypedPrioSwitch: "typed P1, P2, P3 in the add boxes (core/typedprio.ts)",
   TelegramBotSettings: "Add Telegram Bot: the key, Link my Telegram, Test, Remove, the rules (src/tgbot.ts, TelegramBot.swift, ps-gos TgBot.kt, V1.47)",
-  AudioPriorityLists: "Audio priority: the Speakers and Microphones order in the volume mixer (AudioPriority.swift, PS 1.65, replaced Headphones mode)",
+  AudioPriorityLists: "Audio priority: the Speakers and Microphones order in the volume mixer (AudioPriority.swift, Master 1.65, replaced Headphones mode)",
   EditButton: "Edit mode: moved and removed panels (views/EditMode.tsx, G Squad)",
   IslandPlace: "the Dynamic Island's position on this Mac (Island.swift island.pos, G Squad)", IslandPosRow: "the same, in the island's own settings",
   IslandAwayRow: "Show it now while the island is away (right click > Disappear, V1.58)", IslandHideRow: "how long a click on the island's top line hides it (settings.island.hide, Island.swift, V1.40)",
   AutoResetSetting: "the automatic Reset and its time (core/resetday.ts, actions.ts maybeAutoReset, 8 Nov 2026)",
-  SecondSwitch: "Second Computer's On/Off, Settings, Second Computer (the Mac's Second.setOn and the page's stopSecond, PS 1.65)",
+  SecondSwitch: "Second Computer's On/Off, Settings, Second Computer (the Mac's Second.setOn and the page's stopSecond, Master 1.65)",
   MediaGuardSettings: "the AirPods card (MediaGuard.swift, everyone's since V1.40)", AirPodsFix: "Give AirPods button back to Spotify (MediaGuard.swift reconfigure, V1.40)",
 };
 const GATE = /(?:\bred|isRedAccount\([^()]*(?:\([^()]*\))?[^()]*\))\s*&&\s*(?:import\.meta\.env\.MODE !== "gos"\s*&&\s*)?\(?\s*(?:<Slot id="[a-z0-9-]+">\s*)?<([A-Za-z]+)/g;   // through an Edit mode Slot (views/EditMode.tsx)
@@ -106,7 +106,7 @@ await ok("the reminders' words: one line, trimmed, at most 80 characters; Settin
   const s = all.find((x) => x.f === "views/RemindSettings.tsx")!.t;
   assert.match(s, /maxLength=\{max\}/);
   assert.doesNotMatch(s, /dangerouslySetInnerHTML/);
-  assert.match(all.find((x) => x.f === "views/PsSettings.tsx")!.t, /\n\s*<RemindSettings \/>/);
+  assert.match(all.find((x) => x.f === "views/MasterSettings.tsx")!.t, /\n\s*<RemindSettings \/>/);
   assert.match(all.find((x) => x.f === "views/SettingsGroups.tsx")!.t, /<RemindSettings \/>/);
 });
 console.log(`public-controls: ${n} passed`);

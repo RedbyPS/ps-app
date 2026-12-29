@@ -1,12 +1,13 @@
-// Proton Mail through Proton Mail Bridge (PS 1.65). Pure rules (no DOM, no vault writes, no network), so tests/protonmail.test.ts runs them.
+// Proton Mail through Proton Mail Bridge (Master 1.65). Pure rules (no DOM, no vault writes, no network), so tests/protonmail.test.ts runs them.
 //
-// Proton Mail Bridge is Proton's own Mac app. It runs a mail server on the person's own Mac, and PS on that Mac reads the unread
+// Proton Mail Bridge is Proton's own Mac app. It runs a mail server on the person's own Mac, and Master on that Mac reads the unread
 // mail from it (Sources/ProtonBridge.swift, tested in ProtonBridgeCore.swift) and hands this page plain rows. Nothing about it goes
 // into the vault or to any server: the rows live in memory on this device, the Bridge password lives only in the Mac's Keychain
-// (typed into a small PS window, never into this page), and a click on Done is remembered by PS on that Mac.
+// (typed into a small Master window, never into this page), and a click on Done is remembered by Master on that Mac.
 //
 // The email panel shows a Proton email like a Gmail one (same row, marked Proton) when its sender is one of the person's clients
 // or on their Always notify me list, and not muted (the same rules as Gmail, core/mailrules.ts). Reply goes only on the person's click.
+import { plainText } from "./plaintext.ts";
 import type { ClientRec, Doc } from "./model";
 import { buildMatcher, replierName } from "./mail.ts";
 import { mailVerdict, type MailRules } from "./mailrules.ts";
@@ -18,13 +19,13 @@ export const PROTON_INBOX = "https://mail.proton.me/u/0/inbox";
 export const BRIDGE_DEFAULT_HOST = "127.0.0.1";
 export const BRIDGE_DEFAULT_PORT = 1143;
 
-/** One unread email as PS on the Mac sends it. */
+/** One unread email as Master on the Mac sends it. */
 export interface ProtonIn { key: string; from: string; fromName: string | null; subject: string; snippet: string; date: string }
 
 const str = (x: unknown, n: number) => (typeof x === "string" ? x.slice(0, n) : "");
 const EMAIL = /^[^\s@<>()",;:\\]+@[^\s@<>()",;:\\]+\.[^\s@<>()",;:\\]+$/;
 
-/** The rows from PS, checked: anything odd is dropped, never trusted. At most 60. */
+/** The rows from Master, checked: anything odd is dropped, never trusted. At most 60. */
 export function cleanProtonRows(v: unknown): ProtonIn[] {
   if (!Array.isArray(v)) return [];
   const out: ProtonIn[] = [];
@@ -41,7 +42,7 @@ export function cleanProtonRows(v: unknown): ProtonIn[] {
   return out;
 }
 
-/** What PS says about the link (never a password, never a fingerprint). */
+/** What Master says about the link (never a password, never a fingerprint). */
 export interface ProtonStatus {
   linked: boolean;
   host: string | null; port: number | null; user: string | null;
@@ -75,13 +76,13 @@ export function cleanProtonStatus(v: unknown): ProtonStatus {
 
 /** The words for a problem code. `certChanged` is the only one that asks the person to decide. */
 export const PROTON_PROBLEMS: Record<string, string> = {
-  bridgeDown: "Proton Mail Bridge is not running. Open the Bridge app on this Mac, then Vogel tries again by itself.",
+  bridgeDown: "Proton Mail Bridge is not running. Open the Bridge app on this Mac, then Master tries again by itself.",
   badPassword: "Bridge did not accept the password. Copy the password shown in the Bridge app, not your Proton login password.",
-  certChanged: "Bridge's security certificate is not the one Vogel saw when you linked it. This happens after reinstalling Bridge. If you did that, choose Trust the new one. If not, do not.",
+  certChanged: "Bridge's security certificate is not the one Master saw when you linked it. This happens after reinstalling Bridge. If you did that, choose Trust the new one. If not, do not.",
   notLoopback: "That address is not this Mac. Proton Bridge always runs on 127.0.0.1.",
   badInput: "Check the address, the port and the username, then try again.",
-  timeout: "Bridge did not answer in time. Vogel tries again by itself.",
-  protocol: "Bridge answered something Vogel did not expect. Vogel tries again by itself.",
+  timeout: "Bridge did not answer in time. Master tries again by itself.",
+  protocol: "Bridge answered something Master did not expect. Master tries again by itself.",
   keychain: "The Mac would not keep the password in the Keychain. Try again.",
   noLink: "Proton Mail is not linked.",
   maybeSent: "Bridge took the reply but its answer never came. It may have gone. Check the Sent folder in Proton before you send it again.",
@@ -97,7 +98,7 @@ export const PROTON_WORDS = {
   steps: [
     "Install Proton Mail Bridge on this Mac, open it and sign in to your Proton account.",
     "In the Bridge app, open your account. It shows an address, a port, a username and a password for your mail app.",
-    "Type the address, the port and the username here. The password goes into a small Vogel window and then into this Mac's Keychain.",
+    "Type the address, the port and the username here. The password goes into a small Master window and then into this Mac's Keychain.",
   ],
   download: "Get Proton Mail Bridge",
   address: "Bridge address", port: "Bridge port", user: "Username",
@@ -105,12 +106,12 @@ export const PROTON_WORDS = {
   button: "Link", linking: "Linking",
   linked: "Linked", problem: "Problem", unlink: "Unlink", unlinkSure: "Unlink and forget the password?", refresh: "Check now",
   trust: "Trust the new one",
-  keychain: "The password is kept only in this Mac's Keychain. Vogel only ever talks to 127.0.0.1, the Bridge app on this Mac.",
-  macOnly: "Proton Mail is read by Vogel on your Mac.",
-  working: "Reading your Proton inbox", never: "Vogel only reads. It never marks anything as read.",
+  keychain: "The password is kept only in this Mac's Keychain. Master only ever talks to 127.0.0.1, the Bridge app on this Mac.",
+  macOnly: "Proton Mail is read by Master on your Mac.",
+  working: "Reading your Proton inbox", never: "Master only reads. It never marks anything as read.",
   badge: "Proton",
   sentOk: "Sent through Proton", sendFail: "Not sent",
-  intro: { headline: "New: read your Proton Mail here", ask: "Did you know Vogel can show your clients' Proton Mail, through Proton Mail Bridge?", show: "Show me", later: "Later", settings: "Settings, Client emails, Link Proton Mail" },
+  intro: { headline: "New: read your Proton Mail here", ask: "Did you know Master can show your clients' Proton Mail, through Proton Mail Bridge?", show: "Show me", later: "Later", settings: "Settings, Client emails, Link Proton Mail" },
   introSteps: [
     "Install Proton Mail Bridge on your Mac and sign in.",
     "Open Settings, Client emails, Link Proton Mail.",
@@ -147,7 +148,7 @@ export function protonMailRows(rows: readonly ProtonIn[], clients: readonly Clie
     out.push({
       cardId: protonCardId(r.key), via: "proton", who,
       company: c && c.data.name.toLowerCase() !== who.toLowerCase() ? c.data.name : null,
-      subject: r.subject, preview: r.snippet, at: r.date, url: PROTON_INBOX, count: 1,
+      subject: r.subject, preview: plainText(r.snippet), at: r.date, url: PROTON_INBOX, count: 1,
     });
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
@@ -159,7 +160,7 @@ interface Mirror { rows: ProtonIn[]; status: ProtonStatus; sent: Record<string, 
 let mirror: Mirror = { rows: [], status: NO_STATUS, sent: {} };
 const subs = new Set<() => void>();
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-/** A message from PS. True when it was ours. */
+/** A message from Master. True when it was ours. */
 export function protonShellMessage(m: { type?: string; [k: string]: unknown }): boolean {
   if (typeof m?.type !== "string" || !m.type.startsWith("proton:")) return false;
   if (m.type === "proton:rows") {

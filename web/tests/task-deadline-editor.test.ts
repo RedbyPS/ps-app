@@ -26,7 +26,7 @@ test("Deadline handles adding, changing and clearing dates with the same shape a
 });
 
 test("the Mac bridge uses the existing deadline validator for saves and guarded Undo", () => {
-  const src = readFileSync(new URL("../src/ps.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../src/master.ts", import.meta.url), "utf8");
   assert.match(src, /const deadline = cleanDeadline\(p\?\.deadline\);\s*if \(deadline !== undefined\) o\.deadline = deadline;/);
   assert.match(src, /updateTodo\(m\.id, cleanPatch\(m\.patch\), m\.onlyIf && cleanPatch\(m\.onlyIf\)\)/);
   assert.deepEqual(cleanDeadline(JSON.parse(JSON.stringify(original))), original);

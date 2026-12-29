@@ -3,6 +3,7 @@
 // Send asks nothing more and shows "Sending in 10 s, Undo" on the row first. Cancel, Esc and the phone's Back close the
 // box and keep the words for next time (on this device). Nothing here sends: `onSend` runs only when the Undo window
 // has run out after the developer's own click on Send.
+import { plainText } from "../core/plaintext";
 import { useEffect, useRef, useState } from "react";
 import { MESSAGE_MAX, makeDrafts } from "../core/inlinereply";
 import { firstSentences } from "../core/mail";
@@ -41,7 +42,7 @@ export function ReplyBox({ cardId, who, last, onClose, onSent }: {
   };
   return (
     <div className="tm-rb" role="group" aria-label={`Reply to ${who}`} onMouseDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      {last && <blockquote className="tm-rb-last"><b>{who} wrote</b>{firstSentences(last, 12)}</blockquote>}
+      {last && <blockquote className="tm-rb-last"><b>{who} wrote</b>{firstSentences(plainText(last), 12)}</blockquote>}
       <textarea ref={ta} className="tm-rb-ta no-drag" value={text} rows={4} maxLength={MESSAGE_MAX} placeholder={`Reply to ${who}`} aria-label="Your reply"
         onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } }} />

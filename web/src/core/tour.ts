@@ -1,4 +1,4 @@
-// "Where things live" tour (PS 1.65, the developer's friend, 17 Nov 2026: "In the What's new, don't bombard the user immediately with a
+// "Where things live" tour (Master 1.65, the developer's friend, 17 Nov 2026: "In the What's new, don't bombard the user immediately with a
 // bunch of What's new stuff and tutorials everywhere. After about a minute of someone on the app, explain where each thing lives:
 // where the Proton Bridge stuff is, where each new thing is.").
 //
@@ -17,7 +17,7 @@ export const TOUR_ID = "tour-165";
 /** The tour's own switch (features.json). */
 export const TOUR_FEATURE = "whats-new-tour";
 /** The intros the tour replaces (core/featureintro.ts INTROS ids): marked done when the tour runs. */
-export const TOUR_FOLDS: readonly string[] = ["receipts", "posture-165", "checklist-165", "notif-stack-165", "gsquad-v3-165", "gsquad-pieces-165", "gsquad-dm", "proton-bridge-165", "settings-assistant-165", "activity-monitor-165"];
+export const TOUR_FOLDS: readonly string[] = ["receipts", "posture-165", "checklist-165", "notif-stack-165", "gsquad-v3-165", "gsquad-pieces-165", "gsquad-dm", "proton-bridge-165", "activity-monitor-165"];
 
 export interface TourStep {
   /** Which feature ids show this step: ANY one on is enough (a feature can have a few, for example G Squad's look and its messages). */
@@ -44,16 +44,15 @@ export const TOUR_STEPS: TourStep[] = [
   { ids: ["notif-stack"], title: "Stacked notifications", line: "With many waiting you see the newest and a +number. Point at the +number to open the rest.", where: "On the island. Switch: Settings, G Squad, From the squad", on: ["mac"] },
   { ids: [ACTIVITY_FEATURE], title: "Activity monitor", line: "See what your Mac is doing, live, and end a stuck app.", where: "The chart button next to Network, top right of the Tab list. Switch: Settings, Mac, Activity monitor", on: ["mac"] },
   { ids: ["proton-bridge"], title: "Proton Mail", line: "Read your clients' Proton Mail in the email panel.", where: "Settings, Client emails, Link Proton Mail", on: ["mac"], mail: true },
-  { ids: ["settings-assistant"], title: "Settings assistant", line: "Tell a little bot what you want and it finds the setting and takes you there.", where: "The bot at the top of Settings. Switch: Settings, Settings assistant" },
   { ids: ["time-estimates"], title: "Time estimates", line: "Give tasks an estimate, see how long they really took, and get a quiet line when the day is too full.", where: "A task's Edit (on a Mac also its right click menu), Estimate and Start. Switches: Settings, Your list" },
   { ids: ["fuller-history"], title: "Fuller history", line: "A private record of tasks you missed, added or deleted.", where: "Settings, Privacy and sharing, Fuller task history" },
   { ids: ["gsquad-v3", "gsquad-dm"], title: "G Squad, new look", line: "A new look with direct messages and group chats.", where: "Open G Squad. Your picture: Squad settings, Your name and picture" },
   { ids: ["gsquad-pieces"], title: "G Squad on your pages", line: "Put the squad chat, the leaderboard or who is working on any page.", where: "Edit mode, Add, the G Squad pieces" },
-  { ids: ["nl-dates"], title: "Dates in plain words", line: "Type tomorrow 9am or every Friday in a new task and Vogel sets it. Click the chip to keep the words.", where: "Any Add a task box. Switch: Settings, Your list, Dates in plain words" },
+  { ids: ["nl-dates"], title: "Dates in plain words", line: "Type tomorrow 9am or every Friday in a new task and Master sets it. Click the chip to keep the words.", where: "Any Add a task box. Switch: Settings, Your list, Dates in plain words" },
   { ids: ["low-power"], title: "Low power mode", line: "One click on the leaf puts the background to sleep and keeps your list going.", where: "The leaf at the top right of the Tab list, next to Network. Switch: Settings, Low power mode" },
   { ids: ["voice-capture"], title: "Speak your tasks", line: "Hold the microphone and say a few tasks. You check them before they are added.", where: "The microphone in the Add task window. Switch: Settings, Your list, Speak your tasks", on: ["mac"] },
   { ids: ["tz-focus"], title: "Time zones, opened tall", line: "Click a time zone to open it where the list is. Hover works as before.", where: "Time zones in the Tab list. Switch: Settings, Time and reset, Click a time zone to open it", on: ["mac", "web"] },
-  { ids: ["audio-priority"], title: "Speakers and microphones in order", line: "Drag your speakers and microphones into order. Vogel uses the top one that is connected.", where: "The volume mixer button in the Tab list. Switch: Settings, Mac, Audio priority", on: ["mac"] },
+  { ids: ["audio-priority"], title: "Speakers and microphones in order", line: "Drag your speakers and microphones into order. Master uses the top one that is connected.", where: "The volume mixer button in the Tab list. Switch: Settings, Mac, Audio priority", on: ["mac"] },
   { ids: ["alarm-once"], title: "Just tomorrow", line: "Went to bed late? Skip tomorrow's alarm or set it later, just once. It asks for Touch ID.", where: "The Sleep mode screen, under your alarm. Also Settings, Sleep mode, Wake me up and alarms" },
   { ids: ["whats-new-tour"], title: "Edit mode on your phone", line: "Zoom out to move your pages and panels around.", where: "The Edit button at the top left of your list", on: ["phone"] },
 ];

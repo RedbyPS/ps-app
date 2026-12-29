@@ -1,14 +1,14 @@
 // "New in this version" pop-ups (V1.56, the developer 13 Nov 2026): after a person closes What's new, three small pop-ups, one
 // at a time, in this order:
 //   1. api      the AI task API ("Turn on and copy for AI")                       Mac only
-//   2. approve  PS can approve your AI permission prompts (Auto approve)           Mac only
-//   3. source   PS is open source, ask your own AI to check it                     every platform, only once the repo is live
+//   2. approve  Master can approve your AI permission prompts (Auto approve)           Mac only
+//   3. source   Master is open source, ask your own AI to check it                     every platform, only once the repo is live
 // Rules (all pure, no DOM, no vault, no clock: tests/newpopups.test.ts runs them; views/NewPopups.tsx draws them):
 //  - each shows at most once per person (settings.popupsSeen, synced, merged across devices);
 //  - each is skipped if the person already found the feature: the API switched on, any Auto approve switch on or its row
 //    opened (Settings, Sentry mode), the open source link opened. A feature found by themselves counts as seen, silently;
-//  - the wait between two pop-ups is one minute of PS being open (not wall clock time: it is saved and counted only
-//    while PS runs); the first one comes at once, as soon as it is calm;
+//  - the wait between two pop-ups is one minute of Master being open (not wall clock time: it is saved and counted only
+//    while Master runs); the first one comes at once, as soon as it is calm;
 //  - "Show first use tips" Off (Settings, About and updates) silences them too;
 //  - never two at once (a first use tip showing blocks them, and the tips wait for a pop-up), and never over a modal,
 //    a meeting, Sleep mode, Sentry mode, Do Not Disturb, typing or What's new (the same blockers as the first use tips);
@@ -21,11 +21,11 @@ import { TIP_ORDER, TIPS_NOT_ON_PHONE, isSeen as tipSeen, type Blocker, type Tip
 export type PopupId = "api" | "approve" | "source";
 /** The order they come in. */
 export const POPUP_ORDER: readonly PopupId[] = ["api", "approve", "source"];
-/** The two that need the Mac app (the API and Auto approve run in PS on the Mac). */
+/** The two that need the Mac app (the API and Auto approve run in Master on the Mac). */
 export const POPUPS_MAC_ONLY: readonly PopupId[] = ["api", "approve"];
 
 export const POPUPS = {
-  /** One minute of PS being open between one pop-up and the next. */
+  /** One minute of Master being open between one pop-up and the next. */
   waitMs: 60_000,
   /** A pop-up counts as seen once it has been up this long (or any button or Esc was used). Taken away sooner (a meeting
    *  starts, a menu opens) it comes back another time. */
@@ -64,7 +64,7 @@ export function mergePopupsSeen(a: unknown, b: unknown): PopupsSeen {
   return { at };
 }
 
-// ---------- the one minute (kept on this device, counts only while PS is open) ----------
+// ---------- the one minute (kept on this device, counts only while Master is open) ----------
 /** `armed`: a pop-up has been shown on this device, so the next waits a minute. `ms`: open time counted since. */
 export interface PopupWait { armed: boolean; ms: number }
 export const NO_WAIT: PopupWait = { armed: false, ms: 0 };
@@ -107,9 +107,9 @@ export interface PopupFacts {
   enabled: boolean;
   gateOpen: boolean;
   wait: PopupWait;
-  /** This is the Mac app (PS). The API and Auto approve exist only there. */
+  /** This is the Mac app (MASTER_MAC). The API and Auto approve exist only there. */
   mac: boolean;
-  /** "unknown": PS has not told the page yet (an older PS app never does): that pop-up is skipped. */
+  /** "unknown": Master has not told the page yet (an older Master app never does): that pop-up is skipped. */
   api: "unknown" | "on" | "off";
   approve: "unknown" | "on" | "off";
   /** The Auto approve row was opened in Settings. */
@@ -126,7 +126,7 @@ export function found(f: PopupFacts, id: PopupId): boolean {
   if (id === "approve") return f.approve === "on" || f.approveRowOpened;
   return f.sourceOpened;
 }
-/** Can this pop-up show on this device at all? (Mac only ones need the Mac and PS's answer; the open source one needs a live link.) */
+/** Can this pop-up show on this device at all? (Mac only ones need the Mac and Master's answer; the open source one needs a live link.) */
 export function applies(f: PopupFacts, id: PopupId): boolean {
   if (id === "api") return f.mac && f.api !== "unknown";
   if (id === "approve") return f.mac && f.approve !== "unknown";

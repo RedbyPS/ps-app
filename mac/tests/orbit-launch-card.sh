@@ -1,7 +1,7 @@
 #!/bin/bash
 # The Unable to launch card (the developer's addition, 1.88 orbfix), drawn offline: the card's face (Sources/OrbitLaunchCardView.swift)
 # for each reason, with made up local facts, into PNG files with SwiftUI's ImageRenderer. No window opens, nothing is put on
-# screen, no sound plays, PS is never started, no file but the pictures is written. The morph out of the island and the
+# screen, no sound plays, Master is never started, no file but the pictures is written. The morph out of the island and the
 # bounce back are the 1.87 check-in stage's (IslandCheckIn.swift), unchanged.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"

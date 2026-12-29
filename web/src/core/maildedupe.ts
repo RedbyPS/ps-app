@@ -1,4 +1,4 @@
-// Each client email notifies exactly once on every device (PS 1.60, item 6).
+// Each client email notifies exactly once on every device (Master 1.60, item 6).
 //
 // Why the same email used to come back (found in the 1.59 code):
 //  1. Two devices (the Mac and the website, say) opened the same sealed email before either one synced, and each made its

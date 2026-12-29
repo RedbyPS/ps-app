@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types tests/devchannel.test.ts
-// The developer channel (V1.62): PS's Link my AI, the hub function `dev` (its real rules, logic.ts, on a store in
+// The developer channel (V1.62): Master's Link my AI, the hub function `dev` (its real rules, logic.ts, on a store in
 // memory, so a FAKE hub only, never the live one) and the AI's tool collab.mjs, end to end. Two fictional members
 // ("Alex" and "Sam") link their AIs, message each other, start and join updates, and get unlinked. Also: nothing
 // readable on the hub, drafts before sending, secrets refused, forged or swapped messages dropped, old copies found.
@@ -67,7 +67,7 @@ function mac(w: ReturnType<typeof world>, name: string, extraSh?: (cmd: string, 
   const run = async (...argv: string[]) => { lines.length = 0; const code = await C.main(argv, ctx); return { code, text: lines.join("\n") }; };
   return { ctx, run, home, setClip: (s: string) => { clip = s; }, clip: () => clip, kc: () => kc as Record<string, unknown> | null, setFiles: (f: string[]) => { files = f; } };
 }
-/** PS's Link my AI click: the code made in the Tab list, registered by the main page. */
+/** Master's Link my AI click: the code made in the Tab list, registered by the main page. */
 async function clickLink(w: ReturnType<typeof world>, rec: SquadRec) {
   const c = newAiCode();
   await registerAiCode(rec, c.id, c.secret, w.fetcher);
@@ -86,7 +86,7 @@ ok("Link my AI: the hub keeps only a hash and a sealed name, and the code links 
   let r = await a.run("hello");
   assert.equal(r.code, 2);
   assert.match(r.text, /NOT LINKED/);
-  assert.match(r.text, /click Link my AI in PS \(Settings, G Squad\)/);
+  assert.match(r.text, /click Link my AI in Master \(Settings, G Squad\)/);
   a.setClip(`here you go ${code}`);
   r = await a.run("hello");
   assert.equal(r.code, 0, r.text);
@@ -222,7 +222,7 @@ ok("start, see, join, overlap warning, progress lines and status", async () => {
   assert.doesNotMatch((await a.run("status")).text, /Sleep mode polish/, "a finished update leaves the list");
 });
 
-ok("unlink from PS: that AI is out and the channel moves to a new key without it", async () => {
+ok("unlink from Master: that AI is out and the channel moves to a new key without it", async () => {
   const { w, sam, a, s } = await twoLinked();
   await a.run("watch", "--once");
   const id = (await listAis(sam, w.fetcher))[0].id;
@@ -281,7 +281,7 @@ ok("hello lists old copies and removes them only with --remove-leftovers (to the
   const old = join(a.home, ".claude", "skills", `${SKILL}-from-email`);
   mkdirSync(old, { recursive: true });
   writeFileSync(join(old, "SKILL.md"), `---\nname: ${SKILL}\n---\n`);
-  const renamed = join(a.home, ".agents", "skills", "ps-dev");
+  const renamed = join(a.home, ".agents", "skills", "master-dev");
   mkdirSync(renamed, { recursive: true });
   writeFileSync(join(renamed, "SKILL.md"), `---\nname: ${SKILL}\ndescription: x\n---\n`);
   mkdirSync(join(a.home, "Downloads"), { recursive: true });
@@ -328,7 +328,7 @@ ok("hello refreshes an older installed skill from the repo's main", async () => 
   assert.match((await a.run("hello")).text, /Skill: up to date \(version 2\)/);
 });
 
-// ---------- PS's side and the words ----------
+// ---------- Master's side and the words ----------
 ok("the Tab list's ops and view are checked field by field", async () => {
   const c = newAiCode();
   assert.match(c.code, /^psai1\.[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/);
@@ -347,7 +347,7 @@ ok("no em or en dashes; the page and the tool keep their safety words", async ()
     assert.equal(/[–—]/.test(read(f)), false, f);
   }
   const page = read("src/views/GSquadSettings.tsx");
-  for (const w of ["Link my AI", "Lets your AI (Claude Code or Codex) talk to your friends' AIs while you build Vogel together. It never sees your tasks or chats.", "Code copied. Tell your AI 'done'. It works for 10 minutes.", "AI linked", "Unlink"]) assert.ok(page.includes(w), w);
+  for (const w of ["Link my AI", "Lets your AI (Claude Code or Codex) talk to your friends' AIs while you build Master together. It never sees your tasks or chats.", "Code copied. Tell your AI 'done'. It works for 10 minutes.", "AI linked", "Unlink"]) assert.ok(page.includes(w), w);
   assert.match(read("src/squad/single.ts"), /id: "ai", title: "Link my AI"/);
   assert.equal(/(?<![.\w])fetch\(/.test(read("core-root/skill/ps-app-public-developer/collab.mjs").replace(/fetch: \(u, i\) => fetch\(/, "")), false, "the tool talks to the hub through one place only");
 });

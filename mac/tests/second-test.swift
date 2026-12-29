@@ -7,7 +7,7 @@ import CryptoKit
 import Darwin
 import Foundation
 
-func psLog(_ s: String) {}
+func masterLog(_ s: String) {}
 var fails = 0
 func check(_ name: String, _ ok: Bool) { print("\(name)=\(ok ? "ok" : "FAIL")"); if !ok { fails += 1 } }
 
@@ -139,7 +139,7 @@ for d in [job("selftest", ["mac": sha, "web": sha2, "only": "dnd"]), job("build"
   if j.kind == .selftest {
     guard case .selftest(let mac, let web, let out, let only)? = p.run.last?.native else { check("plan-selftest-step", false); continue }
     let old = SecondJobs.selftestSteps(mac: mac, web: web, out: out, only: only, places: places)   // a commit without tests/selftest.sh
-    let b = old.first { $0.label == "build PS" }
+    let b = old.first { $0.label == "build Master" }
     check("plan-selftest-no-install", b?.env["NO_INSTALL"] == "1" && (b?.env["PS_APP_OUT"] ?? "").hasPrefix(places.root + "/work/"))
     check("plan-selftest-test-copy", old.contains { $0.env["PS_SELFTEST"] != nil && $0.env["PS_SELFTEST_ONLY"] == "dnd" && $0.env["PS_SELFTEST_WEB"] != nil })
     try? fm.createDirectory(atPath: mac + "/tests", withIntermediateDirectories: true)
@@ -149,7 +149,7 @@ for d in [job("selftest", ["mac": sha, "web": sha2, "only": "dnd"]), job("build"
     try? fm.removeItem(atPath: places.work(j.id))
   }
 }
-check("env-clean", SecondJobs.baseEnv(places).keys.allSatisfy { !$0.hasPrefix("PS_") && !$0.contains("SUPABASE") && !$0.contains("KEY") })
+check("env-clean", SecondJobs.baseEnv(places).keys.allSatisfy { !$0.hasPrefix("MASTER_") && !$0.contains("SUPABASE") && !$0.contains("KEY") })
 
 // ---------- secrets ----------
 let r1 = SecondRedact.text("key sb_secret_abcdefghijklmnop and sk-ant-api03-abcdefghijkl and password=hunter22 and ghp_abcdefghijklmnopqrstuvwxyz1234")
@@ -466,7 +466,7 @@ check("cmd-primary-set-ok", cmdResult(m4.sign(cmdBody("c-set-0001", action: "set
 check("cmd-phone-set-refused", cmdResult(phone.sign(cmdBody("c-set-0002", from: phone, action: "set:active:1080"))) == "Not signed by your primary")
 check("cmd-set-format", ["set:active:9", "set:active:4321", "set:boom:600", "set:active:0600", "set:active:1:2", "set:active:", "set::600", "SET:active:600", "set:active:+600", "set:active:10000"]
   .enumerated().allSatisfy { i, a in cmdResult(m4.sign(cmdBody("c-setb-\(i)", action: a))) == "Unknown command" })
-// PS 1.69: sentry starts Sentry mode on this Mac, from the main Mac only (never the phone or another secondary), no arguments.
+// Master 1.69: sentry starts Sentry mode on this Mac, from the main Mac only (never the phone or another secondary), no arguments.
 check("cmd-primary-sentry-ok", cmdResult(m4.sign(cmdBody("c-sen-0001", action: "sentry"))) == "ok")
 check("cmd-phone-sentry-refused", cmdResult(phone.sign(cmdBody("c-sen-0002", from: phone, action: "sentry"))) == "Not signed by your primary")
 check("cmd-sentry-no-arguments", cmdResult(m4.sign(cmdBody("c-sen-0003", action: "sentry", extra: ["plan": "x"]))) == "Bad arguments")
@@ -523,7 +523,7 @@ check("handoff-same-outsourcing-keys", afterKeys.pub == firstKeys.pub && afterKe
 check("handoff-nothing-from-an-empty-store", SecondHandoff.collect(SecondFileStore(dir: root + "/keys-empty")).isEmpty)
 
 // ---------- V1.44: Second Computer's Keychain is the developer's only, and one item asks once (a FAKE Keychain, never the real one) ----------
-// The developer: the macOS "PS wants to access key ... enter the login keychain password" screen "is confusing people".
+// The developer: the macOS "Master wants to access key ... enter the login keychain password" screen "is confusing people".
 final class FakeRaw: SecondRaw {
   var items: [String: Data] = [:]
   var older: Set<String> = []      // saved by an older build: a quiet read fails, a read after Allow asks once
@@ -543,7 +543,7 @@ final class FakeRaw: SecondRaw {
 func kc(_ raw: FakeRaw, ui: Bool = false) -> SecondKeychain { let k = SecondKeychain(raw: raw); k.allowUI = ui; return k }
 let kseen = root + "/kc-seen.json"
 
-// Not the developer's PS (the public build): nothing is read, written or kcHanded over, ever. The gate is closed by default.
+// Not the developer's Master (the public build): nothing is read, written or kcHanded over, ever. The gate is closed by default.
 SecondKeychain.gate = { false }
 let kcPubRaw = FakeRaw(); kcPubRaw.items = ["key": Data([1]), "device": Data("d".utf8), "all": Data("{}".utf8)]
 let kcPubK = kc(kcPubRaw), kcPubId = SecondIdentity(store: kcPubK, seenPath: kseen), kcPubKeys = SecondKeys(store: kcPubK, secure: false)
@@ -553,7 +553,7 @@ check("public-hands-nothing-over", SecondHandoff.collect(kcPubK).isEmpty && Seco
 let kcPubAsk = kc(kcPubRaw, ui: true); _ = kcPubAsk.read("key")
 check("public-allow-never-asks", kcPubRaw.asks == 0 && kcPubRaw.touches == 0)
 
-SecondKeychain.gate = { true }   // The developer's PS from here on
+SecondKeychain.gate = { true }   // The developer's Master from here on
 // A Mac whose items a build before V1.44 saved one by one: read once each, quietly, then kept as ONE item.
 let kcR1 = FakeRaw()
 let kcMade = SecondIdentity(store: kc(kcR1), seenPath: kseen)
